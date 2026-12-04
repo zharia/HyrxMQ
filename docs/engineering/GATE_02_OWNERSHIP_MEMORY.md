@@ -1,3 +1,5 @@
+> **Historical gate report (2026-09-11).** This PASS applies to the commit identified below, not automatically to current main. BufferPool status is reconciled in [MEMORY_MODEL.md](../MEMORY_MODEL.md): wired into Router, optional and disabled by default after no measured throughput benefit. See [the current remediation plan](SEMANTICS_PRESERVING_REMEDIATION_PLAN.md).
+
 # GATE_02_OWNERSHIP_MEMORY.md
 
 **Date:** 2026-09-11
