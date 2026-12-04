@@ -24,6 +24,7 @@ and list-based semantics.
 From the repository root:
 
     cd formalization
+    lake update
     lake build
 
 The pinned compiler is declared in formalization/lean-toolchain.
