@@ -9,7 +9,7 @@ name: HyrxMQ
 version: 0.1.0
 status: adopted
 created: 2026-09-12
-updated: 2026-09-12
+updated: 2026-12-04
 parent: null
 authority: Hyrx Project Governance
 sdp_conformance: SDP-001K
