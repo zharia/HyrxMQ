@@ -1,6 +1,6 @@
 # Hyrx Core Formalisation
 
-**Status:** Initial Lean model committed; implementation refinement not yet established.
+**Status:** Initial message, routing, and rejection/requeue models committed; implementation refinement not yet established.
 
 ## Purpose
 
@@ -50,14 +50,14 @@ obligations before uniqueness can be claimed.
 
 ## Initial formalised surface
 
-Hyrx.Core.Model currently defines:
+The formalisation currently defines:
 
 1. Message value: identity, payload bytes, routing key, and headers.
 2. Exact-key binding match: a deliberately narrow initial routing relation.
 3. Routed message: destination plus the complete canonical message value.
 4. Queue state: FIFO ready sequence, unacknowledged message/tag pairs, and
    the next delivery-tag counter.
-5. Queue transitions: enqueue, dequeue, and acknowledgement.
+5. Queue transitions: enqueue, dequeue, and acknowledgement.\n6. Abstract direct, topic, fanout, and headers binding-match relations.\n7. Topic-pattern derivations for literal, single-segment, and zero-or-more-segment matches.\n8. Destination-level route selection and routed-envelope preservation.\n9. Rejection transitions with explicit front/back requeue placement.
 
 The initial proved properties are:
 
@@ -67,7 +67,7 @@ The initial proved properties are:
 - dequeue returns the head of the ready sequence;
 - dequeue records that head message in the unacknowledged collection under
   the allocated tag;
-- acknowledgement leaves ready messages and the next-tag counter unchanged.
+- acknowledgement leaves ready messages and the next-tag counter unchanged;\n- a valid routed envelope preserves the complete canonical message and its ID;\n- direct binding matching is equivalent to routing-key equality;\n- topic-pattern examples establish single-segment, multi-segment, and zero-segment wildcard cases;\n- reject without requeue leaves ready messages unchanged;\n- requeue-at-front and requeue-at-back implement their explicitly selected positions;\n- rejection leaves the next delivery-tag counter unchanged;\n- dequeue uses and increments the abstract natural-number tag counter.
 
 These are proofs about the Lean model. They are not yet proofs that the Mojo
 implementation refines the model.
