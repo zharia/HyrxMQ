@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = [
     "README.md",
     "LICENSE",
-    "mojo.toml",
+    "pixi.toml",
     "docs/PHASE_0.md",
     "docs/ARCHITECTURE_INVARIANTS.md",
     "docs/TOOLCHAIN.md",
