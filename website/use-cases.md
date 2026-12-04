@@ -18,19 +18,10 @@ The useful question is not simply “does this application need a message broker
 
 Hyrx supports a progression of deployment boundaries. Begin with the least expensive boundary that satisfies the system's requirements; introduce process separation, transport, protocol and operational infrastructure deliberately.
 
-<div class="usecase-boundary-map" role="img" aria-label="A progression from embedded components through local processes and networked services to external AMQP clients served by HyrxMQ.">
-  <div class="usecase-boundary-heading"><span>DEPLOYMENT CONTINUUM</span><span>ADD A BOUNDARY ONLY WHEN IT EARNS ITS KEEP</span></div>
-  <div class="usecase-boundary-track">
-    <div class="usecase-boundary-node"><b>01</b><strong>Embedded</strong><small>Direct Core API</small><em>One process</em></div>
-    <i aria-hidden="true">→</i>
-    <div class="usecase-boundary-node"><b>02</b><strong>Local IPC</strong><small>Unix-domain socket</small><em>One host</em></div>
-    <i aria-hidden="true">→</i>
-    <div class="usecase-boundary-node"><b>03</b><strong>Networked</strong><small>Hyrx transport</small><em>Across hosts</em></div>
-    <i aria-hidden="true">→</i>
-    <div class="usecase-boundary-node usecase-boundary-product"><b>04</b><strong>HyrxMQ</strong><small>AMQP 0-9-1</small><em>Broker product</em></div>
-  </div>
-  <p>Conceptual deployment choices, not a claim that all transports share identical maturity or guarantees. Consult <a href="{{ '/transports/' | relative_url }}">transport status</a> before selecting a production path.</p>
-</div>
+<figure class="usecase-figure usecase-figure-wide">
+  <img src="{{ '/assets/images/use-case-deployment.svg' | relative_url }}" alt="Deployment continuum from embedded Hyrx Core to local IPC, networked services and HyrxMQ using AMQP 0-9-1.">
+  <figcaption><span>FIG. 01</span> Deployment boundaries are deliberate architectural choices, not mandatory stages.</figcaption>
+</figure>
 
 ## 1. Embedded application architecture
 
@@ -142,17 +133,10 @@ A domain event records that something happened: an order was accepted, a device 
 
 A publisher sends an event to an exchange. Bindings determine which queues receive it; consumers process their own queue copies. This is a useful way to reduce direct dependencies between independently evolving components.
 
-<div class="usecase-event-map" role="img" aria-label="One event publisher sends an event to an exchange that routes it to three independent consumer queues.">
-  <div class="usecase-single">DOMAIN EVENT PUBLISHER</div>
-  <div class="usecase-flow-arrow">↓ publish event</div>
-  <div class="usecase-core"><b>EXCHANGE</b><small>Direct · topic · fanout · headers</small></div>
-  <div class="usecase-fanout-lines"><span></span><span></span><span></span></div>
-  <div class="usecase-event-destinations">
-    <div><b>QUEUE A</b><small>Analytics</small></div>
-    <div><b>QUEUE B</b><small>Search index</small></div>
-    <div><b>QUEUE C</b><small>Notifications</small></div>
-  </div>
-</div>
+<figure class="usecase-figure">
+  <img src="{{ '/assets/images/use-case-event-routing.svg' | relative_url }}" alt="A domain event publisher sends a message to an exchange, which routes it to separate analytics, search-index and notification queues.">
+  <figcaption><span>FIG. 02</span> One publisher; routing determines the destination set; each queue owns its delivery lifecycle.</figcaption>
+</figure>
 
 Routing semantics provide several useful patterns:
 
@@ -197,13 +181,10 @@ A robotics or simulation application may contain perception, state estimation, p
 
 Hyrx can provide explicit communication paths between these components without needing to understand what a robot, agent, sensor or simulated world means.
 
-<div class="usecase-agent-map" role="img" aria-label="Perception, world state, planning and action components communicate through an embedded Hyrx messaging core.">
-  <div class="usecase-agent-node"><b>PERCEPTION</b><small>Sensor events</small></div>
-  <div class="usecase-agent-node"><b>WORLD STATE</b><small>State updates</small></div>
-  <div class="usecase-agent-hub"><b>HYRX CORE</b><small>Message routing and delivery</small></div>
-  <div class="usecase-agent-node"><b>PLANNING</b><small>Intent / plan</small></div>
-  <div class="usecase-agent-node"><b>ACTION</b><small>Commands</small></div>
-</div>
+<figure class="usecase-figure">
+  <img src="{{ '/assets/images/use-case-robotics.svg' | relative_url }}" alt="Robotics and simulation components for perception, world state, planning and action communicate through Hyrx Core.">
+  <figcaption><span>FIG. 03</span> Messaging can coordinate supervisory and asynchronous components without replacing deterministic control.</figcaption>
+</figure>
 
 Potential applications include:
 - Sensor and telemetry fan-out to independent consumers.
@@ -224,9 +205,10 @@ An agentic application can be decomposed into components for perception, context
 
 For example, a supervisor may publish a task; a planner may emit a proposed action; a policy component may approve or reject it; a tool worker may execute it; and a result handler may publish completion.
 
-<div class="usecase-agent-pipeline" role="img" aria-label="A supervised agent workflow: task, planning, policy check, tool execution and result.">
-  <span>TASK</span><i>→</i><span>PLAN</span><i>→</i><span>POLICY</span><i>→</i><span>TOOL</span><i>→</i><span>RESULT</span>
-</div>
+<figure class="usecase-figure">
+  <img src="{{ '/assets/images/use-case-agent-workflow.svg' | relative_url }}" alt="A supervised agent workflow from task to plan, policy check, tool execution and result, with audit and evaluation paths.">
+  <figcaption><span>FIG. 04</span> Separate reasoning, authorisation and execution; do not mistake message delivery for policy enforcement.</figcaption>
+</figure>
 
 This architecture can support:
 - Explicit work queues for expensive model or tool operations.
@@ -255,7 +237,7 @@ HyrxMQ is currently a single-instance broker product. Do not infer clustering, c
 
 ## Choosing an architecture
 
-The following is a starting-point matrix, not a universal prescription.
+The following is a starting-point matrix, not a universal prescription. It deliberately separates the communication requirement from the mechanism used to satisfy it.
 
 | System requirement | Recommended starting point | Why |
 |---|---|---|
@@ -280,7 +262,7 @@ The following is a starting-point matrix, not a universal prescription.
 
 ## What Hyrx does not make disappear
 
-Messaging can reduce coupling. It does not abolish distributed-systems problems or replace application architecture.
+Messaging can reduce coupling. It does not abolish distributed-systems problems or replace application architecture. The distinction matters: Hyrx supplies message-routing and delivery machinery; the application remains accountable for business correctness.
 
 | Concern | Who owns it? |
 |---|---|
