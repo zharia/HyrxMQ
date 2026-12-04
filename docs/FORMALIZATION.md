@@ -226,3 +226,34 @@ This is a per-message lifecycle model, not a complete WAL parser/replay proof.
 Record framing, CRC validation, sequence allocation, write-ahead ordering,
 recovery materialisation, and filesystem durability remain separate obligations.
 
+### Queue lifecycle — `Hyrx.Core.QueueLifecycle`
+
+- Purge clears pending/ready messages while preserving unacknowledged deliveries
+  and the delivery-tag counter.
+- Delete is a separate terminal lifecycle operation that clears ready and
+  unacknowledged state.
+- Drop-head removes only the oldest ready message.
+- The native reject operation is modelled as tail requeue, matching the current
+  Core queue's documented behaviour.
+
+### Transport flow control — `Hyrx.Core.FlowControl`
+
+- Send eligibility is determined by a positive send window.
+- Sending subtracts bytes and marks the window blocked at zero or below.
+- A positive remote window adjustment unblocks the sender.
+- Receive-window accounting, grants, and reset are explicit transitions.
+
+This models the TCP transport's byte-window mechanism, not a generic guarantee
+that all transports share the same flow-control protocol.
+
+### Resource bounds — `Hyrx.Core.ResourceBounds`
+
+- Pooled buffer creation and in-use counts are bounded by the configured pool
+  limit.
+- Pool exhaustion yields a direct-allocation fallback and does not change
+  messaging admission semantics.
+- Releasing a direct buffer does not alter pooled accounting.
+
+The abstraction does not yet model size classes, pooled byte-capacity bounds,
+buffer origin tags, duplicate release, or Mojo destruction semantics.
+
