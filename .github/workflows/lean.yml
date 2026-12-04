@@ -1,0 +1,31 @@
+name: Lean formalisation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "formalization/**"
+      - "docs/FORMALIZATION.md"
+      - ".github/workflows/lean.yml"
+  pull_request:
+    paths:
+      - "formalization/**"
+      - "docs/FORMALIZATION.md"
+      - ".github/workflows/lean.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Lean model
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build formalisation
+        uses: leanprover/lean-action@v1
+        with:
+          lakeDir: formalization
