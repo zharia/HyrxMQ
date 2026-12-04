@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+<title id="title">Event routing topology</title><desc id="desc">One publisher sends a domain event to an exchange which routes to separate consumer queues.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#102b47"/><stop offset="1" stop-color="#071321"/></linearGradient>
+ <linearGradient id="core" x2="1" y2="1"><stop stop-color="#1c5b91"/><stop offset="1" stop-color="#10304c"/></linearGradient>
+ <linearGradient id="cyan" x2="1" y2="1"><stop stop-color="#174f5d"/><stop offset="1" stop-color="#102b3d"/></linearGradient>
+ <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#7ba6ce" stroke-opacity=".08"/></pattern>
+ <filter id="glow"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+<rect width="1200" height="620" rx="24" fill="url(#bg)"/><rect width="1200" height="620" rx="24" fill="url(#grid)"/>
+<circle cx="600" cy="300" r="230" fill="#2c81c4" opacity=".08" filter="url(#glow)"/>
+<text x="64" y="70" fill="#8db9e4" font-family="monospace" font-size="15" letter-spacing="3">PUBLISH / SUBSCRIBE</text>
+ <g>
+<rect x="70" y="220" width="245" height="150" rx="14" fill="url(#core)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="92" y="250" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">PRODUCER</text>
+<text x="92" y="288" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Domain event</text>
+<text x="92" y="321" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">order.accepted</text>
+</g>
+ <g>
+<rect x="470" y="205" width="260" height="180" rx="14" fill="url(#core)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="492" y="235" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">ROUTING</text>
+<text x="492" y="273" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Exchange</text>
+<text x="492" y="306" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">bindings + routing key</text>
+</g>
+ <g>
+<rect x="880" y="125" width="250" height="105" rx="14" fill="url(#core)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="902" y="155" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">DESTINATION 01</text>
+<text x="902" y="193" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Analytics</text>
+<text x="902" y="226" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">queue / consumer</text>
+</g>
+ <g>
+<rect x="880" y="270" width="250" height="105" rx="14" fill="url(#core)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="902" y="300" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">DESTINATION 02</text>
+<text x="902" y="338" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Search index</text>
+<text x="902" y="371" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">queue / consumer</text>
+</g>
+ <g>
+<rect x="880" y="415" width="250" height="105" rx="14" fill="url(#core)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="902" y="445" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">DESTINATION 03</text>
+<text x="902" y="483" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Notifications</text>
+<text x="902" y="516" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">queue / consumer</text>
+</g>
+ <path d="M315 295 L462 295" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round"/><path d="M452 288 L462 295 L452 302" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M730 295 H805 V177 H872 M805 295 H872 M805 295 V467 H872" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round"/>
+ <path d="M862 170 L872 177 L862 184 M862 288 L872 295 L862 302 M862 460 L872 467 L862 474" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linejoin="round"/>
+ <text x="600" y="570" text-anchor="middle" fill="#91abc6" font-family="Arial,sans-serif" font-size="16">One routed copy per distinct destination queue.</text>
+</svg>
