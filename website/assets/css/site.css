@@ -711,3 +711,44 @@ a:hover { color: #c2e0ff; }
   .prose .usecase-figure figcaption { display: block; }
   .prose .usecase-figure figcaption span { display: block; margin-bottom: 4px; }
 }
+
+
+/* Use-case metadata: keep each label/value pair structurally grouped. */
+.prose .usecase-pattern-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 10px;
+  border-left: 2px solid #4e91d5;
+  background: rgba(100,166,247,.055);
+}
+.prose .usecase-pattern-meta-item {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 125px;
+  padding: 3px 12px 3px 4px;
+}
+.prose .usecase-pattern-meta-item + .usecase-pattern-meta-item {
+  border-left: 1px solid rgba(100,166,247,.18);
+  padding-left: 16px;
+}
+.prose .usecase-pattern-meta-item > span {
+  color: #7198c0;
+  font: 8px/1.5 var(--mono);
+  letter-spacing: .1em;
+}
+.prose .usecase-pattern-meta-item > strong {
+  color: #d8eaff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+@media (max-width: 480px) {
+  .prose .usecase-pattern-meta { gap: 6px; }
+  .prose .usecase-pattern-meta-item { min-width: 0; flex: 1 1 42%; padding-right: 8px; }
+  .prose .usecase-pattern-meta-item + .usecase-pattern-meta-item { padding-left: 10px; }
+}
