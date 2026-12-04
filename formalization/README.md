@@ -10,6 +10,9 @@ message, routing, and queue-delivery semantics.
   derivations, destination selection, and routed-envelope preservation.
 - `Hyrx/Core/Delivery.lean` — rejection, requeue placement, and tag-counter
   properties.
+- `Hyrx/Core/Policies.lean` — bounded queue admission, overflow policy, and TTL.
+- `Hyrx/Core/Consumers.lean` — consumer demand and prefetch accounting.
+- `Hyrx/Core/Persistence.lean` — durable-message journal lifecycle semantics.
 - `Hyrx.lean` — aggregate import module.
 
 ## Build
