@@ -10,6 +10,32 @@ plugins:
 navigation:
   - title: Overview
     items:
+      - label: Introduction
+        url: /
+      - label: Start here
+        url: /start-here/
+      - label: Platform
+        url: /platform/
+  - title: Technology
+    items:
+      - label: Hyrx Core
+        url: /hyrx-core/
+      - label: HyrxMQ
+        url: /hyrxmq/
+      - label: Architecture
+        url: /architecture/
+      - label: Routing and delivery
+        url: /routing-delivery/
+      - label: Transports
+        url: /transports/
+  - title: Applications
+    items:
+      - label: Use-cases
+        url: /use-cases/
+      - label: Deployment
+        url: /deployment/
+  - title: Engineering
+    items:
       - label: Reliability
         url: /reliability/
       - label: Security
