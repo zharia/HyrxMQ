@@ -1,3 +1,5 @@
+> **Historical snapshot — not live status.** This report records v0.0.3 as assessed on 2026-09-11 at commit 4ec2a0650807777d61a02b3a0242ccd2cc9b9eb0. Verify current main, tests and later increments before relying on it. Ownership/memory status is reconciled in [MEMORY_MODEL.md](../MEMORY_MODEL.md); see [the current remediation plan](SEMANTICS_PRESERVING_REMEDIATION_PLAN.md).
+
 # CURRENT_STATE.md — v0.0.3
 
 **Date:** 2026-09-11
