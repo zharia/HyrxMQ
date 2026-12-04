@@ -1,0 +1,34 @@
+title: Hyrx
+description: Native messaging substrate and HyrxMQ AMQP 0-9-1 broker.
+url: "https://zharia.github.io"
+baseurl: "/HyrxMQ"
+markdown: kramdown
+highlighter: rouge
+permalink: pretty
+plugins:
+  - jekyll-seo-tag
+navigation:
+  - title: Overview
+    items:
+      - Introduction: /
+      - Start here: /start-here/
+      - Platform: /platform/
+  - title: Technology
+    items:
+      - Hyrx Core: /hyrx-core/
+      - HyrxMQ: /hyrxmq/
+      - Architecture: /architecture/
+      - Routing and delivery: /routing-delivery/
+      - Transports: /transports/
+  - title: Applications
+    items:
+      - Use-cases: /use-cases/
+      - Deployment: /deployment/
+  - title: Engineering
+    items:
+      - Reliability: /reliability/
+      - Security: /security/
+      - Operations: /operations/
+      - Performance: /performance/
+      - AMQP compatibility: /compatibility/
+      - Project status: /status/
