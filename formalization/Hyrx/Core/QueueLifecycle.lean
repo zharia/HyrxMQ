@@ -1,0 +1,69 @@
+import Hyrx.Core.Model
+import Hyrx.Core.Delivery
+
+namespace Hyrx
+namespace Core
+
+/-- Purge removes pending messages but leaves claimed deliveries untouched. -/
+def purgeReady (queue : QueueState) : QueueState :=
+  { queue with ready := [] }
+
+theorem purge_preserves_unacked (queue : QueueState) :
+    (purgeReady queue).unacked = queue.unacked := rfl
+
+theorem purge_preserves_delivery_counter (queue : QueueState) :
+    (purgeReady queue).nextTag = queue.nextTag := rfl
+
+theorem purge_clears_ready (queue : QueueState) :
+    (purgeReady queue).ready = [] := rfl
+
+/-- Queue deletion is a lifecycle transition, distinct from purge. -/
+structure QueueLifecycleState where
+  queue : QueueState
+  deleted : Bool
+  deriving Repr, DecidableEq
+
+def deleteQueue (state : QueueLifecycleState) : QueueLifecycleState :=
+  { state with
+    queue := { state.queue with ready := [], unacked := [] }
+    deleted := true }
+
+theorem delete_marks_deleted (state : QueueLifecycleState) :
+    (deleteQueue state).deleted = true := rfl
+
+theorem delete_releases_ready (state : QueueLifecycleState) :
+    (deleteQueue state).queue.ready = [] := rfl
+
+theorem delete_releases_unacked (state : QueueLifecycleState) :
+    (deleteQueue state).queue.unacked = [] := rfl
+
+/-- Drop-head removes only the oldest pending message, never an unacked one. -/
+def dropOldestReady (ready : List Message) : List Message :=
+  match ready with
+  | [] => []
+  | _ :: rest => rest
+
+theorem drop_head_empty (ready : List Message) (empty : ready = []) :
+    dropOldestReady ready = [] := by
+  simp [dropOldestReady, empty]
+
+theorem drop_head_nonempty
+    (message : Message) (remaining : List Message) :
+    dropOldestReady (message :: remaining) = remaining := rfl
+
+/-- The native Core reject path currently requeues at the FIFO tail. -/
+def rejectAtTail (queue : QueueState) (tag : Nat) (message : Message) :
+    QueueState :=
+  rejectDelivery queue tag message true .back
+
+theorem reject_at_tail_appends_ready
+    (queue : QueueState) (tag : Nat) (message : Message) :
+    (rejectAtTail queue tag message).ready = queue.ready ++ [message] := by
+  simp [rejectAtTail, rejectDelivery, reinsert]
+
+theorem reject_at_tail_preserves_counter
+    (queue : QueueState) (tag : Nat) (message : Message) :
+    (rejectAtTail queue tag message).nextTag = queue.nextTag := rfl
+
+end Core
+end Hyrx
