@@ -59,11 +59,14 @@ The topic examples prove selected derivations, not a total executable topic-matc
 - Rejection with discard or requeue.
 - Explicit front/back requeue placement.
 - A validity predicate, `CanReject`, requiring the tag/message pair to be present in the unacknowledged collection.
+- Partial protocol operations, `acknowledgeValid` and `rejectValid`: unknown acknowledgement tags and invalid rejection pairs yield `none`, not a state transition.
+- Exact post-state membership characterisations: acknowledgement and rejection retain precisely the original unacknowledged entries whose tags differ from the target; all nonmatching entries are preserved.
+- Under `QueueInvariant`, at most one outstanding entry carries a tag. Presence plus this uniqueness result establishes that valid acknowledgement/rejection targets exactly one outstanding delivery, with no collateral removal.
 - Dequeue's use and increment of the abstract natural-number tag counter.
 - `QueueInvariant`: outstanding delivery tags are unique and each is strictly below the next allocation counter.
 - Enqueue preserves the invariant because it leaves outstanding deliveries and the allocation counter unchanged. Acknowledgement and rejection preserve it because they filter outstanding deliveries without altering the counter. Dequeue's abstract state update also preserves it: the allocated tag is fresh, and the counter advances beyond the newly outstanding tag.
 
-The rejection transformer remains total; callers must satisfy its validity precondition for a semantically valid rejection. The remaining F2 obligations include proving single-tag removal and establishing implementation transition correspondence.
+The raw acknowledgement and rejection transformers remain total filters; the valid wrappers make the protocol operations partial. Under `QueueInvariant`, the tag filter removes exactly one matching outstanding delivery because the target tag is unique. The model does not yet prove correspondence with the Mojo implementation.
 
 ## Current theorem scope
 
@@ -77,6 +80,9 @@ The current Lean build checks properties including:
 - rejection leaves the next-tag counter unchanged;
 - dequeue uses the current next-tag value and advances it by one;
 - acknowledgement and rejection preserve tag uniqueness and counter freshness, assuming the incoming state satisfies `QueueInvariant`;
+- valid acknowledgement and rejection are partial operations: invalid/unknown targets produce no state transition;
+- post-state membership characterisations prove that only the target tag is removed and every nonmatching outstanding entry survives;
+- `QueueInvariant` proves that a present target tag identifies a unique outstanding delivery;
 - an invariant-satisfying queue's next tag is absent from its outstanding tag set;
 - appending a fresh delivery while incrementing the counter preserves `QueueInvariant`;
 - enqueue preserves `QueueInvariant`.
@@ -132,7 +138,8 @@ Each phase requires explicit definitions, proof obligations, implementation corr
 
 - Reachable-state queue invariants and unique delivery tags.
 - Prove invariant preservation for enqueue and all delivery transitions.
-- Acknowledgement and rejection refinement.
+- Valid acknowledgement and rejection as partial, single-delivery operations.
+- Implementation refinement of acknowledgement/rejection.
 - Native requeue ordering.
 - Multiple-ack, cancellation, prefetch, and consumer lifecycle.
 
