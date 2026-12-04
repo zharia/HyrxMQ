@@ -28,4 +28,4 @@ jobs:
       - name: Build formalisation
         uses: leanprover/lean-action@v1
         with:
-          lakeDir: formalization
+          lake-package-directory: formalization
