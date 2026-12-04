@@ -580,3 +580,134 @@ a:hover { color: #c2e0ff; }
   .usecase-pattern-meta { gap: 5px 8px; }
   .usecase-pattern-meta b { margin-right: 5px; }
 }
+
+
+
+/* Use-cases refinement: readable prose, robust comparison tables, editorial SVG figures */
+.prose {
+  max-width: 900px;
+  font-size: 14px;
+  line-height: 1.82;
+}
+.prose > p {
+  max-width: 78ch;
+  margin: 0 0 20px;
+  color: #bdcddd;
+  line-height: 1.86;
+  text-wrap: pretty;
+}
+.prose > p + p { margin-top: 2px; }
+.prose > h2 { margin-top: 62px; margin-bottom: 19px; }
+.prose > h2 + p { margin-top: 0; }
+.prose > h3 + p { margin-top: 0; }
+.prose > ul, .prose > ol {
+  max-width: 80ch;
+  margin-top: 12px;
+  margin-bottom: 27px;
+}
+.prose > ul li, .prose > ol li {
+  padding: 5px 0 5px 4px;
+  line-height: 1.72;
+}
+.prose > p strong { color: #edf5ff; }
+.prose > p + .usecase-figure { margin-top: 27px; }
+
+.prose .usecase-figure {
+  width: 100%;
+  margin: 30px 0 36px;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(124,169,213,.2);
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(45,112,174,.12), transparent 65%),
+    linear-gradient(145deg, #0b1a2a, #071321);
+  box-shadow: 0 18px 48px rgba(0,0,0,.16);
+}
+.prose .usecase-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 7px;
+}
+.prose .usecase-figure figcaption {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 10px 5px;
+  color: #8fa9c3;
+  font-size: 11px;
+  line-height: 1.65;
+}
+.prose .usecase-figure figcaption span {
+  flex: 0 0 auto;
+  color: #78b4ed;
+  font: 9px var(--mono);
+  letter-spacing: .1em;
+}
+.prose .usecase-figure-wide { margin-top: 28px; margin-bottom: 46px; }
+
+.prose table {
+  display: table;
+  width: 100%;
+  max-width: 100%;
+  table-layout: auto;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 24px 0 36px;
+  font-size: 12px;
+  line-height: 1.68;
+}
+.prose thead th {
+  padding: 13px 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-height: 1.5;
+  vertical-align: bottom;
+}
+.prose tbody td {
+  padding: 13px 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-height: 1.72;
+}
+.prose tbody td:first-child {
+  min-width: 118px;
+  font-weight: 700;
+}
+.prose tbody td code, .prose thead th code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.prose tbody tr:nth-child(even) td { background: rgba(100,166,247,.025); }
+.prose tbody tr:hover td { background: rgba(100,166,247,.065); }
+
+/* Tables remain legible on small screens without crushing every column. */
+@media (max-width: 760px) {
+  .prose { font-size: 13px; }
+  .prose > p { max-width: none; margin-bottom: 17px; line-height: 1.8; }
+  .prose > h2 { margin-top: 48px; }
+  .prose table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    border: 0;
+    scrollbar-color: #365b7d #0b1b2c;
+    scrollbar-width: thin;
+  }
+  .prose table thead, .prose table tbody { width: max-content; }
+  .prose table th, .prose table td { min-width: 145px; max-width: 290px; }
+  .prose table th:first-child, .prose table td:first-child { min-width: 150px; }
+  .prose .usecase-figure { margin: 23px 0 30px; padding: 8px; }
+  .prose .usecase-figure figcaption { align-items: flex-start; gap: 8px; padding: 10px 5px 4px; font-size: 10px; }
+}
+@media (max-width: 440px) {
+  .prose .usecase-figure figcaption { display: block; }
+  .prose .usecase-figure figcaption span { display: block; margin-bottom: 4px; }
+}
