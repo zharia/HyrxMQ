@@ -1,56 +1,53 @@
 ---
 layout: page
 title: Messaging without unnecessary transport
-description: Hyrx is a native messaging substrate. HyrxMQ is its standalone AMQP 0-9-1 broker product.
+description: A native messaging substrate for software that needs fast, composable communication — embedded first, connected when required.
 eyebrow: THE HYRX PLATFORM
 permalink: /
 ---
-Hyrx begins with a simple proposition: **messaging semantics should not be dictated by the most expensive transport**.
 
-A component talking to another component in the same process should not need to become a network client. A service crossing a process or machine boundary should be able to do so without changing the conceptual messaging model.
+Hyrx separates **what messaging means** from **how messages travel**. Build with one coherent messaging model, whether components share a process, a machine or a network.
 
-Hyrx is the messaging substrate. HyrxMQ is the independently deployable broker built upon it.
-
-<div class="grid-links">
-<a href="{{ '/hyrx-core/' | relative_url }}"><strong>Hyrx Core</strong><small>Messages, endpoints, routing, queues, delivery and acknowledgement — without a broker or network requirement.</small></a>
-<a href="{{ '/hyrxmq/' | relative_url }}"><strong>HyrxMQ</strong><small>A standalone AMQP 0-9-1 broker with transport, persistence, security and operational surfaces.</small></a>
-<a href="{{ '/architecture/' | relative_url }}"><strong>Architecture</strong><small>Layering, dependency direction and invariants.</small></a>
-<a href="{{ '/use-cases/' | relative_url }}"><strong>Use-cases</strong><small>Embedded applications, local services, distributed systems and event pipelines.</small></a>
+<div class="hero-actions">
+  <a class="hero-action primary" href="{{ '/start-here/' | relative_url }}">Explore the platform <span aria-hidden="true">→</span></a>
+  <a class="hero-action" href="https://github.com/zharia/HyrxMQ">View source on GitHub <span aria-hidden="true">↗</span></a>
 </div>
 
-## One messaging model, multiple execution boundaries
+<div class="grid-links">
+  <a href="{{ '/hyrx-core/' | relative_url }}"><strong>Hyrx Core</strong><small>The native messaging engine: messages, endpoints, routing, queues, delivery and acknowledgement — without a broker or network requirement.</small></a>
+  <a href="{{ '/hyrxmq/' | relative_url }}"><strong>HyrxMQ</strong><small>A standalone AMQP 0-9-1 broker built on Hyrx, with persistence, security and operational facilities.</small></a>
+  <a href="{{ '/architecture/' | relative_url }}"><strong>Architecture</strong><small>One semantic core. Multiple execution boundaries. Explicit dependency direction.</small></a>
+  <a href="{{ '/use-cases/' | relative_url }}"><strong>Use-cases</strong><small>Embedded applications, local services, distributed systems, agents and event pipelines.</small></a>
+</div>
 
-    Application components
-             |
-             v
-          Hyrx API
-             |
-       +-----+-------------------+
-       |                         |
-    Embedded                  Local IPC
-       |                         |
-       +------------+------------+
-                    |
-              Network layer
-                    |
-          +---------+----------+
-          |                    |
-      Hyrx-native          AMQP adapter
-                               |
-                             HyrxMQ
+## One messaging model. Multiple execution boundaries.
 
-The diagram expresses the architectural model, not a claim that every transport is equally mature or available in every build. See [transport status]({{ '/transports/' | relative_url }}).
+<div class="architecture-strip" role="img" aria-label="Hyrx Core is the semantic foundation, with embedded, local IPC and network execution paths, and HyrxMQ providing the AMQP broker product.">
+  <div class="architecture-step"><strong>Hyrx Core</strong><span>SEMANTICS</span></div>
+  <div class="architecture-step"><strong>Embedded</strong><span>IN-PROCESS</span></div>
+  <div class="architecture-step"><strong>Local IPC</strong><span>UNIX SOCKETS</span></div>
+  <div class="architecture-step"><strong>HyrxMQ</strong><span>AMQP BROKER</span></div>
+</div>
 
-## Explore
+Hyrx is the messaging substrate. HyrxMQ is the independently deployable broker built upon it. A component communicating inside one process should not need to become a network client; a system crossing a process or machine boundary should not need an entirely different semantic model.
 
-- [Start here]({{ '/start-here/' | relative_url }}) · [Hyrx and HyrxMQ]({{ '/platform/' | relative_url }}) · [Architecture]({{ '/architecture/' | relative_url }})
-- [Routing and delivery]({{ '/routing-delivery/' | relative_url }}) · [Use-cases]({{ '/use-cases/' | relative_url }}) · [Deployment]({{ '/deployment/' | relative_url }})
+The diagram is a conceptual map, not a claim that every transport is equally mature or available in every build. See [transport status]({{ '/transports/' | relative_url }}).
+
+## Designed around a different boundary
+
+Traditional broker-first architectures make the broker the centre of every interaction. Hyrx instead places canonical messaging semantics in a reusable engine. Applications can embed that engine directly, use local IPC when process isolation is useful, or adopt a broker and network protocol when distribution calls for them.
+
+- **Embedded by design:** no broker process or network hop is required for direct in-process messaging.
+- **Protocol independent:** AMQP 0-9-1 is an interoperability adapter, not the core message model.
+- **Operational when needed:** HyrxMQ packages the engine as a standalone broker for existing AMQP clients and service deployments.
+- **Measured, not mythologised:** performance, compatibility and reliability claims are tied to specific evidence and qualification scope.
+
+## Explore the documentation
+
+- [Start here]({{ '/start-here/' | relative_url }}) · [Platform boundary]({{ '/platform/' | relative_url }}) · [Architecture]({{ '/architecture/' | relative_url }})
+- [Routing and delivery]({{ '/routing-delivery/' | relative_url }}) · [Transports]({{ '/transports/' | relative_url }}) · [Deployment]({{ '/deployment/' | relative_url }})
 - [Reliability]({{ '/reliability/' | relative_url }}) · [Security]({{ '/security/' | relative_url }}) · [Performance]({{ '/performance/' | relative_url }}) · [Project status]({{ '/status/' | relative_url }})
 
-## Engineering posture
+<div class="callout"><strong>Engineering principle</strong><br>Make the semantic operation efficient first. Add transport cost only when transport is actually required.</div>
 
-The project distinguishes **specified**, **implemented**, **tested**, **demonstrated**, and **production-qualified**. These are not synonyms. Public claims should be traceable to code, repeatable tests, interoperability evidence or dated benchmark reports.
-
-<div class="callout"><strong>Project principle</strong><br>Make the semantic operation cheap first. Add transport cost only when transport is actually required.</div>
-
-The canonical source and engineering record live in the [HyrxMQ repository](https://github.com/zharia/HyrxMQ). This site is a guided explanation, not a replacement for the specifications.
+The canonical source and engineering record live in the [HyrxMQ repository](https://github.com/zharia/HyrxMQ). This site is a guided explanation; specifications, source, tests and benchmark reports remain authoritative.
