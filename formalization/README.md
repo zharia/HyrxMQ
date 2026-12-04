@@ -16,6 +16,7 @@ message, routing, and queue-delivery semantics.
 - `Hyrx/Core/QueueLifecycle.lean` — purge, delete, drop-head, and tail requeue.
 - `Hyrx/Core/FlowControl.lean` — TCP byte-window state transitions.
 - `Hyrx/Core/ResourceBounds.lean` — bounded pooled-buffer accounting.
+- `Hyrx/Core/Topology.lean` — bounded exchange-graph traversal and destination-set semantics.
 - `Hyrx.lean` — aggregate import module.
 
 ## Build
