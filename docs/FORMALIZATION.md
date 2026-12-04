@@ -61,7 +61,7 @@ The topic examples prove selected derivations, not a total executable topic-matc
 - A validity predicate, `CanReject`, requiring the tag/message pair to be present in the unacknowledged collection.
 - Dequeue's use and increment of the abstract natural-number tag counter.
 - `QueueInvariant`: outstanding delivery tags are unique and each is strictly below the next allocation counter.
-- Acknowledgement and rejection preserve the invariant because they filter outstanding deliveries without altering the counter. Dequeue's abstract state update also preserves it: the allocated tag is fresh, and the counter advances beyond the newly outstanding tag.
+- Enqueue preserves the invariant because it leaves outstanding deliveries and the allocation counter unchanged. Acknowledgement and rejection preserve it because they filter outstanding deliveries without altering the counter. Dequeue's abstract state update also preserves it: the allocated tag is fresh, and the counter advances beyond the newly outstanding tag.
 
 The rejection transformer remains total; callers must satisfy its validity precondition for a semantically valid rejection. The remaining F2 obligations include proving single-tag removal and establishing implementation transition correspondence.
 
@@ -78,7 +78,8 @@ The current Lean build checks properties including:
 - dequeue uses the current next-tag value and advances it by one;
 - acknowledgement and rejection preserve tag uniqueness and counter freshness, assuming the incoming state satisfies `QueueInvariant`;
 - an invariant-satisfying queue's next tag is absent from its outstanding tag set;
-- appending a fresh delivery while incrementing the counter preserves `QueueInvariant`.
+- appending a fresh delivery while incrementing the counter preserves `QueueInvariant`;
+- enqueue preserves `QueueInvariant`.
 
 These are proofs about definitions in the Lean model. They are not implementation proofs, and some are definitional preservation properties rather than deep algorithmic results.
 
