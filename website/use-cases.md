@@ -25,7 +25,10 @@ Hyrx supports a progression of deployment boundaries. Begin with the least expen
 
 ## 1. Embedded application architecture
 
-<aside class="usecase-pattern-meta"><span>DEPLOYMENT</span><b>Same process</b><span>BEST STARTING POINT</span><b>Hyrx Core</b></aside>
+<div class="usecase-pattern-meta" aria-label="Pattern characteristics">
+  <div class="usecase-pattern-meta-item"><span>DEPLOYMENT</span><strong>Same process</strong></div>
+  <div class="usecase-pattern-meta-item"><span>BEST STARTING POINT</span><strong>Hyrx Core</strong></div>
+</div>
 
 An application often contains components that should be independently understandable without needing independent operating-system processes. A user interface, domain service, scheduler, persistence adapter and background worker can communicate through explicit messages while remaining within one application runtime.
 
@@ -55,7 +58,10 @@ The embedded path avoids serialisation, socket calls and a separate broker hop. 
 
 ## 2. Worker pools and background processing
 
-<aside class="usecase-pattern-meta"><span>DEPLOYMENT</span><b>Embedded or brokered</b><span>PRIMARY CONCERN</span><b>Load isolation</b></aside>
+<div class="usecase-pattern-meta" aria-label="Pattern characteristics">
+  <div class="usecase-pattern-meta-item"><span>DEPLOYMENT</span><strong>Embedded or brokered</strong></div>
+  <div class="usecase-pattern-meta-item"><span>PRIMARY CONCERN</span><strong>Load isolation</strong></div>
+</div>
 
 A request-facing component should not necessarily perform every expensive operation itself. It can validate a command, publish a work item and return an acceptance response while one or more workers process the task.
 
@@ -88,7 +94,10 @@ Hyrx Core provides queue and delivery primitives. Application-level retry budget
 
 ## 3. Local services and process isolation
 
-<aside class="usecase-pattern-meta"><span>DEPLOYMENT</span><b>Same host</b><span>TRANSPORT</span><b>Unix-domain socket</b></aside>
+<div class="usecase-pattern-meta" aria-label="Pattern characteristics">
+  <div class="usecase-pattern-meta-item"><span>DEPLOYMENT</span><strong>Same host</strong></div>
+  <div class="usecase-pattern-meta-item"><span>TRANSPORT</span><strong>Unix-domain socket</strong></div>
+</div>
 
 Sometimes components should not share a process: they may have different restart policies, privilege levels, language runtimes, dependency sets or resource budgets. Local IPC allows them to communicate without turning a same-host interaction into a network deployment.
 
@@ -112,7 +121,10 @@ Use the <a href="{{ '/transports/' | relative_url }}">transport guide</a> and be
 
 ## 4. Distributed services and integration
 
-<aside class="usecase-pattern-meta"><span>DEPLOYMENT</span><b>Across hosts</b><span>CHOICE</span><b>Hyrx transport or HyrxMQ</b></aside>
+<div class="usecase-pattern-meta" aria-label="Pattern characteristics">
+  <div class="usecase-pattern-meta-item"><span>DEPLOYMENT</span><strong>Across hosts</strong></div>
+  <div class="usecase-pattern-meta-item"><span>CHOICE</span><strong>Hyrx transport or HyrxMQ</strong></div>
+</div>
 
 When components run on different machines, messaging becomes a network and operations concern. Connections fail, latency varies, consumers become unavailable and capacity must be managed across independently deployed services.
 
@@ -132,7 +144,10 @@ For AMQP-speaking applications, HyrxMQ is the broker product. Its current scope 
 
 ## 5. Event-driven systems and domain integration
 
-<aside class="usecase-pattern-meta"><span>STYLE</span><b>Publish / subscribe</b><span>CORE MECHANISM</span><b>Exchange routing</b></aside>
+<div class="usecase-pattern-meta" aria-label="Pattern characteristics">
+  <div class="usecase-pattern-meta-item"><span>STYLE</span><strong>Publish / subscribe</strong></div>
+  <div class="usecase-pattern-meta-item"><span>CORE MECHANISM</span><strong>Exchange routing</strong></div>
+</div>
 
 A domain event records that something happened: an order was accepted, a device changed state, a payment was reconciled, or a document was indexed. Multiple downstream components can react without the producer knowing their implementation details.
 
@@ -160,7 +175,10 @@ See <a href="{{ '/routing-delivery/' | relative_url }}">messaging and routing se
 
 ## 6. Workflow and pipeline processing
 
-<aside class="usecase-pattern-meta"><span>STYLE</span><b>Staged processing</b><span>CORE MECHANISM</span><b>Queues between stages</b></aside>
+<div class="usecase-pattern-meta" aria-label="Pattern characteristics">
+  <div class="usecase-pattern-meta-item"><span>STYLE</span><strong>Staged processing</strong></div>
+  <div class="usecase-pattern-meta-item"><span>CORE MECHANISM</span><strong>Queues between stages</strong></div>
+</div>
 
 A pipeline decomposes a long-running operation into stages with explicit inputs and outputs. Each stage can have its own worker pool, resource limits and operational visibility.
 
@@ -185,7 +203,10 @@ Use bounded admission to prevent an upstream stage from overwhelming a slower do
 
 ## 7. Robotics, simulation and real-time-adjacent systems
 
-<aside class="usecase-pattern-meta"><span>DOMAIN</span><b>Robotics / simulation</b><span>STARTING POINT</span><b>Embedded Core</b></aside>
+<div class="usecase-pattern-meta" aria-label="Pattern characteristics">
+  <div class="usecase-pattern-meta-item"><span>DOMAIN</span><strong>Robotics / simulation</strong></div>
+  <div class="usecase-pattern-meta-item"><span>STARTING POINT</span><strong>Embedded Core</strong></div>
+</div>
 
 A robotics or simulation application may contain perception, state estimation, planning, control, telemetry and scenario-management components. A simulation may also contain many logical agents, each with its own state and decision loop.
 
@@ -209,7 +230,10 @@ Shared memory is an optimisation candidate with additional lifecycle and synchro
 
 ## 8. Agentic and multi-agent applications
 
-<aside class="usecase-pattern-meta"><span>DOMAIN</span><b>Agent systems</b><span>STARTING POINT</span><b>Embedded or local IPC</b></aside>
+<div class="usecase-pattern-meta" aria-label="Pattern characteristics">
+  <div class="usecase-pattern-meta-item"><span>DOMAIN</span><strong>Agent systems</strong></div>
+  <div class="usecase-pattern-meta-item"><span>STARTING POINT</span><strong>Embedded or local IPC</strong></div>
+</div>
 
 An agentic application can be decomposed into components for perception, context retrieval, planning, tool execution, memory updates, evaluation and supervision. Messaging makes the boundaries between those components explicit and allows work to be queued, observed and independently scaled.
 
@@ -231,7 +255,10 @@ Hyrx does not provide agent cognition, model inference, tool permissions, policy
 
 ## 9. Existing AMQP 0-9-1 applications
 
-<aside class="usecase-pattern-meta"><span>INTEGRATION</span><b>Existing AMQP clients</b><span>PRODUCT</span><b>HyrxMQ</b></aside>
+<div class="usecase-pattern-meta" aria-label="Pattern characteristics">
+  <div class="usecase-pattern-meta-item"><span>INTEGRATION</span><strong>Existing AMQP clients</strong></div>
+  <div class="usecase-pattern-meta-item"><span>PRODUCT</span><strong>HyrxMQ</strong></div>
+</div>
 
 Teams with applications already using AMQP 0-9-1 can evaluate HyrxMQ as an alternative broker implementation without rewriting clients to a Hyrx-native API.
 
