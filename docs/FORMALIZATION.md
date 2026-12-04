@@ -185,3 +185,44 @@ A theorem marked PROVED MUST NOT be represented as an implementation proof unles
 - Do not introduce axioms, `sorry`, or untrusted proof shortcuts into accepted modules.
 - Every semantic change must identify affected theorems and implementation tests.
 - Keep the project independently buildable and in CI.
+
+### Queue policy — `Hyrx.Core.Policies`
+
+- Explicit admission outcomes: reject, accept, and accept with drop-head.
+- Capacity and configured maximum-length policy are represented separately.
+- The model counts ready and unacknowledged messages for admission.
+- TTL zero disables expiry; otherwise expiry occurs when elapsed monotonic age
+  reaches the configured TTL.
+- Expiry is monotone with respect to the observed clock, and requeue retains
+  the original enqueue timestamp.
+
+These definitions are semantic reference contracts. The native queue has
+implementation-specific admission and victim-selection details; equivalence at
+boundary cases (especially capacity versus max-length precedence and
+unacknowledged messages) remains a refinement obligation.
+
+### Consumer demand — `Hyrx.Core.Consumers`
+
+- Prefetch zero means unlimited.
+- Finite prefetch blocks delivery when active deliveries reach the limit.
+- Delivery claim is partial and increments active count only when capacity is
+  available.
+- Resolution decrements active count with zero-clamping.
+- The finite-prefetch bound is preserved by successful claim and resolution.
+
+The model captures the current simple consumer counter. It does not yet model
+consumer cancellation, channel/session scope, multiple consumers sharing one
+queue, or reconciliation of orphaned unacknowledged deliveries.
+
+### Persistence lifecycle — `Hyrx.Core.Persistence`
+
+- Journal sequence is modelled as the durable message identity, distinct from
+  transient delivery tags.
+- ACK and REMOVE are terminal outcomes.
+- REDELIVER increments a redelivery counter without resolving the message.
+- Terminal message state is absorbing; a stale later tombstone cannot revive it.
+
+This is a per-message lifecycle model, not a complete WAL parser/replay proof.
+Record framing, CRC validation, sequence allocation, write-ahead ordering,
+recovery materialisation, and filesystem durability remain separate obligations.
+
