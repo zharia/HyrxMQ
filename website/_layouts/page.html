@@ -1,5 +1,78 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="{{ page.description | default: site.description | escape }}"><title>{% if page.title %}{{ page.title | escape }} · {% endif %}{{ site.title | escape }}</title>{% seo %}<link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}"><link rel="icon" href="{{ '/assets/favicon.svg' | relative_url }}" type="image/svg+xml"></head>
-<body><a class="skip-link" href="#content">Skip to content</a><header class="topbar"><a class="wordmark" href="{{ '/' | relative_url }}"><span class="mark">H</span><span>HYRX <span class="wordmark-sub">/ HYRXMQ</span></span></a><nav class="toplinks"><a href="https://hyrxmq.bytemoney.co.za/">Product site ↗</a><a href="{{ '/start-here/' | relative_url }}">Docs</a><a href="https://github.com/zharia/HyrxMQ">GitHub ↗</a></nav></header>
-<div class="shell"><aside class="sidebar" aria-label="Documentation navigation"><div class="sidebar-label">DOCUMENTATION</div>{% for group in site.navigation %}<section class="nav-group"><div class="nav-heading">{{ group.title }}</div>{% for item in group.items %}<a class="nav-link{% if page.url == item.url %} active{% endif %}" href="{{ item.url | relative_url }}">{{ item.label }}</a>{% endfor %}</section>{% endfor %}<div class="sidebar-foot"><span class="status-dot"></span> Open development<br><a href="https://github.com/zharia/HyrxMQ/blob/main/docs/PROJECT_MANDATE.md">Project mandate ↗</a></div></aside>
-<main id="content" class="content">{% if page.eyebrow %}<div class="eyebrow">{{ page.eyebrow }}</div>{% endif %}<h1>{{ page.title | default: site.title }}</h1>{% if page.description %}<p class="page-lead">{{ page.description }}</p>{% endif %}<div class="prose">{{ content }}</div><footer class="page-footer"><span>Hyrx · Native messaging semantics. Transport when required.</span><a href="https://github.com/zharia/HyrxMQ">Source repository ↗</a></footer></main></div></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="{{ page.description | default: site.description | escape }}">
+  <title>{% if page.title %}{{ page.title | escape }} · {% endif %}{{ site.title | escape }}</title>
+  {% seo %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}">
+  <link rel="icon" href="{{ '/assets/favicon.svg' | relative_url }}" type="image/svg+xml">
+</head>
+<body class="{% if page.url == '/' %}home-page{% endif %}">
+  <a class="skip-link" href="#content">Skip to content</a>
+
+  <header class="topbar">
+    <a class="brand" href="{{ '/' | relative_url }}" aria-label="Hyrx home">
+      <img class="brand-logo" src="https://hyrxmq.bytemoney.co.za/assets/logo-on-dark-BRzsv16M.png" alt="Hyrx">
+    </a>
+    <div class="topbar-right">
+      <span class="topbar-caption">NATIVE MESSAGING INFRASTRUCTURE</span>
+      <nav class="toplinks" aria-label="External links">
+        <a href="https://hyrxmq.bytemoney.co.za/">Product <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/zharia/HyrxMQ">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-inner">
+        <div class="sidebar-intro">
+          <span class="sidebar-kicker">DOCUMENTATION</span>
+          <span class="sidebar-note">Explore the platform</span>
+        </div>
+        {% for group in site.navigation %}
+        <section class="nav-group">
+          <h2 class="nav-heading">{{ group.title }}</h2>
+          {% for item in group.items %}
+          <a class="nav-link{% if page.url == item.url %} active{% endif %}" href="{{ item.url | relative_url }}"{% if page.url == item.url %} aria-current="page"{% endif %}>
+            <span>{{ item.label }}</span>
+            {% if page.url == item.url %}<span class="nav-indicator" aria-hidden="true"></span>{% endif %}
+          </a>
+          {% endfor %}
+        </section>
+        {% endfor %}
+        <div class="sidebar-foot">
+          <span class="status-line"><span class="status-dot"></span>Open development</span>
+          <a href="https://github.com/zharia/HyrxMQ/blob/main/docs/PROJECT_MANDATE.md">Project mandate <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </aside>
+
+    <main id="content" class="content">
+      <div class="content-inner">
+        {% unless page.url == '/' %}
+        <div class="breadcrumb"><a href="{{ '/' | relative_url }}">HYRX</a><span aria-hidden="true">/</span><span>{{ page.title | escape }}</span></div>
+        {% endunless %}
+        <header class="page-header">
+          {% if page.eyebrow %}<div class="eyebrow"><span class="eyebrow-rule"></span>{{ page.eyebrow }}</div>{% endif %}
+          <h1>{{ page.title | default: site.title }}</h1>
+          {% if page.description %}<p class="page-lead">{{ page.description }}</p>{% endif %}
+        </header>
+        <article class="prose">
+          {{ content }}
+        </article>
+        <footer class="page-footer">
+          <div class="footer-brand"><span class="footer-mark">H</span><span>HYRX <span class="footer-divider">/</span> HYRXMQ</span></div>
+          <span>Messaging semantics first. Transport when required.</span>
+          <a href="https://github.com/zharia/HyrxMQ">Explore the source <span aria-hidden="true">↗</span></a>
+        </footer>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
