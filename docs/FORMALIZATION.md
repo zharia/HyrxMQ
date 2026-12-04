@@ -257,3 +257,18 @@ that all transports share the same flow-control protocol.
 The abstraction does not yet model size classes, pooled byte-capacity bounds,
 buffer origin tags, duplicate release, or Mojo destruction semantics.
 
+### Exchange topology — `Hyrx.Core.Topology`
+
+- Exchange-to-exchange and exchange-to-queue targets are distinct.
+- Expansion state carries an explicit remaining-hop budget.
+- A visited-exchange set prevents repeated traversal of a cycle.
+- Queue destinations are represented as a set, so duplicate matching bindings
+  cannot create duplicate semantic destinations.
+- Entering an exchange marks it visited and consumes one hop; an exhausted
+  budget or repeated exchange is rejected.
+
+This is an abstract bounded traversal contract. It does not yet prove the
+Mojo router's _expand_chain implementation, the exact hop-boundary convention,
+alternate-exchange fallback, mandatory-return behaviour, or deterministic
+destination ordering.
+
