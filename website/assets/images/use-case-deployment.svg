@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+<title id="title">Hyrx deployment continuum</title><desc id="desc">A progression from embedded Hyrx Core through local IPC and network transport to the HyrxMQ AMQP broker.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#102b47"/><stop offset="1" stop-color="#071321"/></linearGradient>
+ <linearGradient id="core" x2="1" y2="1"><stop stop-color="#1c5b91"/><stop offset="1" stop-color="#10304c"/></linearGradient>
+ <linearGradient id="cyan" x2="1" y2="1"><stop stop-color="#174f5d"/><stop offset="1" stop-color="#102b3d"/></linearGradient>
+ <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#7ba6ce" stroke-opacity=".08"/></pattern>
+ <filter id="glow"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+<rect width="1200" height="620" rx="24" fill="url(#bg)"/><rect width="1200" height="620" rx="24" fill="url(#grid)"/>
+<circle cx="600" cy="300" r="230" fill="#2c81c4" opacity=".08" filter="url(#glow)"/>
+<text x="64" y="70" fill="#8db9e4" font-family="monospace" font-size="15" letter-spacing="3">DEPLOYMENT CONTINUUM</text>
+ <g>
+<rect x="60" y="170" width="230" height="190" rx="14" fill="url(#core)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="82" y="200" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">01 / IN-PROCESS</text>
+<text x="82" y="238" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Embedded Core</text>
+<text x="82" y="271" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">Direct component messaging</text>
+</g>
+ <g>
+<rect x="350" y="170" width="230" height="190" rx="14" fill="url(#core)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="372" y="200" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">02 / SAME HOST</text>
+<text x="372" y="238" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Local IPC</text>
+<text x="372" y="271" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">Unix-domain socket</text>
+</g>
+ <g>
+<rect x="640" y="170" width="230" height="190" rx="14" fill="url(#core)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="662" y="200" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">03 / NETWORK</text>
+<text x="662" y="238" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Distributed</text>
+<text x="662" y="271" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">Qualified transport</text>
+</g>
+ <g>
+<rect x="930" y="170" width="220" height="190" rx="14" fill="url(#cyan)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="952" y="200" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">04 / AMQP EDGE</text>
+<text x="952" y="238" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">HyrxMQ</text>
+<text x="952" y="271" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">AMQP 0-9-1</text>
+</g>
+ <path d="M292 265 L342 265" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round"/><path d="M332 258 L342 265 L332 272" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M582 265 L632 265" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round"/><path d="M622 258 L632 265 L622 272" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M872 265 L922 265" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round"/><path d="M912 258 L922 265 L912 272" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+ <text x="600" y="455" text-anchor="middle" fill="#e4f1ff" font-family="Arial,sans-serif" font-size="24" font-weight="700">Introduce a boundary when the system needs it.</text>
+ <text x="600" y="495" text-anchor="middle" fill="#91abc6" font-family="Arial,sans-serif" font-size="17">Keep message semantics distinct from deployment and protocol choices.</text>
+</svg>
