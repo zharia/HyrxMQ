@@ -19,10 +19,9 @@ sdp_conformance: SDP-001K
 
 ## Purpose
 
-HyrxMQ is the semantic **Project** that owns the governed development of the
-Hyrx messaging engine and the HyrxMQ broker product. This definition establishes
-the Project identity, its member Applications, and the relationships between
-them.
+The Hyrx Project is the independent authority for the governed development of
+the Hyrx messaging substrate and the HyrxMQ broker product. This definition
+establishes the Project identity, its member Applications, and their relationships.
 
 ## Scope
 
@@ -30,7 +29,7 @@ Inside this Project:
 
 - Application `hyrx` — the Hyrx messaging engine and embedded API.
 - Application `hyrxmq` — the standalone AMQP 0-9-1 broker product.
-- Application `hyrxmq-web` — the browser-based management console for HyrxMQ.
+- Application `hyrxmq_web` — the browser-based management console for HyrxMQ.
 
 The source topology, specifications, tests, evidence, and knowledge maintained in this repository.
 
@@ -51,8 +50,8 @@ Outside this Project:
 | Canonical version | `0.1.0-dev` (pixi workspace) |
 | Current increment | `v0.0.4` |
 
-Capitalisation is normative: product `HyrxMQ`; technology/substrate `Hyrx`;
-executable/service `hyrxmq`. See `docs/PROJECT.md:5-9` and `docs/NAMING.md:5-7`.
+Capitalisation is normative: technology/substrate `Hyrx`; broker product `HyrxMQ`;
+executable/service `hyrxmq`. See `docs/PROJECT.md` and `docs/NAMING.md`.
 
 ## Adoption and Provenance
 
