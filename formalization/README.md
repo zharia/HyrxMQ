@@ -1,7 +1,16 @@
 # Hyrx Core formalisation
 
 This directory contains the independent Lean 4 model for selected Hyrx Core
-message, routing, and queue semantics.
+message, routing, and queue-delivery semantics.
+
+## Modules
+
+- `Hyrx/Core/Model.lean` — message values, queue state, enqueue/dequeue/ack.
+- `Hyrx/Core/Routing.lean` — exchange matching relations, topic-pattern
+  derivations, destination selection, and routed-envelope preservation.
+- `Hyrx/Core/Delivery.lean` — rejection, requeue placement, and tag-counter
+  properties.
+- `Hyrx.lean` — aggregate import module.
 
 ## Build
 
@@ -10,11 +19,11 @@ From this directory:
     lake update
     lake build
 
-The compiler version is pinned in lean-toolchain. The project currently uses
+The compiler version is pinned in `lean-toolchain`. The project currently uses
 Lean's standard library only and has no Mathlib dependency.
 
-See ../docs/FORMALIZATION.md for the semantic scope, explicit exclusions,
-proof-status vocabulary, and staged refinement programme.
+See `../docs/FORMALIZATION.md` for semantic scope, explicit exclusions,
+known implementation gaps, proof-status vocabulary, and the refinement plan.
 
-The theorems in this project establish properties of the abstract Lean model.
-They do not yet establish that the Mojo implementation refines that model.
+The theorems establish properties of the abstract Lean model. They do not yet
+establish that the Mojo implementation refines that model.
