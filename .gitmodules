@@ -1,0 +1,4 @@
+[submodule "vendor/flare"]
+	path = vendor/flare
+	url = https://github.com/zharia/flare.git
+	branch = v0.10.0
