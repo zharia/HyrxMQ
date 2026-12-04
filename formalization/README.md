@@ -7,6 +7,7 @@ message, routing, and queue semantics.
 
 From this directory:
 
+    lake update
     lake build
 
 The compiler version is pinned in lean-toolchain. The project currently uses
