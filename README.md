@@ -4,7 +4,7 @@
 
 **HyrxMQ** is the independently deployable AMQP 0-9-1 broker product built on Hyrx. This repository is the canonical home for both projects: Hyrx is the technology; HyrxMQ is its principal broker product.
 
-The architecture deliberately separates Hyrx Core, embedded APIs, transports, protocol adapters, and the HyrxMQ broker. Hyrx Core must not depend on HyrxMQ, AMQP, SCR, or any application-specific simulation.
+The architecture deliberately separates Hyrx Core, embedded APIs, transports, protocol adapters, and the HyrxMQ broker.\n\n**Project site and documentation:** [Hyrx / HyrxMQ on GitHub Pages](https://zharia.github.io/HyrxMQ/). Hyrx Core must not depend on HyrxMQ, AMQP, SCR, or any application-specific simulation.
 
 Project mandate: [docs/PROJECT_MANDATE.md](docs/PROJECT_MANDATE.md). Repository extraction provenance: [TRANSFER_PROVENANCE.md](TRANSFER_PROVENANCE.md).
 
