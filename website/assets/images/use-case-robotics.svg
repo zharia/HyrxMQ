@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+<title id="title">Messaging in robotics and simulation</title><desc id="desc">Perception, world state, planning and action components exchange messages through Hyrx Core, with telemetry routed to observers.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#102b47"/><stop offset="1" stop-color="#071321"/></linearGradient>
+ <linearGradient id="core" x2="1" y2="1"><stop stop-color="#1c5b91"/><stop offset="1" stop-color="#10304c"/></linearGradient>
+ <linearGradient id="cyan" x2="1" y2="1"><stop stop-color="#174f5d"/><stop offset="1" stop-color="#102b3d"/></linearGradient>
+ <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#7ba6ce" stroke-opacity=".08"/></pattern>
+ <filter id="glow"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+<rect width="1200" height="620" rx="24" fill="url(#bg)"/><rect width="1200" height="620" rx="24" fill="url(#grid)"/>
+<circle cx="600" cy="300" r="230" fill="#2c81c4" opacity=".08" filter="url(#glow)"/>
+<text x="64" y="70" fill="#8db9e4" font-family="monospace" font-size="15" letter-spacing="3">ROBOTICS / SIMULATION SYSTEM</text>
+ <g>
+<rect x="65" y="150" width="280" height="125" rx="14" fill="url(#core)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="87" y="180" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">INPUT</text>
+<text x="87" y="218" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Perception</text>
+<text x="87" y="251" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">sensor observations</text>
+</g>
+ <g>
+<rect x="65" y="350" width="280" height="125" rx="14" fill="url(#core)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="87" y="380" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">STATE</text>
+<text x="87" y="418" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">World model</text>
+<text x="87" y="451" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">state estimates</text>
+</g>
+ <g>
+<rect x="460" y="245" width="280" height="150" rx="14" fill="url(#core)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="482" y="275" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">MESSAGING SUBSTRATE</text>
+<text x="482" y="313" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">HYRX CORE</text>
+<text x="482" y="346" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">routing · queues · delivery</text>
+</g>
+ <g>
+<rect x="855" y="150" width="280" height="125" rx="14" fill="url(#core)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="877" y="180" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">DECISION</text>
+<text x="877" y="218" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Planning</text>
+<text x="877" y="251" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">intent / trajectory</text>
+</g>
+ <g>
+<rect x="855" y="350" width="280" height="125" rx="14" fill="url(#core)" stroke="#6faee8" stroke-opacity=".55" stroke-width="2"/>
+<text x="877" y="380" fill="#80baf0" font-family="monospace" font-size="13" letter-spacing="2">OUTPUT</text>
+<text x="877" y="418" fill="#f0f7ff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Action adapter</text>
+<text x="877" y="451" fill="#a9c2dc" font-family="Arial,sans-serif" font-size="17">supervisory commands</text>
+</g>
+ <path d="M345 212 L452 285" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round"/><path d="M442 278 L452 285 L442 292" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M345 412 L452 355" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round"/><path d="M442 348 L452 355 L442 362" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M740 285 L847 212" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round"/><path d="M837 205 L847 212 L837 219" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M740 355 L847 412" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round"/><path d="M837 405 L847 412 L837 419" fill="none" stroke="#78b7ed" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M600 395 V510 H1010 V485" fill="none" stroke="#65c6d8" stroke-width="2.5" stroke-dasharray="8 8"/>
+ <text x="600" y="548" text-anchor="middle" fill="#8fcbd8" font-family="Arial,sans-serif" font-size="16">Telemetry and supervision — not a hard real-time control loop.</text>
+</svg>
