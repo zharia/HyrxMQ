@@ -1,3 +1,5 @@
+**Reconciliation note (2026-12-04):** The earlier claim that BufferPool had no production call site is superseded. The later engineering records describe it as wired into Router, optional and disabled by default after no measured throughput benefit. See [the semantics-preserving remediation plan](engineering/SEMANTICS_PRESERVING_REMEDIATION_PLAN.md). Historical audit entries below must be checked against current source/tests before being treated as live status.
+
 # Memory and Ownership Model
 
 ## Goals
@@ -20,9 +22,7 @@ The implementation should investigate:
   from `BufferView` on 2026-09-08 because the old name claimed a borrowed view
   while the type COPIES bytes (see "§22 probe" below)
 - `BufferChain` — not implemented
-- `BufferPool` — implemented (`src/hyrx/core/buffer_pool.mojo`) but NOT on the
-  message path: no production call site invokes `acquire()`/`release()`
-  (only `tests/phase1/buffer_pool_test.mojo` does)
+- `BufferPool` — implemented (`src/hyrx/core/buffer_pool.mojo`) and wired into Router behind optional configuration; disabled by default because recorded benchmarks showed no throughput benefit. Verify current source and benchmark revision before treating this as a live measurement.
 - slab allocator — partially, via `BufferPool`
 - arena, ring buffer, segment — not implemented
 - message envelope — implemented (`Message`/`Envelope`, `src/hyrx/core/message.mojo`)
