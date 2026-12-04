@@ -1,8 +1,12 @@
-# HyrxMQ — AMQP 0-9-1 broker (Mojo)
+# Hyrx / HyrxMQ — semantic messaging substrate and AMQP 0-9-1 broker
 
-**HyrxMQ** is a reference implementation of an AMQP 0-9-1 message broker written in
-Mojo, built on the Hyrx messaging core. It began as a Phase 0 toolchain seed and now
-implements a production-hardened broker vertical slice.
+**Hyrx** is a general-purpose native messaging substrate written in Mojo. It provides canonical messaging semantics and supports embedded, local, and networked execution without making a broker or wire protocol part of the core abstraction.
+
+**HyrxMQ** is the independently deployable AMQP 0-9-1 broker product built on Hyrx. This repository is the canonical home for both projects: Hyrx is the technology; HyrxMQ is its principal broker product.
+
+The architecture deliberately separates Hyrx Core, embedded APIs, transports, protocol adapters, and the HyrxMQ broker. Hyrx Core must not depend on HyrxMQ, AMQP, SCR, or any application-specific simulation.
+
+Project mandate: [docs/PROJECT_MANDATE.md](docs/PROJECT_MANDATE.md). Repository extraction provenance: [TRANSFER_PROVENANCE.md](TRANSFER_PROVENANCE.md).
 
 ## Current status (v0.0.4)
 
