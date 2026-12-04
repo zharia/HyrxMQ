@@ -51,6 +51,14 @@ The submodule URL is normalised to HTTPS.
 
 ## Verification
 
-The destination tree was recursively inspected after transfer. Its tree SHA at the extracted history head matched the source subtree tree SHA exactly. The two workflow files were then restored, and the destination tree was checked again.
+The extracted history head tree SHA matched the source subtree tree SHA exactly: `49cc46ac69f30ff5ee3fc15ed97b03870b5d81e8`.
+
+A recursive comparison of the source subtree at the recorded source commit against the final destination tree found:
+
+- 666 source tree entries.
+- 670 destination tree entries.
+- Zero missing source paths.
+- Four additional destination files: `.gitmodules`, this provenance record, `docs/PROJECT_MANDATE.md`, and `docs/REPOSITORY_SPINOUT.md`.
+- The only content differences are deliberate standalone-repository adjustments: the root README, project definition, project status, the CI workflow (submodule checkout), and the Phase 0 structure checker (Pixi workspace name).
 
 The original source remains available at the source repository URL above as the historical record and rollback reference.
