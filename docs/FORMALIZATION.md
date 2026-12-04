@@ -6,7 +6,7 @@
 
 Hyrx Core is the canonical semantic messaging substrate. Its correctness must not depend on execution topology, transport, protocol adapter, or broker assembly.
 
-Lean is used to make selected semantic contracts machine-checkable and to expose underspecified behaviour before it becomes entangled with implementation and optimisation. It complements—rather than replaces—implementation tests, fuzzing, interoperability tests, benchmarks, and operational qualification.
+Lean is used to make selected semantic contracts machine-checkable and to expose underspecified behaviour before it becomes entangled with implementation and optimisation. It complements implementation tests, fuzzing, interoperability tests, benchmarks, and operational qualification.
 
 ## Project and build
 
@@ -54,18 +54,20 @@ Theorems establish message preservation through the abstract route value, enqueu
 
 The topic examples prove selected derivations, not a total executable topic-matching algorithm. The destination relation is set-like at the semantic level; it does not yet prove that the native router emits each destination exactly once.
 
-### Rejection and requeue — `Hyrx.Core.Delivery`
+### Delivery and ownership — `Hyrx.Core.Delivery` and `Hyrx.Core.Invariants`
 
 - Rejection with discard or requeue.
 - Explicit front/back requeue placement.
 - A validity predicate, `CanReject`, requiring the tag/message pair to be present in the unacknowledged collection.
 - Dequeue's use and increment of the abstract natural-number tag counter.
+- `QueueInvariant`: outstanding delivery tags are unique and each is strictly below the next allocation counter.
+- Acknowledgement and rejection preserve the invariant because they filter outstanding deliveries without altering the counter.
 
-The requeue position is a parameter rather than a claim about the native implementation. The rejection transformer is total; callers must satisfy `CanReject` for a valid transition.
+The invariant makes the current counter fresh against outstanding tags. The rejection transformer remains total; callers must satisfy its validity precondition for a semantically valid rejection. The next proof obligation is to establish that dequeue preserves `QueueInvariant`, followed by single-tag removal and implementation transition correspondence.
 
 ## Current theorem scope
 
-The current Lean build checks the following kinds of properties:
+The current Lean build checks properties including:
 
 - routing values preserve message identity and complete message value;
 - direct binding matching is equivalent to routing-key equality;
@@ -73,7 +75,9 @@ The current Lean build checks the following kinds of properties:
 - rejection without requeue leaves the ready sequence unchanged;
 - front/back requeue place the supplied message at the specified position;
 - rejection leaves the next-tag counter unchanged;
-- dequeue uses the current next-tag value and advances it by one.
+- dequeue uses the current next-tag value and advances it by one;
+- acknowledgement and rejection preserve tag uniqueness and counter freshness, assuming the incoming state satisfies `QueueInvariant`;
+- an invariant-satisfying queue's next tag is absent from its outstanding tag set.
 
 These are proofs about definitions in the Lean model. They are not implementation proofs, and some are definitional preservation properties rather than deep algorithmic results.
 
@@ -87,8 +91,9 @@ The implementation must be corrected and a refinement/conformance argument added
 
 The current formalisation does not establish:
 
-- unique message IDs across process restart, wraparound, or concurrent writers;
-- uniqueness of delivery tags in all reachable queue states;
+- uniqueness of message IDs across process restart, wraparound, or concurrent writers;
+- that every constructible queue state is reachable or invariant-satisfying;
+- dequeue preservation of the queue invariant (the next F2 proof);
 - exactly-once delivery;
 - global or distributed ordering;
 - durability, crash recovery, or persistence correctness;
@@ -101,7 +106,7 @@ The current formalisation does not establish:
 - multiple acknowledgement, consumer cancellation, prefetch, TTL, or dead-letter behaviour;
 - cross-broker transactions, consensus, or distributed guarantees.
 
-The current rejection function filters all unacknowledged entries with the supplied tag. Correct one-delivery semantics therefore depend on a tag-uniqueness invariant that has not yet been proved. Finite-width implementation wraparound must be modelled separately from the abstract Nat counter.
+Finite-width implementation wraparound must be modelled separately from the abstract Nat counter.
 
 ## Formalisation programme
 
@@ -125,6 +130,7 @@ Each phase requires explicit definitions, proof obligations, implementation corr
 ### F2 — Delivery and ownership
 
 - Reachable-state queue invariants and unique delivery tags.
+- Dequeue preservation of the invariant.
 - Acknowledgement and rejection refinement.
 - Native requeue ordering.
 - Multiple-ack, cancellation, prefetch, and consumer lifecycle.
