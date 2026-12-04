@@ -217,7 +217,7 @@ semantics and needs its own decision record.
 | D9 | `queue.mojo:136-141` | `reject` requeues to the **TAIL** of the pending set (`_inbox.append`), so a rejected message is redelivered after everything else, while RabbitMQ requeues near the head. `delivery_count` is preserved correctly. | Ordering semantics are normative, not obvious (AMQP-compat goal in ROUTING.md). Needs a decision + `docs/FAILURE_SEMANTICS.md` update. |
 | D10 | `exchange.mojo:202-206` | headers exchange is a stub matching every binding regardless of headers. | Already declared a stub; needs header-matching semantics. |
 | D11 | `queue.mojo:26,30` | `QueueConfig._durable` is dead: never settable, never read; `durable` is discarded at the AMQP boundary (`adapter.mojo:63`). | Persistence is a separate domain. |
-| D12 | `buffer_pool.mojo` (no production call site) | `BufferPool` bounds slabs but no message path uses it, so the doc's "bounded memory" goal is currently met only by queue counts. | Wiring the pool in is the ownership redesign this audit explicitly avoids. |
+| D12 | `buffer_pool.mojo` | **SUPERSEDED:** later P1b/current-state records report BufferPool wired into Router, with pool use optional and disabled by default after benchmarks showed no throughput win. The pool is not the default-path performance solution; retain the evidence-based default and verify current source before changing it. | Pool wiring was implemented and tested in P1b; this row records the earlier finding only. |
 
 ### Fixed in this pass
 
