@@ -4,12 +4,15 @@ on:
   push:
     branches:
       - transfer/trigger
+    paths:
+      - .transfer-trigger
 
 permissions:
   contents: write
 
 jobs:
   extract:
+    if: github.event.head_commit.message == 'chore: trigger one-time subtree extraction'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -37,7 +40,13 @@ jobs:
         run: |
           set -euo pipefail
           git -C source subtree split --prefix=runtime/HyrxMQ -b hyrxmq-extraction
-          echo "Extracted HEAD: $(git -C source rev-parse hyrxmq-extraction)"
+          git -C source checkout hyrxmq-extraction
+          # Reinstall these workflow files through the Contents API after import.
+          if [ -d source/.github/workflows ]; then
+            git -C source rm -r .github/workflows
+            git -C source -c user.name="HyrxMQ Extraction Bot" -c user.email="actions@users.noreply.github.com" commit -m "chore: reintroduce workflows through repository API"
+          fi
+          echo "Extracted HEAD: $(git -C source rev-parse HEAD)"
 
       - name: Push extracted history to destination
         env:
