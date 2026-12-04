@@ -11,7 +11,7 @@ status: adopted
 created: 2026-09-12
 updated: 2026-09-12
 parent: null
-authority: SCR
+authority: Hyrx Project Governance
 sdp_conformance: SDP-001K
 ---
 
@@ -32,8 +32,7 @@ Inside this Project:
 - Application `hyrxmq` — the standalone AMQP 0-9-1 broker product.
 - Application `hyrxmq-web` — the browser-based management console for HyrxMQ.
 
-The source topology, specifications, tests, evidence, and knowledge that
-already exist under this directory.
+The source topology, specifications, tests, evidence, and knowledge maintained in this repository.
 
 Outside this Project:
 
@@ -48,9 +47,9 @@ Outside this Project:
 | SDP id | `SDP-PROJ-HYRXMQ` |
 | Name | HyrxMQ |
 | Type | Project |
-| Root | `runtime/HyrxMQ` |
+| Root | `.` |
 | Canonical version | `0.1.0-dev` (pixi workspace) |
-| Current increment | `v0.0.3` |
+| Current increment | `v0.0.4` |
 
 Capitalisation is normative: product `HyrxMQ`; technology/substrate `Hyrx`;
 executable/service `hyrxmq`. See `docs/PROJECT.md:5-9` and `docs/NAMING.md:5-7`.
@@ -79,7 +78,7 @@ grouping, not a new semantic primitive.
 |---|---|---|
 | CONTAINS | `SDP-APP-HYRX` (`src/hyrx`) | provisionally consistent — see caveat |
 | CONTAINS | `SDP-APP-HYRXMQ` (`src/hyrxmq`) | consistent |
-| CONTAINS | `SDP-APP-HYRXMQ-WEB` (`src/hyrxmq-web`) | consistent |
+| CONTAINS | `SDP-APP-HYRXMQ-WEB` (`src/hyrxmq_web`) | consistent |
 
 `src/hyrx` is documented as the Hyrx engine/core and as an embeddable library
 (`docs/PROJECT.md:13`, `docs/ARCHITECTURE.md:5-28`, `docs/CORE_ENGINE.md:7-15`).
@@ -120,19 +119,19 @@ classification as an Application is consistent.
 | Name | `hyrx` |
 | Type | Application |
 | Parent | `SDP-PROJ-HYRXMQ` |
-| Source root | `runtime/HyrxMQ/src/hyrx` |
+| Source root | `src/hyrx` |
 
 | SDP id | `SDP-APP-HYRXMQ` |
 | Name | `hyrxmq` |
 | Type | Application |
 | Parent | `SDP-PROJ-HYRXMQ` |
-| Source root | `runtime/HyrxMQ/src/hyrxmq` |
+| Source root | `src/hyrxmq` |
 
 | SDP id | `SDP-APP-HYRXMQ-WEB` |
 | Name | `hyrxmq-web` |
 | Type | Application |
 | Parent | `SDP-PROJ-HYRXMQ` |
-| Source root | `runtime/HyrxMQ/src/hyrxmq-web` |
+| Source root | `src/hyrxmq_web` |
 
 ## Relationships
 
