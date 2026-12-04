@@ -5,7 +5,7 @@ entity_type: project
 name: HyrxMQ
 status: implemented
 definition_status: adopted
-last_updated: 2026-09-12
+last_updated: 2026-12-04
 milestones: []
 
 source_topology:
@@ -29,9 +29,14 @@ baseline:
   adoption_event: SDP-ADOPT-HYRXMQ-0001
   baseline_commit: 98bcf9c
   canonical_version: 0.1.0-dev
-  current_increment: v0.0.3
+  current_increment: v0.0.4
   first_commit: 6739fef
   commit_count_at_adoption: 86
+
+evidence_reconciliation:
+  status: required
+  reason: "The extracted evidence snapshot has not yet been rerun from a clean clone of the independent repository."
+  source_commit: 5fd75b6aaffe5d7a2c673cc2c94145358fc5563f
 
 implementation:
   language: mojo
