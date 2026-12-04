@@ -138,5 +138,73 @@ theorem reject_target_unique
   have same := invariant.1 entry entry_mem (tag, message) target_mem (by omega)
   exact same
 
+/-- A successful acknowledgement leaves the ready sequence unchanged. -/
+theorem acknowledgeValid_success_preserves_ready
+    (queue : QueueState) (tag : Nat)
+    (present : ∃ entry ∈ queue.unacked, entry.1 = tag) :
+    (acknowledgeValid queue tag).map QueueState.ready = some queue.ready := by
+  simp [acknowledgeValid_success queue tag present, acknowledge]
+
+/-- A successful acknowledgement leaves the delivery-tag allocator unchanged. -/
+theorem acknowledgeValid_success_preserves_nextTag
+    (queue : QueueState) (tag : Nat)
+    (present : ∃ entry ∈ queue.unacked, entry.1 = tag) :
+    (acknowledgeValid queue tag).map QueueState.nextTag = some queue.nextTag := by
+  simp [acknowledgeValid_success queue tag present, acknowledge]
+
+/-- A valid acknowledgement's resulting queue remains well-formed. -/
+theorem acknowledgeValid_success_preserves_invariant
+    (queue : QueueState) (tag : Nat)
+    (present : ∃ entry ∈ queue.unacked, entry.1 = tag)
+    (invariant : QueueInvariant queue) :
+    QueueInvariant (acknowledge queue tag) :=
+  acknowledge_preserves_queue_invariant queue tag invariant
+
+/-- A successful rejection changes ready state only according to its requeue policy. -/
+theorem rejectValid_success_ready
+    (queue : QueueState) (tag : Nat) (message : Message)
+    (shouldRequeue : Bool) (placement : RequeuePlacement)
+    (valid : CanReject queue tag message) :
+    (rejectValid queue tag message shouldRequeue placement).map QueueState.ready =
+      some (if shouldRequeue then reinsert queue.ready message placement else queue.ready) := by
+  simp [rejectValid_success queue tag message shouldRequeue placement valid,
+    rejectDelivery]
+
+/-- A successful rejection leaves the tag allocator unchanged. -/
+theorem rejectValid_success_preserves_nextTag
+    (queue : QueueState) (tag : Nat) (message : Message)
+    (shouldRequeue : Bool) (placement : RequeuePlacement)
+    (valid : CanReject queue tag message) :
+    (rejectValid queue tag message shouldRequeue placement).map QueueState.nextTag =
+      some queue.nextTag := by
+  simp [rejectValid_success queue tag message shouldRequeue placement valid,
+    rejectDelivery]
+
+/-- A valid rejection's resulting queue remains well-formed. -/
+theorem rejectValid_success_preserves_invariant
+    (queue : QueueState) (tag : Nat) (message : Message)
+    (shouldRequeue : Bool) (placement : RequeuePlacement)
+    (valid : CanReject queue tag message)
+    (invariant : QueueInvariant queue) :
+    QueueInvariant (rejectDelivery queue tag message shouldRequeue placement) :=
+  reject_preserves_queue_invariant queue tag message shouldRequeue placement invariant
+
+/--
+The rejection target is absent after a valid rejection. The uniqueness
+invariant is what makes this a single-delivery removal rather than a
+many-entry tag filter.
+-/
+theorem rejectValid_success_target_absent
+    (queue : QueueState) (tag : Nat) (message : Message)
+    (shouldRequeue : Bool) (placement : RequeuePlacement)
+    (valid : CanReject queue tag message)
+    (invariant : QueueInvariant queue) :
+    (tag, message) ∉
+      (rejectDelivery queue tag message shouldRequeue placement).unacked := by
+  intro membership
+  have different := reject_removes_tag queue tag message shouldRequeue placement
+    (tag, message) membership
+  exact different rfl
+
 end Core
 end Hyrx
