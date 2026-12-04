@@ -61,9 +61,9 @@ The topic examples prove selected derivations, not a total executable topic-matc
 - A validity predicate, `CanReject`, requiring the tag/message pair to be present in the unacknowledged collection.
 - Dequeue's use and increment of the abstract natural-number tag counter.
 - `QueueInvariant`: outstanding delivery tags are unique and each is strictly below the next allocation counter.
-- Acknowledgement and rejection preserve the invariant because they filter outstanding deliveries without altering the counter.
+- Acknowledgement and rejection preserve the invariant because they filter outstanding deliveries without altering the counter. Dequeue's abstract state update also preserves it: the allocated tag is fresh, and the counter advances beyond the newly outstanding tag.
 
-The invariant makes the current counter fresh against outstanding tags. The rejection transformer remains total; callers must satisfy its validity precondition for a semantically valid rejection. The next proof obligation is to establish that dequeue preserves `QueueInvariant`, followed by single-tag removal and implementation transition correspondence.
+The rejection transformer remains total; callers must satisfy its validity precondition for a semantically valid rejection. The remaining F2 obligations include proving single-tag removal and establishing implementation transition correspondence.
 
 ## Current theorem scope
 
@@ -77,7 +77,8 @@ The current Lean build checks properties including:
 - rejection leaves the next-tag counter unchanged;
 - dequeue uses the current next-tag value and advances it by one;
 - acknowledgement and rejection preserve tag uniqueness and counter freshness, assuming the incoming state satisfies `QueueInvariant`;
-- an invariant-satisfying queue's next tag is absent from its outstanding tag set.
+- an invariant-satisfying queue's next tag is absent from its outstanding tag set;
+- appending a fresh delivery while incrementing the counter preserves `QueueInvariant`.
 
 These are proofs about definitions in the Lean model. They are not implementation proofs, and some are definitional preservation properties rather than deep algorithmic results.
 
@@ -93,7 +94,6 @@ The current formalisation does not establish:
 
 - uniqueness of message IDs across process restart, wraparound, or concurrent writers;
 - that every constructible queue state is reachable or invariant-satisfying;
-- dequeue preservation of the queue invariant (the next F2 proof);
 - exactly-once delivery;
 - global or distributed ordering;
 - durability, crash recovery, or persistence correctness;
@@ -130,7 +130,7 @@ Each phase requires explicit definitions, proof obligations, implementation corr
 ### F2 — Delivery and ownership
 
 - Reachable-state queue invariants and unique delivery tags.
-- Dequeue preservation of the invariant.
+- Prove invariant preservation for enqueue and all delivery transitions.
 - Acknowledgement and rejection refinement.
 - Native requeue ordering.
 - Multiple-ack, cancellation, prefetch, and consumer lifecycle.
