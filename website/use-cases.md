@@ -71,6 +71,11 @@ A request-facing component should not necessarily perform every expensive operat
 
 This pattern is useful for document conversion, image processing, report generation, imports, batch calculations, notifications and other work whose completion need not be synchronous with the initiating request.
 
+<figure class="usecase-figure">
+  <img src="{{ '/assets/images/use-case-worker-pool.svg' | relative_url }}" alt="A job producer publishes to a bounded work queue consumed by multiple workers, with results acknowledged after processing.">
+  <figcaption><span>FIG. 02</span> Competing consumers share work; prefetch and queue admission bound the amount of outstanding work.</figcaption>
+</figure>
+
 **The important semantics are not the queue diagram; they are the failure rules.**
 
 - A delivery is not the same thing as a message. The delivery tag identifies a particular outstanding delivery.
@@ -168,6 +173,11 @@ A pipeline decomposes a long-running operation into stages with explicit inputs 
 </div>
 
 This is appropriate for ETL, media pipelines, document ingestion, data enrichment, report production and multi-step business processes.
+
+<figure class="usecase-figure">
+  <img src="{{ '/assets/images/use-case-pipeline.svg' | relative_url }}" alt="A staged pipeline passes work through intake, a queue, transformation, a second queue and persistence.">
+  <figcaption><span>FIG. 05</span> Queues isolate stage capacity and failure, but do not create a transaction across the complete workflow.</figcaption>
+</figure>
 
 The queue between stages is a decoupling point, not a transaction spanning the whole workflow. If a stage commits an external side effect and crashes before acknowledging its message, the work may be delivered again. Make side effects idempotent or record completion in a durable application-level ledger. Where ordering matters, define the ordering key and scope rather than assuming a global order.
 
