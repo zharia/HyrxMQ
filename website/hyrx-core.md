@@ -1,7 +1,7 @@
 ---
 layout: page
 title: Hyrx Core
-description: The in-process messaging engine: semantic operations first, transport only when required.
+description: "The in-process messaging engine: semantic operations first, transport only when required."
 permalink: /hyrx-core/
 ---
 ## Purpose
@@ -23,12 +23,7 @@ Hyrx Core is the minimal, generic messaging substrate. It should be testable wit
 Allocation count, copying, cache behaviour, synchronisation, scheduler wakeups and queue contention matter. Optimisation must preserve semantic invariants.
 
 ## Embedded first
-The direct embedded API is the lowest-cost execution path. It does not need to serialise a message, open a socket or cross a process boundary. It suits modular applications, actor-like components, local application services, simulation agents, workflow stages and internal event pipelines.
+The direct embedded API is the lowest-cost execution path. It does not require a broker process, socket or protocol adapter. The core remains responsible for the canonical message and delivery semantics.
 
-## What Core does not own
-Hyrx Core is not a broker daemon, protocol implementation, database, service manager or simulation framework. It does not require AMQP. The AMQP adapter translates external protocol operations into canonical Hyrx operations.
-
-## Engineering references
-- [Core engine](https://github.com/zharia/HyrxMQ/blob/main/docs/CORE_ENGINE.md)
-- [Semantic invariants](https://github.com/zharia/HyrxMQ/blob/main/docs/SEMANTIC_INVARIANTS.md)
-- [Memory model](https://github.com/zharia/HyrxMQ/blob/main/docs/MEMORY_MODEL.md)
+## Deployment boundaries
+Hyrx Core can be embedded in an application, exposed through a local transport, or used as the foundation for a separately deployed broker. Those are deployment choices; they should not be confused with separate messaging models.
