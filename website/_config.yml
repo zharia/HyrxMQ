@@ -10,25 +10,15 @@ plugins:
 navigation:
   - title: Overview
     items:
-      - Introduction: /
-      - Start here: /start-here/
-      - Platform: /platform/
-  - title: Technology
-    items:
-      - Hyrx Core: /hyrx-core/
-      - HyrxMQ: /hyrxmq/
-      - Architecture: /architecture/
-      - Routing and delivery: /routing-delivery/
-      - Transports: /transports/
-  - title: Applications
-    items:
-      - Use-cases: /use-cases/
-      - Deployment: /deployment/
-  - title: Engineering
-    items:
-      - Reliability: /reliability/
-      - Security: /security/
-      - Operations: /operations/
-      - Performance: /performance/
-      - AMQP compatibility: /compatibility/
-      - Project status: /status/
+      - label: Reliability
+        url: /reliability/
+      - label: Security
+        url: /security/
+      - label: Operations
+        url: /operations/
+      - label: Performance
+        url: /performance/
+      - label: AMQP compatibility
+        url: /compatibility/
+      - label: Project status
+        url: /status/
