@@ -140,7 +140,7 @@ A publisher sends an event to an exchange. Bindings determine which queues recei
 
 <figure class="usecase-figure">
   <img src="{{ '/assets/images/use-case-event-routing.svg' | relative_url }}" alt="A domain event publisher sends a message to an exchange, which routes it to separate analytics, search-index and notification queues.">
-  <figcaption><span>FIG. 02</span> One publisher; routing determines the destination set; each queue owns its delivery lifecycle.</figcaption>
+  <figcaption><span>FIG. 03</span> One publisher; routing determines the destination set; each queue owns its delivery lifecycle.</figcaption>
 </figure>
 
 Routing semantics provide several useful patterns:
@@ -176,7 +176,7 @@ This is appropriate for ETL, media pipelines, document ingestion, data enrichmen
 
 <figure class="usecase-figure">
   <img src="{{ '/assets/images/use-case-pipeline.svg' | relative_url }}" alt="A staged pipeline passes work through intake, a queue, transformation, a second queue and persistence.">
-  <figcaption><span>FIG. 05</span> Queues isolate stage capacity and failure, but do not create a transaction across the complete workflow.</figcaption>
+  <figcaption><span>FIG. 04</span> Queues isolate stage capacity and failure, but do not create a transaction across the complete workflow.</figcaption>
 </figure>
 
 The queue between stages is a decoupling point, not a transaction spanning the whole workflow. If a stage commits an external side effect and crashes before acknowledging its message, the work may be delivered again. Make side effects idempotent or record completion in a durable application-level ledger. Where ordering matters, define the ordering key and scope rather than assuming a global order.
@@ -193,7 +193,7 @@ Hyrx can provide explicit communication paths between these components without n
 
 <figure class="usecase-figure">
   <img src="{{ '/assets/images/use-case-robotics.svg' | relative_url }}" alt="Robotics and simulation components for perception, world state, planning and action communicate through Hyrx Core.">
-  <figcaption><span>FIG. 03</span> Messaging can coordinate supervisory and asynchronous components without replacing deterministic control.</figcaption>
+  <figcaption><span>FIG. 05</span> Messaging can coordinate supervisory and asynchronous components without replacing deterministic control.</figcaption>
 </figure>
 
 Potential applications include:
@@ -217,7 +217,7 @@ For example, a supervisor may publish a task; a planner may emit a proposed acti
 
 <figure class="usecase-figure">
   <img src="{{ '/assets/images/use-case-agent-workflow.svg' | relative_url }}" alt="A supervised agent workflow from task to plan, policy check, tool execution and result, with audit and evaluation paths.">
-  <figcaption><span>FIG. 04</span> Separate reasoning, authorisation and execution; do not mistake message delivery for policy enforcement.</figcaption>
+  <figcaption><span>FIG. 06</span> Separate reasoning, authorisation and execution; do not mistake message delivery for policy enforcement.</figcaption>
 </figure>
 
 This architecture can support:
