@@ -1,4 +1,5 @@
 import Hyrx.Core.Model
+import Hyrx.Core.Delivery
 
 namespace Hyrx
 namespace Core
@@ -79,6 +80,50 @@ theorem dequeue_tag_fresh
   obtain ⟨entry, entry_mem, entry_eq⟩ := exists_entry
   have below := invariant.2 entry entry_mem
   omega
+
+/--
+Appending the freshly allocated delivery preserves the invariant while
+advancing the counter. This is the queue-state part of dequeue's transition.
+-/
+theorem dequeue_state_preserves_queue_invariant
+    (queue : QueueState) (message : Message)
+    (invariant : QueueInvariant queue) :
+    QueueInvariant
+      { queue with
+        unacked := queue.unacked ++ [(queue.nextTag, message)]
+        nextTag := queue.nextTag + 1 } := by
+  constructor
+  · intro first first_mem second second_mem same_tag
+    have first_cases :
+        first ∈ queue.unacked ∨ first = (queue.nextTag, message) := by
+      simpa using (List.mem_append.mp first_mem)
+    have second_cases :
+        second ∈ queue.unacked ∨ second = (queue.nextTag, message) := by
+      simpa using (List.mem_append.mp second_mem)
+    rcases first_cases with first_old | first_new
+    · rcases second_cases with second_old | second_new
+      · exact invariant.1 first first_old second second_old same_tag
+      · subst second
+        have below := invariant.2 first first_old
+        simp at same_tag
+        omega
+    · rcases second_cases with second_old | second_new
+      · subst first
+        have below := invariant.2 second second_old
+        simp at same_tag
+        omega
+      · subst first
+        subst second
+        rfl
+  · intro entry entry_mem
+    have entry_cases :
+        entry ∈ queue.unacked ∨ entry = (queue.nextTag, message) := by
+      simpa using (List.mem_append.mp entry_mem)
+    rcases entry_cases with old | fresh
+    · have below := invariant.2 entry old
+      omega
+    · subst entry
+      omega
 
 end Core
 end Hyrx
