@@ -8,6 +8,7 @@
 4. `REQUIREMENTS.md` — normative requirements
 5. `IMPLEMENTATION_PLAN.md` — phased implementation programme
 6. `TESTING.md` — test strategy and quality gates
+7. `FORMALIZATION.md` — Lean formal model, proof scope and refinement programme
 
 ## Architecture
 
