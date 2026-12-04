@@ -87,6 +87,48 @@ An AMQP frame is decoded at the protocol edge. Its operation is translated into 
 
 **AMQP is an interoperability adapter, not the internal canonical message representation.** This distinction prevents wire-protocol constraints from becoming accidental constraints on embedded Hyrx applications.
 
+## Canonical semantics
+
+Hyrx Core defines what a messaging operation *means*, independently of where it executes. An embedded call, a Unix-domain socket request, a TCP operation, or an AMQP-adapted publication must converge on the same core contract. Boundaries may encode, decode, schedule, persist, or transfer ownership; they must not silently redefine the operation.
+
+<div class="canonical-semantics">
+  <div class="canonical-semantics-intro">
+    <span class="architecture-node-label">THE SEMANTIC CONTRACT</span>
+    <strong>One meaning. Multiple execution boundaries.</strong>
+    <p>The canonical model is the reference against which transports, protocol adapters, and the native implementation are evaluated.</p>
+  </div>
+  <div class="canonical-semantic-grid">
+    <article><span>01 / VALUE</span><strong>Message and envelope</strong><p>A message carries identity, payload, routing key, and headers. The envelope adds the routing and delivery context needed by the engine. Routing must preserve the complete message value.</p></article>
+    <article><span>02 / SELECTION</span><strong>Routing</strong><p>Exchange semantics select destinations from publication metadata and bindings: direct, topic, fanout, and headers. A destination is selected by a matching binding; duplicate matching bindings do not create duplicate semantic destinations.</p></article>
+    <article><span>03 / BUFFERING</span><strong>Queue state</strong><p>A queue defines ready-message ordering, admission, capacity, and lifecycle. FIFO applies where promised. Purge, deletion, expiry, overflow, and requeue are explicit state transitions—not incidental container operations.</p></article>
+    <article><span>04 / DELIVERY</span><strong>Consumers and acknowledgements</strong><p>Consumers express demand and prefetch constraints. Delivery moves a message into the unacknowledged set under a delivery tag. Acknowledgement or rejection resolves a valid outstanding delivery; invalid targets must not mutate queue state.</p></article>
+    <article><span>05 / RESOURCE</span><strong>Ownership and flow control</strong><p>Buffer ownership and lifetime are explicit. Bounded resources, backpressure, and failure outcomes are part of the contract. Optimisations such as pooling or zero-copy must preserve observable message semantics.</p></article>
+    <article><span>06 / LIFECYCLE</span><strong>Persistence and topology</strong><p>Durable-message lifecycle, queue lifecycle, and bounded exchange-graph traversal have explicit models. Their implementation details remain subject to the guarantees actually specified and verified.</p></article>
+  </div>
+  <div class="canonical-semantics-rule"><span>NON-NEGOTIABLE</span><strong>Optimisation may change the cost of an operation; it may not change its meaning.</strong></div>
+</div>
+
+### What the canonical model does—and does not—promise
+
+The Lean 4 formalisation makes selected parts of this contract precise: message-value preservation, routing relations, queue transitions, delivery-tag invariants, queue policies, consumer prefetch accounting, persistence lifecycle, bounded topology traversal, and selected resource/flow-control rules.
+
+This is a growing reference model, not a claim that every Core behaviour has been formally specified or that the Mojo implementation has been proved correct. In particular, the current model does not establish exactly-once delivery, global ordering, crash-recovery correctness, concurrent mutation safety, or complete AMQP compatibility. Implementation refinement—showing that each native operation conforms to the model—remains a separate obligation.
+
+<div class="canonical-evidence">
+  <div><b>MODELLED</b><span>A semantic definition exists in Lean.</span></div>
+  <div><b>PROVED</b><span>A theorem is checked by the pinned Lean toolchain.</span></div>
+  <div><b>REFINEMENT PROVED</b><span>The stated implementation operation corresponds to the model under explicit assumptions.</span></div>
+  <div><b>TESTED / QUALIFIED</b><span>Executable tests and release evidence establish implementation behaviour.</span></div>
+</div>
+
+A theorem about the abstract model is not, by itself, an implementation proof. The known fan-out metadata-loss defect is a concrete example: the model requires preservation of message identity and headers, while the current copy path is documented as dropping them. That discrepancy must be corrected and covered by conformance tests.
+
+<div class="architecture-reference-links canonical-reference-links">
+  <a href="https://github.com/zharia/HyrxMQ/blob/main/docs/CORE_ENGINE.md"><strong>Core engine contract</strong><span>Core concepts, ownership, determinism and resource limits ↗</span></a>
+  <a href="https://github.com/zharia/HyrxMQ/blob/main/docs/FORMALIZATION.md"><strong>Formalisation specification</strong><span>Lean model, theorem scope, exclusions and refinement programme ↗</span></a>
+  <a href="https://github.com/zharia/HyrxMQ/tree/main/formalization"><strong>Lean source</strong><span>Definitions and machine-checked properties ↗</span></a>
+</div>
+
 ## Data plane and control plane
 
 <div class="architecture-planes">
