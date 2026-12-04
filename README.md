@@ -228,3 +228,8 @@ claim has not been demonstrated in the current environment, record it as
 `NOT PROVEN`.
 
 Do not replace missing evidence with assumptions.
+
+
+## Semantics-preserving remediation
+
+The current defect and hardening programme is documented in [the Hyrx Core Semantics-Preserving Defect Remediation Plan](docs/engineering/SEMANTICS_PRESERVING_REMEDIATION_PLAN.md). It preserves owned-message delivery, queue/ack ownership, fan-out isolation and the protocol-independent Core boundary. Producer-visible ownership, error results, queue deletion and ordering require explicit decisions and compatibility tests.
