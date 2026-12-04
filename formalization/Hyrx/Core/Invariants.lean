@@ -18,6 +18,14 @@ def QueueInvariant (queue : QueueState) : Prop :=
       first.1 = second.1 → first = second) ∧
   (∀ entry, entry ∈ queue.unacked → entry.1 < queue.nextTag)
 
+
+/-- Enqueue leaves outstanding deliveries and the allocation counter intact. -/
+theorem enqueue_preserves_queue_invariant
+    (queue : QueueState) (message : Message)
+    (invariant : QueueInvariant queue) :
+    QueueInvariant (enqueue queue message) := by
+  simpa [QueueInvariant, enqueue] using invariant
+
 /-- Filtering outstanding deliveries preserves tag uniqueness. -/
 theorem filtered_unacked_preserves_unique
     (queue : QueueState)
