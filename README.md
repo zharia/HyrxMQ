@@ -8,6 +8,70 @@ The architecture deliberately separates Hyrx Core, embedded APIs, transports, pr
 
 Project mandate: [docs/PROJECT_MANDATE.md](docs/PROJECT_MANDATE.md). Repository extraction provenance: [TRANSFER_PROVENANCE.md](TRANSFER_PROVENANCE.md).
 
+## Performance at a glance
+
+<sub>Empirical results · latest published benchmark reports: 8–15 September 2026 · single AMD Ryzen 5 3600 host</sub>
+
+Hyrx and HyrxMQ have been measured at two distinct levels. **Hyrx Core** is measured as an in-process messaging engine and across its transports; **HyrxMQ** is measured as a standalone AMQP 0-9-1 broker against RabbitMQ and LavinMQ. These are different workloads and must not be conflated.
+
+### Hyrx Core — embedded and transport performance
+
+| Path / workload | Throughput | p50 latency |
+|---|---:|---:|
+| **Embedded Core** · 64 B publish → route → consume → ack | **716,765 msg/s** | **1.00 µs** |
+| Embedded Core · 256 B | 276,073 msg/s | 2.38 µs |
+| Embedded Core · 1 KiB | 85,005 msg/s | 7.29 µs |
+| Embedded Core · 64 KiB | 1,376 msg/s | 465.25 µs |
+
+**256 B transport matrix** — same serialized publish → route → consume → ack cycle:
+
+| Execution path | Throughput | p50 latency |
+|---|---:|---:|
+| Direct / embedded | **280,144 msg/s** | **3.36 µs** |
+| Unix-domain socket (UDS) | 117,943 msg/s | 8.21 µs |
+| Hyrx TCP | 67,460 msg/s | 14.28 µs |
+| AMQP over TCP | 40,094 msg/s | 23.27 µs |
+
+The transport matrix shows the cost of crossing process and protocol boundaries. UDS is approximately **2.4×** the p50 latency of the direct path; TCP is approximately **4.3×**; AMQP/TCP is approximately **6.9×**. These are single-run historical measurements, not a current hardware-independent guarantee. The direct benchmark also exhibited material run-to-run variation; see the methodology and variance notes in the linked report.
+
+### HyrxMQ — three-broker comparison
+
+<sub>HyrxMQ vs RabbitMQ 4.x vs LavinMQ · 15 September 2026 · full benchmark</sub>
+
+| Headline metric | HyrxMQ result |
+|---|---:|
+| **Throughput cells measured** | **80** |
+| **Cells won by HyrxMQ** | **50 / 80 (62.5%)** |
+| Publish · 64 B · 32 connections | **676,490 msg/s** |
+| Publish · 1 KiB · 32 connections | **592,326 msg/s** |
+| Publish/get · 16 KiB · 16 connections | **24,710 msg/s** |
+| Publisher confirms · 1 KiB · 32 connections | **25,637 msg/s** |
+
+**Geometric-mean normalised score** — lower is faster; each cell is normalised against that cell's fastest broker:
+
+| Workload | HyrxMQ | RabbitMQ | LavinMQ | Workload leader |
+|---|---:|---:|---:|---|
+| Publish · 25 cells | **1.046** | 1.160 | 1.434 | HyrxMQ |
+| Publish/get · 25 cells | **1.043** | 1.301 | 7.529 | HyrxMQ |
+| Publisher confirms · 25 cells | **1.006** | 1.212 | 45.159 | HyrxMQ |
+| Fan-out · 5 cells | 1.192 | 1.597 | **1.000** | LavinMQ |
+
+HyrxMQ led the publish, publish/get and publisher-confirm workload groups; **LavinMQ led fan-out**. The result is not a blanket win across every workload or payload.
+
+**Test conditions:** all three brokers ran in Docker on the same host and user-defined bridge, with equal 4-CPU / 2-GiB container limits. One compiled Go client drove all brokers; seven rotated repetitions were run per cell and medians reported. The report includes primary and clean medians, all 80 cells, host signature, image digests, and fairness qualifications.
+
+**Interpretation and limits:** this is a single-host, closed-loop AMQP broker comparison. It does not establish cross-machine performance, open-loop producer capacity, durable-message throughput, cluster performance, or a universal ranking. The benchmark's fan-out results are a meaningful counterexample to any claim that HyrxMQ wins every workload.
+
+### Reproduce and inspect
+
+- [Full three-broker report — methodology, all 80 cells and raw-result reference](benchmarks/perf/three_broker/REPORT_FINAL2.md)
+- [Hyrx Core direct and transport benchmark results](program-increments/v0.0.1-alpha/milestones/0003_phase-1-7-audit/reports/benchmarks.md)
+- [Performance benchmark index and fairness contract](benchmarks/perf/README.md)
+- [Performance architecture and optimisation priorities](docs/PERFORMANCE.md)
+- [Thresholded broker performance certification](benchmarks/certification/README.md)
+
+The figures above are **measured historical baselines**, not release guarantees. Hyrx Core transport benchmarks, the three-broker comparison, and thresholded certification are separate test programmes; passing one does not imply passing the others. Every new headline should be accompanied by a dated report, source revision, host signature, reproducible command and raw results.
+
 ## Current status (v0.0.4)
 
 - **Test suite:** 77 pass / 1 fail (`pixi run test`; the failure is the
@@ -18,9 +82,7 @@ Project mandate: [docs/PROJECT_MANDATE.md](docs/PROJECT_MANDATE.md). Repository 
 - **TCP TLS:** proven (TLS 1.3 handshake + AMQP-over-TLS)
 - **Persistence:** WAL journal + recovery + compaction, validated by
   SIGKILL, disk-failure, corruption and 1-hour soak tests
-- **Performance:** fastest of HyrxMQ, RabbitMQ 4.x and LavinMQ in a fair
-  same-host Docker comparison — overall geomean 1.041 vs 1.244 vs 6.918;
-  fastest in 50 of 80 throughput cells
+- **Performance:** see the benchmark dashboard above for separate Hyrx Core and HyrxMQ results, methodology and limitations.
 - **Kubernetes:** manifests validated live on kind (probes, rollout,
   graceful termination exit 0)
 
