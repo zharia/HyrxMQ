@@ -439,3 +439,144 @@ a:hover { color: #c2e0ff; }
   .semantics-state-flow > i { display: block; width: 100%; padding: 7px 0; transform: rotate(90deg); }
   .semantics-state-branches { grid-template-columns: 1fr; }
 }
+
+
+/* Use-cases: application-pattern editorial system */
+.prose .usecases-intro {
+  position: relative; margin: 0 0 42px; padding: 30px 32px 26px;
+  border: 1px solid rgba(100,166,247,.24); border-radius: 13px;
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(65,139,218,.18), transparent 48%),
+    linear-gradient(135deg, rgba(16,39,64,.96), rgba(8,22,38,.96));
+}
+.prose .usecases-thesis {
+  max-width: 760px; margin: 0 0 12px; color: #f2f7ff;
+  font-size: clamp(23px, 3vw, 34px); font-weight: 800;
+  letter-spacing: -.045em; line-height: 1.2;
+}
+.prose .usecases-intro > p:not(.usecases-thesis) { max-width: 790px; margin-bottom: 18px; color: #b8cbe0; }
+.usecases-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.usecases-tags span, .usecase-boundary-heading, .usecase-pattern-meta span,
+.usecases-outro > span {
+  color: #80b8f6; font: 9px/1.5 var(--mono); letter-spacing: .1em;
+}
+.usecases-tags span { padding: 5px 8px; border: 1px solid rgba(100,166,247,.2); border-radius: 4px; background: rgba(100,166,247,.06); }
+
+.prose .usecase-boundary-map {
+  margin: 30px 0 42px; padding: 21px; border: 1px solid var(--line-strong);
+  border-radius: 12px; background: linear-gradient(145deg, rgba(13,31,51,.96), rgba(7,18,31,.98));
+}
+.usecase-boundary-heading { display: flex; justify-content: space-between; gap: 14px; margin-bottom: 18px; color: #7898bb; }
+.usecase-boundary-track { display: grid; grid-template-columns: minmax(0,1fr) 20px minmax(0,1fr) 20px minmax(0,1fr) 20px minmax(0,1fr); align-items: center; gap: 7px; }
+.usecase-boundary-track > i { color: #5e89b7; font-style: normal; text-align: center; }
+.usecase-boundary-node { display: grid; gap: 5px; min-height: 110px; padding: 12px; border: 1px solid rgba(100,166,247,.2); border-radius: 7px; background: rgba(100,166,247,.055); }
+.usecase-boundary-node > b { color: #6e9fd3; font: 9px var(--mono); }
+.usecase-boundary-node strong { color: #e7f2ff; font-size: 13px; }
+.usecase-boundary-node small { color: #9cb3cb; font-size: 10px; }
+.usecase-boundary-node em { align-self: end; color: #6f8ba8; font: normal 8px var(--mono); text-transform: uppercase; letter-spacing: .08em; }
+.usecase-boundary-product { border-color: rgba(123,215,232,.3); background: rgba(123,215,232,.055); }
+.usecase-boundary-map > p { margin: 16px 0 0; color: #819ab4; font-size: 10px; line-height: 1.6; }
+
+.prose .usecase-pattern-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px;
+  margin: 0 0 16px; padding: 10px 12px; border-left: 2px solid #4e91d5;
+  background: rgba(100,166,247,.055);
+}
+.usecase-pattern-meta b { margin-right: 13px; color: #d8eaff; font-size: 11px; font-weight: 700; }
+.usecase-pattern-meta span { color: #7198c0; font-size: 8px; }
+
+.prose .usecase-flow, .prose .usecase-event-map {
+  margin: 24px 0 28px; padding: 20px; border: 1px solid var(--line);
+  border-radius: 10px; background: linear-gradient(145deg, rgba(13,30,49,.88), rgba(7,18,31,.94));
+}
+.usecase-components { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
+.usecase-components span, .usecase-single, .usecase-core,
+.usecase-event-destinations > div {
+  display: flex; flex-direction: column; justify-content: center; gap: 5px;
+  min-height: 55px; padding: 10px; border: 1px solid rgba(100,166,247,.2);
+  border-radius: 6px; background: rgba(100,166,247,.055);
+  color: #d7eaff; font: 9px var(--mono); letter-spacing: .035em; text-align: center;
+}
+.usecase-flow-arrow { padding: 9px 0; color: #7ba9d8; font: 9px var(--mono); text-align: center; }
+.usecase-core { min-height: 72px; border-color: rgba(123,215,232,.3); background: rgba(123,215,232,.06); }
+.usecase-core b { color: #d9faff; font: 11px var(--mono); letter-spacing: .12em; }
+.usecase-core small, .usecase-event-destinations small { color: #8da8c3; font: 9px var(--sans); letter-spacing: 0; }
+.usecase-consumers { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.usecase-single { max-width: 360px; min-height: 45px; margin: 0 auto; }
+
+.prose .usecase-local-grid, .prose .usecase-service-map {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(150px,.9fr) minmax(0,1fr);
+  align-items: center; gap: 12px; margin: 24px 0 28px; padding: 20px;
+  border: 1px solid var(--line); border-radius: 9px; background: rgba(9,23,39,.8);
+}
+.usecase-local-grid > div:not(.usecase-local-link), .usecase-service-map > div:not(.usecase-network) {
+  display: grid; gap: 5px; padding: 15px; border: 1px solid rgba(100,166,247,.2);
+  border-radius: 6px; background: rgba(100,166,247,.055); text-align: center;
+}
+.usecase-local-grid b, .usecase-service-map b { color: #e2efff; font: 10px var(--mono); }
+.usecase-local-grid small, .usecase-service-map small { color: #8da7c1; font-size: 10px; }
+.usecase-local-link, .usecase-network { display: grid; justify-items: center; gap: 5px; color: #79b5ef; text-align: center; }
+.usecase-local-link span, .usecase-network span { color: #7b9abb; font: 8px var(--mono); letter-spacing: .08em; }
+.usecase-local-link i, .usecase-network i { font-style: normal; font-size: 23px; }
+.usecase-network small { max-width: 190px; }
+
+.prose .usecase-fanout-lines { display: grid; grid-template-columns: repeat(3,1fr); height: 22px; margin: 0 16.6%; border-top: 1px solid rgba(100,166,247,.35); }
+.usecase-fanout-lines span { justify-self: center; width: 1px; height: 22px; background: rgba(100,166,247,.35); }
+.usecase-event-destinations { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
+.usecase-event-destinations > div { min-height: 64px; }
+.usecase-event-destinations b { color: #e0efff; }
+
+.prose .usecase-pipeline {
+  display: flex; align-items: center; justify-content: space-between; gap: 7px;
+  margin: 24px 0 28px; padding: 18px; border: 1px solid var(--line);
+  border-radius: 9px; background: rgba(9,23,39,.8);
+}
+.usecase-pipeline > div { flex: 1 1 0; display: grid; gap: 6px; min-width: 0; padding: 12px 8px; border: 1px solid rgba(100,166,247,.18); border-radius: 6px; background: rgba(100,166,247,.045); text-align: center; }
+.usecase-pipeline b { color: #e0efff; font: 9px var(--mono); }
+.usecase-pipeline small { color: #8da7c1; font-size: 9px; }
+.usecase-pipeline > i { color: #679bd0; font-style: normal; }
+
+.prose .usecase-agent-map {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px;
+  margin: 24px 0 28px; padding: 18px; border: 1px solid var(--line);
+  border-radius: 9px; background: rgba(9,23,39,.8);
+}
+.usecase-agent-node, .usecase-agent-hub { display: grid; gap: 5px; padding: 13px 9px; border: 1px solid rgba(100,166,247,.2); border-radius: 6px; background: rgba(100,166,247,.05); text-align: center; }
+.usecase-agent-node b, .usecase-agent-hub b { color: #e1efff; font: 9px var(--mono); }
+.usecase-agent-node small, .usecase-agent-hub small { color: #8da7c1; font-size: 9px; }
+.usecase-agent-hub { border-color: rgba(123,215,232,.3); background: rgba(123,215,232,.06); }
+.prose .usecase-agent-pipeline {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 9px;
+  margin: 24px 0 28px; padding: 18px; border: 1px solid var(--line); border-radius: 9px; background: rgba(9,23,39,.8);
+}
+.usecase-agent-pipeline span { padding: 10px 13px; border: 1px solid rgba(100,166,247,.22); border-radius: 5px; background: rgba(100,166,247,.05); color: #e0efff; font: 9px var(--mono); }
+.usecase-agent-pipeline i { color: #679bd0; font-style: normal; }
+
+.prose .usecases-outro {
+  margin: 44px 0 12px; padding: 24px 26px; border-top: 1px solid rgba(100,166,247,.35);
+  border-bottom: 1px solid var(--line); background: linear-gradient(90deg, rgba(20,53,85,.28), transparent);
+}
+.usecases-outro > span { display: block; margin-bottom: 10px; }
+.usecases-outro strong { display: block; max-width: 720px; color: #edf6ff; font-size: clamp(19px,2.5vw,27px); line-height: 1.3; letter-spacing: -.035em; }
+.usecases-outro p { margin: 12px 0 0; color: #91abc5; font-size: 12px; }
+
+@media (max-width: 760px) {
+  .prose .usecases-intro { padding: 23px 20px; }
+  .usecase-boundary-heading { flex-direction: column; gap: 5px; }
+  .usecase-boundary-track { grid-template-columns: 1fr; }
+  .usecase-boundary-track > i { transform: rotate(90deg); }
+  .usecase-boundary-node { min-height: 84px; }
+  .usecase-components { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .prose .usecase-local-grid, .prose .usecase-service-map { grid-template-columns: 1fr; }
+  .usecase-local-link i, .usecase-network i { transform: rotate(90deg); }
+  .prose .usecase-pipeline { flex-direction: column; align-items: stretch; }
+  .usecase-pipeline > i { transform: rotate(90deg); text-align: center; }
+  .prose .usecase-agent-map { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 480px) {
+  .prose .usecase-flow, .prose .usecase-event-map, .prose .usecase-boundary-map { padding: 14px; }
+  .usecase-event-destinations { grid-template-columns: 1fr; }
+  .prose .usecase-agent-map { grid-template-columns: 1fr; }
+  .usecase-pattern-meta { gap: 5px 8px; }
+  .usecase-pattern-meta b { margin-right: 5px; }
+}
