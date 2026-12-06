@@ -13,8 +13,8 @@ permalink: /hyrxpp/
 </div>
 
 <div class="hero-actions">
-  <a class="hero-action primary" href="https://github.com/zharia/HyrxPP">Explore Hyrx++ on GitHub <span aria-hidden="true">↗</span></a>
-  <a class="hero-action" href="https://github.com/zharia/HyrxPP/tree/development/docs/product/use-cases.md">Read the use-case specification <span aria-hidden="true">↗</span></a>
+  <a class="hero-action primary" href="https://github.com/zharia/HyrxMQ">Explore the Hyrx family source <span aria-hidden="true">↗</span></a>
+  <a class="hero-action" href="#where-hyrxpp-is-a-compelling-fit">Explore the use cases <span aria-hidden="true">↗</span></a>
 </div>
 
 ## The problem: data is more than a message payload
@@ -32,10 +32,10 @@ A **computational object** is a logically identifiable, typed resource used by c
 Hyrx++ coordinates the contract around that resource:
 
 <div class="grid-links">
-  <a href="https://github.com/zharia/HyrxPP/tree/development/docs/architecture/computational-objects.md"><strong>Logical identity and description</strong><small>Give objects stable logical identity, generations, schemas and descriptors without exposing provider handles as canonical identity.</small></a>
-  <a href="https://github.com/zharia/HyrxPP/tree/development/docs/architecture/relationship-based-authorisation.md"><strong>Explicit access authority</strong><small>Separate object references from permission. Evaluate which principal may perform which operation.</small></a>
-  <a href="https://github.com/zharia/HyrxPP/tree/development/docs/architecture/data-paths.md"><strong>Provider-specific access</strong><small>Resolve a concrete access mechanism through a provider that declares its capabilities and guarantees.</small></a>
-  <a href="https://github.com/zharia/HyrxPP/tree/development/docs/architecture/object-lifecycle.md"><strong>Managed resource lifecycle</strong><small>Coordinate readiness, acquisition, leases, release, quiescence and reclamation.</small></a>
+  <div class="family-card"><strong>Logical identity and description</strong><small>Give objects stable logical identity, generations, schemas and descriptors without exposing provider handles as canonical identity.</small></div>
+  <div class="family-card"><strong>Explicit access authority</strong><small>Separate object references from permission. Evaluate which principal may perform which operation.</small></div>
+  <div class="family-card"><strong>Provider-specific access</strong><small>Resolve a concrete access mechanism through a provider that declares its capabilities and guarantees.</small></div>
+  <div class="family-card"><strong>Managed resource lifecycle</strong><small>Coordinate readiness, acquisition, leases, release, quiescence and reclamation.</small></div>
 </div>
 
 ## Coordination plane and data plane
@@ -157,7 +157,7 @@ Applications can build these mechanisms themselves, but then each integration mu
 <div class="grid-links">
   <a href="{{ '/hyrx-core/' | relative_url }}"><strong>Hyrx Core</strong><small>Foundational messaging engine and canonical message semantics. Carries coordination, references and lifecycle events.</small></a>
   <a href="{{ '/hyrxmq/' | relative_url }}"><strong>HyrxMQ</strong><small>RabbitMQ-compatible AMQP 0-9-1 broker built on Hyrx Core. Provides a familiar network-facing broker interface.</small></a>
-  <a href="https://github.com/zharia/HyrxPP"><strong>Hyrx++</strong><small>Computational object runtime. Coordinates identity, authority, provider access and resource lifecycle.</small></a>
+  <div class="family-card"><strong>Hyrx++</strong><small>Computational object runtime. Coordinates identity, authority, provider access and resource lifecycle.</small></div>
   <a href="https://github.com/zharia/HyrxMQ"><strong>HyrxMQ++</strong><small>A specialised GPU-resident neural-network computational messaging direction, complementary to object lifecycle management.</small></a>
 </div>
 
