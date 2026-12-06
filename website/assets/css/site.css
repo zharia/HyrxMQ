@@ -760,3 +760,26 @@ a:hover { color: #c2e0ff; }
   .architecture-strip-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .architecture-strip-five .architecture-step:last-child { grid-column: 1 / -1; }
 }
+
+
+/* Non-linked product capability cards on the Hyrx++ overview. */
+.prose .grid-links .family-card {
+  display: block;
+  min-height: 112px;
+  padding: 19px 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(17,39,63,.92), rgba(10,24,41,.92));
+}
+.prose .grid-links .family-card strong {
+  display: block;
+  margin: 0 0 8px;
+  color: #eaf4ff;
+  font-size: 14px;
+}
+.prose .grid-links .family-card small {
+  display: block;
+  color: #91a9c2;
+  font-size: 11px;
+  line-height: 1.65;
+}
