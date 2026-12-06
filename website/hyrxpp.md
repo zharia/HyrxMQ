@@ -14,7 +14,7 @@ permalink: /hyrxpp/
 
 <div class="hero-actions">
   <a class="hero-action primary" href="https://github.com/zharia/HyrxMQ">Explore the Hyrx family source <span aria-hidden="true">↗</span></a>
-  <a class="hero-action" href="#where-hyrxpp-is-a-compelling-fit">Explore the use cases <span aria-hidden="true">↗</span></a>
+  <a class="hero-action" href="#hyrxpp-use-cases">Explore the use cases <span aria-hidden="true">↗</span></a>
 </div>
 
 ## The problem: data is more than a message payload
@@ -53,6 +53,8 @@ Hyrx++ separates the coordination of computation from access to the actual data.
 Coordination messages can carry object references, access intent, readiness dependencies and lifecycle events. The provider establishes the actual data path. Depending on the environment, that may be an in-process host-memory view, a shared-memory mapping, accelerator IPC or a network transfer/access mechanism.
 
 This is not a universal zero-copy promise. A provider must report whether it maps, exposes, stages or transfers data, together with the synchronisation and teardown guarantees that apply.
+
+<div id="hyrxpp-use-cases"></div>
 
 ## Where Hyrx++ is a compelling fit
 
