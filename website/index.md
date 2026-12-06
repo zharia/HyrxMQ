@@ -16,9 +16,16 @@ Hyrx separates **what messaging means** from **how messages travel**. Build with
 <div class="grid-links">
   <a href="{{ '/hyrx-core/' | relative_url }}"><strong>Hyrx Core</strong><small>The native messaging engine: messages, endpoints, routing, queues, delivery and acknowledgement — without a broker or network requirement.</small></a>
   <a href="{{ '/hyrxmq/' | relative_url }}"><strong>HyrxMQ</strong><small>A standalone AMQP 0-9-1 broker built on Hyrx, with persistence, security and operational facilities.</small></a>
+  <a href="{{ '/hyrxpp/' | relative_url }}"><strong>Hyrx++</strong><small>A computational object runtime for identity, authority, provider access and resource lifecycle across heterogeneous systems.</small></a>
   <a href="{{ '/architecture/' | relative_url }}"><strong>Architecture</strong><small>One semantic core. Multiple execution boundaries. Explicit dependency direction.</small></a>
   <a href="{{ '/use-cases/' | relative_url }}"><strong>Use-cases</strong><small>Embedded applications, local services, distributed systems, agents and event pipelines.</small></a>
 </div>
+
+## Messaging and computation, working together
+
+Hyrx Core and HyrxMQ coordinate messages. Hyrx++ coordinates the computational objects those messages can reference: tensors, frames, datasets, memory regions and intermediate state. It separates object identity, access authority and lifecycle from the physical provider that exposes the data.
+
+<a class="hero-action" href="{{ '/hyrxpp/' | relative_url }}">Explore Hyrx++ <span aria-hidden="true">→</span></a>
 
 ## One messaging model. Multiple execution boundaries.
 
