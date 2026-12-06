@@ -120,53 +120,19 @@ Hyrx++ can represent snapshots and partitions as versioned objects, resolve the 
 
 **Initial fit:** same-process simulation snapshots. **Future:** GPU-resident state, multi-process rendering and distributed partitions.
 
-### Distributed 3D and physical simulation
+### Partitioned simulation as an application use case
 
-A particularly compelling direction is **partitioned simulation**: divide a large physical world or computational domain into independently simulated zones, each with its own state, execution context and current authority, then coordinate the exchange of state needed to preserve one coherent whole.
+A large simulation may divide its world or computational domain into zones, each advanced by a worker. Those workers need to exchange boundary data, share selected snapshots with renderers or analytics, and manage the lifetime of the underlying resources.
 
-Think of a multiplayer world divided into zones. Different players or servers may be authoritative for different regions; entities and boundary state cross between regions; observers need the right version of the world without becoming accidental writers. The same structural problem appears in computational fluid dynamics, finite-element analysis, particle systems, climate models, traffic simulation and large digital twins.
+This is a useful illustration of where Hyrx++'s general computational-object model could be applied. A simulation application could represent partition state, snapshots, field regions or boundary buffers as computational objects, then use the runtime's supported identity, access-authorisation, provider-access and lifecycle mechanisms to coordinate access to those resources.
 
-Hyrx++ is a natural candidate for the coordination layer because it can give each partition, snapshot, boundary buffer or field region a logical identity independent of its current physical location. Authority can govern who may advance or publish a partition; versioned objects can distinguish current state from stale snapshots; provider-managed access and lifecycle can keep boundary data alive while neighbouring solvers or renderers consume it.
+The application—not Hyrx++—would define the partition topology, choose and schedule workers, decide which worker is authoritative for each zone, implement any ownership handover or stale-writer fencing, and determine the numerical meaning and freshness requirements of boundary data. Physics, solver progression, lockstep, rollback, convergence, load balancing and game-specific replication likewise remain domain-level responsibilities.
 
-A representative architecture could work as follows:
+The pattern is relevant to multiplayer worlds, computational fluid dynamics, finite-element and particle systems, climate models, traffic simulation, digital twins and multi-agent environments. The commonality is the need to coordinate access to large, evolving computational resources; the simulation algorithms themselves differ substantially.
 
-1. Decompose the simulation volume into identified spatial or logical partitions.
-2. Assign each partition an authoritative owner for a defined authority epoch.
-3. Let each solver or game-world worker advance its local partition.
-4. Publish versioned state and boundary objects—such as halo cells, contact candidates, entity sets or regional snapshots.
-5. Let neighbouring partitions acquire only the boundary objects they are authorised to consume.
-6. Use coordination events to announce readiness, version changes, dependencies and ownership transitions; keep bulk state in provider-managed computational objects.
-7. On handover, fence the previous owner, transfer the necessary state and activate the next authority epoch.
+**Why Hyrx++:** it could spare an application from reinventing some of the generic object identity, access and resource-lifecycle machinery around its data. It does not automatically distribute a simulation, provide a partition scheduler, or implement distributed authority.
 
-**Why Hyrx++:** rather than every simulation building its own partition registry, ownership table, resource handles, transfer queues and cleanup rules, Hyrx++ could provide a reusable contract for object identity, authority, access and lifetime. It can sit beneath different simulation engines while leaving their numerical methods and consistency algorithms intact.
-
-The same pattern spans:
-
-- **Multiplayer and persistent game worlds:** zone authority, entity migration, player/server ownership and world snapshots.
-- **Computational fluid dynamics:** domain decomposition, halo exchange and field partitions.
-- **Finite-element and finite-volume solvers:** mesh partitions, shared boundary nodes and result snapshots.
-- **Particle and rigid-body systems:** spatial partitions, contact candidates and cross-zone constraints.
-- **Climate and geospatial models:** regional tiles, atmospheric layers and coupled boundaries.
-- **Traffic and city-scale simulation:** road regions, vehicle populations and intersection state.
-- **Digital twins:** independently updated regions of a plant, building, grid or infrastructure system.
-- **Multi-agent simulations:** local environment partitions, agent populations and observation rights.
-
-The crucial distinction: Hyrx++ coordinates computational objects and authority; it does not perform the physics or dictate the solver's synchronisation algorithm. Halo exchange, lockstep, conservative or optimistic time progression, rollback, interpolation and numerical convergence remain domain-specific. A robust authority handover also needs fencing/epochs so a paused former owner cannot resume and commit stale writes.
-
-**A credible first demonstration** would partition a single-host 3D simulation into zones, assign each zone to an independent worker, and represent zone state plus boundary buffers as Hyrx++ objects. Measure boundary-exchange latency, bytes copied, coordination overhead, throughput, contention, ownership handover and safe reclamation against a direct shared-memory baseline.
-
-This is a future application direction, not a claim of present distributed-simulation support. The current embedded host-memory foundation is the starting point; cross-process, accelerator and remote providers, together with distributed authority handover, require further implementation and workload-specific validation.
-
-### The partitioned-simulation architecture
-
-The architecture is deliberately more precise than “split the world and share the data.” A partition has a stable logical identity; its state and boundary regions are versioned computational objects; and its current writer holds authority for a specific epoch. That epoch is a fencing token: when ownership advances from epoch 41 to 42, a paused worker carrying epoch 41 must be unable to commit another authoritative write.
-
-This distinction matters when a worker crashes, a machine becomes unreachable or a player leaves a collaborative world. A timeout alone cannot prove the old writer has stopped. The authoritative write boundary must reject stale epochs. The next owner must acquire a defined checkpoint, simulation tick and topology version before advancing.
-
-Hyrx++ should not dictate whether the simulation uses lockstep, conservative progression, optimistic rollback or asynchronous snapshots. It coordinates the versioned objects, authority and access lifecycle on which those policies depend.
-
-The proposed [Partitioned Simulation Coordination architecture](https://github.com/zharia/HyrxPP/blob/development/docs/architecture/partitioned-simulation-coordination.md) describes the domain model, handover protocol, failure cases, implementation stages and a measurable first demonstrator. This is a roadmap direction, not a claim that distributed partition authority is already implemented.
-
+**Capability qualification:** this is an illustrative application direction, not a dedicated Hyrx++ subsystem, architecture commitment or roadmap item. Any integration is constrained by the generic runtime capabilities and providers actually implemented and validated.
 
 ### Edge and industrial computing
 
