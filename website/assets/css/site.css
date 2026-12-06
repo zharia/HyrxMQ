@@ -752,3 +752,11 @@ a:hover { color: #c2e0ff; }
   .prose .usecase-pattern-meta-item { min-width: 0; flex: 1 1 42%; padding-right: 8px; }
   .prose .usecase-pattern-meta-item + .usecase-pattern-meta-item { padding-left: 10px; }
 }
+
+
+/* Hyrx family product architecture */
+.architecture-strip-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .architecture-strip-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .architecture-strip-five .architecture-step:last-child { grid-column: 1 / -1; }
+}
