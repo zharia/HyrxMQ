@@ -157,6 +157,17 @@ The crucial distinction: Hyrx++ coordinates computational objects and authority;
 
 This is a future application direction, not a claim of present distributed-simulation support. The current embedded host-memory foundation is the starting point; cross-process, accelerator and remote providers, together with distributed authority handover, require further implementation and workload-specific validation.
 
+### The partitioned-simulation architecture
+
+The architecture is deliberately more precise than “split the world and share the data.” A partition has a stable logical identity; its state and boundary regions are versioned computational objects; and its current writer holds authority for a specific epoch. That epoch is a fencing token: when ownership advances from epoch 41 to 42, a paused worker carrying epoch 41 must be unable to commit another authoritative write.
+
+This distinction matters when a worker crashes, a machine becomes unreachable or a player leaves a collaborative world. A timeout alone cannot prove the old writer has stopped. The authoritative write boundary must reject stale epochs. The next owner must acquire a defined checkpoint, simulation tick and topology version before advancing.
+
+Hyrx++ should not dictate whether the simulation uses lockstep, conservative progression, optimistic rollback or asynchronous snapshots. It coordinates the versioned objects, authority and access lifecycle on which those policies depend.
+
+The proposed [Partitioned Simulation Coordination architecture](https://github.com/zharia/HyrxPP/blob/development/docs/architecture/partitioned-simulation-coordination.md) describes the domain model, handover protocol, failure cases, implementation stages and a measurable first demonstrator. This is a roadmap direction, not a claim that distributed partition authority is already implemented.
+
+
 ### Edge and industrial computing
 
 Machine vision, sensor gateways and local analytics often operate close to devices, where bandwidth, memory and connectivity are constrained. Several services may need access to the same local sensor or inspection data.
