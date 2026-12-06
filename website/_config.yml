@@ -22,6 +22,8 @@ navigation:
         url: /hyrx-core/
       - label: HyrxMQ
         url: /hyrxmq/
+      - label: Hyrx++
+        url: /hyrxpp/
       - label: Architecture
         url: /architecture/
       - label: Routing and delivery
