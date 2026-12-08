@@ -104,7 +104,7 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   of HyrxMQ's server certificate remains the connecting client's responsibility.
   Expiry-specific test vectors are not separately qualified in this gate.
 - **Operational limitation:** TLS connections use the legacy serial TCP serving
-  path because the current event-driven dose reads the raw fd and cannot safely
+  path because the current event-driven loop reads the raw fd and cannot safely
   consume TLS ciphertext. Plaintext TCP retains event-driven multiplexing.
 - **Cost:** M · **Risk:** medium (OpenSSL FFI).
 - **Acceptance:** [x] real TLS 1.3 handshake and AMQP `connection.start` over
@@ -291,18 +291,22 @@ discovery/failover. These are Kubernetes/orchestration concerns.
 ## Suggested sequencing
 
 ```
-M4.3 (cheap perf)
+M2.2 TLS benchmark cells · M2.3 credential reload · M6.2 reconnect churn
   ↓
-M1.2 / M1.3 / M3.3 / M2.2 / M6.2   (remaining low-cost closes)
+M1.1 WAL segment rotation + checkpoint/reclamation (durability-critical)
   ↓
-M1.1 WAL rotation
+M4.1 ownership-bound performance cells
   ↓
-M2.1 TLS chain · M3.1 heartbeat close · M4.1 perf cells
+M5.1 multi-tier thread model · M4.2 multi-core serving
   ↓
-M5.1 multi-tier thread model · M4.2 multi-core
+M5.2 structured log sinks · M6.1 extended client matrix
   ↓
 release checkpoint
 ```
+
+Closed items are deliberately omitted from the remaining sequence: M2.1
+server-side mTLS verification, M3.1 heartbeat expiry, M3.2 multi-consumer per
+connection, and M4.3 queue lookup merge.
 
 ## Exit criteria for v0.0.5
 
