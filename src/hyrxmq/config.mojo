@@ -203,11 +203,11 @@ struct HyrxMQConfig:
     var tls_enabled: Bool
     var tls_cert_path: String
     var tls_key_path: String
-    # TLS certificate validation policy. `tls_verify_peer` (default True)
-    # requires the peer chain to be verified; `tls_allow_self_signed`
-    # (default False) is only meaningful while verifying and is rejected
-    # when verification is off. `tls_ca_path` is the trust anchor used by
-    # peer verification (EMPTY = fall back to the configured cert chain).
+    # Server-side peer validation is mutual TLS: tls_verify_peer (default
+    # True) requires client certificates to chain to tls_ca_path. When
+    # tls_allow_self_signed is True, the configured server certificate is
+    # also loaded as an explicit trust anchor. Neither option bypasses
+    # OpenSSL's built-in chain verification.
     var tls_verify_peer: Bool
     var tls_allow_self_signed: Bool
     var tls_ca_path: String

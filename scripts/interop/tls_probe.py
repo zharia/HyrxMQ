@@ -306,7 +306,8 @@ def main():
             record("plaintext connect does NOT get AMQP start", True,
                    "refused/failed as expected: %s" % e)
 
-        if not table():
+        if any(state == "FAIL" for _name, state, _detail in STEPS):
+            table()
             return 1
 
         # Qualify native OpenSSL mTLS. The server certificate is deliberately
@@ -328,8 +329,9 @@ def main():
         no_cert_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         no_cert_ctx.check_hostname = False
         no_cert_ctx.verify_mode = ssl.CERT_NONE
+        no_cert_sock = None
         try:
-            no_cert_ctx.wrap_socket(
+            no_cert_sock = no_cert_ctx.wrap_socket(
                 socket.create_connection((HOST, PORT), timeout=6),
                 server_hostname="localhost"
             )
@@ -340,6 +342,42 @@ def main():
         except Exception as e:
             record("mTLS rejects a client without a certificate", False,
                    "%s: %s" % (type(e).__name__, e))
+        finally:
+            if no_cert_sock is not None:
+                no_cert_sock.close()
+
+        # A distinct self-signed client certificate is not trusted merely
+        # because the broker allows its own explicitly configured certificate.
+        bad_cert = os.path.join(workdir, "untrusted-client.pem")
+        bad_key = os.path.join(workdir, "untrusted-client-key.pem")
+        try:
+            subprocess.run(
+                ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                 "-keyout", bad_key, "-out", bad_cert, "-days", "1",
+                 "-subj", "/CN=untrusted-client"],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+            bad_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            bad_ctx.check_hostname = False
+            bad_ctx.verify_mode = ssl.CERT_NONE
+            bad_ctx.load_cert_chain(bad_cert, bad_key)
+            bad_sock = None
+            try:
+                bad_sock = bad_ctx.wrap_socket(
+                    socket.create_connection((HOST, PORT), timeout=6),
+                    server_hostname="localhost"
+                )
+                record("mTLS rejects an untrusted self-signed client certificate",
+                       False, "handshake unexpectedly succeeded")
+            except ssl.SSLError as e:
+                record("mTLS rejects an untrusted self-signed client certificate",
+                       True, str(e))
+            finally:
+                if bad_sock is not None:
+                    bad_sock.close()
+        except Exception as e:
+            record("mTLS rejects an untrusted self-signed client certificate",
+                   False, "%s: %s" % (type(e).__name__, e))
 
         client_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         client_ctx.check_hostname = False
