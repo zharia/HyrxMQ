@@ -130,7 +130,12 @@ conn = pika.BlockingConnection(pika.ConnectionParameters(
     connection_attempts=1, socket_timeout=15,
 ))
 ch = conn.channel()
-ch.queue_declare(queue=queue, durable=True)
+# The broker's default queue capacity is 1,024. Give this test queue a
+# deliberate headroom limit so the 2,500-message recovery fixture is intact.
+ch.queue_declare(
+    queue=queue, durable=True,
+    arguments={"x-max-length": count + 100},
+)
 for i in range(count):
     ch.basic_publish(
         exchange="", routing_key=queue,
