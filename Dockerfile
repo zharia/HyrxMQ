@@ -20,12 +20,13 @@ FROM ubuntu:22.04 AS build
 ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        curl gcc g++ clang ca-certificates git xz-utils && \
+        curl gcc g++ clang ca-certificates git xz-utils build-essential && \
     rm -rf /var/lib/apt/lists/*
 
-# Install pixi.
+# Install Rust 1.85 (the persistence adapter's declared MSRV) and pixi.
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.85.0
+ENV PATH="/root/.cargo/bin:/root/.pixi/bin:${PATH}"
 RUN curl -fsSL https://pixi.sh/install.sh | bash
-ENV PATH="/root/.pixi/bin:${PATH}"
 
 # Install node (for frontend build).
 RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && \
@@ -37,6 +38,8 @@ WORKDIR /app
 # Copy manifest files first (layer cache for deps).
 COPY pixi.toml pixi.lock* ./
 COPY src/ src/
+COPY rust/ rust/
+COPY scripts/mojo_rust_link.sh scripts/mojo_rust_link.sh
 COPY vendor/ vendor/
 COPY vendor/libcut_preload.so /usr/local/lib/libcut_preload.so
 
@@ -44,9 +47,9 @@ COPY vendor/libcut_preload.so /usr/local/lib/libcut_preload.so
 ENV HYRXMQ_HOST=0.0.0.0
 RUN mkdir -p build && pixi install && \
     clang -O2 -c src/hyrxmq/shutdown_shim.c -o build/shutdown_shim.o && \
-    pixi run mojo build -I src -I vendor/flare -Xlinker build/shutdown_shim.o src/hyrxmq_web/hyrxmq_web.mojo -o build/hyrxmq-web && \
-    pixi run mojo build -I src -I vendor/flare -Xlinker build/shutdown_shim.o src/hyrxmq/main_listen.mojo -o build/hyrxmq-listen && \
-    pixi run mojo build -I src -I vendor/flare src/hyrx/main.mojo -o build/hyrx && \
+    pixi run bash scripts/mojo_rust_link.sh build -I src -I vendor/flare -Xlinker build/shutdown_shim.o src/hyrxmq_web/hyrxmq_web.mojo -o build/hyrxmq-web && \
+    pixi run bash scripts/mojo_rust_link.sh build -I src -I vendor/flare -Xlinker build/shutdown_shim.o src/hyrxmq/main_listen.mojo -o build/hyrxmq-listen && \
+    pixi run bash scripts/mojo_rust_link.sh build -I src -I vendor/flare src/hyrx/main.mojo -o build/hyrx && \
     cd src/hyrxmq_web/frontend && npm install && npm run build && \
     cd /app && gcc -O2 -fPIC -shared -o build/libflare_fs.so vendor/flare/flare/http/ffi/fs_wrapper.c
 
