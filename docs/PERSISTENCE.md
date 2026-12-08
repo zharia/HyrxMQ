@@ -16,6 +16,23 @@ Durable messaging must provide crash-consistent semantics without forcing all in
 - compaction policy if required
 - configurable durability mode
 
+## Implemented backends
+
+The broker currently supports `disabled`, `memory`, `file`, and opt-in
+`rust-wal` storage modes. The native Mojo `file` backend remains the default
+durable file implementation; `rust-wal` uses the Rust `durability` crate
+through the HyrxMQ C ABI adapter.
+
+The Rust WAL stores complete HyrxMQ journal frames as opaque payloads. HyrxMQ
+owns topology snapshots and recovery semantics: it commits a versioned
+checkpoint sidecar before reclaiming fully covered WAL segments. Startup seeds
+the recovery builder from that checkpoint and replays the suffix from its
+exclusive next ordinal. A reclaimed WAL prefix without a valid checkpoint is
+rejected. Set `HYRXMQ_STORAGE_MODE=rust-wal` to opt in; the
+`HYRXMQ_CHECKPOINT_RECORDS` setting controls periodic checkpoint cadence in
+journal records (zero disables periodic checkpoints, not the final
+graceful-shutdown checkpoint).
+
 ## Durability modes
 
 At minimum distinguish conceptually:
@@ -35,7 +52,9 @@ Validated by `tests/phase8/storage_test.mojo` and
 - clean shutdown — **TESTED** (sync-before-replay equivalence; v0.0.3)
 - crash during append — **TESTED** (torn-tail detection + truncation)
 - crash during rotation — **NOT TESTED** (M1.1 implementation pending)
-- crash during checkpoint — **NOT TESTED** (M1.1 replacement checkpoint pending)
+- crash during checkpoint publication — **TESTED** (14 process-kill boundaries
+  across fsync, rename and unlink; checkpoint sidecar recovery validates the
+  committed generation)
 - partial final record — **TESTED** (test_crash_tail_recovery + phase10 framing corruption)
 - corrupted record — **TESTED** (CRC-32 rejection; phase10 body-byte flip fails closed)
 - missing segment — **NOT TESTED** (no segment rotation)
