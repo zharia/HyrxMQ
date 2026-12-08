@@ -192,3 +192,20 @@ jobs:
           c.close()
           print("DOCKER_AMQP_RESTART_RECOVERY=PASS")
           PY
+
+      - name: Qualify live silent-peer heartbeat expiry
+        run: |
+          docker run -d --name hyrxmq-heartbeat-ci \
+            -p 5674:5673 -e HYRXMQ_HEARTBEAT_SECS=1 hyrxmq:mvp
+          for attempt in $(seq 1 60); do
+            state="$(docker inspect --format='{{.State.Health.Status}}' hyrxmq-heartbeat-ci)"
+            [ "$state" = healthy ] && break
+            [ "$state" = unhealthy ] && docker logs hyrxmq-heartbeat-ci && exit 1
+            sleep 2
+          done
+          [ "$(docker inspect --format='{{.State.Health.Status}}' hyrxmq-heartbeat-ci)" = healthy ] || {
+            docker logs hyrxmq-heartbeat-ci
+            exit 1
+          }
+          python scripts/heartbeat_silent_peer.py 127.0.0.1 5674
+          docker logs hyrxmq-heartbeat-ci

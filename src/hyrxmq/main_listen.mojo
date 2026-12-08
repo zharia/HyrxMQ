@@ -277,6 +277,13 @@ def main() raises:
     var cfg = HyrxMQConfig()
     cfg.listen_host = getenv("HYRXMQ_HOST", "127.0.0.1")
     cfg.port = _resolve_port()
+    # AMQP heartbeat interval override; zero disables heartbeat negotiation.
+    var hb = getenv("HYRXMQ_HEARTBEAT_SECS", "")
+    if len(hb.bytes()) > 0:
+        try:
+            cfg.heartbeat_secs = Int(hb)
+        except:
+            raise "main_listen: invalid HYRXMQ_HEARTBEAT_SECS '" + hb + "'"
     # frame_max override (interop content-frame gate): when HYRXMQ_FRAME_MAX is
     # set it becomes BOTH the advertised connection.tune frame-max AND the
     # per-connection codec ceiling, so a real client splits its publish into
