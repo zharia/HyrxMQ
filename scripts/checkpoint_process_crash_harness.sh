@@ -45,11 +45,12 @@ run_case() {
     echo "checkpoint crash: $op#$at $when recovered"
 }
 
-# First publication: temp fsync=1, commit directory fsync=2. Replacement:
-# temp=3, backup directory=4, commit directory=5, cleanup directory=6.
+# First publication: temp fsync=1, commit directory fsync=2, temp-to-current
+# rename=1. Replacement: temp fsync=3, backup directory=4, commit directory=5,
+# cleanup directory=6; its renames are counts 2 and 3.
 for when in before after; do
     for at in 3 4 5 6; do run_case fsync "$at" "$when"; done
-    for at in 1 2; do run_case rename "$at" "$when"; done
+    for at in 2 3; do run_case rename "$at" "$when"; done
     run_case unlink 1 "$when"
 done
 echo "CHECKPOINT_PROCESS_CRASH=PASS (14 syscall boundaries)"
