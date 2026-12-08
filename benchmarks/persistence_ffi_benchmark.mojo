@@ -30,8 +30,8 @@ def main() raises:
     for i in range(payload_size):
         body.append(UInt8(i & 0xFF))
 
-    var native_elapsed_total: UInt64 = 0
-    var rust_elapsed_total: UInt64 = 0
+    var native_elapsed_total: Int = 0
+    var rust_elapsed_total: Int = 0
 
     for sample in range(samples):
         # Existing native Mojo WAL. Include a parent-directory sync so its
