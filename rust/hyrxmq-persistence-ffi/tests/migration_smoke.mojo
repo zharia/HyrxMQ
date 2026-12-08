@@ -1,6 +1,7 @@
-from std.ffi import c_int, external_call
+from std.ffi import c_int, c_size_t, external_call
+from std.memory import Layout, alloc, dealloc
 from hyrx.core.persistence_migration import migrate_legacy_journal
-from hyrx.core.storage import FileStorage, RECORD_MSG, SystemFileSystemOps
+from hyrx.core.storage import RECORD_MSG, _encode_frame
 
 
 def main() raises:
@@ -10,20 +11,25 @@ def main() raises:
     if status != 0:
         raise "could not prepare legacy migration fixture"
 
-    var ops = SystemFileSystemOps()
-    var legacy = FileStorage[SystemFileSystemOps](
-        ops^,
-        String("build/hyrxmq-persistence-migration/legacy.journal"),
-    )
-
+    var legacy_bytes = List[UInt8]()
     for sample in range(3):
         var body = List[UInt8]()
         for i in range(12 + sample * 8):
             body.append(UInt8((sample * 31 + i) & 0xFF))
-        _ = legacy.write_bytes(RECORD_MSG(), body^)
+        var frame = _encode_frame(body^, RECORD_MSG())
+        for i in range(len(frame)):
+            legacy_bytes.append(frame[i])
 
-    legacy.sync()
-    legacy.close()
+    var allocation = alloc(Layout[UInt8](count=len(legacy_bytes)))
+    var data_ptr = allocation.unsafe_ptr()
+    for i in range(len(legacy_bytes)):
+        data_ptr[unsafe_offset=i] = legacy_bytes[i]
+    status = external_call["hyrxmq_persistence_migration_write_legacy", c_int](
+        data_ptr, c_size_t(len(legacy_bytes))
+    )
+    dealloc(allocation^)
+    if status != 0:
+        raise "could not write legacy journal fixture"
 
     var first = migrate_legacy_journal(
         String("build/hyrxmq-persistence-migration/legacy.journal"),
@@ -31,8 +37,8 @@ def main() raises:
     )
     if first.record_count != 3 or first.appended_records != 3:
         raise "initial legacy migration imported the wrong record count"
-    if first.byte_count <= 0:
-        raise "initial legacy migration produced an empty journal"
+    if first.byte_count != len(legacy_bytes):
+        raise "initial legacy migration changed source byte count"
 
     # A retry must recognise the already-imported exact source stream and
     # append nothing, rather than duplicating records.
