@@ -61,11 +61,20 @@ The items below are the outstanding gaps, with the evidence that motivated each.
 - **Evidence:** harness modes for `kill-at-flush` and `kill-during-recovery`.
 
 ### M1.3 Permission and read-only filesystem injection
-- **Gap:** `disk_failure_harness.sh` covers a read-only directory; EACCES on an
-  existing segment and mid-run EROFS are not isolated.
+- **Gap:** the real broker path now proves EACCES when appending to an existing
+  read-only WAL. Mid-run EROFS injection and an end-to-end injectable
+  `MessageJournal` filesystem seam remain outstanding.
 - **Cost:** S · **Risk:** low.
-- **Acceptance:** EACCES at open and EROFS mid-run fail closed, broker stays up.
-- **Evidence:** harness cases + in-process `FileSystemOps` fault injection.
+- **Progress:** the development fast-CI harness pre-creates a durable queue,
+  restarts against the same WAL with the file mode set to 0400, then attempts a
+  persistent publish with confirms enabled. It asserts the client observes
+  failure, the WAL byte count is unchanged, the broker process remains alive,
+  and a fresh AMQP connection succeeds.
+- **Acceptance:** still OPEN until a mid-run EROFS fault is injected and
+  contained, and the generic `FileSystemOps` failure path is exercised through
+  the actual `MessageJournal`/Router integration rather than beside it.
+- **Evidence:** [M1.3 disk-failure notes](../../docs/engineering/M1.3_DISK_FAILURE_CONTAINMENT.md)
+  and [fast CI run](https://github.com/zharia/HyrxMQ/actions/runs/48005196343).
 
 ---
 
