@@ -1092,7 +1092,7 @@ struct Router:
         var maybe_consumer = self._consumers.get(consumer_id)
         if not maybe_consumer:
             return Optional[Delivery]()
-        var consumer = maybe_consumer.value()
+        var consumer = maybe_consumer.value().copy()
         if not consumer.can_deliver():
             return Optional[Delivery]()
 
