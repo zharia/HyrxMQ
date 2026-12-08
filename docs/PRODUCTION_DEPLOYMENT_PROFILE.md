@@ -180,7 +180,7 @@ probe or scrape endpoint that the production binary does not serve.
 | DP-07 | Kubernetes uses mutable `:latest` and `IfNotPresent` | Deploy immutable version/digest and record source provenance | PR0 / PR6 |
 | DP-08 | Kubernetes resource memory ceiling equals the 512Mi cgroup limit | Establish broker headroom from measured runtime overhead | PR0 / PR5 |
 | DP-09 | Supported Kubernetes versions and storage/filesystem matrix are unspecified | Declare and test a bounded compatibility matrix | PR0 / PR6 |
-| DP-10 | Current single-tier process cannot serve AMQP and admin HTTP concurrently | Keep management HTTP out of initial profile or complete M5.1 | PR0 / PR3 |
+| DP-10 | Current single-tier process cannot serve AMQP and admin HTTP concurrently | Resolved by first-release scope: AMQP TCP only; management HTTP is explicitly excluded, with no false concurrent-listener claim | Scope decision |
 
 These are release blockers or explicit profile constraints, not reasons to
 pretend that the current qualification manifests are already production
