@@ -1018,6 +1018,9 @@ struct AMQPService:
     var _broker: HyrxMQBroker
     var _conns: Dict[UInt64, AMQPConnectionState]
     var _consumers: Dict[UInt64, UInt64]
+    # All push consumers registered on each connection. `_consumers` remains
+    # the first-live-consumer compatibility fallback for legacy tag paths.
+    var _consumer_ids_by_conn: Dict[UInt64, List[UInt64]]
     var _frame_max: Int
     # SERVER channel-number ceiling ADVERTISED in connection.tune (10,30). The
     # negotiated per-connection value is min(this, the client's tune-ok) and is
@@ -1165,6 +1168,7 @@ struct AMQPService:
         self._broker = HyrxMQBroker(config^)
         self._conns = Dict[UInt64, AMQPConnectionState]()
         self._consumers = Dict[UInt64, UInt64]()
+        self._consumer_ids_by_conn = Dict[UInt64, List[UInt64]]()
         self._pending = Dict[UInt64, PendingPublish]()
         self._pending_bodies = Dict[UInt64, List[UInt8]]()
         self._pending_prop_bytes = Dict[UInt64, List[UInt8]]()
@@ -2594,8 +2598,7 @@ struct AMQPService:
             var xcid = self._take_consumer_by_ctag(xtag.copy())
             if xcid != 0:
                 _ = self._broker.unregister_consumer(xcid)
-                if conn_id in self._consumers and self._consumers[conn_id] == xcid:
-                    _ = self._consumers.pop(conn_id)
+                self._remove_connection_consumer(conn_id, xcid)
                 if xcid in self._ctags:
                     _ = self._ctags.pop(xcid)
                 # 0027 async push: forget the cancelled consumer's push state.
@@ -2639,8 +2642,13 @@ struct AMQPService:
             if len(cfail) > 0:
                 return Optional[List[UInt8]](cfail^)
             var cid = self._broker.consume_register(cq.copy())
-            # Slice limitation: one consumer per connection (last consume wins).
-            self._consumers[conn_id] = cid
+            # Keep every consumer registered on this connection. Delivery tags
+            # are already mapped per channel to their originating engine cid.
+            if conn_id not in self._consumer_ids_by_conn:
+                self._consumer_ids_by_conn[conn_id] = List[UInt64]()
+            self._consumer_ids_by_conn[conn_id].append(cid)
+            if conn_id not in self._consumers:
+                self._consumers[conn_id] = cid
             # The client's consumer-tag is echoed (a real client routes inbound
             # deliveries by this string); an empty tag gets a server-generated
             # one, as the spec requires.
@@ -3142,28 +3150,51 @@ struct AMQPService:
         basic.get consumer) requeue their unacked deliveries via
         Router.unregister_consumer (single routing authority).
         """
-        # Capture the queue THIS connection had a consumer on BEFORE the
-        # consumer is dropped: auto-delete is a LAST-CONSUMER transition, so
-        # only that queue can reach zero consumers through this teardown.
-        var consumer_queue = ""
-        if conn_id in self._consumers:
-            var ccid = self._consumers[conn_id]
-            if ccid in self._cids:
-                consumer_queue = self._cids[ccid].copy()
-        if conn_id in self._consumers:
-            var cid = self._consumers.pop(conn_id)
-            # unregister_consumer requeues in memory before journaling its
-            # redelivery tombstones. A failed WAL append must not prevent the
-            # remaining per-connection state from being released.
+        # Collect every queue owned by this connection before unregistering
+        # consumers. Auto-delete is evaluated only after all sibling consumers
+        # have been removed, so a queue shared by several of them is considered
+        # exactly at its true last-consumer transition.
+        var consumer_queues = List[String]()
+        if conn_id in self._consumer_ids_by_conn:
+            var cids = self._consumer_ids_by_conn.pop(conn_id)
+            for i in range(len(cids)):
+                var cid = cids[i]
+                if cid in self._cids:
+                    var q = self._cids[cid].copy()
+                    var seen = False
+                    for j in range(len(consumer_queues)):
+                        if consumer_queues[j] == q:
+                            seen = True
+                            break
+                    if not seen:
+                        consumer_queues.append(q^)
+                # unregister_consumer requeues in memory before journaling its
+                # redelivery tombstones. A failed WAL append must not prevent
+                # the remaining connection state from being released.
+                try:
+                    _ = self._broker.unregister_consumer(cid)
+                except:
+                    pass
+                if cid in self._consumer_chan:
+                    _ = self._consumer_chan.pop(cid)
+                if cid in self._consumer_noack:
+                    _ = self._consumer_noack.pop(cid)
+                if cid in self._ctags:
+                    var tag = self._ctags.pop(cid)
+                    if tag in self._cid_by_ctag:
+                        _ = self._cid_by_ctag.pop(tag)
+                if cid in self._cids:
+                    _ = self._cids.pop(cid)
+        elif conn_id in self._consumers:
+            # Defensive compatibility for a state created before the
+            # per-connection consumer collection was populated.
+            var cid = self._consumers[conn_id]
             try:
                 _ = self._broker.unregister_consumer(cid)
             except:
                 pass
-            # 0027 async push: drop the closed consumer's push state.
-            if cid in self._consumer_chan:
-                _ = self._consumer_chan.pop(cid)
-            if cid in self._consumer_noack:
-                _ = self._consumer_noack.pop(cid)
+        if conn_id in self._consumers:
+            _ = self._consumers.pop(conn_id)
         if conn_id in self._get_cids:
             var gcid = self._get_cids.pop(conn_id)
             try:
@@ -3273,9 +3304,9 @@ struct AMQPService:
         # (no consumer registered), so a fast-closing neighbour erased them
         # mid-use. That race is what made 4+ concurrent connections fail with
         # 404 NOT_FOUND on a queue just declared (three-broker benchmark).
-        if len(consumer_queue.bytes()) > 0:
+        for i in range(len(consumer_queues)):
             try:
-                _ = self._maybe_auto_delete_queue(consumer_queue.copy())
+                _ = self._maybe_auto_delete_queue(consumer_queues[i].copy())
             except:
                 # A failed delete must not prevent connection-state cleanup.
                 pass
@@ -3412,6 +3443,22 @@ struct AMQPService:
             print("hyrxmq: queue '" + q.copy() + "' auto-deleted (last consumer gone)")
 
     # ---- 0017 T3: ctag → consumer resolution (basic.cancel) ----
+
+    def _remove_connection_consumer(mut self, conn_id: UInt64, cid: UInt64):
+        """Remove one consumer without disturbing its connection siblings."""
+        if conn_id in self._consumer_ids_by_conn:
+            var i = 0
+            while i < len(self._consumer_ids_by_conn[conn_id]):
+                if self._consumer_ids_by_conn[conn_id][i] == cid:
+                    _ = self._consumer_ids_by_conn[conn_id].pop(i)
+                    break
+                i += 1
+            if len(self._consumer_ids_by_conn[conn_id]) == 0:
+                _ = self._consumer_ids_by_conn.pop(conn_id)
+        if conn_id in self._consumer_ids_by_conn:
+            self._consumers[conn_id] = self._consumer_ids_by_conn[conn_id][0]
+        elif conn_id in self._consumers:
+            _ = self._consumers.pop(conn_id)
 
     def _register_consumer_tracking(
         mut self, cid: UInt64, var queue: String, var ctag: String
@@ -4060,18 +4107,25 @@ struct AMQPService:
         content headers and _max_unacked backpressure are identical.
         """
         var out = List[UInt8]()
-        if conn_id not in self._consumers:
+        if conn_id not in self._consumer_ids_by_conn:
             return out^
-        var cid = self._consumers[conn_id]
-        if cid not in self._consumer_chan:
-            return out^
-        var chan = self._consumer_chan[cid]
-        if self._channel_is_closed(conn_id, chan):
-            return out^
-        var auto_ack = False
-        if cid in self._consumer_noack:
-            auto_ack = self._consumer_noack[cid]
-        return self._flush_deliveries(conn_id, chan, cid, out^, auto_ack)
+        var ids = self._consumer_ids_by_conn[conn_id]
+        for i in range(len(ids)):
+            var cid = ids[i]
+            if cid not in self._consumer_chan:
+                continue
+            var chan = self._consumer_chan[cid]
+            if self._channel_is_closed(conn_id, chan):
+                continue
+            var auto_ack = False
+            if cid in self._consumer_noack:
+                auto_ack = self._consumer_noack[cid]
+            var deliveries = self._flush_deliveries(
+                conn_id, chan, cid, List[UInt8](), auto_ack
+            )
+            for j in range(len(deliveries)):
+                out.append(deliveries[j])
+        return out^
 
     def _reply(
         ref self,
