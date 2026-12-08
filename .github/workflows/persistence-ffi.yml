@@ -13,6 +13,9 @@ on:
       - "src/hyrx/core/storage.mojo"
       - "src/hyrx/core/checkpoint.mojo"
       - "tests/phase10/checkpoint_codec_test.mojo"
+      - "tests/phase10/router_checkpoint_filesystem_failure_test.mojo"
+      - "scripts/checkpoint_filesystem_failure_inject.c"
+      - "scripts/router_checkpoint_filesystem_failure_harness.sh"
       - "benchmarks/persistence_ffi_benchmark.mojo"
       - "pixi.toml"
       - "pixi.lock"
@@ -99,6 +102,9 @@ jobs:
 
       - name: Run checkpoint codec golden and topology tests
         run: pixi run checkpoint-codec-test
+
+      - name: Run Router checkpoint filesystem failure test
+        run: pixi run router-checkpoint-filesystem-failure-test
 
       - name: Run legacy journal migration smoke
         run: pixi run persistence-ffi-migration
