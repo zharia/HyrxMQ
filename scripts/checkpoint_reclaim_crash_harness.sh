@@ -4,7 +4,6 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 FIXTURE="$ROOT/build/checkpoint-reclaim-crash-fixture"
 BIN="$ROOT/rust/hyrxmq-persistence-ffi/target/release/checkpoint_reclaim_crash"
-SHIM="$ROOT/build/checkpoint-reclaim-crash-inject.so"
 PID=""
 
 cleanup() {

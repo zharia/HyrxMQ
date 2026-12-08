@@ -162,6 +162,37 @@ pub unsafe extern "C" fn hyrx_wal_sync(handle: *mut HyrxWal) -> i32 {
     })
 }
 
+
+#[cfg(feature = "test-hooks")]
+fn reclaim_test_pause(operation: &str, count: usize, when: &str) {
+    use std::io::Write;
+    let matches = std::env::var("HYRX_RECLAIM_CRASH_OP").ok().as_deref() == Some(operation)
+        && std::env::var("HYRX_RECLAIM_CRASH_AT")
+            .ok()
+            .and_then(|value| value.parse::<usize>().ok())
+            == Some(count)
+        && std::env::var("HYRX_RECLAIM_CRASH_WHEN").ok().as_deref() == Some(when);
+    if !matches {
+        return;
+    }
+    if let Ok(marker) = std::env::var("HYRX_RECLAIM_CRASH_MARKER") {
+        if let Ok(mut file) = std::fs::File::create(marker) {
+            let _ = writeln!(file, "{operation}");
+            let _ = file.sync_all();
+        }
+    }
+    unsafe extern "C" {
+        fn raise(signal: i32) -> i32;
+    }
+    // Linux SIGSTOP: the shell harness kills this child while it is stopped.
+    unsafe {
+        let _ = raise(19);
+    }
+}
+
+#[cfg(not(feature = "test-hooks"))]
+fn reclaim_test_pause(_operation: &str, _count: usize, _when: &str) {}
+
 /// Reclaim only complete WAL segments covered by a committed HyrxMQ checkpoint.
 ///
 /// checkpoint_next_ordinal is the first HyrxMQ journal ordinal not represented
@@ -218,10 +249,19 @@ pub unsafe extern "C" fn hyrx_wal_reclaim_prefix(
             if last_entry_id > checkpoint_next_ordinal {
                 break;
             }
+            let deletion_number = *out_deleted_segments + 1;
+            reclaim_test_pause("unlink", deletion_number, "before");
             handle
                 .directory
-                .delete_durable(&segment.path)
+                .delete(&segment.path)
                 .map_err(|error| error.to_string())?;
+            reclaim_test_pause("unlink", deletion_number, "after");
+            reclaim_test_pause("dirsync", deletion_number, "before");
+            handle
+                .directory
+                .durable_sync_parent_dir(&segment.path)
+                .map_err(|error| error.to_string())?;
+            reclaim_test_pause("dirsync", deletion_number, "after");
             *out_deleted_segments += 1;
         }
         Ok(())
