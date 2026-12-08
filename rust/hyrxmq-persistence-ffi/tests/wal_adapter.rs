@@ -180,7 +180,7 @@ fn c_abi_replay_preserves_ordinal_after_checkpoint_prefix_reclamation() {
     )
     .unwrap();
     writer.set_segment_size_limit_bytes(64);
-    for frame in [b"f0".as_slice(), b"f1", b"f2", b"f3", b"f4", b"f5"] {
+    for frame in [&b"f0"[..], &b"f1"[..], &b"f2"[..], &b"f3"[..], &b"f4"[..], &b"f5"[..]] {
         writer.append_bytes(frame).unwrap();
     }
     writer.flush_and_sync().unwrap();
