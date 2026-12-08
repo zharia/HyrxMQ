@@ -172,12 +172,10 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   and failure-containment probes, checkpoint crash-boundary probes, Router
   regressions and AMQP protocol regressions. The companion
   [Rust adapter run #48134638528](https://github.com/zharia/HyrxMQ/actions/runs/48134638528)
-  also passed.
-- **Separate infrastructure issue:** the production Docker-image job did not
-  complete because the package host returned HTTP 429 while Pixi fetched the
-  Mojo compiler. This is a rate-limit failure, not a broker compilation or
-  credential-rotation failure; the production-image job should be retried
-  separately.
+  also passed. The subsequent
+  [full fast-CI and persistent-image run #48136418661](https://github.com/zharia/HyrxMQ/actions/runs/48136418661)
+  passed both jobs, confirming the production image build and the newly wired
+  Router checkpoint-filesystem-failure regression.
 - **Operational boundary:** use restrictive file permissions (for example
   0600), write a complete temporary file on the same filesystem, atomically
   rename it into place, then signal the broker. Reload does not revoke
