@@ -132,11 +132,13 @@ conn.close()
 PY
 publish_message "before-restart"
 stop_broker
+[ -f "$TMPROOT/wal/hyrxmq-state.checkpoint" ] || fail "graceful shutdown did not publish a checkpoint"
 
 start_broker
 consume_expected "before-restart"
 publish_message "after-restart"
 stop_broker
+[ -f "$TMPROOT/wal/hyrxmq-state.checkpoint" ] || fail "second graceful shutdown did not retain a checkpoint"
 
 start_broker
 consume_expected "after-restart"
