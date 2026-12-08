@@ -78,3 +78,24 @@ int hyrxmq_persistence_benchmark_sync_native_parent(int sample) {
     close(fd);
     return status == 0 ? 0 : 1;
 }
+
+
+static const char migration_directory[] = "build/hyrxmq-persistence-migration";
+
+int hyrxmq_persistence_migration_prepare(void) {
+    (void)nftw(migration_directory, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
+    if (mkdir(migration_directory, 0700) != 0) return 1;
+    char rust_directory[4096];
+    int n = snprintf(
+        rust_directory,
+        sizeof(rust_directory),
+        "%s/rust",
+        migration_directory
+    );
+    if (n <= 0 || (size_t)n >= sizeof(rust_directory)) return 1;
+    return mkdir(rust_directory, 0700);
+}
+
+int hyrxmq_persistence_migration_cleanup(void) {
+    return nftw(migration_directory, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
+}
