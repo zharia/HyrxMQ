@@ -69,7 +69,7 @@ struct RustWal(Movable):
     var _open: Bool
 
     def __init__(out self):
-        self._handle = Pointer[UInt8, MutUntrackedOrigin]()
+        self._handle = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=0)
         self._open = False
 
     def __init__(
