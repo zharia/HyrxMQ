@@ -162,18 +162,42 @@ pub unsafe extern "C" fn hyrx_wal_sync(handle: *mut HyrxWal) -> i32 {
     })
 }
 
-/// Replay the valid WAL prefix and concatenate opaque payloads in entry order.
-///
-/// This reconstructs the exact concatenation of HyrxMQ's original journal
-/// frames. out_first_ordinal is the first replayed HyrxMQ ordinal and should
-/// be passed to parse_journal(start_seq). If the WAL is empty, the caller must
-/// derive the next ordinal from checkpoint state. A torn final library frame
-/// is excluded by best-effort-tail replay; corruption is returned as an error.
-/// The caller owns the returned buffer and must release it with
-/// hyrx_wal_free_buffer.
-#[no_mangle]
-pub unsafe extern "C" fn hyrx_wal_replay(
+/// Replay all valid WAL payloads at or after a global HyrxMQ ordinal.
+fn replay_payloads_from(
+    directory: Arc<dyn Directory>,
+    minimum_ordinal: u64,
+) -> Result<(Vec<u8>, u64), String> {
+    let mut bytes = Vec::new();
+    let mut first_ordinal = minimum_ordinal;
+    let mut saw_record = false;
+
+    WalReader::<()>::new(directory)
+        .replay_bytes_each_best_effort(|record| {
+            let ordinal = record.entry_id.checked_sub(1).ok_or_else(|| {
+                durability::PersistenceError::InvalidState(
+                    "WAL returned reserved entry ID zero".into(),
+                )
+            })?;
+            // Do not deliver checkpoint-covered payloads, but deliberately
+            // traverse and checksum every physical record before filtering.
+            if ordinal >= minimum_ordinal {
+                if !saw_record {
+                    first_ordinal = ordinal;
+                    saw_record = true;
+                }
+                bytes.extend_from_slice(&record.payload);
+            }
+            Ok(())
+        })
+        .map_err(|error| error.to_string())?;
+
+    Ok((bytes, first_ordinal))
+}
+
+/// Shared C ABI replay implementation. The caller owns the returned buffer.
+unsafe fn replay_ffi(
     handle: *const HyrxWal,
+    minimum_ordinal: u64,
     out_bytes: *mut *mut u8,
     out_length: *mut usize,
     out_first_ordinal: *mut u64,
@@ -188,27 +212,12 @@ pub unsafe extern "C" fn hyrx_wal_replay(
     }
     *out_bytes = ptr::null_mut();
     *out_length = 0;
-    *out_first_ordinal = 0;
+    *out_first_ordinal = minimum_ordinal;
 
     ffi_status(|| {
         let handle = &*handle;
-        let mut bytes = Vec::new();
-        let mut saw_record = false;
-        let mut first_ordinal = 0u64;
-        WalReader::<()>::new(handle.directory.clone())
-            .replay_bytes_each_best_effort(|record| {
-                if !saw_record {
-                    first_ordinal = record.entry_id.checked_sub(1).ok_or_else(|| {
-                        durability::PersistenceError::InvalidState(
-                            "WAL returned reserved entry ID zero".into(),
-                        )
-                    })?;
-                    saw_record = true;
-                }
-                bytes.extend_from_slice(&record.payload);
-                Ok(())
-            })
-            .map_err(|error| error.to_string())?;
+        let (bytes, first_ordinal) =
+            replay_payloads_from(handle.directory.clone(), minimum_ordinal)?;
         *out_first_ordinal = first_ordinal;
 
         let mut boxed = bytes.into_boxed_slice();
@@ -217,6 +226,50 @@ pub unsafe extern "C" fn hyrx_wal_replay(
         std::mem::forget(boxed);
         Ok(())
     })
+}
+
+/// Replay the valid WAL prefix and concatenate opaque payloads in entry order.
+///
+/// This reconstructs the exact concatenation of HyrxMQ's original journal
+/// frames. out_first_ordinal is the first replayed HyrxMQ ordinal and should
+/// be passed to parse_journal(start_seq). If the WAL is empty, the first
+/// ordinal is zero. A torn final library frame is excluded by best-effort-tail
+/// replay; corruption is returned as an error. The caller owns the returned
+/// buffer and must release it with hyrx_wal_free_buffer.
+#[no_mangle]
+pub unsafe extern "C" fn hyrx_wal_replay(
+    handle: *const HyrxWal,
+    out_bytes: *mut *mut u8,
+    out_length: *mut usize,
+    out_first_ordinal: *mut u64,
+) -> i32 {
+    replay_ffi(handle, 0, out_bytes, out_length, out_first_ordinal)
+}
+
+/// Replay only HyrxMQ payloads whose global ordinal is at least minimum_ordinal.
+///
+/// All earlier physical WAL records are still traversed and checksum-validated;
+/// their payloads are merely omitted from the returned buffer. This supports
+/// checkpoint recovery when the newest retained segment still contains
+/// checkpoint-covered entries. If no payload survives the filter,
+/// out_first_ordinal is minimum_ordinal so the caller can continue at the
+/// checkpoint's next ordinal. The caller owns the returned buffer and must
+/// release it with hyrx_wal_free_buffer.
+#[no_mangle]
+pub unsafe extern "C" fn hyrx_wal_replay_from(
+    handle: *const HyrxWal,
+    minimum_ordinal: u64,
+    out_bytes: *mut *mut u8,
+    out_length: *mut usize,
+    out_first_ordinal: *mut u64,
+) -> i32 {
+    replay_ffi(
+        handle,
+        minimum_ordinal,
+        out_bytes,
+        out_length,
+        out_first_ordinal,
+    )
 }
 
 /// Release a buffer returned by hyrx_wal_replay.
