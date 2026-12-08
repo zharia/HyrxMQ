@@ -96,7 +96,16 @@ int hyrxmq_persistence_migration_prepare(void) {
         migration_directory
     );
     if (n <= 0 || (size_t)n >= sizeof(rust_directory)) return 1;
-    return mkdir(rust_directory, 0700);
+    if (mkdir(rust_directory, 0700) != 0) return 1;
+    char partial_directory[4096];
+    int partial_n = snprintf(
+        partial_directory,
+        sizeof(partial_directory),
+        "%s/rust-partial",
+        migration_directory
+    );
+    if (partial_n <= 0 || (size_t)partial_n >= sizeof(partial_directory)) return 1;
+    return mkdir(partial_directory, 0700);
 }
 
 int hyrxmq_persistence_migration_cleanup(void) {
