@@ -1,5 +1,5 @@
 use durability::storage::{FlushPolicy, FsDirectory};
-use durability::walog::{WalReader, WalWriter};
+use durability::walog::{WalMaintenance, WalReader, WalWriter};
 use std::fs;
 use tempfile::tempdir;
 
@@ -162,6 +162,63 @@ fn exported_c_abi_roundtrips_frames_and_reports_zero_based_ordinals() {
 
     unsafe {
         hyrxmq_persistence::hyrx_wal_free_buffer(replayed, replayed_len);
+        hyrxmq_persistence::hyrx_wal_close(handle);
+    }
+}
+
+#[test]
+fn c_abi_replay_preserves_ordinal_after_checkpoint_prefix_reclamation() {
+    use std::ffi::CString;
+    use std::ptr;
+
+    let temp = tempdir().unwrap();
+    let directory = FsDirectory::arc(temp.path()).unwrap();
+    let mut writer = WalWriter::<()>::open_with_options(
+        directory.clone(),
+        FlushPolicy::Manual,
+        0,
+    )
+    .unwrap();
+    writer.set_segment_size_limit_bytes(64);
+    for frame in [b"f0".as_slice(), b"f1", b"f2", b"f3", b"f4", b"f5"] {
+        writer.append_bytes(frame).unwrap();
+    }
+    writer.flush_and_sync().unwrap();
+    drop(writer);
+
+    // The checkpoint covers entries 1..=4. The remaining suffix begins at ID 5.
+    let removed = WalMaintenance::new(directory).truncate_prefix(4).unwrap();
+    assert!(removed >= 1);
+
+    let path = CString::new(temp.path().as_os_str().as_encoded_bytes()).unwrap();
+    let mut handle: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 64, &mut handle) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+
+    let mut bytes = ptr::null_mut();
+    let mut length = 0usize;
+    let mut first_ordinal = u64::MAX;
+    assert_eq!(
+        unsafe {
+            hyrxmq_persistence::hyrx_wal_replay(
+                handle,
+                &mut bytes,
+                &mut length,
+                &mut first_ordinal,
+            )
+        },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    assert_eq!(first_ordinal, 4);
+    assert_eq!(
+        unsafe { std::slice::from_raw_parts(bytes, length) },
+        b"f4f5"
+    );
+
+    unsafe {
+        hyrxmq_persistence::hyrx_wal_free_buffer(bytes, length);
         hyrxmq_persistence::hyrx_wal_close(handle);
     }
 }
