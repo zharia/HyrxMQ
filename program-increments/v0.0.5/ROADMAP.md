@@ -67,22 +67,18 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   See [M1.2 crash-boundary notes](../../docs/engineering/M1.2_CRASH_BOUNDARIES.md).
 
 ### M1.3 Permission and read-only filesystem injection
-- **Gap:** EACCES on WAL open and EROFS during a live WAL append are now
-  contained through the production listener/Router path. The publisher still
-  sees a lost AMQP stream rather than a deliberate protocol error, and the
-  Router-facing `MessageJournal` remains concretely bound to
-  `SystemFileSystemOps`.
+- **Gap:** none for the stated filesystem-failure model. Physical device
+  failure and host power-loss semantics remain separate concerns.
 - **Cost:** S · **Risk:** low.
-- **Progress:** fast CI proves EACCES on an existing read-only WAL and injects
-  EROFS on the next `pwrite` after a durable queue declaration. Both failures
-  leave the WAL unchanged, the broker alive, and a fresh AMQP connection
-  healthy. Generic `FileStorage[FailingOps]` tests cover clean and partial
-  append failures.
-- **Acceptance:** still OPEN until durable-append failures map to an explicit,
-  tested AMQP channel/connection error and the Router-facing filesystem
-  injection boundary is resolved (or deliberately retired by an ADR).
+- **Acceptance:** [x] EACCES on an existing WAL append is surfaced as
+  `connection.close 541 INTERNAL_ERROR`; [x] injected EROFS during a live
+  append produces the same explicit protocol failure; [x] both leave the WAL
+  unchanged and the broker available to fresh connections; [x] generic
+  `FileStorage[FailingOps]` tests cover clean and partial append failures;
+  [x] the Router-facing fake-filesystem seam is deliberately retired by
+  [ADR-0006](../../docs/decisions/0006-storage-fault-injection-boundary.md).
 - **Evidence:** [M1.3 disk-failure notes](../../docs/engineering/M1.3_DISK_FAILURE_CONTAINMENT.md)
-  and [fast CI run](https://github.com/zharia/HyrxMQ/actions/runs/48007550361).
+  and [fast CI run](https://github.com/zharia/HyrxMQ/actions/runs/48009213413).
 
 ---
 
