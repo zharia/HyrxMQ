@@ -44,7 +44,7 @@ jobs:
           components: rustfmt
 
       - name: Install declared Rust MSRV
-        uses: dtolnay/rust-toolchain@1.80
+        run: rustup toolchain install 1.80 --profile minimal
 
       - name: Verify the declared Rust MSRV
         run: cargo +1.80 test --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml --all-targets
