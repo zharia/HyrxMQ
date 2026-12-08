@@ -40,22 +40,46 @@ safe, but a later gate cannot compensate for a failed earlier one.
 
 ### PR0 — Scope and release contract
 
-**Outcome:** everyone can state exactly what is being released and what it
-does not promise.
+**Status:** OPEN. The proposed deployment contract is documented in
+[the first production deployment profile](PRODUCTION_DEPLOYMENT_PROFILE.md).
+Repository inspection has identified concrete mismatches; the current
+Kubernetes manifests are qualification artefacts, not an approved production
+profile.
 
-- [ ] Freeze the first-release feature and deployment profile.
-- [ ] Publish the supported AMQP feature matrix and explicit unsupported
-  methods/behaviours.
-- [ ] Define the supported operating environment, CPU/architecture, runtime,
-  container base, storage class/filesystem and Kubernetes version range.
-- [ ] Define service-level operating assumptions: expected workload envelope,
-  connection/message limits, payload limits, persistence mode and recovery
-  expectations.
+**Outcome:** everyone can state exactly what is being released, on which
+runtime, with which ports, persistence mode, security policy and operational
+limits.
+
+- [ ] Approve the bounded first-release profile: one Linux x86_64 broker,
+  one process/replica, AMQP TCP as the mandatory transport, durable exclusive
+  storage, and no clustering or in-process admin HTTP promise.
+- [ ] Standardise the AMQP port at 5672 across binary, image, Service and
+  qualification harness (DP-01).
+- [ ] Resolve health/readiness probes so they target endpoints the selected
+  binary actually serves (DP-02).
+- [ ] Make a PVC and an explicitly qualified durable storage backend mandatory;
+  choose the backend only after PR1 evidence (DP-03, DP-05).
+- [ ] Require explicit production credentials and eliminate the built-in
+  `admin/password` fallback from production boot (DP-04).
+- [ ] Make invalid storage-mode values fail startup instead of silently
+  selecting disabled persistence (DP-06).
+- [ ] Replace mutable `:latest` deployment with immutable version/digest
+  provenance (DP-07).
+- [ ] Define a memory ceiling with measured headroom below the cgroup limit
+  (DP-08).
+- [ ] Declare a bounded Kubernetes version and storage/filesystem support
+  matrix (DP-09).
+- [ ] Decide whether admin HTTP remains excluded from the first release or
+  M5.1 concurrent serving is completed (DP-10).
+- [ ] Publish the supported AMQP feature matrix, workload envelope and
+  explicit unsupported methods/behaviours.
 - [ ] Publish a known-gaps register with severity, workaround and release
   disposition.
 
-**Exit evidence:** versioned release contract and signed scope/known-gaps
-record. No ambiguous durability or availability claims.
+**Exit evidence:** approved, versioned release contract; immutable runtime
+identity; deployment and storage profile; security boot policy; and signed
+scope/known-gaps record. No ambiguous durability, security or availability
+claims.
 
 ### PR1 — Data integrity and durability
 
