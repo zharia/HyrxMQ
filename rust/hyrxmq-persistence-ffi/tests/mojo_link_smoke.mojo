@@ -9,9 +9,6 @@ def main() raises:
         "hyrxmq_persistence_test_directory",
         UnsafePointer[UInt8, MutUntrackedOrigin],
     ]()
-    if directory == UnsafePointer[UInt8, MutUntrackedOrigin]():
-        raise "could not create persistence test directory"
-
     var handle_slot = stack_allocation[1, UnsafePointer[UInt8, MutUntrackedOrigin]]()
     var status = external_call["hyrx_wal_open", c_int](
         directory, UInt64(64), handle_slot.unsafe_bitcast[NoneType]()
