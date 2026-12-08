@@ -154,13 +154,14 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   and WSS serving loops; [ ] new credentials accepted and replaced credentials
   rejected; [ ] malformed/unreadable replacement retains the active table;
   [ ] live qualification and CI evidence. The focused live probe is wired into
-  fast CI; results are pending.
+  fast CI; [run #206](https://github.com/zharia/HyrxMQ/actions/runs/48107217869)
+  is queued/pending.
 - **Implementation note:** signal handlers only set an async-signal-safe flag;
   file I/O, parsing, validation and table replacement occur in the serving
   loop, not in signal context.
 - **Evidence:** implementation in `config.mojo`, `shutdown_shim.c`,
   `shutdown.mojo`, `amqp_service.mojo`, `listener.mojo` and
-  `main_listen.mojo`; live qualification: pending.
+  `main_listen.mojo`; live qualification: pending in [fast CI run #206](https://github.com/zharia/HyrxMQ/actions/runs/48107217869).
 
 
 ---
