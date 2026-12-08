@@ -257,6 +257,118 @@ def test_invalid_message_ordinal_rejection() raises:
 
 
 
+
+# Fault injection over the real filesystem implementation. Each stage fails
+# exactly one publication boundary while preserving ordinary rename semantics.
+struct CheckpointPublicationFaultOps(FileSystemOps):
+    var inner: SystemFileSystemOps
+    var fail_stage: Int
+    var rename_calls: Int
+    var parent_sync_calls: Int
+
+    def __init__(out self, fail_stage: Int):
+        self.inner = SystemFileSystemOps()
+        self.fail_stage = fail_stage
+        self.rename_calls = 0
+        self.parent_sync_calls = 0
+
+    def read_all(mut self, var path: String) raises -> List[UInt8]:
+        return self.inner.read_all(path^)
+
+    def exists(mut self, var path: String) -> Bool:
+        return self.inner.exists(path^)
+
+    def open_append(mut self, var path: String) raises -> Int:
+        return self.inner.open_append(path^)
+
+    def append(mut self, handle: Int, var data: List[UInt8]) raises:
+        if self.fail_stage == 1:
+            var partial = List[UInt8]()
+            for i in range(len(data) // 2):
+                partial.append(data[i])
+            self.inner.append(handle, partial^)
+            raise "injected partial checkpoint write"
+        self.inner.append(handle, data^)
+
+    def sync(mut self, handle: Int) raises:
+        if self.fail_stage == 2:
+            raise "injected checkpoint file sync failure"
+        self.inner.sync(handle)
+
+    def truncate(mut self, handle: Int, length: Int) raises:
+        self.inner.truncate(handle, length)
+
+    def close(mut self, handle: Int):
+        self.inner.close(handle)
+
+    def list_segments(mut self, var base_path: String) raises -> List[String]:
+        return self.inner.list_segments(base_path^)
+
+    def rename(mut self, var source: String, var destination: String) raises:
+        self.rename_calls += 1
+        if self.fail_stage == 3 and self.rename_calls == 1:
+            raise "injected checkpoint old-slot rename failure"
+        if self.fail_stage == 5 and self.rename_calls == 2:
+            raise "injected checkpoint new-slot rename failure"
+        self.inner.rename(source^, destination^)
+
+    def remove(mut self, var path: String) raises:
+        self.inner.remove(path^)
+
+    def sync_parent(mut self, var path: String) raises:
+        self.parent_sync_calls += 1
+        if self.fail_stage == 4 and self.parent_sync_calls == 1:
+            raise "injected checkpoint backup directory sync failure"
+        if self.fail_stage == 6 and self.parent_sync_calls == 2:
+            raise "injected checkpoint commit directory sync failure"
+        self.inner.sync_parent(path^)
+
+
+def test_atomic_publication_failure_matrix() raises:
+    for stage in range(1, 7):
+        var ops = SystemFileSystemOps()
+        var base = String("build/checkpoint-failure-") + String(stage)
+        var current = base.copy() + ".checkpoint"
+        var previous = base.copy() + ".checkpoint.previous"
+        var temporary = base.copy() + ".checkpoint.2.tmp"
+        for path in [current.copy(), previous.copy(), temporary.copy()]:
+            if ops.exists(path.copy()):
+                ops.remove(path^)
+
+        var old_topology = RecoveredTopology()
+        var old_snapshot = CheckpointSnapshot(UInt64(1), UInt64(0), old_topology^)
+        write_checkpoint_atomic(ops, base.copy(), old_snapshot)
+
+        var new_topology = RecoveredTopology()
+        var new_snapshot = CheckpointSnapshot(UInt64(2), UInt64(0), new_topology^)
+        var failing = CheckpointPublicationFaultOps(stage)
+        var failed = False
+        try:
+            write_checkpoint_atomic(failing, base.copy(), new_snapshot)
+        except:
+            failed = True
+        check(failed, "checkpoint fault matrix: injected failure is returned")
+
+        var recovered = read_checkpoint(ops, base.copy())
+        if stage == 6:
+            check(
+                recovered.generation == UInt64(2),
+                "checkpoint fault matrix: post-commit-sync failure exposes valid new checkpoint",
+            )
+        else:
+            check(
+                recovered.generation == UInt64(1),
+                "checkpoint fault matrix: pre-commit failure recovers old checkpoint",
+            )
+
+        # Publication errors are not success tokens. The caller must not
+        # reclaim WAL for any injected failure, including stage six.
+        for path in [current.copy(), previous.copy(), temporary.copy()]:
+            if ops.exists(path.copy()):
+                ops.remove(path^)
+
+
+
 def main() raises:
     test_topology_round_trip()
     test_crc_rejection()
