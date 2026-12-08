@@ -1,8 +1,7 @@
-# Rust WAL segment sync failure must reach Router and remain recoverable.
+# Rust WAL segment sync failure must close the handle and fail closed at Router.
 from hyrx.core.exchange import ExchangeType
 from hyrx.core.router import Router
 from hyrx.core.storage import MessageJournal, SystemFileSystemOps
-from hyrx.core.checkpoint import read_checkpoint
 from hyrx.testing import check
 
 def main() raises:
@@ -28,11 +27,12 @@ def main() raises:
     _ = router.maybe_checkpoint_journal(UInt64(2))
     check(not ops.exists(checkpoint_base.copy() + ".checkpoint"), "same-ordinal retry is throttled")
 
-    check(router.declare_exchange("sync-c", ExchangeType.topic()), "Router accepts writes after WAL sync EIO")
-    check(router.declare_exchange("sync-d", ExchangeType.headers()), "WAL ordinal advances after failed sync")
-
-    _ = router.maybe_checkpoint_journal(UInt64(2))
-    var committed = read_checkpoint(ops, checkpoint_base.copy())
-    check(committed.next_ordinal == UInt64(4), "checkpoint succeeds after WAL sync recovers")
-    check(router.exchange_count() == 4, "live topology survives WAL sync failure and retry")
+    var append_failed = False
+    try:
+        _ = router.declare_exchange("must-not-commit", ExchangeType.topic())
+    except:
+        append_failed = True
+    check(append_failed, "closed WAL rejects subsequent topology writes")
+    check(router.exchange_count() == 2, "failed append does not mutate live topology")
+    check(not ops.exists(checkpoint_base.copy() + ".checkpoint"), "no checkpoint is fabricated after WAL sync failure")
     print("RUST_WAL_SYNC_FAILURE_TEST=PASS")
