@@ -178,7 +178,7 @@ measurement remain a separate performance qualification activity.
 ## What HyrxMQ implements
 
 - AMQP 0-9-1: connection/channel lifecycle, exchange/queue declare+bind, publish,
-  consume, get, ack/nack/reject (incl. bulk + requeue), QoS/prefetch, publisher
+  multiple independent consumers per connection, get, ack/nack/reject (incl. bulk + requeue), QoS/prefetch, publisher
   confirms, transactions, TTL, dead-letter, x-max-length, x-expires,
   exchange-to-exchange, headers exchange matching (x-match all/any), `frame_max`
   / `channel_max` negotiation
