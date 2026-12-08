@@ -8,6 +8,7 @@ metadata:
 data:
   HYRXMQ_HOST: "0.0.0.0"
   HYRXMQ_PORT: "5672"
+  HYRXMQ_REQUIRE_EXPLICIT_AUTH: "true"
   HYRXMQ_NODE_NAME: "hyrxmq@localhost"
   HYRXMQ_STORAGE_MODE: "disabled"
   HYRXMQ_HEARTBEAT_SECS: "60"
