@@ -19,6 +19,12 @@
 #include <unistd.h>
 
 static volatile sig_atomic_t hyrxmq_shutdown_requested_flag = 0;
+static volatile sig_atomic_t hyrxmq_credentials_reload_requested_flag = 0;
+
+static void hyrxmq_reload_handler(int sig) {
+    (void)sig;
+    hyrxmq_credentials_reload_requested_flag = 1;
+}
 
 static void hyrxmq_shutdown_handler(int sig) {
     (void)sig;
@@ -30,6 +36,9 @@ int hyrxmq_install_shutdown_signals(void) {
         return -1;
     }
     if (signal(SIGINT, hyrxmq_shutdown_handler) == SIG_ERR) {
+        return -1;
+    }
+    if (signal(SIGHUP, hyrxmq_reload_handler) == SIG_ERR) {
         return -1;
     }
     return 0;
@@ -70,4 +79,12 @@ int hyrxmq_shutdown_requested(void) {
 
 void hyrxmq_reset_shutdown_flag(void) {
     hyrxmq_shutdown_requested_flag = 0;
+}
+
+int hyrxmq_credentials_reload_requested(void) {
+    return (int)hyrxmq_credentials_reload_requested_flag;
+}
+
+void hyrxmq_reset_credentials_reload_flag(void) {
+    hyrxmq_credentials_reload_requested_flag = 0;
 }
