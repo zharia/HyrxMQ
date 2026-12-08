@@ -57,8 +57,8 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   segments; [x] fail-closed corruption and invalid segment ranges; [x] final-tail
   truncation; [x] checkpoint commit before durable prefix reclamation;
   [x] checkpoint and reclamation process-crash matrices; [ ] production legacy
-  migration command with durable backend-selection publication and startup
-  rollback; [x] Router checkpoint-publication EIO containment probe wired into
+  migration command with durable backend-authority publication,
+  fail-closed startup selection and explicit offline rollback; [x] Router checkpoint-publication EIO containment probe wired into
   fast CI; [ ] remaining broker-level disk-failure matrix; [ ] target-host A/B
   benchmark; [ ] sustained rotation/recovery soak.
 - **Implementation plan:** The native-Mojo design is retained as historical
