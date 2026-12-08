@@ -15,4 +15,4 @@ mojo build -I src -I vendor/flare tests/phase10/rust_wal_journal_test.mojo \
     -Xlinker -ldl -Xlinker -lpthread -Xlinker -lm \
     -Xlinker -lrt -Xlinker -lutil \
     -o build/rust-wal-journal-test
-MODULAR_DEBUG=stack-trace-on-error build/rust-wal-journal-data
+MODULAR_DEBUG=stack-trace-on-error build/rust-wal-journal-test
