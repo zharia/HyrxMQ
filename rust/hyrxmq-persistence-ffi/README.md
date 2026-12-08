@@ -129,20 +129,21 @@ After the persistence workflow has compiled the harness, run:
 pixi run persistence-ffi-benchmark
 ```
 
-The first CI measurement is recorded in
-[run 48023740487](https://github.com/zharia/HyrxMQ/actions/runs/48023740487):
-native Mojo FileStorage measured 238,211 records/s; RustWal measured 230,539
-records/s (0.968x, approximately 3.2% slower). This is a shared-runner
-directional result with no per-sample variance report. Repeat on an otherwise
-idle target machine and compare multiple complete runs before making an
-adoption decision. A benchmark runtime failure must be investigated rather
-than interpreted as a throughput result.
+The harness reports all five paired sample durations and per-sample
+Rust/native ratios. In [run 48028758212](https://github.com/zharia/HyrxMQ/actions/runs/48028758212),
+the individual ratios ranged from 0.931x to 0.952x, with an aggregate of
+0.942x (about 5.8% slower for RustWal). Other shared-runner runs ranged from
+0.968x to 1.352x, so these timings are diagnostic only and not an adoption
+gate. Repeat on an otherwise idle target machine and compare multiple complete
+runs before making an adoption decision. A benchmark runtime failure must be
+investigated rather than interpreted as a throughput result.
 
 ## Deliberate omissions
 
-This spike does not yet:
+This spike now includes a restartable legacy-journal staging importer and
+semantic verifier, but does not yet:
 
-- import an existing headerless HyrxMQ journal into a new WAL directory;
+- publish durable backend-selection metadata or alter startup authority;
 - integrate the adapter into the production Mojo storage path or replace FileStorage;
 - prove crash recovery under process termination at every write/rotation
   boundary;
@@ -150,11 +151,9 @@ This spike does not yet:
 - preserve the generic FileSystemOps seam through a Rust Directory
   implementation;
 - establish stable performance characteristics against the current Mojo WAL.
-  An informational five-sample A/B harness uses isolated per-sample directories
-  and matching file-plus-containing-directory sync barriers. Its first runtime
-  attempt failed while opening a parent directory (errno 20); the harness now
-  emits per-backend sync markers and requires a fresh CI execution before its
-  runtime or timing can be considered verified.
+  The five-sample A/B harness uses isolated per-sample directories, matching
+  file-plus-containing-directory sync barriers, and reports paired sample
+  timings. Hosted-runner results are too variable for an adoption decision.
 
 Those are adoption gates, not assumed capabilities. Do not delete or rewrite
 the existing HyrxMQ journal until a separately tested migration path is
