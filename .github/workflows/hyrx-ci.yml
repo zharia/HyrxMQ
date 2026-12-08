@@ -65,6 +65,9 @@ jobs:
       - name: Verify mid-run EROFS WAL failure containment
         run: PYTHON=python bash scripts/erofs_failure_harness.sh
 
+      - name: Run AMQP reply-code constants regression
+        run: pixi run mojo run -I src -I vendor/flare tests/phase6/amqp_constants_test.mojo
+
       - name: Run persistence crash and torn-tail regressions
         run: pixi run mojo run -I src -I vendor/flare tests/phase10/persistence_crash_test.mojo
 
