@@ -17,7 +17,7 @@ run_rejected() {
   local output_file
   output_file="$(mktemp)"
   set +e
-  "$@" >"$output_file" 2>&1
+  timeout 10s "$@" >"$output_file" 2>&1
   local status=$?
   set -e
 
