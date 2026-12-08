@@ -351,8 +351,14 @@ struct ParsedJournal:
         self.complete = complete
 
 
-def parse_journal(ref pages: List[UInt8]) raises -> ParsedJournal:
+def parse_journal(
+    ref pages: List[UInt8], start_seq: UInt64 = UInt64(0)
+) raises -> ParsedJournal:
     """Sequential bounded parse with integrity checks.
+
+    `start_seq` lets a caller parse ordered WAL segments while preserving
+    the journal-wide record ordinal used by MSG identities and tombstones.
+    The returned `good_end` remains local to this segment.
 
     Stops at the first bad/partial record (fail-closed): a torn tail (crash
     between the append start and its completion) or a CRC mismatch ends the
@@ -362,7 +368,7 @@ def parse_journal(ref pages: List[UInt8]) raises -> ParsedJournal:
     var records = List[JournalRecord]()
     var pos = 0
     var good_end = 0
-    var seq = UInt64(0)
+    var seq = start_seq
     var complete = True
     while True:
         var remaining = len(pages) - pos
