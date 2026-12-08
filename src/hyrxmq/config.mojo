@@ -573,6 +573,14 @@ struct HyrxMQConfig:
     # the stdlib lands, `load_from_file` should read bytes and delegate to
     # `from_lines`.
 
+    def validate_production_auth(ref self) raises:
+        """Reject the built-in development credential in production mode."""
+        if len(self.users) == 0:
+            raise "config: production authentication requires an explicit user"
+        for i in range(len(self.users)):
+            if self.users[i].username == "admin" and self.users[i].password == "password":
+                raise "config: built-in development credentials are forbidden when explicit production authentication is required"
+
     def validate(ref self) raises:
         """Validate physical constraints. Raises if configuration is unsafe.
 
