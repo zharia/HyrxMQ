@@ -128,7 +128,8 @@ def _port_listening(port):
         s.close()
 
 
-def start_broker(cert_path, key_path):
+def start_broker(cert_path, key_path, verify_peer="false",
+                 allow_self_signed="false", ca_path=""):
     log = tempfile.NamedTemporaryFile(prefix="hyrxmq-tls-", suffix=".log",
                                       delete=False)
     env = dict(os.environ)
@@ -137,6 +138,10 @@ def start_broker(cert_path, key_path):
     env["HYRXMQ_TLS_ENABLED"] = "true"
     env["HYRXMQ_TLS_CERT"] = cert_path
     env["HYRXMQ_TLS_KEY"] = key_path
+    env["HYRXMQ_TLS_VERIFY_PEER"] = verify_peer
+    env["HYRXMQ_TLS_ALLOW_SELF_SIGNED"] = allow_self_signed
+    if ca_path:
+        env["HYRXMQ_TLS_CA_PATH"] = ca_path
     proc = subprocess.Popen([BIN], stdout=log, stderr=subprocess.STDOUT, env=env)
     # Wait until the broker prints its "listening on" line. Do NOT probe the
     # port with a bare TCP connect: on a TLS listener that connect triggers a
@@ -277,6 +282,8 @@ def main():
         except Exception as e:
             record("server cert matches on-disk fixture", False, str(e))
 
+        # The basic TLS probe deliberately disables mTLS: this case verifies
+        # ordinary server-authenticated TLS without requiring a client cert.
         # 5. plaintext connect cannot complete the AMQP handshake: the server
         #    treats the raw header as a TLS ClientHello and the handshake
         #    fails. Run LAST: on the single-threaded server a wedged plaintext
@@ -298,6 +305,74 @@ def main():
         except Exception as e:
             record("plaintext connect does NOT get AMQP start", True,
                    "refused/failed as expected: %s" % e)
+
+        if not table():
+            return 1
+
+        # Qualify native OpenSSL mTLS. The server certificate is deliberately
+        # used as an explicit trust anchor for this self-signed fixture.
+        # Missing client credentials must fail; the explicitly trusted
+        # certificate/key pair must complete the TLS + AMQP exchange.
+        stop_broker(proc)
+        proc = None
+        try:
+            proc, mtls_log = start_broker(
+                cert_path, key_path, verify_peer="true",
+                allow_self_signed="true"
+            )
+            record("mTLS broker starts with explicit self-signed trust", True)
+        except Exception as e:
+            record("mTLS broker starts with explicit self-signed trust", False, str(e))
+            return 1
+
+        no_cert_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        no_cert_ctx.check_hostname = False
+        no_cert_ctx.verify_mode = ssl.CERT_NONE
+        try:
+            no_cert_ctx.wrap_socket(
+                socket.create_connection((HOST, PORT), timeout=6),
+                server_hostname="localhost"
+            )
+            record("mTLS rejects a client without a certificate", False,
+                   "handshake unexpectedly succeeded")
+        except ssl.SSLError as e:
+            record("mTLS rejects a client without a certificate", True, str(e))
+        except Exception as e:
+            record("mTLS rejects a client without a certificate", False,
+                   "%s: %s" % (type(e).__name__, e))
+
+        client_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        client_ctx.check_hostname = False
+        client_ctx.verify_mode = ssl.CERT_NONE
+        client_ctx.load_cert_chain(cert_path, key_path)
+        try:
+            tls = client_ctx.wrap_socket(
+                socket.create_connection((HOST, PORT), timeout=6),
+                server_hostname="localhost"
+            )
+            tls.settimeout(5)
+            tls.sendall(AMQP_HEADER)
+            echo = b""
+            while len(echo) < 8:
+                chunk = tls.recv(8 - len(echo))
+                if not chunk:
+                    break
+                echo += chunk
+            ftype, payload = read_frame(tls)
+            ok = (
+                tls.version() in ("TLSv1.2", "TLSv1.3")
+                and echo == AMQP_HEADER
+                and ftype == 1
+                and len(payload) >= 4
+                and payload[0:2] == b"\x00\x0a"
+            )
+            record("mTLS accepts the explicitly trusted client certificate",
+                   ok, "version=%s echo=%r frame_type=%s" %
+                   (tls.version(), echo, ftype))
+            tls.close()
+        except Exception as e:
+            record("mTLS accepts the explicitly trusted client certificate",
+                   False, "%s: %s" % (type(e).__name__, e))
 
         return 0 if table() else 1
     finally:

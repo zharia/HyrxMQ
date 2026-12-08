@@ -106,11 +106,29 @@ struct TCPListener:
         self._listener = Optional[TcpListener]()
         self._tls_ctx = Optional[ServerCtx]()
 
-    def set_tls_config(mut self, cert_path: String, key_path: String) raises:
-        """Configure TLS for accepted connections. Must be called before
-        start(). The cert and key are loaded into an OpenSSL SSL_CTX here
-        so the per-accept handshake is cheap."""
-        self._tls_ctx = ServerCtx.new(cert_path, key_path)^
+    def set_tls_config(
+        mut self,
+        cert_path: String,
+        key_path: String,
+        verify_peer: Bool = False,
+        ca_path: String = "",
+        allow_self_signed: Bool = False,
+    ) raises:
+        """Configure server TLS and optional mutual-TLS client verification.
+
+        OpenSSL owns certificate-chain validation. When verify_peer is True,
+        clients must present a certificate chaining to ca_path. If
+        allow_self_signed is True, the configured server certificate is
+        additionally loaded as an explicit trust anchor; this does not
+        disable OpenSSL verification or trust arbitrary certificates.
+        Must be called before start()."""
+        var ctx = ServerCtx.new(cert_path, key_path)
+        if verify_peer:
+            if len(ca_path.strip().bytes()) > 0:
+                ctx.set_verify_client_cert(ca_path)
+            if allow_self_signed:
+                ctx.set_verify_client_cert(cert_path)
+        self._tls_ctx = ctx^
 
     def has_tls(ref self) -> Bool:
         """True when TLS is configured (accepted connections will be wrapped)."""

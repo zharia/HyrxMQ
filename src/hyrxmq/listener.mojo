@@ -373,16 +373,13 @@ struct AMQPConnServing[Conn: AMQPConn]:
         return self._service.health()
 
     def tls_policy_ok(ref self) -> Bool:
-        """Whether the configured TLS certificate-validation policy is
-        internally coherent and startable.
+        """Whether the configured server-side TLS policy is startable.
 
-        True when TLS is disabled (nothing to enforce). When TLS is enabled
-        and `tls_verify_peer` is True, a trust anchor must be available —
-        either an explicit `tls_ca_path` or the configured cert chain — so
-        verification cannot silently degrade to none. An incoherent policy
-        (verification on with no anchor, or self-signed allowed while
-        verification is off) returns False: the listener refuses TLS rather
-        than start with a weaker policy than requested."""
+        `tls_verify_peer` means mutual TLS: OpenSSL must authenticate every
+        connecting client. A dedicated CA bundle is preferred. The
+        self-signed option explicitly adds the configured server certificate
+        as another trust anchor; it never disables chain validation.
+        """
         if not self._tls_enabled:
             return True
         if self._tls_allow_self_signed and not self._tls_verify_peer:
@@ -390,7 +387,9 @@ struct AMQPConnServing[Conn: AMQPConn]:
         if self._tls_verify_peer:
             if len(self._tls_ca_path.strip().bytes()) != 0:
                 return True
-            return len(self._tls_cert_path.strip().bytes()) != 0
+            return self._tls_allow_self_signed and len(
+                self._tls_cert_path.strip().bytes()
+            ) != 0
         return True
 
     # ---- slot bookkeeping ----
@@ -981,22 +980,31 @@ struct AMQPListener:
         self._journal_attached = False
 
     def configure_tls(
-        mut self, cert_path: String, key_path: String
+        mut self,
+        cert_path: String,
+        key_path: String,
+        verify_peer: Bool,
+        allow_self_signed: Bool,
+        ca_path: String,
     ) raises:
-        """Load the server TLS context. Must be called before start().
+        """Load the server TLS context before binding.
 
-        Refuses to enable TLS (stays plaintext, logs a warning, does not
-        crash) when the certificate-validation policy is incoherent — e.g.
-        ``tls_verify_peer=true`` with no CA/trust anchor configured. Raises
-        if the cert/key cannot be loaded (bad PEM, key mismatch, etc.) —
-        the listener stays in plaintext if this is never called."""
+        When verify_peer is enabled, OpenSSL requires and validates a client
+        certificate (mTLS). The CA bundle is the trust anchor; when
+        allow_self_signed is enabled, the configured server certificate is
+        added as an explicit additional trust anchor. Invalid policy or
+        certificate material aborts startup — TLS must never silently fall
+        back to plaintext.
+        """
         if not self._srv.tls_policy_ok():
-            print(
-                "HyrxMQ listener: refusing TLS — tls_verify_peer=true but "
-                "no CA/trust anchor configured; serving plaintext"
+            raise (
+                "AMQPListener.configure_tls: tls_verify_peer requires "
+                "tls_ca_path, or tls_allow_self_signed=true to trust the "
+                "configured server certificate"
             )
-            return
-        self._transport.set_tls_config(cert_path, key_path)
+        self._transport.set_tls_config(
+            cert_path, key_path, verify_peer, ca_path, allow_self_signed
+        )
 
     # ---- 0018: pluggable storage pass-throughs (additive) ----
 

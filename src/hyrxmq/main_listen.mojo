@@ -138,8 +138,13 @@ def _resolve_tls_config(mut cfg: HyrxMQConfig) raises:
     - HYRXMQ_TLS_ENABLED : true|false|1|0 (default absent = OFF, so an
       unconfigured boot is byte-identical to before);
     - HYRXMQ_TLS_CERT    : path to the server certificate chain PEM;
-    - HYRXMQ_TLS_KEY     : path to the server private key PEM.
-    Enabling TLS requires both paths; validate() enforces the invariant.
+    - HYRXMQ_TLS_KEY     : path to the server private key PEM;
+    - HYRXMQ_TLS_VERIFY_PEER : require and verify client certificates (mTLS);
+    - HYRXMQ_TLS_CA_PATH : PEM trust bundle for client certificates;
+    - HYRXMQ_TLS_ALLOW_SELF_SIGNED : additionally trust the server certificate.
+    Peer verification defaults to True; set it to false for ordinary
+    server-authenticated TLS without client certificates. Enabling TLS
+    requires both server certificate paths.
     """
     var enabled = getenv("HYRXMQ_TLS_ENABLED", "")
     if len(enabled.bytes()) > 0:
@@ -151,6 +156,25 @@ def _resolve_tls_config(mut cfg: HyrxMQConfig) raises:
             raise "main_listen: invalid HYRXMQ_TLS_ENABLED '" + enabled + "' (true|false|1|0)"
     cfg.tls_cert_path = getenv("HYRXMQ_TLS_CERT", "")
     cfg.tls_key_path = getenv("HYRXMQ_TLS_KEY", "")
+    var verify_peer = getenv("HYRXMQ_TLS_VERIFY_PEER", "")
+    if len(verify_peer.bytes()) > 0:
+        if verify_peer == "true" or verify_peer == "1":
+            cfg.tls_verify_peer = True
+        elif verify_peer == "false" or verify_peer == "0":
+            cfg.tls_verify_peer = False
+        else:
+            raise "main_listen: invalid HYRXMQ_TLS_VERIFY_PEER '" + verify_peer + "' (true|false|1|0)"
+    var allow_self_signed = getenv("HYRXMQ_TLS_ALLOW_SELF_SIGNED", "")
+    if len(allow_self_signed.bytes()) > 0:
+        if allow_self_signed == "true" or allow_self_signed == "1":
+            cfg.tls_allow_self_signed = True
+        elif allow_self_signed == "false" or allow_self_signed == "0":
+            cfg.tls_allow_self_signed = False
+        else:
+            raise "main_listen: invalid HYRXMQ_TLS_ALLOW_SELF_SIGNED '" + allow_self_signed + "' (true|false|1|0)"
+    var ca_path = getenv("HYRXMQ_TLS_CA_PATH", "")
+    if len(ca_path.bytes()) > 0:
+        cfg.tls_ca_path = ca_path
 
 
 def _resolve_wss_config(mut cfg: HyrxMQConfig) raises:
@@ -369,13 +393,25 @@ def main() raises:
     var tls_on = cfg.tls_enabled
     var tls_cert = cfg.tls_cert_path.copy()
     var tls_key = cfg.tls_key_path.copy()
+    var tls_verify_peer = cfg.tls_verify_peer
+    var tls_allow_self_signed = cfg.tls_allow_self_signed
+    var tls_ca_path = cfg.tls_ca_path.copy()
     var listener = AMQPListener(cfg^)
     _attach_storage_journal(listener, _resolve_storage_mode())
     # TCP-tier TLS (optional): enabled via config tls_enabled + cert/key
     # paths. Plaintext remains the default (unconfigured => byte-identical).
     if tls_on:
-        listener.configure_tls(tls_cert, tls_key)
-        print("HyrxMQ " + node + " TCP TLS enabled")
+        listener.configure_tls(
+            tls_cert,
+            tls_key,
+            tls_verify_peer,
+            tls_allow_self_signed,
+            tls_ca_path,
+        )
+        if tls_verify_peer:
+            print("HyrxMQ " + node + " TCP TLS enabled (mutual TLS)")
+        else:
+            print("HyrxMQ " + node + " TCP TLS enabled")
     if not listener.start():
         raise "main_listen: listener failed to start"
     print(
