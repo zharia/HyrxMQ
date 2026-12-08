@@ -63,6 +63,7 @@ All keys below are injected verbatim into the pod environment.
 |----------|----------------------|---------|
 | `HYRXMQ_HOST` | `0.0.0.0` | Bind address for the AMQP listener. `0.0.0.0` is required inside a pod so the kubelet and Service can reach it. |
 | `HYRXMQ_PORT` | `5672` | AMQP listener port (container port `amqp`). |
+| `HYRXMQ_REQUIRE_EXPLICIT_AUTH` | `true` | Reject startup unless a credential source is explicitly supplied and the built-in `admin/password` credential is absent. |
 | `HYRXMQ_NODE_NAME` | `hyrxmq@localhost` | Node identity used in logging and management output. |
 | `HYRXMQ_STORAGE_MODE` | `disabled` | Persistence mode: `disabled`, `memory`, `file`, or `rust-wal`. Both durable modes require `HYRXMQ_STORAGE_PATH`. The checked-in default is qualification-only, not production-safe. |
 | `HYRXMQ_HEARTBEAT_SECS` | `60` | AMQP heartbeat interval in seconds. |
@@ -93,7 +94,7 @@ default ConfigMap; add them only when the corresponding feature is used.
 | `HYRXMQ_WSS_LISTEN`, `HYRXMQ_WSS_TLS_MODE`, `HYRXMQ_WSS_TLS_PATH`, `HYRXMQ_WSS_TLS_KEY`, `HYRXMQ_WSS_ORIGIN` | WebSocket listener and TLS settings. |
 | `HYRXMQ_UDS_PATH` | UNIX-domain-socket listener path. |
 | `HYRXMQ_ADMIN_HTTP` | Management HTTP endpoint binding. |
-| `HYRXMQ_USERS` | Operator-supplied credential table. Comma-separated `username:password[:vhost[:configure,write,read]]` entries (vhost default `/`, perms default all). Non-empty REPLACES the built-in `admin/password` default; empty/absent keeps it. A malformed entry aborts startup. Delivered through the `hyrxmq-credentials` Secret (§4), not the ConfigMap. |
+| `HYRXMQ_USERS` | Operator-supplied credential table. Comma-separated `username:password[:vhost[:configure,write,read]]` entries (vhost default `/`, perms default all). Non-empty REPLACES the built-in `admin/password` default; empty/absent keeps it. Production mode requires an explicit source and rejects the built-in credential. A malformed entry aborts startup. Delivered through the `hyrxmq-credentials` Secret (§4), not the ConfigMap. |
 
 ## 4. Secrets handling
 
