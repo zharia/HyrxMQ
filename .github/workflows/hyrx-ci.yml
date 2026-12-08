@@ -60,7 +60,7 @@ jobs:
         run: pixi run hyrxmq-listen
 
       - name: Verify TCP TLS and mutual-TLS certificate enforcement
-        run: python scripts/interop/tls_probe.py
+        run: pixi run python scripts/interop/tls_probe.py
 
       - name: Verify opt-in Rust WAL broker restart recovery
         run: PYTHON=python bash scripts/rust_wal_broker_harness.sh
