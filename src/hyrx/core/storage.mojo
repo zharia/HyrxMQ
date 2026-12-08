@@ -1666,6 +1666,7 @@ struct MessageJournal(Movable):
     var _mem: MemoryStorage
     var _file: FileStorage[SystemFileSystemOps]
     var _rust_wal: RustWal
+    var _rust_path: String
     var _rust_next_ordinal: UInt64
 
     def __init__(out self):
@@ -1676,6 +1677,7 @@ struct MessageJournal(Movable):
         var empty = String("")
         self._file = FileStorage[SystemFileSystemOps](ops^, empty^)
         self._rust_wal = RustWal()
+        self._rust_path = String("")
         self._rust_next_ordinal = UInt64(0)
 
     @staticmethod
@@ -1701,6 +1703,7 @@ struct MessageJournal(Movable):
         """Segmented Rust WAL; HyrxMQ retains ownership of journal framing."""
         var j = MessageJournal()
         j._mode = STORAGE_MODE_RUST_WAL()
+        j._rust_path = path.copy()
         j._rust_wal = RustWal(path^, segment_limit_bytes)
         var replayed = j._rust_wal.replay()
         var pages = replayed.to_list()
@@ -1719,6 +1722,31 @@ struct MessageJournal(Movable):
             raise "storage: Rust WAL ordinal discontinuity"
         self._rust_next_ordinal += UInt64(1)
         return Int(ordinal)
+
+    def is_rust_wal(ref self) -> Bool:
+        return self._mode == STORAGE_MODE_RUST_WAL()
+
+    def checkpoint_base_path(ref self) raises -> String:
+        if self._mode != STORAGE_MODE_RUST_WAL():
+            raise "storage: checkpoint sidecars require the Rust WAL backend"
+        return self._rust_path.copy() + "/hyrxmq-state"
+
+    def replay_from(
+        mut self, minimum_ordinal: UInt64
+    ) raises -> ParsedJournal:
+        if self._mode != STORAGE_MODE_RUST_WAL():
+            raise "storage: filtered replay requires the Rust WAL backend"
+        var replayed = self._rust_wal.replay_from(minimum_ordinal)
+        var pages = replayed.to_list()
+        var parsed = parse_journal(pages^, replayed.first_ordinal())
+        if not parsed.complete:
+            raise "storage: Rust WAL suffix contains an invalid HyrxMQ journal frame"
+        return parsed^
+
+    def reclaim_prefix(mut self, checkpoint_next_ordinal: UInt64) raises -> Int:
+        if self._mode != STORAGE_MODE_RUST_WAL():
+            raise "storage: prefix reclamation requires the Rust WAL backend"
+        return self._rust_wal.reclaim_prefix(checkpoint_next_ordinal)
 
 
     def enabled(ref self) -> Bool:
