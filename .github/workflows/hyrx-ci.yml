@@ -59,7 +59,7 @@ jobs:
       - name: Build listener broker
         run: pixi run hyrxmq-listen
 
-      # Pixi activation builds Flare's OpenSSL FFI and supplies CONDA_PREFIX/LD_PRELOAD.
+      # Pixi activation builds Flare's OpenSSL FFI; the probe checks AMQP and mTLS rejection.
       - name: Verify TCP TLS and mutual-TLS certificate enforcement
         run: pixi run python scripts/interop/tls_probe.py
 
