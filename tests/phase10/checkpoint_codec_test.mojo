@@ -380,6 +380,143 @@ def test_atomic_publication_failure_matrix() raises:
 
 
 
+
+
+def write_corrupt_file(ops: SystemFileSystemOps, var path: String) raises:
+    var handle = ops.open_append(path^)
+    var invalid = List[UInt8]()
+    invalid.append(UInt8(0x00))
+    invalid.append(UInt8(0x01))
+    ops.truncate(handle, 0)
+    ops.append(handle, invalid^)
+    ops.sync(handle)
+    ops.close(handle)
+
+
+def test_recovery_from_previous_only() raises:
+    var ops = SystemFileSystemOps()
+    var base = String("build/checkpoint-recovery-previous-only")
+    var current = base.copy() + ".checkpoint"
+    var previous = base.copy() + ".checkpoint.previous"
+    var temporary = base.copy() + ".checkpoint.2.tmp"
+    if ops.exists(current.copy()):
+        ops.remove(current.copy())
+    if ops.exists(previous.copy()):
+        ops.remove(previous.copy())
+    if ops.exists(temporary.copy()):
+        ops.remove(temporary.copy())
+
+    var topology = RecoveredTopology()
+    var snapshot = CheckpointSnapshot(UInt64(1), UInt64(0), topology^)
+    write_checkpoint_atomic(ops, base.copy(), snapshot)
+    ops.rename(current.copy(), previous.copy())
+    ops.sync_parent(previous.copy())
+
+    var recovered = read_checkpoint(ops, base.copy())
+    check(
+        recovered.generation == UInt64(1),
+        "checkpoint recovery: previous-only state restores valid generation",
+    )
+    var next_topology = RecoveredTopology()
+    var next_snapshot = CheckpointSnapshot(UInt64(2), UInt64(0), next_topology^)
+    write_checkpoint_atomic(ops, base.copy(), next_snapshot)
+    check(
+        read_checkpoint(ops, base.copy()).generation == UInt64(2),
+        "checkpoint recovery: publication retries from previous-only state",
+    )
+    check(
+        not ops.exists(previous.copy()),
+        "checkpoint recovery: successful retry removes previous sidecar",
+    )
+
+
+def test_recovery_from_corrupt_current_with_previous() raises:
+    var ops = SystemFileSystemOps()
+    var base = String("build/checkpoint-recovery-corrupt-current")
+    var current = base.copy() + ".checkpoint"
+    var previous = base.copy() + ".checkpoint.previous"
+    if ops.exists(current.copy()):
+        ops.remove(current.copy())
+    if ops.exists(previous.copy()):
+        ops.remove(previous.copy())
+
+    var topology = RecoveredTopology()
+    var snapshot = CheckpointSnapshot(UInt64(7), UInt64(0), topology^)
+    write_checkpoint_atomic(ops, base.copy(), snapshot)
+    ops.rename(current.copy(), previous.copy())
+    ops.sync_parent(previous.copy())
+    write_corrupt_file(ops, current.copy())
+
+    var recovered = read_checkpoint(ops, base.copy())
+    check(
+        recovered.generation == UInt64(7),
+        "checkpoint recovery: corrupt current falls back to valid previous",
+    )
+    var next_topology = RecoveredTopology()
+    var next_snapshot = CheckpointSnapshot(UInt64(8), UInt64(0), next_topology^)
+    write_checkpoint_atomic(ops, base.copy(), next_snapshot)
+    check(
+        read_checkpoint(ops, base.copy()).generation == UInt64(8),
+        "checkpoint recovery: retry replaces corrupt current from previous",
+    )
+
+
+def test_recovery_fails_closed_without_valid_sidecar() raises:
+    var ops = SystemFileSystemOps()
+    var base = String("build/checkpoint-recovery-no-valid-sidecar")
+    var current = base.copy() + ".checkpoint"
+    var previous = base.copy() + ".checkpoint.previous"
+    if ops.exists(current.copy()):
+        ops.remove(current.copy())
+    if ops.exists(previous.copy()):
+        ops.remove(previous.copy())
+
+    write_corrupt_file(ops, current.copy())
+    var rejected = False
+    try:
+        var recovered = read_checkpoint(ops, base.copy())
+    except:
+        rejected = True
+    check(
+        rejected,
+        "checkpoint recovery: corrupt current without previous fails closed",
+    )
+
+
+def test_stale_temporary_file_is_removed_on_retry() raises:
+    var ops = SystemFileSystemOps()
+    var base = String("build/checkpoint-recovery-stale-temp")
+    var current = base.copy() + ".checkpoint"
+    var previous = base.copy() + ".checkpoint.previous"
+    var temporary = base.copy() + ".checkpoint.2.tmp"
+    if ops.exists(current.copy()):
+        ops.remove(current.copy())
+    if ops.exists(previous.copy()):
+        ops.remove(previous.copy())
+    if ops.exists(temporary.copy()):
+        ops.remove(temporary.copy())
+
+    var stale = ops.open_append(temporary.copy())
+    var bytes = List[UInt8]()
+    bytes.append(UInt8(0xDE))
+    bytes.append(UInt8(0xAD))
+    ops.append(stale, bytes^)
+    ops.sync(stale)
+    ops.close(stale)
+
+    var topology = RecoveredTopology()
+    var snapshot = CheckpointSnapshot(UInt64(2), UInt64(0), topology^)
+    write_checkpoint_atomic(ops, base.copy(), snapshot)
+    check(
+        read_checkpoint(ops, base.copy()).generation == UInt64(2),
+        "checkpoint recovery: retry commits despite stale temporary file",
+    )
+    check(
+        not ops.exists(temporary.copy()),
+        "checkpoint recovery: stale temporary file is removed",
+    )
+
+
 def main() raises:
     test_topology_round_trip()
     test_crc_rejection()
