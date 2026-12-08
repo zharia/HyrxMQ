@@ -17,6 +17,8 @@ tests/
 benchmarks/
 docs/
 scripts/
+!scripts/
+!scripts/mojo_rust_link.sh
 
 # IDE / editor.
 .vscode/
