@@ -121,12 +121,21 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   pika + Go.
 
 ### M3.3 Remaining protocol methods
-- **Gap:** SASL `secure`/`secure-ok` (10,20/10,21) and `channel.flow`
-  (20,20) are not implemented; `channel.flow` currently returns `*_ok`.
+- **Gap:** SASL `secure`/`secure-ok` (10,20/10,21) challenge negotiation is
+  not implemented. The server does not issue `connection.secure` challenges;
+  the corresponding client response path remains intentionally unsupported.
+  `channel.flow` (20,20) is now explicitly refused rather than silently
+  ignored.
 - **Cost:** S · **Risk:** low.
-- **Acceptance:** the methods behave per amqp0-9-1.xml; unimplemented ones reply
-  with the normative not-implemented error rather than a false `*_ok`.
-- **Evidence:** protocol-state tests for each.
+- **Progress:** `channel.flow` now receives a server-side `channel.close`
+  with reply-code 540 NOT_IMPLEMENTED and the failing method id (20,20). The
+  channel is marked closed and its delivery-tag state is discarded. A focused
+  protocol regression is part of every development-push CI run.
+- **Acceptance:** still OPEN until the unsupported SASL challenge-response
+  path has a protocol-correct refusal and tests; no false `*_ok` or silent
+  synchronous-method hangs are permitted.
+- **Evidence:** [M3.3 protocol refusal notes](../../docs/engineering/M3.3_PROTOCOL_UNIMPLEMENTED_METHODS.md)
+  and [fast CI run](https://github.com/zharia/HyrxMQ/actions/runs/48004440097).
 
 ---
 
