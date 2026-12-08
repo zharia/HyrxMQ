@@ -26,6 +26,7 @@ hyrxmq-web-run = "mkdir -p build && mojo run -I src -I vendor/flare src/hyrxmq_w
 test = "bash scripts/test_all.sh"
 test-router = "mojo run -I src -I vendor/flare tests/phase2/router_test.mojo"
 checkpoint-codec-test = "mojo run -I src -I vendor/flare tests/phase10/checkpoint_codec_test.mojo"
+checkpoint-process-crash-test = "bash scripts/checkpoint_process_crash_harness.sh"
 
 # Rust WAL static-library link smoke from a compiled Mojo executable.
 persistence-ffi-mojo-link = "cargo build --release --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml --target-dir target && mkdir -p build && cc -std=c11 -Wall -Wextra -Werror -Irust/hyrxmq-persistence-ffi/include -c rust/hyrxmq-persistence-ffi/tests/mojo_link_shim.c -o build/persistence_mojo_link_shim.o && mojo build -I src rust/hyrxmq-persistence-ffi/tests/mojo_link_smoke.mojo -Xlinker build/persistence_mojo_link_shim.o -Xlinker target/release/libhyrxmq_persistence.a -Xlinker -ldl -Xlinker -lpthread -Xlinker -lm -Xlinker -lrt -Xlinker -lutil -o build/persistence-mojo-link-smoke && build/persistence-mojo-link-smoke"

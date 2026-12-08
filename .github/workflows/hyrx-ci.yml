@@ -68,6 +68,9 @@ jobs:
       - name: Run AMQP reply-code constants regression
         run: pixi run mojo run -I src -I vendor/flare tests/phase6/amqp_constants_test.mojo
 
+      - name: Verify checkpoint publication process-crash boundaries
+        run: pixi run checkpoint-process-crash-test
+
       - name: Run persistence crash and torn-tail regressions
         run: pixi run mojo run -I src -I vendor/flare tests/phase10/persistence_crash_test.mojo
 
