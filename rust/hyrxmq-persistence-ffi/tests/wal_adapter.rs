@@ -440,7 +440,6 @@ fn ffi_serializes_writers_per_wal_directory_and_releases_lock_on_close() {
     unsafe { hyrxmq_persistence::hyrx_wal_close(resumed) };
 }
 
-
 #[test]
 fn c_abi_segment_rotation_and_restart_preserve_global_ordinals() {
     use std::ffi::CString;
@@ -490,7 +489,10 @@ fn c_abi_segment_rotation_and_restart_preserve_global_ordinals() {
         .filter_map(Result::ok)
         .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "log"))
         .count();
-    assert!(segment_count >= 3, "expected at least three physical segments");
+    assert!(
+        segment_count >= 3,
+        "expected at least three physical segments"
+    );
 
     // A fresh FFI handle must continue the one global sequence, not restart
     // ordinals at each segment or at process/handle restart.
@@ -506,12 +508,7 @@ fn c_abi_segment_rotation_and_restart_preserve_global_ordinals() {
     let mut first_ordinal = u64::MAX;
     assert_eq!(
         unsafe {
-            hyrxmq_persistence::hyrx_wal_replay(
-                handle,
-                &mut bytes,
-                &mut length,
-                &mut first_ordinal,
-            )
+            hyrxmq_persistence::hyrx_wal_replay(handle, &mut bytes, &mut length, &mut first_ordinal)
         },
         hyrxmq_persistence::HYRX_WAL_OK
     );
