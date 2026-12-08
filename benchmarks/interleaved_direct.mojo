@@ -27,7 +27,7 @@ from std.collections import List, Dict
 
 from hyrx.core.buffer import Buffer
 from hyrx.core.message import Message, MessageID, Envelope
-from hyrx.core.exchange import ExchangeType
+from hyrx.core.exchange import ExchangeType, HeaderArgs
 from hyrx.embedded.api import HyrxEngine, HyrxConfig
 
 from direct_benchmark import (
@@ -63,7 +63,7 @@ def benchmark_interleaved(
     var engine = HyrxEngine(config^)
     _ = engine.declare_exchange("bench", ExchangeType.direct())
     _ = engine.declare_queue("bench_q")
-    _ = engine.bind_queue("bench_q", "bench", "bench.key")
+    _ = engine.bind_queue("bench_q", "bench", "bench.key", HeaderArgs())
 
     var cid = engine.consume("bench_q", 0)
 
