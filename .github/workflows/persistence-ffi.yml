@@ -21,6 +21,7 @@ on:
     paths:
       - "rust/hyrxmq-persistence-ffi/**"
       - "src/hyrx/core/persistence_ffi.mojo"
+      - "src/hyrx/core/persistence_migration.mojo"
       - "benchmarks/persistence_ffi_benchmark.mojo"
       - "pixi.toml"
       - "pixi.lock"
