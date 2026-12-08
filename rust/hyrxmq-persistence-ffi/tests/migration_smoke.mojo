@@ -52,7 +52,7 @@ def main() raises:
 
     print("Starting initial legacy import")
     var first = migrate_legacy_journal(
-        String("build/hyrxmq-persistence-migration/legacy.journal"),
+        String("build/hyrxmq-persistence-migration-source/legacy.journal"),
         String("build/hyrxmq-persistence-migration/rust"),
     )
     print("Initial legacy import complete")
@@ -65,7 +65,7 @@ def main() raises:
     # append nothing, rather than duplicating records.
     print("Starting idempotent legacy import retry")
     var retry = migrate_legacy_journal(
-        String("build/hyrxmq-persistence-migration/legacy.journal"),
+        String("build/hyrxmq-persistence-migration-source/legacy.journal"),
         String("build/hyrxmq-persistence-migration/rust"),
     )
     print("Idempotent legacy import retry complete")
@@ -102,7 +102,7 @@ def main() raises:
         print("Resuming migration prefix " + String(prefix_count))
 
         var resumed = migrate_legacy_journal(
-            String("build/hyrxmq-persistence-migration/legacy.journal"),
+            String("build/hyrxmq-persistence-migration-source/legacy.journal"),
             prefix_path.copy(),
         )
         if (
@@ -112,7 +112,7 @@ def main() raises:
             raise "migration did not resume from the exact complete-record prefix"
         print("Verifying resumed migration prefix " + String(prefix_count))
         var resumed_retry = migrate_legacy_journal(
-            String("build/hyrxmq-persistence-migration/legacy.journal"),
+            String("build/hyrxmq-persistence-migration-source/legacy.journal"),
             prefix_path.copy(),
         )
         if resumed_retry.appended_records != 0:
@@ -220,7 +220,7 @@ def main() raises:
     var rejected_corrupt_source = False
     try:
         _ = migrate_legacy_journal(
-            String("build/hyrxmq-persistence-migration/legacy.journal"),
+            String("build/hyrxmq-persistence-migration-source/legacy.journal"),
             String("build/hyrxmq-persistence-migration/rust"),
         )
     except:
@@ -239,7 +239,7 @@ def main() raises:
     if status != 0:
         raise "could not restore exact legacy source"
     var after_reject = migrate_legacy_journal(
-        String("build/hyrxmq-persistence-migration/legacy.journal"),
+        String("build/hyrxmq-persistence-migration-source/legacy.journal"),
         String("build/hyrxmq-persistence-migration/rust"),
     )
     if after_reject.appended_records != 0:
