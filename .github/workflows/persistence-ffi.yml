@@ -1,0 +1,43 @@
+name: Persistence FFI
+
+on:
+  push:
+    branches:
+      - main
+      - development
+    paths:
+      - "rust/hyrxmq-persistence-ffi/**"
+      - ".github/workflows/persistence-ffi.yml"
+  pull_request:
+    branches:
+      - main
+      - development
+    paths:
+      - "rust/hyrxmq-persistence-ffi/**"
+      - ".github/workflows/persistence-ffi.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: persistence-ffi-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Rust adapter tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml --all -- --check
+
+      - name: Run adapter tests
+        run: cargo test --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml --all-targets
