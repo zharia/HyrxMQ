@@ -32,6 +32,7 @@ from hyrx.core.storage import (
     MessageJournal,
     RecoveryBuilder,
     props_delivery_mode,
+    parse_journal,
     _crc32,
 )
 from hyrx.core.exchange import HeaderArgs
