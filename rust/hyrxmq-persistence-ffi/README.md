@@ -28,7 +28,9 @@ See include/hyrxmq_persistence.h.
   ordinal. This is not yet a stable-storage acknowledgement.
 - hyrx_wal_sync: flush and sync the WAL file and parent directory.
 - hyrx_wal_replay: concatenate the valid payload prefix into a caller-owned
-  buffer.
+  buffer and return the first zero-based journal ordinal. Mojo must pass this
+  ordinal to parse_journal as start_seq. If the WAL is empty, the caller must
+  derive the next ordinal from its checkpoint state.
 - hyrx_wal_free_buffer and hyrx_wal_close: release owned resources.
 - hyrx_wal_last_error: retrieve thread-local error text.
 
