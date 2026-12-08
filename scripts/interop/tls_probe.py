@@ -240,22 +240,17 @@ def main():
             return 1
 
         # 4. AMQP protocol header through the encrypted channel -> start.
-        #    HyrxMQ first ECHOES the 8-octet protocol header back (listener.mojo
-        #    _step_header: "on a match, echoes the same 8"), THEN emits
-        #    connection.start. Consume the echo before reading the frame.
+        #    AMQP 0-9-1 does not echo the protocol header: connection.start
+        #    must be the first server bytes after the client preamble.
         try:
             tls.sendall(AMQP_HEADER)
             tls.settimeout(5)
-            echo = b""
-            while len(echo) < 8:
-                chunk = tls.recv(8 - len(echo))
-                if not chunk:
-                    break
-                echo += chunk
-            record("protocol header echoed over TLS", echo == AMQP_HEADER,
-                   "echo=%r" % echo)
             ftype, payload = read_frame(tls)
-            ok = ftype == 1 and len(payload) >= 4 and payload[0:2] == b"\x00\x0a"
+            ok = (
+                ftype == 1
+                and len(payload) >= 4
+                and payload[0:4] == b"\x00\x0a\x00\x0a"
+            )
             record("AMQP connection.start over TLS", ok,
                    "frame_type=%s payload[:8]=%r" % (ftype, payload[:8]))
         except Exception as e:
@@ -390,23 +385,16 @@ def main():
             )
             tls.settimeout(5)
             tls.sendall(AMQP_HEADER)
-            echo = b""
-            while len(echo) < 8:
-                chunk = tls.recv(8 - len(echo))
-                if not chunk:
-                    break
-                echo += chunk
             ftype, payload = read_frame(tls)
             ok = (
                 tls.version() in ("TLSv1.2", "TLSv1.3")
-                and echo == AMQP_HEADER
                 and ftype == 1
                 and len(payload) >= 4
-                and payload[0:2] == b"\x00\x0a"
+                and payload[0:4] == b"\x00\x0a\x00\x0a"
             )
             record("mTLS accepts the explicitly trusted client certificate",
-                   ok, "version=%s echo=%r frame_type=%s" %
-                   (tls.version(), echo, ftype))
+                   ok, "version=%s frame_type=%s" %
+                   (tls.version(), ftype))
             tls.close()
         except Exception as e:
             record("mTLS accepts the explicitly trusted client certificate",
