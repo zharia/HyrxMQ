@@ -371,7 +371,7 @@ struct HyrxMQConfig:
         elif key == "storage_mode":
             var m = _require_text(key, value)
             if m != "disabled" and m != "memory" and m != "file":
-                raise "config: invalid storage_mode '" + m + "' (disabled|memory|file)"
+                raise "config: invalid storage_mode '" + m + "' (disabled|memory|file|rust-wal)"
             self.storage_mode = m^
         elif key == "storage_path":
             self.storage_path = _require_text(key, value)
@@ -559,9 +559,9 @@ struct HyrxMQConfig:
             if len(self.users[i].username.bytes()) == 0:
                 raise "config: user entry has an empty username"
         # 0018: storage invariants (the disabled tier MUST stay fs-free).
-        if self.storage_mode == "file":
+        if self.storage_mode == "file" or self.storage_mode == "rust-wal":
             if len(self.storage_path.strip().bytes()) == 0:
-                raise "config: file storage_mode requires a non-empty storage_path"
+                raise "config: persistent storage_mode requires a non-empty storage_path"
         else:
             if len(self.storage_path.strip().bytes()) != 0:
                 raise "config: storage_path must be empty in the '" + self.storage_mode + "' storage_mode"
