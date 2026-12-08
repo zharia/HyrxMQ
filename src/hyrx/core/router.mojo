@@ -27,7 +27,14 @@ from hyrx.core.pool_stats import PoolStats
 from hyrx.core.storage import (
     MessageJournal,
     RecoveryBuilder,
+    RecoveredTopology,
+    SystemFileSystemOps,
     props_delivery_mode,
+)
+from hyrx.core.checkpoint import (
+    CheckpointSnapshot,
+    read_checkpoint,
+    write_checkpoint_atomic,
 )
 
 
@@ -200,6 +207,69 @@ struct Router:
 
     # ---- 0018: journal recovery ----------------------------------------
 
+    def _build_recovery_topology(mut self) raises -> RecoveredTopology:
+        """Materialize the journal, optionally seeding from a committed checkpoint.
+
+        A Rust WAL without a checkpoint must still begin at ordinal zero.
+        With a checkpoint, the WAL's exact exclusive next ordinal is the only
+        permitted replay boundary; gaps fail closed before Router state changes.
+        """
+        var builder = RecoveryBuilder()
+        if self._journal.is_rust_wal():
+            var base = self._journal.checkpoint_base_path()
+            var ops = SystemFileSystemOps()
+            var current_path = base.copy() + ".checkpoint"
+            var previous_path = base.copy() + ".checkpoint.previous"
+            if ops.exists(current_path) or ops.exists(previous_path):
+                var snapshot = read_checkpoint(ops, base.copy())
+                var next_ordinal = snapshot.next_ordinal
+                if next_ordinal > UInt64(self._journal.records_written()):
+                    raise "checkpoint: committed next_ordinal exceeds the WAL end"
+                var topology = snapshot.topology^
+                builder.seed(topology^)
+                var suffix = self._journal.replay_from(next_ordinal)
+                if len(suffix.records) > 0:
+                    if suffix.records[0].seq != next_ordinal:
+                        raise "checkpoint: Rust WAL suffix does not begin at next_ordinal"
+                builder.apply(suffix^)
+            else:
+                if self._journal.rust_first_ordinal() != UInt64(0):
+                    raise "checkpoint: Rust WAL prefix is missing without a checkpoint"
+                var parsed = self._journal.replay()
+                if not parsed.complete:
+                    raise "checkpoint: Rust WAL replay is incomplete"
+                builder.apply(parsed^)
+        else:
+            var parsed = self._journal.replay()
+            builder.apply(parsed^)
+        return builder.finalize()
+
+    def checkpoint_journal(mut self) raises -> Int:
+        """Commit a topology checkpoint, then reclaim only its covered WAL prefix.
+
+        This is deliberately a Rust-WAL-only operation. The checkpoint sidecar
+        is durably published and its parent directory synced before the
+        reclaimer is called. Any publication error leaves WAL history intact.
+        """
+        if not self._journal.is_rust_wal():
+            return 0
+        self._journal.sync()
+        var topology = self._build_recovery_topology()
+        var next_ordinal = UInt64(self._journal.records_written())
+        var base = self._journal.checkpoint_base_path()
+        var ops = SystemFileSystemOps()
+        var generation = UInt64(1)
+        var current_path = base.copy() + ".checkpoint"
+        var previous_path = base.copy() + ".checkpoint.previous"
+        if ops.exists(current_path) or ops.exists(previous_path):
+            var previous = read_checkpoint(ops, base.copy())
+            if previous.generation == UInt64(18446744073709551615):
+                raise "checkpoint: generation counter exhausted"
+            generation = previous.generation + UInt64(1)
+        var snapshot = CheckpointSnapshot(generation, next_ordinal, topology^)
+        write_checkpoint_atomic(ops, base.copy(), snapshot)
+        return self._journal.reclaim_prefix(next_ordinal)
+
     def recover(mut self) raises -> Int:
         """Replay the injected journal and materialize the recovered engine.
 
@@ -215,10 +285,7 @@ struct Router:
         reasserts them — the LIMITS note). Returns the recovered message
         count."""
         self._recovering = True
-        var parsed = self._journal.replay()
-        var builder = RecoveryBuilder()
-        builder.apply(parsed^)
-        var topo = builder.finalize()
+        var topo = self._build_recovery_topology()
         # exchanges first (bindings need them)
         var total_ex = len(topo.exchanges)
         for i in range(total_ex):
