@@ -64,7 +64,7 @@ jobs:
         run: pixi run python scripts/interop/tls_probe.py
 
       - name: Measure paired plaintext and TLS transport overhead
-        run: pixi run python scripts/interop/tls_perf.py
+        run: python scripts/interop/tls_perf.py
 
       - name: Verify opt-in Rust WAL broker restart recovery
         run: PYTHON=python bash scripts/rust_wal_broker_harness.sh
