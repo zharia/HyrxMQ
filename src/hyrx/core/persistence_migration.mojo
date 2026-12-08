@@ -5,7 +5,13 @@
 # is an exact, complete prefix of the source stream.
 
 from hyrx.core.persistence_ffi import RustWal
-from hyrx.core.storage import SystemFileSystemOps, _encode_frame, parse_journal
+from hyrx.core.storage import (
+    RecoveredTopology,
+    RecoveryBuilder,
+    SystemFileSystemOps,
+    _encode_frame,
+    parse_journal,
+)
 
 
 struct LegacyMigrationResult(Movable):
@@ -22,6 +28,77 @@ struct LegacyMigrationResult(Movable):
         self.record_count = record_count
         self.byte_count = byte_count
         self.appended_records = appended_records
+
+
+
+def _same_bytes(ref left: List[UInt8], ref right: List[UInt8]) -> Bool:
+    if len(left) != len(right):
+        return False
+    for i in range(len(left)):
+        if left[i] != right[i]:
+            return False
+    return True
+
+
+def _same_topology(
+    ref left: RecoveredTopology,
+    ref right: RecoveredTopology,
+) -> Bool:
+    if (
+        left.recovered_messages != right.recovered_messages
+        or left.removed_total != right.removed_total
+        or left.tail_truncated != right.tail_truncated
+        or len(left.exchanges) != len(right.exchanges)
+        or len(left.queues) != len(right.queues)
+        or len(left.bindings) != len(right.bindings)
+    ):
+        return False
+
+    for i in range(len(left.exchanges)):
+        if (
+            left.exchanges[i].name != right.exchanges[i].name
+            or left.exchanges[i].type_code != right.exchanges[i].type_code
+        ):
+            return False
+
+    for i in range(len(left.bindings)):
+        if (
+            left.bindings[i].exchange != right.bindings[i].exchange
+            or left.bindings[i].destination != right.bindings[i].destination
+            or left.bindings[i].routing_key != right.bindings[i].routing_key
+            or left.bindings[i].e2e != right.bindings[i].e2e
+        ):
+            return False
+
+    for i in range(len(left.queues)):
+        var lq = left.queues[i]
+        var rq = right.queues[i]
+        if (
+            lq.name != rq.name
+            or lq.durable != rq.durable
+            or lq.capacity != rq.capacity
+            or lq.ttl_ms != rq.ttl_ms
+            or lq.max_length != rq.max_length
+            or lq.overflow_reject != rq.overflow_reject
+            or lq.dlx != rq.dlx
+            or lq.dlrk != rq.dlrk
+            or len(lq.msgs) != len(rq.msgs)
+        ):
+            return False
+        for j in range(len(lq.msgs)):
+            var lm = lq.msgs[j]
+            var rm = rq.msgs[j]
+            if (
+                lm.seq != rm.seq
+                or lm.routing_key != rm.routing_key
+                or lm.prop_flags != rm.prop_flags
+                or lm.stamp_ns != rm.stamp_ns
+                or lm.bumps != rm.bumps
+                or not _same_bytes(lm.prop_bytes, rm.prop_bytes)
+                or not _same_bytes(lm.payload, rm.payload)
+            ):
+                return False
+    return True
 
 
 def migrate_legacy_journal(
@@ -109,6 +186,20 @@ def migrate_legacy_journal(
         for j in range(len(original.records[i].body)):
             if restored.records[i].body[j] != original.records[i].body[j]:
                 raise "migration: completed WAL changed a record body"
+
+    # Recovery equivalence is the semantic gate: byte equality alone is
+    # insufficient if a future parser or materializer changes interpretation.
+    var source_for_recovery = parse_journal(source.copy())
+    var source_builder = RecoveryBuilder()
+    source_builder.apply(source_for_recovery^)
+    var source_topology = source_builder.finalize()
+
+    var restored_for_recovery = parse_journal(final_bytes.copy(), final_first_ordinal)
+    var restored_builder = RecoveryBuilder()
+    restored_builder.apply(restored_for_recovery^)
+    var restored_topology = restored_builder.finalize()
+    if not _same_topology(source_topology, restored_topology):
+        raise "migration: recovered topology differs from legacy source"
 
     return LegacyMigrationResult(
         len(original.records),
