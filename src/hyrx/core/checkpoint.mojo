@@ -56,8 +56,10 @@ struct CheckpointSnapshot(Movable):
         self.topology = topology^
 
     def take_topology(mut self) -> RecoveredTopology:
-        """Consume the snapshot and move out its complete topology."""
-        return self.topology^
+        """Move out the topology while leaving a valid empty field behind."""
+        var topology = self.topology^
+        self.topology = RecoveredTopology()
+        return topology^
 
 
 def _checkpoint_put_string(mut out: List[UInt8], value: String) raises:
