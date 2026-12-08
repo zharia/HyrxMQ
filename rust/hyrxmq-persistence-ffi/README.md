@@ -106,6 +106,22 @@ The migration and checkpoint adoption requirements are tracked in
 A reusable Mojo binding exists at `src/hyrx/core/persistence_ffi.mojo`.
 The broker still uses its existing native Mojo storage implementation.
 
+## Preliminary A/B benchmark
+
+A manual Mojo benchmark compares the existing native FileStorage path with
+RustWal using the same journal body/frame workload and one final sync barrier.
+The harness is at `benchmarks/persistence_ffi_benchmark.mojo`.
+
+After the persistence workflow has compiled the harness, run:
+
+```sh
+pixi run persistence-ffi-benchmark
+```
+
+The result is directional only: it is a single-run microbenchmark, not a
+stable performance claim. Repeat on an otherwise idle target machine and
+compare multiple runs before making an adoption decision.
+
 ## Deliberate omissions
 
 This spike does not yet:
