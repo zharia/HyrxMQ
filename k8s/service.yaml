@@ -14,7 +14,3 @@ spec:
       port: 5672
       targetPort: amqp
       protocol: TCP
-    - name: web
-      port: 8080
-      targetPort: web
-      protocol: TCP
