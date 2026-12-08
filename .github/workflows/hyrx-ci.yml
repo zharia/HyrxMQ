@@ -80,6 +80,9 @@ jobs:
       - name: Verify Rust WAL-backed HyrxMQ journal
         run: pixi run rust-wal-journal-test
 
+      - name: Reject reclaimed Rust WAL without a checkpoint
+        run: pixi run rust-wal-no-checkpoint-test
+
       - name: Verify checkpoint commit before Rust WAL reclamation
         run: pixi run checkpoint-wal-lifecycle-test
 
