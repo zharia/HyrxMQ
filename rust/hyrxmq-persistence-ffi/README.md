@@ -31,6 +31,10 @@ See include/hyrxmq_persistence.h.
   buffer and return the first zero-based journal ordinal. Mojo must pass this
   ordinal to parse_journal as start_seq. If the WAL is empty, the caller must
   derive the next ordinal from its checkpoint state.
+- hyrx_wal_replay_from: filter out payloads below a checkpoint's next ordinal.
+  The reader still traverses and validates every physical WAL record, including
+  checkpoint-covered entries. If no suffix payload survives, it returns the
+  supplied minimum ordinal so the caller does not restart sequence numbering.
 - hyrx_wal_free_buffer and hyrx_wal_close: release owned resources.
 - hyrx_wal_last_error: retrieve thread-local error text.
 
@@ -50,10 +54,12 @@ From the repository root:
     cargo test --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml
 
 The Rust integration tests exercise raw payload fidelity, 1-based to 0-based
-ordinal mapping (including a checkpoint-truncated prefix), multi-segment
-rotation, restart/resume, C ABI replay, torn-tail repair, fail-closed outer
-CRC corruption handling, and single-writer contention/lock release. They
-also reconstruct the original concatenated journal byte stream.
+ordinal mapping (including a checkpoint-truncated prefix), checkpoint-filtered
+replay with empty-suffix ordinal preservation, checksum validation of covered
+records, multi-segment rotation, restart/resume, C ABI replay, torn-tail
+repair, fail-closed outer CRC corruption handling, and single-writer
+contention/lock release. They also reconstruct the original concatenated
+journal byte stream.
 
 The CI workflow also compiles
 `tests/c_abi_smoke.c` against the generated static library and public header,
@@ -109,7 +115,13 @@ This verifies the Linux C ABI and direct Mojo native-link/call path. It does
 not yet integrate the adapter into the production broker storage path.
 
 The migration and checkpoint adoption requirements are tracked in
-`docs/engineering/M1.1_RUST_WAL_ADOPTION_GATES.md`.
+`docs/engineering/M1.1_RUST_WAL_ADOPTION_GATES.md`. The Mojo
+`RecoveryBuilder.seed()` operation now restores a validated topology and
+rebuilds the global live-message owner index for applying a checkpoint suffix.
+A smoke test compares seeded suffix recovery against full replay, including
+redelivery of a message already present in the checkpoint. That latest
+semantic-parity test remains pending a clean CI run after the migration
+source-read fix.
 
 A reusable Mojo binding exists at `src/hyrx/core/persistence_ffi.mojo`.
 The broker still uses its existing native Mojo storage implementation.
