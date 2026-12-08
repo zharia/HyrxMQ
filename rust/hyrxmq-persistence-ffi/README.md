@@ -80,6 +80,9 @@ The isolated workflow passed on 2026-12-08:
 - [Run #60](https://github.com/zharia/HyrxMQ/actions/runs/48020286477):
   adds and passes the C ABI torn-tail recovery test: truncate the final record,
   reopen and repair, append at the next ordinal, then reopen and replay again.
+- [Run #63](https://github.com/zharia/HyrxMQ/actions/runs/48020688860):
+  adds and passes a complete-frame CRC-corruption test; reopening fails closed
+  and leaves the corrupt segment byte-for-byte unchanged.
 
 This verifies the Linux C ABI and direct Mojo native-link/call path. It does
 not yet integrate the adapter into the production broker storage path.
