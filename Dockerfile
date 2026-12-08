@@ -71,7 +71,7 @@ ENV HYRXMQ_CHECKPOINT_RECORDS=10000
 ENV LD_LIBRARY_PATH=/usr/local/lib:/app/build
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
-  CMD bash -c '</dev/tcp/127.0.0.1/5673' || exit 1
+  CMD bash -c '</dev/tcp/127.0.0.1/5672' || exit 1
 
 USER hyrx
 CMD ["/app/build/hyrxmq-listen"]
