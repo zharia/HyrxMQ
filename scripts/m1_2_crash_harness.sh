@@ -154,11 +154,15 @@ conn = pika.BlockingConnection(pika.ConnectionParameters(
     connection_attempts=1, socket_timeout=20,
 ))
 ch = conn.channel()
+# Bound outstanding deliveries and ACK each one so the broker's prefetch
+# window cannot cap the observation at its default delivery limit.
+ch.basic_qos(prefetch_count=256)
 count = 0
-for method, props, body in ch.consume(queue, inactivity_timeout=2, auto_ack=True):
+for method, props, body in ch.consume(queue, inactivity_timeout=2, auto_ack=False):
     if method is None:
         break
     count += 1
+    ch.basic_ack(method.delivery_tag)
 ch.cancel()
 conn.close()
 print(count)
