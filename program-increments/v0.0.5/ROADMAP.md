@@ -125,18 +125,20 @@ The items below are the outstanding gaps, with the evidence that motivated each.
 **Gate:** G (Robustness)
 
 ### M3.1 Server 2×-missed-heartbeat close
-- **Gap:** implementation is present for the event-driven TCP and UDS serving
-  loops. Inbound activity is measured independently of outbound server
-  heartbeats; heartbeat-disabled and not-yet-negotiated connections are
-  excluded. A peer is expired after two negotiated heartbeat intervals.
+- **Gap:** CLOSED. Event-driven TCP and UDS serving loops track inbound
+  activity independently of outbound server heartbeats. Heartbeat-disabled
+  and not-yet-negotiated connections are excluded; a negotiated silent peer
+  is expired after two heartbeat intervals.
 - **Cost:** M · **Risk:** medium.
 - **Acceptance:** [x] compile and regression CI for both event-driven transport
-  loops; [ ] live silent-peer test with a short negotiated heartbeat.
+  loops; [x] live silent-peer test with a short negotiated heartbeat.
 - **Evidence:** implementation committed as
-  [0f08af6](https://github.com/zharia/HyrxMQ/commit/0f08af6093c9724b245bfad17cced83d3067d79d);
-  [fast CI run 48075840964](https://github.com/zharia/HyrxMQ/actions/runs/48075840964)
-  passed both broker build/regression and Docker persistence-recovery jobs.
-  Runtime silent-peer qualification remains NOT PROVEN.
+  [0f08af6](https://github.com/zharia/HyrxMQ/commit/0f08af6093c9724b245bfad17cced83d3067d79d).
+  The live Docker qualification was added in
+  [b1e64f3](https://github.com/zharia/HyrxMQ/commit/b1e64f32b8b5b032023d43bf07e2d3bf90dbfba1);
+  [fast CI run 48081018374](https://github.com/zharia/HyrxMQ/actions/runs/48081018374)
+  passed the live silent-peer test and the persistent-broker restart-recovery
+  job.
 
 ### M3.2 Multi-consumer per connection
 - **Gap:** CLOSED. The engine now supports multiple independent consumers on
