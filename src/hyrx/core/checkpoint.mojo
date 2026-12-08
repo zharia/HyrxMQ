@@ -264,18 +264,29 @@ def encode_checkpoint(ref snapshot: CheckpointSnapshot) raises -> List[UInt8]:
     return out^
 
 
+def _read_checkpoint_file[Ops: FileSystemOps](
+    mut ops: Ops,
+    var path: String,
+) raises -> CheckpointSnapshot:
+    var encoded = ops.read_all(path^)
+    return decode_checkpoint(encoded^)
+
+
 def write_checkpoint_atomic[Ops: FileSystemOps](
     mut ops: Ops,
     var base_path: String,
     ref snapshot: CheckpointSnapshot,
 ) raises:
-    """Durably publish one versioned checkpoint sidecar.
+    """Durably publish one versioned checkpoint sidecar with a backup slot.
 
-    The temporary file is synced before atomic rename. The containing
-    directory is synced after rename. A failure before the final directory
-    sync must never authorise WAL reclamation.
+    The temporary file is synced before publication. The current committed
+    sidecar is first moved to a durable .previous slot; only after the new
+    sidecar is renamed and its parent directory synced may the backup be
+    removed. A failure at any boundary leaves either the old or new complete
+    snapshot available, and never authorises WAL reclamation.
     """
     var checkpoint_path = base_path.copy() + ".checkpoint"
+    var previous_path = base_path.copy() + ".checkpoint.previous"
     var temporary_path = (
         base_path.copy()
         + ".checkpoint."
@@ -286,6 +297,36 @@ def write_checkpoint_atomic[Ops: FileSystemOps](
     var encoded = encode_checkpoint(snapshot)
     # Refuse to publish bytes that do not pass our own strict decoder.
     _ = decode_checkpoint(encoded.copy())
+
+    # Resolve a prior interrupted publication. If both files exist, the
+    # current file can only have reached that state after its parent sync;
+    # the previous slot is then stale. If current is absent or corrupt, the
+    # previous slot is the rollback authority because the failed writer never
+    # returned and therefore could not have reclaimed WAL segments.
+    var has_current = ops.exists(checkpoint_path.copy())
+    var has_previous = ops.exists(previous_path.copy())
+    if has_current:
+        try:
+            var current_snapshot = _read_checkpoint_file(
+                ops, checkpoint_path.copy()
+            )
+            if has_previous:
+                ops.remove(previous_path.copy())
+                ops.sync_parent(checkpoint_path.copy())
+        except:
+            if not has_previous:
+                raise
+            var previous_snapshot = _read_checkpoint_file(
+                ops, previous_path.copy()
+            )
+            ops.rename(previous_path.copy(), checkpoint_path.copy())
+            ops.sync_parent(checkpoint_path.copy())
+    elif has_previous:
+        var previous_snapshot = _read_checkpoint_file(
+            ops, previous_path.copy()
+        )
+        ops.rename(previous_path.copy(), checkpoint_path.copy())
+        ops.sync_parent(checkpoint_path.copy())
 
     if ops.exists(temporary_path.copy()):
         ops.remove(temporary_path.copy())
@@ -304,15 +345,23 @@ def write_checkpoint_atomic[Ops: FileSystemOps](
         raise
     ops.close(handle)
 
-    # POSIX rename atomically replaces an older committed sidecar. If this
-    # fails, the old committed file remains authoritative and the temp is
-    # harmless; a later attempt removes the stale temp before writing.
+    if ops.exists(checkpoint_path.copy()):
+        # Preserve the old committed checkpoint before replacing it.
+        if ops.exists(previous_path.copy()):
+            ops.remove(previous_path.copy())
+        ops.rename(checkpoint_path.copy(), previous_path.copy())
+        ops.sync_parent(previous_path.copy())
+
+    # If this rename fails, the previous slot remains the recovery authority.
     ops.rename(temporary_path.copy(), checkpoint_path.copy())
 
-    # If this fails, the caller must not reclaim any WAL segment. The rename
-    # may be visible in this process but its directory entry is not confirmed
-    # durable across a host crash.
+    # This directory sync is the checkpoint commit point. The previous slot
+    # remains available until the new checkpoint entry is confirmed durable.
     ops.sync_parent(checkpoint_path.copy())
+
+    if ops.exists(previous_path.copy()):
+        ops.remove(previous_path.copy())
+        ops.sync_parent(checkpoint_path.copy())
 
 
 def read_checkpoint[Ops: FileSystemOps](
@@ -320,8 +369,17 @@ def read_checkpoint[Ops: FileSystemOps](
     var base_path: String,
 ) raises -> CheckpointSnapshot:
     var checkpoint_path = base_path.copy() + ".checkpoint"
-    var encoded = ops.read_all(checkpoint_path^)
-    return decode_checkpoint(encoded^)
+    var previous_path = base_path.copy() + ".checkpoint.previous"
+    if ops.exists(checkpoint_path.copy()):
+        try:
+            return _read_checkpoint_file(ops, checkpoint_path^)
+        except:
+            if ops.exists(previous_path.copy()):
+                return _read_checkpoint_file(ops, previous_path^)
+            raise
+    if ops.exists(previous_path.copy()):
+        return _read_checkpoint_file(ops, previous_path^)
+    raise "checkpoint: no committed checkpoint sidecar exists"
 
 
 def decode_checkpoint(var encoded: List[UInt8]) raises -> CheckpointSnapshot:
