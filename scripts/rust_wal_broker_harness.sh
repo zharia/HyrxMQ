@@ -57,7 +57,8 @@ PY
 start_broker() {
     env HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT="$PORT" \
         HYRXMQ_STORAGE_MODE=rust-wal HYRXMQ_STORAGE_PATH="$TMPROOT/wal" \
-        HYRXMQ_WAL_SEGMENT_BYTES=256 "$BROKER" >>"$LOG" 2>&1 &
+        HYRXMQ_WAL_SEGMENT_BYTES=256 HYRXMQ_CHECKPOINT_RECORDS=2 \
+        "$BROKER" >>"$LOG" 2>&1 &
     PID=$!
     wait_port || fail "broker failed to start in rust-wal mode"
 }
@@ -131,6 +132,7 @@ ch.queue_declare(queue="rust-wal-q", durable=True)
 conn.close()
 PY
 publish_message "before-restart"
+[ -f "$TMPROOT/wal/hyrxmq-state.checkpoint" ] || fail "record threshold did not publish a checkpoint before shutdown"
 stop_broker
 [ -f "$TMPROOT/wal/hyrxmq-state.checkpoint" ] || fail "graceful shutdown did not publish a checkpoint"
 
