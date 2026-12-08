@@ -6,6 +6,10 @@ channels = ["conda-forge", "https://conda.modular.com/max", "https://repo.prefix
 license = "Apache-2.0"
 platforms = ["linux-64"]
 
+[activation]
+# Build/install Flare's OpenSSL FFI and export its runtime path for every Pixi process.
+scripts = ["vendor/flare/flare/tls/ffi/build.sh"]
+
 [dependencies]
 mojo = ">=1.0.0,<2"
 openssl = ">=3"
