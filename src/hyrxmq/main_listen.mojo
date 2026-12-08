@@ -308,6 +308,10 @@ def main() raises:
             raise "main_listen: persistent storage mode requires HYRXMQ_STORAGE_PATH"
     else:
         raise "main_listen: invalid HYRXMQ_STORAGE_MODE '" + storage_mode + "' (disabled|memory|file|rust-wal)"
+    # Checkpoint cadence is a count of appended journal records, not a wall
+    # clock timer. Zero disables periodic checkpoints; graceful shutdown
+    # still publishes one for the Rust WAL backend.
+    cfg.storage_checkpoint_records = Int(getenv("HYRXMQ_CHECKPOINT_RECORDS", "10000"))
     # TCP-tier TLS (env overrides; additive, OFF by default).
     _resolve_tls_config(cfg)
     # 0023: the WSS tier configuration (env overrides; additive).
