@@ -113,14 +113,31 @@ fi
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/hyrxmq-diskfail.XXXXXX")"
 RODIR="$TMPROOT/readonly"
 mkdir -p "$RODIR"
-chmod 500 "$RODIR"
 WAL="$RODIR/wal.log"
 LOG="$TMPROOT/broker.log"
 PORT="$(free_port)"
 
-HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT="$PORT" \
-    HYRXMQ_STORAGE_MODE=file HYRXMQ_STORAGE_PATH="$WAL" \
-    "$BROKER" >"$LOG" 2>&1 &
+# chmod 500 does NOT deny writes to root. When the harness is run as root
+# (common in containers), deliberately run the broker as nobody so this test
+# exercises a real EACCES instead of accidentally passing with privilege.
+if [ "$(id -u)" -eq 0 ]; then
+    if ! command -v setpriv >/dev/null 2>&1 || ! getent passwd nobody >/dev/null 2>&1; then
+        echo "DISK_FAILURE_HARNESS=FAIL (cannot drop root privileges for EACCES test)" >&2
+        exit 1
+    fi
+    chown -R nobody:nogroup "$TMPROOT"
+    chmod 755 "$TMPROOT"
+    chmod 500 "$RODIR"
+    setpriv --reuid=nobody --regid=nogroup --clear-groups \
+        env HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT="$PORT" \
+        HYRXMQ_STORAGE_MODE=file HYRXMQ_STORAGE_PATH="$WAL" \
+        "$BROKER" >"$LOG" 2>&1 &
+else
+    chmod 500 "$RODIR"
+    HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT="$PORT" \
+        HYRXMQ_STORAGE_MODE=file HYRXMQ_STORAGE_PATH="$WAL" \
+        "$BROKER" >"$LOG" 2>&1 &
+fi
 BROKER_PID=$!
 
 if ! wait_port 127.0.0.1 "$PORT"; then
@@ -190,7 +207,14 @@ health_rc=$?
 if [ "$health_rc" -eq 0 ]; then health="yes"; fi
 echo "disk-failure: broker health (fresh connection)=$health"
 
-# restore permissions before cleanup
+# The durable publish MUST surface the failed WAL open/append. A successful
+# client return would mean the broker acknowledged a write it could not persist.
+publish_failed="no"
+[ "$pub_rc" -ne 0 ] && publish_failed="yes"
+echo "disk-failure: durable publish surfaced failure=$publish_failed"
+
+# Restore permissions before cleanup and verify that EACCES prevented even
+# creation of the WAL file.
 chmod 700 "$RODIR"
 wal_exists="no"
 [ -e "$WAL" ] && wal_exists="yes"
@@ -201,10 +225,11 @@ kill -9 "$BROKER_PID" 2>/dev/null
 wait "$BROKER_PID" 2>/dev/null
 BROKER_PID=""
 
-if [ "$alive" = "yes" ] && [ "$health" = "yes" ]; then
-    echo "DISK_FAILURE_HARNESS=PASS (publish_rc=$pub_rc raised=$([ "$pub_rc" -ne 0 ] && echo yes || echo no) alive=$alive health=$health)"
+if [ "$alive" = "yes" ] && [ "$health" = "yes" ] &&
+   [ "$publish_failed" = "yes" ] && [ "$wal_exists" = "no" ]; then
+    echo "DISK_FAILURE_HARNESS=PASS (EACCES surfaced; broker alive and serving)"
     exit 0
 else
-    echo "DISK_FAILURE_HARNESS=FAIL (alive=$alive health=$health publish_rc=$pub_rc)"
+    echo "DISK_FAILURE_HARNESS=FAIL (alive=$alive health=$health publish_failed=$publish_failed wal_exists=$wal_exists publish_rc=$pub_rc)"
     exit 1
 fi
