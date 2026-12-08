@@ -107,6 +107,17 @@ def test_consumer_unregister() raises:
     var delivery = router.consume(999)
     check(not delivery.__bool__(), "L106 expect: not delivery.__bool__()")
 
+def test_consume_after_queue_delete() raises:
+    """A stale consumer whose queue was deleted yields no delivery."""
+    var router = Router()
+    router.declare_queue("ephemeral", 10)
+    var cid = router.register_consumer("ephemeral", 0)
+    _ = router.delete_queue("ephemeral")
+    var delivery = router.consume(cid)
+    check(not delivery.__bool__(), "deleted consumer queue returns no delivery")
+    check(router.consumer_count() == 1, "queue deletion does not implicitly unregister consumer")
+
+
 def test_backpressure() raises:
     """Queue rejects when full, router returns 0."""
     var router = Router()
