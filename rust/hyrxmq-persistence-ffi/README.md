@@ -31,6 +31,10 @@ See include/hyrxmq_persistence.h.
   buffer and return the first zero-based journal ordinal. Mojo must pass this
   ordinal to parse_journal as start_seq. If the WAL is empty, the caller must
   derive the next ordinal from its checkpoint state.
+- hyrx_wal_replay_from: replay only payloads whose global ordinal is at least
+  the checkpoint's next ordinal. Earlier physical records are still traversed
+  and CRC-validated. If the filtered suffix is empty, the returned first
+  ordinal is the requested minimum, preserving the next-append identity.
 - hyrx_wal_replay_from: filter out payloads below a checkpoint's next ordinal.
   The reader still traverses and validates every physical WAL record, including
   checkpoint-covered entries. If no suffix payload survives, it returns the
@@ -182,12 +186,13 @@ ordinal, syncs and closes the WAL, then opens a fresh handle to replay and
 compares the exact byte stream, record identities and recovered topology.
 
 The CI smoke fixture exercises a real HyrxMQ journal containing queue and
-exchange declarations, a binding, two messages, a redelivery marker and an
+exchange declarations, a binding, two messages, redelivery markers and an
 acknowledgement. It verifies a fresh import, retry idempotence, resumption from
-every pre-seeded non-empty complete-record prefix (seven interruption-state boundaries), and
-rejection of a CRC-corrupt source without mutating the staged WAL. The close-
-and-reopen verification and full prefix matrix passed in
-[Persistence FFI run 48028474558](https://github.com/zharia/HyrxMQ/actions/runs/48028474558).
+every pre-seeded non-empty complete-record prefix (seven interruption-state
+boundaries), and rejection of a CRC-corrupt source without mutating the staged
+WAL. It also compares checkpoint-seeded RecoveryBuilder suffix replay against
+full-journal recovery, including a suffix tombstone targeting a message that
+predates the checkpoint. The full suite's latest execution is pending.
 
 This is a migration verifier, not a production migration command. It does not
 publish backend-selection metadata, change startup authority, or provide the
