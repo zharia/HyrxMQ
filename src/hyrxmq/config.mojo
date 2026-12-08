@@ -489,12 +489,9 @@ struct HyrxMQConfig:
             parsed.append(_parse_user_entry(current))
         self.users = parsed^
 
-    def parse_users_file(mut self, path: String) raises:
-        """Replace users from a one-record-per-line credential file.
-
-        Blank lines and full-line comments are ignored. The file is parsed into
-        a fresh table before self.users is replaced; empty files are rejected.
-        """
+    @staticmethod
+    def users_from_file(path: String) raises -> List[UserRecord]:
+        """Parse a complete credential file into an independent candidate table."""
         var contents = open(path, "r").read()
         var spec = String("")
         var lines = contents.split("\n")
@@ -509,7 +506,25 @@ struct HyrxMQConfig:
             spec = spec + line
         if len(spec.bytes()) == 0:
             raise "config: credential file contains no user records"
-        self.parse_users_env(spec^)
+        var trimmed = String(spec.strip())
+        var tokens = trimmed.split(",")
+        var parsed = List[UserRecord]()
+        var current = String("")
+        for i in range(len(tokens)):
+            var tok = String(tokens[i].strip())
+            if len(tok.bytes()) == 0:
+                continue
+            if tok.find(":") >= 0:
+                if len(current.bytes()) > 0:
+                    parsed.append(_parse_user_entry(current))
+                current = tok
+            else:
+                if len(current.bytes()) == 0:
+                    raise "config: malformed credential entry (expected username:password)"
+                current = current + "," + tok
+        if len(current.bytes()) > 0:
+            parsed.append(_parse_user_entry(current))
+        return parsed^
 
     @staticmethod
     def from_key_values(var entries: List[KeyValuePair]) raises -> HyrxMQConfig:
