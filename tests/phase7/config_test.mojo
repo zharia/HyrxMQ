@@ -92,6 +92,26 @@ def test_validate() raises:
     check(raised, "out-of-range port must fail validate")
 
 
+def test_rust_wal_storage_mode() raises:
+    var entries = List[KeyValuePair]()
+    entries.append(KeyValuePair("storage_mode", "rust-wal"))
+    entries.append(KeyValuePair("storage_path", "build/config-rust-wal/wal"))
+    var cfg = HyrxMQConfig.from_key_values(entries^)
+    cfg.validate()
+    check(cfg.storage_mode == "rust-wal", "rust-wal is an accepted opt-in mode")
+    check(cfg.storage_path == "build/config-rust-wal/wal", "rust-wal requires a storage path")
+
+    var missing_path = List[KeyValuePair]()
+    missing_path.append(KeyValuePair("storage_mode", "rust-wal"))
+    var raised = False
+    try:
+        var invalid = HyrxMQConfig.from_key_values(missing_path^)
+        invalid.validate()
+    except:
+        raised = True
+    check(raised, "rust-wal without a storage path is rejected")
+
+
 def main() raises:
     test_defaults()
     test_parse_line()
@@ -100,4 +120,5 @@ def main() raises:
     test_from_lines_and_comments()
     test_bad_int_raises()
     test_validate()
+    test_rust_wal_storage_mode()
     print("PHASE7_CONFIG_TEST=PASS")
