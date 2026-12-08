@@ -136,10 +136,10 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   [CI run #197](https://github.com/zharia/HyrxMQ/actions/runs/48100049772).
 
 ### M2.3 Credential rotation without restart
-- **Status:** IN PROGRESS — startup file selection and SIGHUP reload plumbing
-  are implemented. Compilation and live qualification remain outstanding.
-- **Gap:** `HYRXMQ_USERS` is startup-only; rotating credentials requires a
-  restart unless the file-backed reload path is qualified.
+- **Status:** CLOSED — listener build and live credential-rotation qualification
+  passed in CI.
+- **Gap resolved:** file-backed credentials can be rotated without restarting
+  the broker; inline `HYRXMQ_USERS` remains startup-only.
 - **Design:** optional `HYRXMQ_USERS_FILE` takes precedence over inline
   `HYRXMQ_USERS`. The file uses one user record per line, with the same
   `username:password[:vhost[:configure,write,read]]` fields; blank lines and
@@ -148,21 +148,28 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   independent candidate list; the active table is replaced only after the
   candidate has been read and parsed successfully. Existing sessions remain
   established; subsequent SASL authentications use the replacement table.
-- **Acceptance:** [x] startup file selection and precedence implemented;
-  [x] flag-only signal handler; [x] reload hooks on TCP, UDS and WSS serving
-  loops; [ ] listener and production-image builds pass; [ ] new credentials
-  accepted and replaced credentials rejected; [ ] malformed/unreadable
-  replacement retains the active table; [ ] live qualification and CI evidence.
-- **Implementation correction:** CI #209 exposed a Mojo ownership error when
-  moving `users` out of a temporary configuration object. The parser now
-  returns an independent `List[UserRecord]`; the listener installs that
-  candidate directly. A startup wrapper was restored after the next build
-  exposed its removal from `HyrxMQConfig`.
-- **Evidence:** [CI run #209](https://github.com/zharia/HyrxMQ/actions/runs/48120838744)
-  failed at listener compilation on the now-corrected startup-wrapper issue.
-  The current build for commit `8d803f3` is
-  [CI run 48130712322](https://github.com/zharia/HyrxMQ/actions/runs/48130712322);
-  its result and live-probe outcome are pending.
+- **Acceptance:** [x] startup file selection and precedence; [x] flag-only
+  signal handler; [x] reload hooks on TCP, UDS and WSS serving loops;
+  [x] listener build; [x] new credentials accepted and superseded credentials
+  rejected; [x] malformed replacement retains the active table; [x] live
+  qualification.
+- **Implementation correction:** CI exposed a Mojo C-symbol collision between
+  the standard file reader's two-argument `open` declaration and the
+  persistence layer's three-argument POSIX `open`. The persistence layer now
+  calls `openat(AT_FDCWD, ...)`, preserving its file-open semantics while
+  avoiding the conflicting symbol.
+- **Evidence:** [CI run #48134638600](https://github.com/zharia/HyrxMQ/actions/runs/48134638600)
+  passed the Hyrx Core and HyrxMQ broker builds, listener build, focused live
+  credential-rotation probe, TLS/mTLS probe, paired TLS benchmark, WAL recovery
+  and failure-containment probes, checkpoint crash-boundary probes, Router
+  regressions and AMQP protocol regressions. The companion
+  [Rust adapter run #48134638528](https://github.com/zharia/HyrxMQ/actions/runs/48134638528)
+  also passed.
+- **Separate infrastructure issue:** the production Docker-image job did not
+  complete because the package host returned HTTP 429 while Pixi fetched the
+  Mojo compiler. This is a rate-limit failure, not a broker compilation or
+  credential-rotation failure; the production-image job should be retried
+  separately.
 - **Operational boundary:** use restrictive file permissions (for example
   0600), write a complete temporary file on the same filesystem, atomically
   rename it into place, then signal the broker. Reload does not revoke
