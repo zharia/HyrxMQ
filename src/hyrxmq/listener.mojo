@@ -22,6 +22,7 @@
 
 from std.collections import Dict, List, Optional
 from std.time import monotonic
+from std.os import getenv
 
 from std.ffi import c_int, c_size_t, c_ssize_t, external_call, get_errno, ErrNo
 from std.sys.info import CompilationTarget
@@ -48,7 +49,11 @@ from hyrxmq.amqp_service import AMQPService
 from hyrxmq.config import HyrxMQConfig
 from hyrx.core.storage import FileSystemOps, MessageJournal
 from hyrxmq.status import BrokerStatus
-from hyrxmq.shutdown import os_shutdown_requested
+from hyrxmq.shutdown import (
+    os_shutdown_requested,
+    os_credentials_reload_requested,
+    reset_os_credentials_reload_flag,
+)
 
 
 # One read chunk per socket step; the codec reassembles across steps.
@@ -1071,14 +1076,22 @@ struct AMQPListener:
         return self._running
 
     def poll_os_signal(mut self):
-        """Fold an OS SIGTERM/SIGINT into the running flag.
-
-        The linked C shim's handler only stores to a `volatile sig_atomic_t`;
-        this poll (once per loop iteration, bounded by the ~100 ms poll
-        timeout on the event-driven tier) performs the non-async-safe state
-        change. A no-op in JIT builds that did not link the shim."""
+        """Consume shutdown and SIGHUP flags on the serving thread."""
         if os_shutdown_requested():
             self._running = False
+        if os_credentials_reload_requested():
+            reset_os_credentials_reload_flag()
+            var path = getenv("HYRXMQ_USERS_FILE", "")
+            if len(path.bytes()) == 0:
+                print("hyrxmq: SIGHUP ignored; HYRXMQ_USERS_FILE is not configured")
+            else:
+                try:
+                    var candidate = HyrxMQConfig()
+                    candidate.parse_users_file(path)
+                    self._srv.replace_users(candidate.users^)
+                    print("hyrxmq: credential table reloaded")
+                except:
+                    print("hyrxmq: credential reload rejected; active table unchanged")
 
     def health(mut self) -> String:
         return self._srv.health()
@@ -1384,9 +1397,20 @@ struct UDSAMQPListener:
         return "uds"
 
     def poll_os_signal(mut self):
-        """UDS twin of AMQPListener.poll_os_signal (see that docstring)."""
+        """Consume shutdown and credential reload flags on the serving thread."""
         if os_shutdown_requested():
             self._running = False
+        if os_credentials_reload_requested():
+            reset_os_credentials_reload_flag()
+            var path = getenv("HYRXMQ_USERS_FILE", "")
+            if len(path.bytes()) > 0:
+                try:
+                    var candidate = HyrxMQConfig()
+                    candidate.parse_users_file(path)
+                    self._srv.replace_users(candidate.users^)
+                    print("hyrxmq: credential table reloaded")
+                except:
+                    print("hyrxmq: credential reload rejected; active table unchanged")
 
     def stop(mut self):
         self._running = False
@@ -1707,9 +1731,20 @@ struct WSSAMQPListener[Ops: FileSystemOps]:
         return "wss"
 
     def poll_os_signal(mut self):
-        """WSS twin of AMQPListener.poll_os_signal (see that docstring)."""
+        """Consume shutdown and credential reload flags on the serving thread."""
         if os_shutdown_requested():
             self._running = False
+        if os_credentials_reload_requested():
+            reset_os_credentials_reload_flag()
+            var path = getenv("HYRXMQ_USERS_FILE", "")
+            if len(path.bytes()) > 0:
+                try:
+                    var candidate = HyrxMQConfig()
+                    candidate.parse_users_file(path)
+                    self._srv.replace_users(candidate.users^)
+                    print("hyrxmq: credential table reloaded")
+                except:
+                    print("hyrxmq: credential reload rejected; active table unchanged")
 
     def stop(mut self):
         self._running = False
