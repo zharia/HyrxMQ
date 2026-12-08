@@ -143,8 +143,10 @@ The figures above are **measured historical baselines**, not release guarantees.
   Go `amqp091-go` all complete handshake/publish/consume/get/ack
   (`MULTI_INTEROP=PASS`)
 - **TCP TLS:** proven (TLS 1.3 handshake + AMQP-over-TLS)
-- **Persistence:** WAL journal + recovery + compaction, validated by
-  SIGKILL, disk-failure, corruption and 1-hour soak tests
+- **Persistence:** disabled, memory and native file journal modes, plus an
+  opt-in Rust segmented-WAL backend. The Rust backend preserves HyrxMQ journal
+  frames and ordinals across restart; checkpoint-driven broker reclamation is
+  still under integration.
 - **Performance:** see the benchmark dashboard above for separate Hyrx Core and HyrxMQ results, methodology and limitations.
 - **Kubernetes:** manifests validated live on kind (probes, rollout,
   graceful termination exit 0)
@@ -185,7 +187,8 @@ measurement remain a separate performance qualification activity.
 - Security: SASL PLAIN, per-user vhost + ACLs (configure/write/read), auth
   failure rate limiting, TLS policy guard, `HYRXMQ_USERS` configuration
 - Transports: TCP (+ optional TLS), UDS (incl. abstract namespace), WSS
-- Persistence: disabled / memory WAL / file WAL tiers with recovery + compaction
+- Persistence: disabled / memory WAL / file WAL tiers; opt-in Rust segmented WAL
+  backend with restart recovery (checkpoint scheduling/reclamation integration outstanding)
 - Operations: Prometheus/JSON metrics, latency histograms, structured JSON
   logging with correlation IDs, `/health` + `/ready`, graceful shutdown seam
 - Resource governance: message/queue/exchange/channel/connection/memory limits,
@@ -193,7 +196,8 @@ measurement remain a separate performance qualification activity.
 
 ## What HyrxMQ does NOT implement
 
-- WAL segment rotation (single-log WAL)
+- Automatic checkpoint publication and checkpoint-driven WAL prefix reclamation
+  in the broker lifecycle
 - Server 2×-missed-heartbeat disconnect
 - Multiple consumers on a single connection
 - Live rejection of expired / self-signed TLS chains (policy guard only)

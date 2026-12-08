@@ -187,8 +187,8 @@ struct HyrxMQConfig:
     var users: List[UserRecord]
     # 0018: pluggable storage. DEFAULT = "disabled" (zero fs writes/reads
     # anywhere); "memory" = the byte-identical RAM WAL; "file" = the
-    # injectable WAL through the supplied FileSystemOps (storage_path
-    # required). storage_path EMPTY = unset (a non-empty value in the
+    # native file WAL through FileSystemOps or the opt-in Rust segmented WAL
+    # (storage_path required for both). storage_path EMPTY = unset (a non-empty value in the
     # disabled/memory tiers is REJECTED in validate()).
     var storage_mode: String
     var storage_path: String

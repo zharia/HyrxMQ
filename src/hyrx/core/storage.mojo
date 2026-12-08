@@ -1,15 +1,13 @@
 # Pluggable storage (milestone 0018).
 #
-# The filesystem seam is a SINGLE trait (`FileSystemOps`): the storage layer
-# NEVER opens/reads/appends/truncates anything outside it. The DEFAULT tier
-# (`disabled`) constructs no storage activity at all, so a disabled serving
-# path is byte-identical to today's. The `file` tier routes every byte
-# through the SUPPLIED functions, so the filesystem is redirectable (POSIX
-# impl, embedded VFS, test fakes). Only `SystemFileSystemOps` names libc
-# file symbols (precedent: vendor/flare libc glue + hyrx ffi).
+# The native `file` tier routes filesystem operations through the supplied
+# FileSystemOps trait. The opt-in `rust-wal` tier delegates physical segmented
+# WAL operations to the Rust persistence adapter through its narrow C ABI;
+# HyrxMQ still owns journal framing, ordinals, and record semantics. The
+# DEFAULT `disabled` tier constructs no active storage and performs no I/O.
 #
-# Journal framing (SHARED by MemoryStorage and FileStorage — byte-identical
-# format so FileStorage[FakeOps] proves the file path without a device):
+# Journal framing (SHARED by MemoryStorage, FileStorage, and RustWalStorage —
+# byte-identical format so every backend exercises the same parser):
 #
 #   record := u32 total_len BE      (total_len = 2 + len(body))
 #             u16 record_type BE
@@ -1660,6 +1658,8 @@ struct MessageJournal(Movable):
       - file: a WAL appended through the injected SystemFileSystemOps
         (FileStorage[SystemFileSystemOps]); the handle opens LAZY at the
         first write, so configuring-but-unused storage touches no fs.
+      - rust-wal: each complete HyrxMQ journal frame is an opaque Rust WAL
+        payload; physical segmentation/checksums/durability belong to Rust.
     """
 
     var _mode: Int
