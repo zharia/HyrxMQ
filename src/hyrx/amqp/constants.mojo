@@ -238,6 +238,10 @@ def REPLY_NOT_FOUND() -> UInt16:
 def REPLY_PRECONDITION_FAILED() -> UInt16:
     return 406
 
+# Reply-code 503 COMMAND_INVALID: a method is invalid in the current connection state.
+def REPLY_COMMAND_INVALID() -> UInt16:
+    return 503
+
 # Reply-code 403 ACCESS_REFUSED: connection.close on a failed SASL PLAIN
 # authentication (0017 T4; normative close text lives in amqp_service).
 def REPLY_ACCESS_REFUSED() -> UInt16:
