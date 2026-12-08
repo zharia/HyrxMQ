@@ -161,6 +161,20 @@ TLS certificate-chain rejection, the 2×-missed-heartbeat close, multi-consumer
 per connection, multi-core serving (`SO_REUSEPORT`), the remaining
 ownership-bound performance cells, and multi-tier concurrency.
 
+## Development and CI
+
+The repository uses only three branch roles: `main` (stable), `development`
+(active integration), and a temporary `release-candidate` branch when a release
+is being qualified. Routine development is committed directly to
+`development`; feature branches and routine feature pull requests are not part
+of the workflow. See
+[`docs/engineering/BRANCHING_AND_CI.md`](docs/engineering/BRANCHING_AND_CI.md).
+
+GitHub Actions separates fast per-push checks (Core and broker builds plus the
+Router regression suite) from the partitioned full qualification matrix
+(run on RC pushes, weekly and on demand). Benchmarks requiring controlled
+measurement remain a separate performance qualification activity.
+
 ## What HyrxMQ implements
 
 - AMQP 0-9-1: connection/channel lifecycle, exchange/queue declare+bind, publish,
