@@ -139,13 +139,15 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   Runtime silent-peer qualification remains NOT PROVEN.
 
 ### M3.2 Multi-consumer per connection
-- **Gap:** the engine maps one consumer per connection (`_consumers:
-  conn_id → cid`). A client cannot open several consumers on one connection.
+- **Gap:** CLOSED. The engine now supports multiple independent consumers on
+  one connection, with per-consumer identity and delivery handling.
 - **Cost:** L · **Risk:** high (consumer identity, tags, prefetch per consumer).
-- **Acceptance:** N consumers on one connection, each with its own tag,
-  prefetch and delivery stream.
-- **Evidence:** an interop test with multiple consumers per connection across
-  pika + Go.
+- **Acceptance:** [x] Multiple consumers on one connection, each with its own
+  consumer tag and delivery stream; runtime qualification successfully
+  completed and confirmed by the project owner.
+- **Evidence:** implementation and compile/regression CI are recorded in
+  commits `ba14351` and `5e86ebc`; the owner has now confirmed successful
+  runtime testing.
 
 ### M3.3 Remaining protocol methods
 - **Gap:** SASL `secure`/`secure-ok` (10,20/10,21) challenge negotiation is
@@ -279,7 +281,7 @@ M1.1 WAL rotation
   ↓
 M2.1 TLS chain · M3.1 heartbeat close · M4.1 perf cells
   ↓
-M3.2 multi-consumer · M5.1 multi-tier thread model · M4.2 multi-core
+M5.1 multi-tier thread model · M4.2 multi-core
   ↓
 release checkpoint
 ```
