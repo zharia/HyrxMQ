@@ -52,7 +52,7 @@ def main():
              f"- Repetitions: {args.repetitions}",
              "- Workload: existing in-process publish → consume → acknowledge benchmark",
              "- Execution: same runner, same locked Pixi/Mojo environment; execution order alternated by repetition",
-             "", "| Payload | Baseline median msg/s | Candidate median msg/s | Change | Candidate wins | Baseline p50 / p95 | Candidate p50 / p95 |",
+             "", "| Payload | Baseline median [min–max] msg/s | Candidate median [min–max] msg/s | Change | Candidate wins | Baseline p50 / p95 | Candidate p50 / p95 |",
              "|---:|---:|---:|---:|---:|---:|---:|"]
     all_pass = True
     for size in sizes:
@@ -64,11 +64,13 @@ def main():
         cp95 = [parsed["candidate"][r][size]["p95_ns"] for r in parsed["candidate"] if size in parsed["candidate"][r] and parsed["candidate"][r][size]["p95_ns"] is not None]
         bm, cm = median(b), median(c)
         change = ((cm / bm) - 1) * 100 if bm and cm else None
+        b_range = f"{fmt(bm)} [{fmt(min(b))}–{fmt(max(b))}]" if b else "n/a"
+        c_range = f"{fmt(cm)} [{fmt(min(c))}–{fmt(max(c))}]" if c else "n/a"
         wins = sum(1 for r in set(parsed["base"]) & set(parsed["candidate"]) if size in parsed["base"][r] and size in parsed["candidate"][r] and parsed["candidate"][r][size]["throughput"] > parsed["base"][r][size]["throughput"])
         complete = len(b) == args.repetitions and len(c) == args.repetitions
         passed = complete and change is not None and change >= 2.0 and wins >= max(4, args.repetitions - 1)
         all_pass = all_pass and passed
-        lines.append(f"| {size} B | {fmt(bm)} | {fmt(cm)} | {fmt(change)}% | {wins}/{args.repetitions} | {fmt(median(bp50)/1000 if bp50 else None)} / {fmt(median(bp95)/1000 if bp95 else None)} µs | {fmt(median(cp50)/1000 if cp50 else None)} / {fmt(median(cp95)/1000 if cp95 else None)} µs |")
+        lines.append(f"| {size} B | {b_range} | {c_range} | {fmt(change)}% | {wins}/{args.repetitions} | {fmt(median(bp50)/1000 if bp50 else None)} / {fmt(median(bp95)/1000 if bp95 else None)} µs | {fmt(median(cp50)/1000 if cp50 else None)} / {fmt(median(cp95)/1000 if cp95 else None)} µs |")
     lines += ["", "## Verdict", "",
               "**PASS** — both payload sizes improved by at least 2% in the median, with wins in at least four of five paired repetitions." if all_pass else "**INCONCLUSIVE / NOT ACCEPTED** — the repeatable-improvement threshold was not met for every payload size. Keep the M4.3 performance gate open; do not infer a win from fewer source-level probes.",
               "", "Raw per-repetition output and host metadata accompany this report.", ""]
