@@ -92,6 +92,21 @@ def test_validate() raises:
     check(raised, "out-of-range port must fail validate")
 
 
+def test_production_auth_policy() raises:
+    var default_cfg = HyrxMQConfig()
+    var rejected_default = False
+    try:
+        default_cfg.validate_production_auth()
+    except:
+        rejected_default = True
+    check(rejected_default, "production auth must reject built-in admin/password")
+
+    var explicit_cfg = HyrxMQConfig()
+    explicit_cfg.parse_users_env("hyrxmq:non-default-test-secret")
+    explicit_cfg.validate_production_auth()
+    check(True, "production auth accepts explicitly configured non-default credentials")
+
+
 def test_rust_wal_storage_mode() raises:
     var entries = List[KeyValuePair]()
     entries.append(KeyValuePair("storage_mode", "rust-wal"))
@@ -123,4 +138,5 @@ def main() raises:
     test_bad_int_raises()
     test_validate()
     test_rust_wal_storage_mode()
+    test_production_auth_policy()
     print("PHASE7_CONFIG_TEST=PASS")
