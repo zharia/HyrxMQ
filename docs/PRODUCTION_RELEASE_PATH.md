@@ -61,8 +61,8 @@ limits.
   choose the backend only after PR1 evidence (DP-03, DP-05).
 - [ ] Require explicit production credentials and eliminate the built-in
   `admin/password` fallback from production boot (DP-04).
-- [ ] Make invalid storage-mode values fail startup instead of silently
-  selecting disabled persistence (DP-06).
+- [ ] Add a process-level regression proving invalid storage-mode values
+  abort startup before any listener binds (DP-06).
 - [ ] Replace mutable `:latest` deployment with immutable version/digest
   provenance (DP-07).
 - [ ] Define a memory ceiling with measured headroom below the cgroup limit
