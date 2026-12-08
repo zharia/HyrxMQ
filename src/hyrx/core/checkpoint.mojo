@@ -257,7 +257,8 @@ def encode_checkpoint(ref snapshot: CheckpointSnapshot) raises -> List[UInt8]:
 
     if len(out) + 4 > CHECKPOINT_MAX_BYTES():
         raise "checkpoint: encoded snapshot exceeds the format limit"
-    var checksum = _crc32(out^)
+    var crc_input = out.copy()
+    var checksum = _crc32(crc_input^)
     _put_u32(out, checksum)
     return out^
 
