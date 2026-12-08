@@ -45,7 +45,7 @@ def test_topology_round_trip() raises:
     payload.append(UInt8(0xFE))
     payload.append(UInt8(0xFF))
     _ = journal.write_enqueue(
-        "checkpoint-q", "key.one", UInt16(0x1000), props^, payload^, 123456
+        "checkpoint-q", "key.one", UInt16(0x1000), props.copy(), payload.copy(), 123456
     )
 
     var parsed = journal.replay()
@@ -70,18 +70,20 @@ def test_topology_round_trip() raises:
         "checkpoint: exchange fields round-trip",
     )
     check(len(decoded.topology.queues) == 1, "checkpoint: queue count round-trips")
-    var q = decoded.topology.queues[0]
     check(
-        q.name == "checkpoint-q" and q.durable,
+        decoded.topology.queues[0].name == "checkpoint-q" and decoded.topology.queues[0].durable,
         "checkpoint: queue identity and durability round-trip",
     )
     check(
-        q.capacity == 64 and q.ttl_ms == 900 and q.max_length == 7
-        and q.overflow_reject,
+        decoded.topology.queues[0].capacity == 64
+        and decoded.topology.queues[0].ttl_ms == 900
+        and decoded.topology.queues[0].max_length == 7
+        and decoded.topology.queues[0].overflow_reject,
         "checkpoint: queue policy fields round-trip",
     )
     check(
-        q.dlx == "checkpoint-dlx" and q.dlrk == "dlrk",
+        decoded.topology.queues[0].dlx == "checkpoint-dlx"
+        and decoded.topology.queues[0].dlrk == "dlrk",
         "checkpoint: dead-letter fields round-trip",
     )
     check(len(decoded.topology.bindings) == 1, "checkpoint: binding count round-trips")
@@ -93,16 +95,16 @@ def test_topology_round_trip() raises:
         "checkpoint: binding fields round-trip",
     )
     check(decoded.topology.recovered_messages == 1, "checkpoint: recovered count round-trips")
-    check(len(q.msgs) == 1, "checkpoint: live message count round-trips")
+    check(len(decoded.topology.queues[0].msgs) == 1, "checkpoint: live message count round-trips")
     check(
-        q.msgs[0].seq == UInt64(3)
-        and q.msgs[0].routing_key == "key.one"
-        and q.msgs[0].prop_flags == UInt16(0x1000)
-        and q.msgs[0].stamp_ns == 123456,
+        decoded.topology.queues[0].msgs[0].seq == UInt64(3)
+        and decoded.topology.queues[0].msgs[0].routing_key == "key.one"
+        and decoded.topology.queues[0].msgs[0].prop_flags == UInt16(0x1000)
+        and decoded.topology.queues[0].msgs[0].stamp_ns == 123456,
         "checkpoint: message metadata round-trips",
     )
-    check(bytes_equal(q.msgs[0].prop_bytes, props), "checkpoint: property bytes round-trip")
-    check(bytes_equal(q.msgs[0].payload, payload), "checkpoint: payload bytes round-trip")
+    check(bytes_equal(decoded.topology.queues[0].msgs[0].prop_bytes, props), "checkpoint: property bytes round-trip")
+    check(bytes_equal(decoded.topology.queues[0].msgs[0].payload, payload), "checkpoint: payload bytes round-trip")
 
 
 def test_crc_rejection() raises:
