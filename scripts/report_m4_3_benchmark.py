@@ -18,7 +18,7 @@ def parse_file(path):
     results = {}
     blocks = re.split(r"(?m)^---\s*$", text)
     for block in blocks:
-        size = re.search(r"Workload:\s+\d+ interleaved,\s+(\d+) B", block)
+        size = re.search(r"Workload:\s+Router\\.consume,\\s+(\\d+) B", block)
         rate = re.search(r"Throughput:\s+([0-9]+(?:\.[0-9]+)?)\s+msgs/sec", block)
         if not size or not rate:
             continue
@@ -50,7 +50,7 @@ def main():
     lines = ["# M4.3 paired benchmark report", "",
              f"- Baseline: `{args.base_ref}`", f"- Candidate: `{args.candidate_ref}`",
              f"- Repetitions: {args.repetitions}",
-             "- Workload: existing in-process publish → consume → acknowledge benchmark",
+             "- Workload: isolated Router.consume; publish before and acknowledge after each timed call",
              "- Execution: same runner, same locked Pixi/Mojo environment; execution order alternated by repetition",
              "", "| Payload | Baseline median [min–max] msg/s | Candidate median [min–max] msg/s | Change | Candidate wins | Baseline p50 / p95 | Candidate p50 / p95 |",
              "|---:|---:|---:|---:|---:|---:|---:|"]
