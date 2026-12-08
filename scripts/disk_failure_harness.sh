@@ -31,18 +31,24 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 build_broker() {
-    if [ -x "$BROKER" ]; then
-        echo "disk-failure: broker present at $BROKER"
-        return 0
-    fi
-    echo "disk-failure: broker missing — building"
-    if command -v pixi >/dev/null 2>&1; then
-        pixi run hyrxmq-listen
+    if [ ! -x "$BROKER" ]; then
+        echo "disk-failure: broker missing — building"
+        if command -v pixi >/dev/null 2>&1; then
+            pixi run hyrxmq-listen
+        else
+            mkdir -p "$ROOT/build"
+            mojo build -I src -I vendor/flare src/hyrxmq/main_listen.mojo -o "$BROKER"
+        fi
     else
-        mkdir -p "$ROOT/build"
-        mojo build -I src -I vendor/flare src/hyrxmq/main_listen.mojo -o "$BROKER"
+        echo "disk-failure: broker present at $BROKER"
     fi
     [ -x "$BROKER" ] || { echo "disk-failure: broker build FAILED" >&2; return 1; }
+
+    # The listener dlopens this runtime library relative to build/.
+    mkdir -p "$ROOT/build"
+    if [ ! -f "$ROOT/build/libflare_tls.so" ]; then
+        cp "$ROOT/vendor/libflare_tls.so" "$ROOT/build/libflare_tls.so" || return 1
+    fi
     return 0
 }
 
