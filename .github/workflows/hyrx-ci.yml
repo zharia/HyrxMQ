@@ -59,6 +59,9 @@ jobs:
       - name: Verify read-only WAL failure containment
         run: PYTHON=python bash scripts/disk_failure_harness.sh
 
+      - name: Verify M1.2 fsync and interrupted-recovery boundaries
+        run: PYTHON=python bash scripts/m1_2_crash_harness.sh
+
       - name: Run Router regression tests
         run: pixi run test-router
 
