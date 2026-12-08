@@ -34,6 +34,11 @@ See include/hyrxmq_persistence.h.
 - hyrx_wal_free_buffer and hyrx_wal_close: release owned resources.
 - hyrx_wal_last_error: retrieve thread-local error text.
 
+A handle is single-thread-owned; callers must serialize operations on it.
+The directory lock is lazy: a second handle can open an empty WAL, but only
+one handle can append at a time. Closing the active writer releases the lock
+for a later handle to resume.
+
 The caller must treat any append or sync failure as a failed persistence
 operation and must not continue using a handle after a sync failure. HyrxMQ
 must translate such failures through its existing broker-level 541 path.
