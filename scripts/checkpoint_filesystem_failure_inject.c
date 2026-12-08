@@ -13,7 +13,7 @@ int fsync(int fd) {
     ssize_t n = readlink(proc, actual, PATH_MAX);
     if (n >= 0) {
         actual[n] = '\0';
-        if (!injected && strstr(actual, "hyrxmq-state.checkpoint.tmp") != NULL) {
+        if (!injected && strstr(actual, "hyrxmq-state.checkpoint.") != NULL && strstr(actual, ".tmp") != NULL) {
             injected = 1;
             errno = EIO;
             return -1;
