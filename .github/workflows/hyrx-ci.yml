@@ -71,6 +71,9 @@ jobs:
       - name: Verify checkpoint publication process-crash boundaries
         run: pixi run checkpoint-process-crash-test
 
+      - name: Verify checkpoint-covered WAL reclamation crash boundaries
+        run: pixi run checkpoint-reclaim-crash-test
+
       - name: Run persistence crash and torn-tail regressions
         run: pixi run mojo run -I src -I vendor/flare tests/phase10/persistence_crash_test.mojo
 
