@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # disk_failure_harness.sh — filesystem-failure behaviour for HyrxMQ (M1.3).
 #
-#  1. create a directory and make it read-only (chmod 500);
-#  2. start the broker with HYRXMQ_STORAGE_MODE=file pointing the WAL at it;
-#  3. attempt to publish (the WAL open/append must fail, EACCES);
-#  4. verify the broker did NOT crash (process alive AND still accepting
-#     fresh AMQP connections — the serving loop survives the failed write);
+#  1. start the broker with a writable file-backed WAL and declare a durable
+#     queue so the WAL contains a valid topology record;
+#  2. stop the broker, make the existing WAL read-only (chmod 400) and its
+#     directory non-writable (chmod 500), then restart against the same file;
+#  3. publish a persistent message with publisher confirms enabled; open_append
+#     must fail with EACCES, and the client must observe the failed operation;
+#  4. verify the broker process remains alive, accepts a fresh AMQP connection,
+#     and the WAL byte count is unchanged;
 #  5. restore permissions and clean up.
 #
 # Usage: bash scripts/disk_failure_harness.sh
-# Exit 0 iff the broker stays alive and serving through the disk failure.
+# Exit 0 iff EACCES is surfaced, no partial WAL growth occurs, and the broker
+# remains available after the failed durable append.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
