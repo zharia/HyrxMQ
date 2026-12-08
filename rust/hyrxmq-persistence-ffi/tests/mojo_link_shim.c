@@ -30,10 +30,19 @@ static const char benchmark_directory[] = "build/hyrxmq-persistence-bench";
 int hyrxmq_persistence_benchmark_prepare(void) {
     (void)nftw(benchmark_directory, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
     if (mkdir(benchmark_directory, 0700) != 0) return 1;
-    char rust_directory[4096];
-    int n = snprintf(rust_directory, sizeof(rust_directory), "%s/rust", benchmark_directory);
-    if (n <= 0 || (size_t)n >= sizeof(rust_directory)) return 1;
-    return mkdir(rust_directory, 0700);
+    for (int sample = 0; sample < 5; ++sample) {
+        char rust_directory[4096];
+        int n = snprintf(
+            rust_directory,
+            sizeof(rust_directory),
+            "%s/rust-%d",
+            benchmark_directory,
+            sample
+        );
+        if (n <= 0 || (size_t)n >= sizeof(rust_directory)) return 1;
+        if (mkdir(rust_directory, 0700) != 0) return 1;
+    }
+    return 0;
 }
 
 int hyrxmq_persistence_benchmark_cleanup(void) {
