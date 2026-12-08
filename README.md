@@ -208,11 +208,45 @@ measurement remain a separate performance qualification activity.
 
 ## Quick start
 
+### Run the standalone broker with Docker
+
+The production image runs the TCP AMQP listener on port `5673` and enables
+the Rust WAL backend. Mounting the named volume keeps broker state outside the
+container lifecycle.
+
 ```sh
-pixi run test              # 77 pass / 1 fail (deliberate negative self-test)
-pixi run hyrxmq-listen     # build the broker binary
+pixi run docker-build
+pixi run docker-run
+docker logs -f hyrxmq
+```
+
+Connect an AMQP 0-9-1 client to `amqp://localhost:5673`. The broker's data is
+stored in the Docker volume `hyrxmq-data`; stopping or replacing the container
+does not remove that volume.
+
+```sh
+pixi run docker-stop
+```
+
+To inspect or back up the persisted broker data, use the Docker volume
+`hyrxmq-data`. Remove it only when intentionally discarding broker state:
+
+```sh
+docker volume rm hyrxmq-data
+```
+
+### Build locally
+
+```sh
+pixi run hyrxmq-listen     # build the standalone listener binary
 pixi run hyrxmq-web        # build the web dashboard + embedded broker
-bash benchmarks/perf/three_broker/run_three_broker.sh   # three-broker benchmark
+```
+
+### Development checks and benchmarks
+
+```sh
+pixi run test
+bash benchmarks/perf/three_broker/run_three_broker.sh
 ```
 
 ## Repository shape
