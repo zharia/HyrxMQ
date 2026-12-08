@@ -83,6 +83,10 @@ The isolated workflow passed on 2026-12-08:
 - [Run #63](https://github.com/zharia/HyrxMQ/actions/runs/48020688860):
   adds and passes a complete-frame CRC-corruption test; reopening fails closed
   and leaves the corrupt segment byte-for-byte unchanged.
+- [Run #69](https://github.com/zharia/HyrxMQ/actions/runs/48021502372):
+  verifies lazy writer-lock behavior: two handles may open an empty WAL, but
+  only the first append obtains the lock; the competing append fails, and
+  closing the owner permits a later handle to resume at the next ordinal.
 
 This verifies the Linux C ABI and direct Mojo native-link/call path. It does
 not yet integrate the adapter into the production broker storage path.
