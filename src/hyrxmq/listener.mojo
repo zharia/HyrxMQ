@@ -1102,6 +1102,11 @@ struct AMQPListener:
         AMQPConnServing.register: the socket is closed immediately, fail closed).
         """
         var conn = self._transport.accept_connection()
+        # TLS handshake failures are per-connection refusals. The transport
+        # closes the rejected socket and returns Optional-empty; do not force
+        # unwrap it and take down the listener process.
+        if not conn.__bool__():
+            return -1
         return self._srv.register(conn^)
 
     def serve_one_frame(mut self, slot: Int) -> Int:
