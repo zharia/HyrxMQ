@@ -11,7 +11,6 @@ def main() raises:
     ]()
     if status != 0:
         raise "could not prepare legacy migration fixture"
-    print("Migration fixture directories prepared")
 
     # Build a semantically meaningful legacy journal through the existing
     # production journal encoder: declarations, binding, messages and
@@ -48,14 +47,11 @@ def main() raises:
     dealloc(allocation^)
     if status != 0:
         raise "could not write legacy journal fixture"
-    print("Legacy journal fixture written")
 
-    print("Starting initial legacy import")
     var first = migrate_legacy_journal(
         String("build/hyrxmq-persistence-migration-source/legacy.journal"),
         String("build/hyrxmq-persistence-migration/rust"),
     )
-    print("Initial legacy import complete")
     if first.record_count != 8 or first.appended_records != 8:
         raise "initial legacy migration imported the wrong record count"
     if first.byte_count != len(legacy_bytes):
@@ -63,12 +59,10 @@ def main() raises:
 
     # A retry must recognise the already-imported exact source stream and
     # append nothing, rather than duplicating records.
-    print("Starting idempotent legacy import retry")
     var retry = migrate_legacy_journal(
         String("build/hyrxmq-persistence-migration-source/legacy.journal"),
         String("build/hyrxmq-persistence-migration/rust"),
     )
-    print("Idempotent legacy import retry complete")
     if retry.record_count != 8 or retry.appended_records != 0:
         raise "legacy migration retry was not idempotent"
     if retry.byte_count != first.byte_count:
@@ -77,7 +71,6 @@ def main() raises:
     # Resume from every non-empty complete-record prefix. This models a
     # process interruption after any successful append and before the next.
     for prefix_count in range(1, 8):
-        print("Preparing migration prefix " + String(prefix_count))
         var prefix_path = String(
             "build/hyrxmq-persistence-migration/rust-prefix-"
             + String(prefix_count)
@@ -99,7 +92,6 @@ def main() raises:
             source_cursor += frame_length
         partial_wal.sync()
         partial_wal.close()
-        print("Resuming migration prefix " + String(prefix_count))
 
         var resumed = migrate_legacy_journal(
             String("build/hyrxmq-persistence-migration-source/legacy.journal"),
@@ -110,7 +102,6 @@ def main() raises:
             or resumed.appended_records != 8 - prefix_count
         ):
             raise "migration did not resume from the exact complete-record prefix"
-        print("Verifying resumed migration prefix " + String(prefix_count))
         var resumed_retry = migrate_legacy_journal(
             String("build/hyrxmq-persistence-migration-source/legacy.journal"),
             prefix_path.copy(),
