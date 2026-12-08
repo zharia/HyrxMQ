@@ -12,17 +12,6 @@ from std.ffi import c_int, c_size_t, external_call
 from std.memory import UnsafePointer, stack_allocation
 
 
-def _persistence_path(var path: String) raises -> UnsafePointer[UInt8, MutUntrackedOrigin]:
-    if len(path.as_bytes()) >= 4096:
-        raise "persistence: WAL path exceeds 4095 bytes"
-    var source = path.as_bytes()
-    var buffer = stack_allocation[4096, UInt8]()
-    for i in range(len(source)):
-        buffer[i] = source[i]
-    buffer[len(source)] = 0
-    return buffer
-
-
 struct RustWalReplay(Movable):
     var _bytes: UnsafePointer[UInt8, MutUntrackedOrigin]
     var _length: Int
@@ -70,7 +59,14 @@ struct RustWal(Movable):
         var path: String,
         segment_limit_bytes: UInt64 = UInt64(0),
     ) raises:
-        var path_ptr = _persistence_path(path^)
+        if len(path.as_bytes()) >= 4096:
+            raise "persistence: WAL path exceeds 4095 bytes"
+        var path_bytes = path.as_bytes()
+        var path_ptr = stack_allocation[4096, UInt8]()
+        for i in range(len(path_bytes)):
+            path_ptr[i] = path_bytes[i]
+        path_ptr[len(path_bytes)] = 0
+
         var handle_slot = stack_allocation[
             1, UnsafePointer[UInt8, MutUntrackedOrigin]
         ]()
