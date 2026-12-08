@@ -82,6 +82,18 @@ struct FailingFileSystemOps(Movable, Deinitable, FileSystemOps):
         pass
 
 
+
+    def list_segments(mut self, var base_path: String) raises -> List[String]:
+        return List[String]()
+
+    def rename(mut self, var source: String, var destination: String) raises:
+        pass
+
+    def remove(mut self, var path: String) raises:
+        pass
+
+    def sync_parent(mut self, var path: String) raises:
+        pass
 # ---- 1. an append failure is a bounded raise, not a panic --------------------
 
 def test_append_failure_is_bounded() raises:
