@@ -172,19 +172,32 @@ pub unsafe extern "C" fn hyrx_wal_replay(
     handle: *const HyrxWal,
     out_bytes: *mut *mut u8,
     out_length: *mut usize,
+    out_first_ordinal: *mut u64,
 ) -> i32 {
-    if handle.is_null() || out_bytes.is_null() || out_length.is_null() {
+    if handle.is_null()
+        || out_bytes.is_null()
+        || out_length.is_null()
+        || out_first_ordinal.is_null()
+    {
         set_error("invalid replay argument");
         return INVALID_ARGUMENT;
     }
     *out_bytes = ptr::null_mut();
     *out_length = 0;
+    *out_first_ordinal = 0;
 
     ffi_status(|| {
         let handle = &*handle;
         let records = WalReader::<()>::new(handle.directory.clone())
             .replay_bytes_best_effort()
             .map_err(|error| error.to_string())?;
+
+        if let Some(first) = records.first() {
+            *out_first_ordinal = first
+                .entry_id
+                .checked_sub(1)
+                .ok_or_else(|| "durability returned reserved entry id zero".to_string())?;
+        }
 
         let total = records.iter().try_fold(0usize, |sum, record| {
             sum.checked_add(record.payload.len())
