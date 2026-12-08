@@ -371,9 +371,12 @@ def test_atomic_publication_failure_matrix() raises:
 
         # Publication errors are not success tokens. The caller must not
         # reclaim WAL for any injected failure, including stage six.
-        for path in [current.copy(), previous.copy(), temporary.copy()]:
-            if ops.exists(path.copy()):
-                ops.remove(path^)
+        if ops.exists(current.copy()):
+            ops.remove(current.copy())
+        if ops.exists(previous.copy()):
+            ops.remove(previous.copy())
+        if ops.exists(temporary.copy()):
+            ops.remove(temporary.copy())
 
 
 
@@ -382,4 +385,6 @@ def main() raises:
     test_crc_rejection()
     test_truncation_rejection()
     test_invalid_message_ordinal_rejection()
+    test_atomic_publication_retains_previous_checkpoint()
+    test_atomic_publication_failure_matrix()
     print("CHECKPOINT_CODEC_TEST=PASS")
