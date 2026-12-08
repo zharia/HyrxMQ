@@ -616,7 +616,7 @@ def _fail(op: String) raises:
 
 
 @always_inline
-def _pl_open(path: UnsafePointer[UInt8, _], flags: c_int, mode: c_int) -> c_int:
+def _pl_open(path: Pointer[UInt8, _], flags: c_int, mode: c_int) -> c_int:
     return external_call["open", c_int](
         path.unsafe_bitcast[NoneType](), flags, mode
     )
@@ -628,13 +628,13 @@ def _pl_close(fd: c_int) -> c_int:
 
 
 @always_inline
-def _pl_access(path: UnsafePointer[UInt8, _], mode: c_int) -> c_int:
+def _pl_access(path: Pointer[UInt8, _], mode: c_int) -> c_int:
     return external_call["access", c_int](path.unsafe_bitcast[NoneType](), mode)
 
 
 @always_inline
 def _pl_write(
-    fd: c_int, buf: UnsafePointer[UInt8, _], n: c_size_t
+    fd: c_int, buf: Pointer[UInt8, _], n: c_size_t
 ) -> c_ssize_t:
     """libc pwrite(2) — offset encoded by an O_APPEND fd: each call appends
     (the plan's named symbol; the stdlib's competing `write` binding is
@@ -646,7 +646,7 @@ def _pl_write(
 
 @always_inline
 def _pl_read(
-    fd: c_int, buf: UnsafePointer[UInt8, _], n: c_size_t, at: c_ssize_t
+    fd: c_int, buf: Pointer[UInt8, _], n: c_size_t, at: c_ssize_t
 ) -> c_ssize_t:
     """libc pread(2) (position-independent full-file reads)."""
     return external_call["pread", c_ssize_t](
@@ -665,7 +665,7 @@ def _pl_ftruncate(fd: c_int, length: c_size_t) -> c_int:
 
 @always_inline
 def _pl_rename(
-    source: UnsafePointer[UInt8, _], destination: UnsafePointer[UInt8, _]
+    source: Pointer[UInt8, _], destination: Pointer[UInt8, _]
 ) -> c_int:
     return external_call["rename", c_int](
         source.unsafe_bitcast[NoneType](),
@@ -674,7 +674,7 @@ def _pl_rename(
 
 
 @always_inline
-def _pl_unlink(path: UnsafePointer[UInt8, _]) -> c_int:
+def _pl_unlink(path: Pointer[UInt8, _]) -> c_int:
     return external_call["unlink", c_int](path.unsafe_bitcast[NoneType]())
 
 
@@ -703,7 +703,7 @@ struct SystemFileSystemOps(FileSystemOps):
             if got == 0:
                 break
             for i in range(Int(got)):
-                out.append(chunk[i])
+                out.append(chunk[unsafe_offset=i])
             at += got
         if _pl_close(fd) < 0:
             _fail("close(read)")
@@ -713,14 +713,12 @@ struct SystemFileSystemOps(FileSystemOps):
         """Whether the file exists (access F_OK).
 
         Non-raising: a probe failure reads as not-found, never a panic."""
-        var found = False
         try:
             var p = stack_allocation[_MAX_PATH_BYTES(), UInt8]()
             _cstr(path^, p)
-            found = _pl_access(p, _C_F_OK) == 0
+            return _pl_access(p, _C_F_OK) == 0
         except:
             return False
-        return found
 
     def open_append(mut self, var path: String) raises -> Int:
         """Open/create the journal path O_APPEND (Int handle)."""
@@ -747,7 +745,7 @@ struct SystemFileSystemOps(FileSystemOps):
             if chunk > 8192:
                 chunk = 8192
             for i in range(chunk):
-                bp[i] = data[sent + i]
+                bp[unsafe_offset=i] = data[sent + i]
             var got = _pl_write(c_int(handle), bp, c_size_t(chunk))
             if got <= 0:
                 _fail("write")
