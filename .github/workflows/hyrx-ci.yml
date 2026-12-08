@@ -54,7 +54,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install pika for AMQP integration harness
-        run: python -m pip install pika
+        run: pixi run python -m pip install pika
 
       - name: Build listener broker
         run: pixi run hyrxmq-listen
