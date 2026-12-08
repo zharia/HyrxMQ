@@ -305,6 +305,83 @@ def _crc32(ref data: List[UInt8]) -> UInt32:
     return crc ^ UInt32(0xFFFFFFFF)
 
 
+# ---- segmented WAL header ----------------------------------------------------
+
+def WAL_SEGMENT_HEADER_BYTES() -> Int:
+    return 40
+
+
+def WAL_SEGMENT_FORMAT_VERSION() -> Int:
+    return 1
+
+
+def WAL_SEGMENT_FLAG_CHECKPOINT() -> Int:
+    return 1
+
+
+struct SegmentHeader:
+    """Validated 40-byte segment/checkpoint header."""
+
+    var generation: UInt64
+    var index: UInt64
+    var created_unix_ms: UInt64
+    var checkpoint: Bool
+
+
+def encode_segment_header(
+    generation: UInt64,
+    index: UInt64,
+    created_unix_ms: UInt64,
+    checkpoint: Bool = False,
+) -> List[UInt8]:
+    """Encode the fixed 40-byte HYRXWAL1 header, including its CRC."""
+    var header = List[UInt8]()
+    header.append(UInt8(0x48))  # H
+    header.append(UInt8(0x59))  # Y
+    header.append(UInt8(0x52))  # R
+    header.append(UInt8(0x58))  # X
+    header.append(UInt8(0x57))  # W
+    header.append(UInt8(0x41))  # A
+    header.append(UInt8(0x4C))  # L
+    header.append(UInt8(0x31))  # 1
+    _put_u16(header, UInt16(WAL_SEGMENT_FORMAT_VERSION()))
+    _put_u16(header, UInt16(WAL_SEGMENT_FLAG_CHECKPOINT() if checkpoint else 0))
+    _put_u64(header, generation)
+    _put_u64(header, index)
+    _put_u64(header, created_unix_ms)
+    _put_u32(header, _crc32(header.copy()))
+    return header^
+
+
+def parse_segment_header(ref pages: List[UInt8]) raises -> SegmentHeader:
+    """Validate header magic, version, flags and CRC before exposing fields."""
+    if len(pages) < WAL_SEGMENT_HEADER_BYTES():
+        raise "storage: truncated WAL segment header"
+    if (
+        pages[0] != UInt8(0x48) or pages[1] != UInt8(0x59)
+        or pages[2] != UInt8(0x52) or pages[3] != UInt8(0x58)
+        or pages[4] != UInt8(0x57) or pages[5] != UInt8(0x41)
+        or pages[6] != UInt8(0x4C) or pages[7] != UInt8(0x31)
+    ):
+        raise "storage: invalid WAL segment magic"
+    var version = _get_u16(pages, 8)
+    if version != WAL_SEGMENT_FORMAT_VERSION():
+        raise "storage: unsupported WAL segment format version"
+    var flags = _get_u16(pages, 10)
+    if flags < 0 or (flags & ~WAL_SEGMENT_FLAG_CHECKPOINT()) != 0:
+        raise "storage: unsupported WAL segment flags"
+    var stored_crc = _get_u32(pages, 36)
+    var prefix = _copy_slice(pages, 0, 36)
+    if stored_crc < 0 or _crc32(prefix^) != UInt32(stored_crc):
+        raise "storage: WAL segment header CRC mismatch"
+    return SegmentHeader(
+        UInt64(_get_u64(pages, 12)),
+        UInt64(_get_u64(pages, 20)),
+        UInt64(_get_u64(pages, 28)),
+        (flags & WAL_SEGMENT_FLAG_CHECKPOINT()) != 0,
+    )
+
+
 # ---- framing -------------------------------------------------------------------
 
 struct JournalRecord:
