@@ -9,6 +9,7 @@
 - Multiple independent consumers per connection, confirmed by project-owner runtime testing.
 
 ### Documentation
+- Added the M2.3 credential-rotation operational contract and acceptance criteria; runtime support remains in progress.
 - Corrected README capability and known-gap statements to reflect verified v0.0.5 development work.
 - Removed completed mTLS, heartbeat and multi-consumer work from the remaining roadmap sequence.
 
