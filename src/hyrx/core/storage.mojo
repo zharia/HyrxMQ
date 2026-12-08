@@ -684,14 +684,18 @@ struct SystemFileSystemOps(FileSystemOps):
     def list_segments(mut self, var base_path: String) raises -> List[String]:
         """List only ordinary segments whose basename begins with base+'.seg.'."""
         var directory = dirname(base_path)
-        if directory == "":
-            directory = "."
+        var scan_directory = directory
+        if scan_directory == "":
+            scan_directory = "."
         var prefix = basename(base_path) + ".seg."
-        var entries = listdir(directory)
+        var entries = listdir(scan_directory)
         var out = List[String]()
         for entry in entries:
             if entry.startswith(prefix):
-                out.append(join(directory, entry))
+                if directory == "":
+                    out.append(entry)
+                else:
+                    out.append(join(directory, entry))
         return out^
 
     def rename(mut self, var source: String, var destination: String) raises:
