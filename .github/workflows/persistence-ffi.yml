@@ -8,6 +8,7 @@ on:
       - development
     paths:
       - "rust/hyrxmq-persistence-ffi/**"
+      - "src/hyrx/core/persistence_ffi.mojo"
       - "pixi.toml"
       - "pixi.lock"
       - ".github/workflows/persistence-ffi.yml"
