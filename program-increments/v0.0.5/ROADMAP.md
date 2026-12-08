@@ -136,8 +136,8 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   [CI run #197](https://github.com/zharia/HyrxMQ/actions/runs/48100049772).
 
 ### M2.3 Credential rotation without restart
-- **Status:** IN PROGRESS — operational contract and implementation plan recorded;
-  runtime reload remains to be implemented and qualified.
+- **Status:** IN PROGRESS — startup file loading and SIGHUP-driven candidate-table
+  replacement are implemented; live CI qualification is pending.
 - **Gap:** `HYRXMQ_USERS` is read at startup; rotating credentials requires a
   restart.
 - **Design:** optional `HYRXMQ_USERS_FILE` takes precedence over the inline
@@ -150,14 +150,17 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   remain connected; subsequent SASL authentications use the new table. The
   file should be provisioned with restrictive permissions (for example 0600)
   and updated by write-to-temp plus atomic rename before signalling.
-- **Acceptance:** [ ] startup file loading; [ ] SIGHUP reload without process
-  restart; [ ] new credentials accepted and replaced credentials rejected;
-  [ ] malformed/unreadable replacement retains the active table; [ ] live
-  qualification and CI evidence.
+- **Acceptance:** [x] startup file loading; [x] SIGHUP reload path on TCP, UDS
+  and WSS serving loops; [ ] new credentials accepted and replaced credentials
+  rejected; [ ] malformed/unreadable replacement retains the active table;
+  [ ] live qualification and CI evidence. The focused live probe is wired into
+  fast CI; results are pending.
 - **Implementation note:** signal handlers only set an async-signal-safe flag;
   file I/O, parsing, validation and table replacement occur in the serving
   loop, not in signal context.
-- **Evidence:** pending implementation and live rotation qualification.
+- **Evidence:** implementation in `config.mojo`, `shutdown_shim.c`,
+  `shutdown.mojo`, `amqp_service.mojo`, `listener.mojo` and
+  `main_listen.mojo`; live qualification: pending.
 
 
 ---
