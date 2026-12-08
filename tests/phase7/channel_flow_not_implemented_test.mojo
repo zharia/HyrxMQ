@@ -5,12 +5,12 @@
 # and must not fabricate channel.flow-ok. It closes the channel with
 # 540 NOT_IMPLEMENTED and the failing method id (20,20).
 
-from std.collections import List
+from std.collections import List, Optional
 
 from hyrxmq.config import HyrxMQConfig
 from hyrxmq.amqp_service import AMQPService
 from hyrx.amqp.constants import MethodID
-from hyrx.amqp.frame_codec import AMQPFrame, AMQPFrameCodec
+from hyrx.amqp.frame_codec import AMQPFrameCodec
 from hyrx.testing import check
 
 
