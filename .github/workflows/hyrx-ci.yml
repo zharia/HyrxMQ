@@ -10,6 +10,9 @@ on:
       - "pixi.toml"
       - "pixi.lock"
       - "scripts/**"
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "public/GETTING_STARTED.md"
       - ".github/workflows/hyrx-ci.yml"
   workflow_dispatch:
 
@@ -100,3 +103,17 @@ jobs:
 
       - name: Validate assertion self-test harness
         run: pixi run bash scripts/test_group.sh tests/_selftest
+
+
+  docker-mvp-image:
+    name: Build persistent broker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build the production broker image
+        run: docker build --tag hyrxmq:mvp .
