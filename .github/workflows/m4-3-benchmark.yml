@@ -5,6 +5,13 @@ on:
   push:
     branches: [development]
     paths:
+      - "src/hyrx/core/router.mojo"
+      - "src/hyrx/core/consumer.mojo"
+      - "src/hyrx/embedded/api.mojo"
+      - "benchmarks/interleaved_direct.mojo"
+      - "benchmarks/direct_benchmark.mojo"
+      - "pixi.toml"
+      - "pixi.lock"
       - "scripts/benchmark_m4_3_ab.sh"
       - "scripts/report_m4_3_benchmark.py"
       - ".github/workflows/m4-3-benchmark.yml"
