@@ -213,9 +213,10 @@ measurement remain a separate performance qualification activity.
 
 ### Run the standalone broker with Docker
 
-The production image runs the TCP AMQP listener on port `5673` and enables
-the Rust WAL backend. Mounting the named volume keeps broker state outside the
-container lifecycle.
+The container listens on AMQP port `5672` and enables the Rust WAL backend.
+The development convenience task publishes it on host port `5673` to avoid
+colliding with a local RabbitMQ instance. Mounting the named volume keeps
+broker state outside the container lifecycle.
 
 ```sh
 pixi run docker-build
@@ -223,7 +224,8 @@ pixi run docker-run
 docker logs -f hyrxmq
 ```
 
-Connect an AMQP 0-9-1 client to `amqp://localhost:5673`. The broker's data is
+Connect an AMQP 0-9-1 client to `amqp://localhost:5673` (host port 5673 maps
+to container port 5672). The broker's data is
 stored in the Docker volume `hyrxmq-data`; stopping or replacing the container
 does not remove that volume.
 
