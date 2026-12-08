@@ -14,14 +14,14 @@ from hyrx.amqp.frame_codec import AMQPFrame, AMQPFrameCodec
 from hyrx.testing import check
 
 
-def method_frame(chan: UInt16, class_id: UInt16, method_id: UInt16, args: List[UInt8]) raises -> AMQPFrame:
+def method_frame(chan: UInt16, class_id: UInt16, method_id: UInt16, var args: List[UInt8]) raises -> AMQPFrame:
     var wire = AMQPFrameCodec.encode_method_frame(chan, class_id, method_id, args^)
     var codec = AMQPFrameCodec()
     codec.feed_bytes(wire^)
     var frame = codec.try_parse_frame()
     if not frame.__bool__():
         raise "method_frame: encoded frame did not decode"
-    return frame.value()
+    return frame.value()^
 
 
 def method_id_at(ref wire: List[UInt8]) -> MethodID:
