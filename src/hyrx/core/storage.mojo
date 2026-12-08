@@ -591,17 +591,23 @@ comptime _C_O_DIRECTORY: c_int = c_int(
 comptime _C_F_OK: c_int = 0
 
 
-def _cstr(var s: String) raises -> UnsafePointer[UInt8, MutUntrackedOrigin]:
-    """NUL-terminated stack copy of a path (bounded)."""
-    if len(s.as_bytes()) >= _MAX_PATH_BYTES():
-        raise "storage: path longer than the " + String(_MAX_PATH_BYTES()) + " byte cap"
+def _cstr(
+    var s: String,
+    buf: UnsafePointer[UInt8, _],
+) raises:
+    """Write a bounded NUL-terminated path into caller-owned stack storage.
+
+    The buffer must be allocated by the caller: returning a pointer to a
+    callee's stack_allocation leaves a dangling pointer after this function
+    returns.
+    """
     var b = s.as_bytes()
     var n = len(b)
-    var buf = stack_allocation[_MAX_PATH_BYTES(), UInt8]()
+    if n >= _MAX_PATH_BYTES():
+        raise "storage: path longer than the " + String(_MAX_PATH_BYTES()) + " byte cap"
     for i in range(n):
         buf[i] = b[i]
     buf[n] = 0
-    return buf
 
 
 def _fail(op: String) raises:
@@ -682,7 +688,8 @@ struct SystemFileSystemOps(FileSystemOps):
     def read_all(mut self, var path: String) raises -> List[UInt8]:
         """Read the whole file; a missing file raises (the caller pre-checks
         exists() so a fresh store sees an EMPTY replay, not an error)."""
-        var p = _cstr(path^)
+        var p = stack_allocation[_MAX_PATH_BYTES(), UInt8]()
+        _cstr(path^, p)
         var fd = _pl_open(p, _C_O_RDONLY, c_int(0))
         if fd < 0:
             _fail("open(read)")
@@ -708,7 +715,8 @@ struct SystemFileSystemOps(FileSystemOps):
         Non-raising: a probe failure reads as not-found, never a panic."""
         var found = False
         try:
-            var p = _cstr(path^)
+            var p = stack_allocation[_MAX_PATH_BYTES(), UInt8]()
+            _cstr(path^, p)
             found = _pl_access(p, _C_F_OK) == 0
         except:
             return False
@@ -716,7 +724,8 @@ struct SystemFileSystemOps(FileSystemOps):
 
     def open_append(mut self, var path: String) raises -> Int:
         """Open/create the journal path O_APPEND (Int handle)."""
-        var p = _cstr(path^)
+        var p = stack_allocation[_MAX_PATH_BYTES(), UInt8]()
+        _cstr(path^, p)
         var fd = _pl_open(
             p,
             c_int(_C_O_WRONLY | _C_O_CREAT | _C_O_APPEND),
@@ -776,13 +785,16 @@ struct SystemFileSystemOps(FileSystemOps):
         return out^
 
     def rename(mut self, var source: String, var destination: String) raises:
-        var src = _cstr(source^)
-        var dst = _cstr(destination^)
+        var src = stack_allocation[_MAX_PATH_BYTES(), UInt8]()
+        var dst = stack_allocation[_MAX_PATH_BYTES(), UInt8]()
+        _cstr(source^, src)
+        _cstr(destination^, dst)
         if _pl_rename(src, dst) < 0:
             _fail("rename")
 
     def remove(mut self, var path: String) raises:
-        var p = _cstr(path^)
+        var p = stack_allocation[_MAX_PATH_BYTES(), UInt8]()
+        _cstr(path^, p)
         if _pl_unlink(p) < 0:
             _fail("unlink")
 
@@ -790,7 +802,8 @@ struct SystemFileSystemOps(FileSystemOps):
         var directory = dirname(path)
         if directory == "":
             directory = "."
-        var p = _cstr(directory^)
+        var p = stack_allocation[_MAX_PATH_BYTES(), UInt8]()
+        _cstr(directory^, p)
         var fd = _pl_open(
             p, c_int(_C_O_RDONLY | _C_O_DIRECTORY), c_int(0)
         )
