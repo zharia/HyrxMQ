@@ -61,38 +61,49 @@ def test_apply_verify_peer() raises:
 
 
 def test_validate_combinations() raises:
-    # verify_peer=True + allow_self_signed=False : valid.
-    var ok1 = True
+    # TLS is enabled for the trust-policy cases below; a server certificate
+    # and key are supplied so validation reaches the peer-verification rules.
+    # verify_peer=True without a CA bundle or explicit self-signed trust fails.
+    var missing_anchor = False
     try:
         var c = HyrxMQConfig()
+        c.tls_enabled = True
+        c.tls_cert_path = "/server/cert.pem"
+        c.tls_key_path = "/server/key.pem"
         c.tls_verify_peer = True
         c.tls_allow_self_signed = False
         c.validate()
     except:
-        ok1 = False
-    check(ok1, "validate accepts verify_peer=true, self_signed=false")
+        missing_anchor = True
+    check(missing_anchor, "validate rejects mTLS without a trust anchor")
 
-    # verify_peer=True + allow_self_signed=True : valid.
+    # verify_peer=True + allow_self_signed=True : valid with server material.
     var ok2 = True
     try:
         var c = HyrxMQConfig()
+        c.tls_enabled = True
+        c.tls_cert_path = "/server/cert.pem"
+        c.tls_key_path = "/server/key.pem"
         c.tls_verify_peer = True
         c.tls_allow_self_signed = True
         c.validate()
     except:
         ok2 = False
-    check(ok2, "validate accepts verify_peer=true, self_signed=true")
+    check(ok2, "validate accepts explicit self-signed trust")
 
-    # verify_peer=False + allow_self_signed=False : valid.
+    # verify_peer=False + allow_self_signed=False : valid with TLS enabled.
     var ok3 = True
     try:
         var c = HyrxMQConfig()
+        c.tls_enabled = True
+        c.tls_cert_path = "/server/cert.pem"
+        c.tls_key_path = "/server/key.pem"
         c.tls_verify_peer = False
         c.tls_allow_self_signed = False
         c.validate()
     except:
         ok3 = False
-    check(ok3, "validate accepts verify_peer=false, self_signed=false")
+    check(ok3, "validate accepts server TLS without client certificates")
 
     # verify_peer=False + allow_self_signed=True : INVALID (rejected).
     var rejected = False

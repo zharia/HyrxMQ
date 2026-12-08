@@ -114,6 +114,8 @@ def test_tls_config_apply() raises:
     cfg.apply("tls_enabled", "true")
     cfg.apply("tls_cert_path", "/some/cert.pem")
     cfg.apply("tls_key_path", "/some/key.pem")
+    # This case is ordinary TLS without mandatory client certificates.
+    cfg.apply("tls_verify_peer", "false")
     check(cfg.tls_enabled == True, "tls_config: tls_enabled=true applied")
     check(
         cfg.tls_cert_path == "/some/cert.pem",
@@ -179,6 +181,7 @@ def test_tls_config_apply() raises:
     lines.append("tls_enabled = true")
     lines.append("tls_cert_path = /tmp/c.pem")
     lines.append("tls_key_path = /tmp/k.pem")
+    lines.append("tls_verify_peer = false")
     var cfg2 = HyrxMQConfig.from_lines(lines^)
     check(cfg2.tls_enabled == True, "tls_config: from_lines tls_enabled")
     check(cfg2.tls_cert_path == "/tmp/c.pem", "tls_config: from_lines cert")

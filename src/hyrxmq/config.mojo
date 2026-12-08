@@ -582,6 +582,16 @@ struct HyrxMQConfig:
                 raise "config: tls_enabled=true requires a non-empty tls_cert_path"
             if len(self.tls_key_path.strip().bytes()) == 0:
                 raise "config: tls_enabled=true requires a non-empty tls_key_path"
+            if (
+                self.tls_verify_peer
+                and len(self.tls_ca_path.strip().bytes()) == 0
+                and not self.tls_allow_self_signed
+            ):
+                raise (
+                    "config: tls_verify_peer=true requires tls_ca_path, or "
+                    "tls_allow_self_signed=true to trust the configured "
+                    "server certificate"
+                )
         else:
             if len(self.tls_cert_path.strip().bytes()) != 0 or len(self.tls_key_path.strip().bytes()) != 0:
                 raise "config: tls_cert_path / tls_key_path must be empty when tls_enabled is false"
