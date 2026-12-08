@@ -1340,9 +1340,16 @@ struct RecoveryBuilder:
                 owner[seq] = topology.queues[i].name.copy()
 
         self._owner = owner^
-        self._exchanges = topology.exchanges^
-        self._queues = topology.queues^
-        self._bindings = topology.bindings^
+        # finalize() reverses each top-level collection. A checkpoint stores
+        # the already-finalized order, so invert it while rebuilding the
+        # builder's internal append order; the next finalize() then preserves
+        # the checkpoint's order and appends suffix declarations correctly.
+        while len(topology.exchanges) > 0:
+            self._exchanges.append(topology.exchanges.pop())
+        while len(topology.queues) > 0:
+            self._queues.append(topology.queues.pop())
+        while len(topology.bindings) > 0:
+            self._bindings.append(topology.bindings.pop())
         self._recovered = topology.recovered_messages
         self._removed = topology.removed_total
         self._tail = topology.tail_truncated
