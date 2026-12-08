@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Verify the listen binary rejects invalid persistence modes before binding.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BIN="${HYRXMQ_LISTEN_BIN:-$ROOT/build/hyrxmq-listen}"
+
+if [[ ! -x "$BIN" ]]; then
+  echo "error: listener binary not found or not executable: $BIN" >&2
+  exit 127
+fi
+
+for mode in invalid typo rustwal; do
+  output_file="$(mktemp)"
+  set +e
+  HYRXMQ_STORAGE_MODE="$mode" HYRXMQ_PORT=5672 "$BIN" >"$output_file" 2>&1
+  status=$?
+  set -e
+
+  if [[ "$status" -eq 0 ]]; then
+    cat "$output_file" >&2
+    rm -f "$output_file"
+    echo "FAIL: invalid storage mode '$mode' was accepted" >&2
+    exit 1
+  fi
+
+  if ! grep -Fq "invalid HYRXMQ_STORAGE_MODE '$mode'" "$output_file"; then
+    cat "$output_file" >&2
+    rm -f "$output_file"
+    echo "FAIL: invalid storage mode '$mode' did not produce the expected validation error" >&2
+    exit 1
+  fi
+
+  if grep -Fq "listening on" "$output_file"; then
+    cat "$output_file" >&2
+    rm -f "$output_file"
+    echo "FAIL: listener bound despite invalid storage mode '$mode'" >&2
+    exit 1
+  fi
+
+  rm -f "$output_file"
+done
+
+echo "STORAGE_MODE_FAIL_CLOSED=PASS"
