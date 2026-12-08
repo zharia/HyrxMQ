@@ -37,7 +37,9 @@ int32_t hyrx_wal_append(
 /* Stable-storage barrier for all preceding appends. */
 int32_t hyrx_wal_sync(HyrxWal *handle);
 
-/* Replay and concatenate the valid payload prefix in ordinal order. */
+/* Replay and concatenate the valid payload prefix; return its first ordinal.
+ * Pass out_first_ordinal to parse_journal(start_seq). For an empty WAL,
+ * derive the next ordinal from the checkpoint state instead. */
 int32_t hyrx_wal_replay(
     const HyrxWal *handle,
     uint8_t **out_bytes,
