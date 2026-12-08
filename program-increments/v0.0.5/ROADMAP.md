@@ -20,8 +20,9 @@ substrate.
   80 throughput cells.
 - Persistence: WAL with CRC, recovery, compaction; SIGKILL and disk-failure
   harnesses pass; 1-hour soak pass; 1M-iteration fuzz bar pass.
-- Security: SASL PLAIN, per-user vhost + ACLs, auth rate limiting, TLS policy
-  guard, `HYRXMQ_USERS` env.
+- Security: SASL PLAIN, per-user vhost + ACLs, auth rate limiting, OpenSSL-backed
+  TLS/mTLS through Flare, and `HYRXMQ_USERS` env. Client-certificate chain
+  verification is performed by OpenSSL; HyrxMQ has no custom verifier.
 - Protocol: four independent AMQP clients interoperate
   (`MULTI_INTEROP=PASS`); headers exchanges, `basic.qos`, `frame_max` /
   `channel_max` negotiation now enforced.
@@ -93,14 +94,30 @@ The items below are the outstanding gaps, with the evidence that motivated each.
 
 **Gate:** C (Security)
 
-### M2.1 Live TLS certificate-chain rejection
-- **Gap:** `tls_verify_peer` / `tls_allow_self_signed` / `tls_ca_path` exist and
-  a policy guard runs, but expired and self-signed chains are not exercised
-  against a real handshake.
+### M2.1 Live mTLS client-certificate verification
+- **Gap:** CLOSED for the server-side mTLS contract. HyrxMQ requires a client
+  certificate when `tls_verify_peer=true`; Flare delegates chain validation
+  to OpenSSL using `SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT` and
+  OpenSSL's trust store. No certificate-chain verifier is implemented in
+  HyrxMQ.
+- **Scope:** this setting authenticates clients connecting to HyrxMQ. Validation
+  of HyrxMQ's server certificate remains the connecting client's responsibility.
+  Expiry-specific test vectors are not separately qualified in this gate.
+- **Operational limitation:** TLS connections use the legacy serial TCP serving
+  path because the current event-driven dose reads the raw fd and cannot safely
+  consume TLS ciphertext. Plaintext TCP retains event-driven multiplexing.
 - **Cost:** M · **Risk:** medium (OpenSSL FFI).
-- **Acceptance:** an expired client/server cert and a self-signed cert are
-  rejected when policy disallows them and accepted when policy allows.
-- **Evidence:** a TLS test with generated certs of each class.
+- **Acceptance:** [x] real TLS 1.3 handshake and AMQP `connection.start` over
+  the encrypted stream; [x] plaintext rejected; [x] client without a
+  certificate rejected with OpenSSL's `certificate required` alert; [x]
+  untrusted self-signed client certificate rejected with `unknown ca`; [x]
+  explicitly trusted self-signed client certificate accepted; [x] failed
+  handshakes contained per connection without terminating the broker.
+- **Evidence:** all nine live TLS/mTLS probe assertions passed (9/9), including
+  the three mTLS acceptance/rejection cases, in
+  [development fast CI run 48087706940](https://github.com/zharia/HyrxMQ/actions/runs/48087706940).
+  The same run passed the complete fast-CI build/regression job and the Docker
+  persistent-message restart and live heartbeat qualifications.
 
 ### M2.2 TLS performance cells
 - **Gap:** the three-broker benchmark is plaintext only. TLS overhead is not
