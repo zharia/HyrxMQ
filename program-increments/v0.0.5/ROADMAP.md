@@ -58,8 +58,9 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   truncation; [x] checkpoint commit before durable prefix reclamation;
   [x] checkpoint and reclamation process-crash matrices; [ ] production legacy
   migration command with durable backend-selection publication and startup
-  rollback; [ ] broker-level disk-failure matrix; [ ] target-host A/B benchmark;
-  [ ] sustained rotation/recovery soak.
+  rollback; [x] Router checkpoint-publication EIO containment probe wired into
+  fast CI; [ ] remaining broker-level disk-failure matrix; [ ] target-host A/B
+  benchmark; [ ] sustained rotation/recovery soak.
 - **Implementation plan:** The native-Mojo design is retained as historical
   context in [M1.1 WAL segment design](../../docs/engineering/M1.1_WAL_SEGMENT_DESIGN.md).
   Rust WAL adoption gates and remaining work are tracked in
