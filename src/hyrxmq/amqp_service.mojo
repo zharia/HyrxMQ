@@ -1903,6 +1903,30 @@ struct AMQPService:
                 List[UInt8](),
             )
 
+        # ---- SASL secure-ok without a challenge ----
+        # secure-ok (10,21) is a CLIENT response to a server-issued
+        # connection.secure challenge. HyrxMQ advertises SASL PLAIN and never
+        # issues secure challenges; an unsolicited secure-ok is therefore an
+        # invalid command in the current connection state, not an invitation
+        # to begin a challenge exchange. Close the connection with 503 and
+        # identify the exact failing method. The listener recognises this
+        # server-side connection.close and tears down the transport after
+        # writing the frame.
+        if mid == CONNECTION_SECURE_OK():
+            _ = reader.read_long_string()
+            var secure_msg = "COMMAND_INVALID - connection.secure-ok received without a server challenge"
+            var secure_args = List[UInt8]()
+            write_u16(secure_args, REPLY_COMMAND_INVALID())
+            write_short_string(secure_args, secure_msg^)
+            write_u16(secure_args, CONNECTION_SECURE_OK().class_id)
+            write_u16(secure_args, CONNECTION_SECURE_OK().method_id)
+            return self._reply(
+                UInt16(0),
+                CONNECTION_CLOSE().class_id,
+                CONNECTION_CLOSE().method_id,
+                secure_args^,
+            )
+
         # ---- connection negotiation ----
         if mid == CONNECTION_START_OK():
             # connection.start-ok (10,11) client→server args:

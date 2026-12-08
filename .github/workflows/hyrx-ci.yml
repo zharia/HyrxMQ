@@ -98,6 +98,9 @@ jobs:
       - name: Run channel.flow protocol regression
         run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase7/channel_flow_not_implemented_test.mojo
 
+      - name: Run unsolicited SASL secure-ok protocol regression
+        run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase7/secure_ok_invalid_state_test.mojo
+
       - name: Validate storage configuration including rust-wal mode
         run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase7/config_test.mojo
 
