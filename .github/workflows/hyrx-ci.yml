@@ -151,7 +151,10 @@ jobs:
           ch = c.channel()
           ch.queue_declare(queue="mvp-docker-recovery", durable=True)
           ch.confirm_delivery()
-          assert ch.basic_publish(
+          # In Pika's BlockingChannel confirm mode, success is signalled
+          # by the absence of NackError; the return value is not a portable
+          # success boolean across supported Pika versions.
+          ch.basic_publish(
               exchange="", routing_key="mvp-docker-recovery",
               body=b"hyrxmq-container-restart-survives",
               properties=pika.BasicProperties(delivery_mode=2))
