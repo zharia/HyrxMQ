@@ -148,6 +148,151 @@ fn exported_c_abi_roundtrips_frames_and_reports_zero_based_ordinals() {
 }
 
 #[test]
+fn c_abi_filtered_replay_preserves_checkpoint_suffix_ordinal() {
+    use std::ffi::CString;
+    use std::ptr;
+
+    let temp = tempdir().unwrap();
+    let path = CString::new(temp.path().as_os_str().as_encoded_bytes()).unwrap();
+    let mut handle: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 4096, &mut handle) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+
+    for ordinal in 0u8..5 {
+        let payload = [b'f', b'r', b'a', b'm', b'e', ordinal];
+        let mut returned_ordinal = u64::MAX;
+        assert_eq!(
+            unsafe {
+                hyrxmq_persistence::hyrx_wal_append(
+                    handle,
+                    payload.as_ptr(),
+                    payload.len(),
+                    &mut returned_ordinal,
+                )
+            },
+            hyrxmq_persistence::HYRX_WAL_OK
+        );
+        assert_eq!(returned_ordinal, u64::from(ordinal));
+    }
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_sync(handle) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+
+    let mut bytes = ptr::null_mut();
+    let mut length = 0usize;
+    let mut first_ordinal = u64::MAX;
+    assert_eq!(
+        unsafe {
+            hyrxmq_persistence::hyrx_wal_replay_from(
+                handle,
+                3,
+                &mut bytes,
+                &mut length,
+                &mut first_ordinal,
+            )
+        },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    assert_eq!(first_ordinal, 3);
+    assert_eq!(
+        unsafe { std::slice::from_raw_parts(bytes, length) },
+        b"frame\x03frame\x04"
+    );
+    unsafe { hyrxmq_persistence::hyrx_wal_free_buffer(bytes, length) };
+
+    // An empty suffix still returns the checkpoint's next ordinal, not zero.
+    bytes = ptr::null_mut();
+    length = usize::MAX;
+    first_ordinal = u64::MAX;
+    assert_eq!(
+        unsafe {
+            hyrxmq_persistence::hyrx_wal_replay_from(
+                handle,
+                5,
+                &mut bytes,
+                &mut length,
+                &mut first_ordinal,
+            )
+        },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    assert_eq!(first_ordinal, 5);
+    assert_eq!(length, 0);
+    unsafe {
+        hyrxmq_persistence::hyrx_wal_free_buffer(bytes, length);
+        hyrxmq_persistence::hyrx_wal_close(handle);
+    }
+}
+
+#[test]
+fn c_abi_filtered_replay_still_validates_covered_wal_checksums() {
+    use std::ffi::CString;
+    use std::ptr;
+
+    let temp = tempdir().unwrap();
+    let path = CString::new(temp.path().as_os_str().as_encoded_bytes()).unwrap();
+    let mut handle: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 4096, &mut handle) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    for payload in [b"covered-zero".as_slice(), b"covered-one", b"suffix-two"] {
+        let mut ordinal = u64::MAX;
+        assert_eq!(
+            unsafe {
+                hyrxmq_persistence::hyrx_wal_append(
+                    handle,
+                    payload.as_ptr(),
+                    payload.len(),
+                    &mut ordinal,
+                )
+            },
+            hyrxmq_persistence::HYRX_WAL_OK
+        );
+    }
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_sync(handle) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+
+    let segment_path = fs::read_dir(temp.path().join("wal"))
+        .unwrap()
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "log"))
+        .expect("one WAL segment");
+    let mut corrupted = fs::read(&segment_path).unwrap();
+    // The first payload belongs to the covered prefix. A filtered replay must
+    // still validate its outer CRC rather than skipping physical integrity.
+    let first_payload_offset = 24 + 16;
+    corrupted[first_payload_offset] ^= 0x40;
+    fs::write(&segment_path, &corrupted).unwrap();
+
+    let mut bytes = ptr::null_mut();
+    let mut length = 0usize;
+    let mut first_ordinal = u64::MAX;
+    assert_eq!(
+        unsafe {
+            hyrxmq_persistence::hyrx_wal_replay_from(
+                handle,
+                2,
+                &mut bytes,
+                &mut length,
+                &mut first_ordinal,
+            )
+        },
+        hyrxmq_persistence::HYRX_WAL_ERROR
+    );
+    assert!(bytes.is_null());
+    assert_eq!(length, 0);
+    assert_eq!(fs::read(&segment_path).unwrap(), corrupted);
+    unsafe { hyrxmq_persistence::hyrx_wal_close(handle) };
+}
+
+#[test]
 fn c_abi_replay_preserves_ordinal_after_checkpoint_prefix_reclamation() {
     use std::ffi::CString;
     use std::ptr;
