@@ -158,9 +158,14 @@ Canonical engineering state: `CHANGELOG.md`, `RELEASE_NOTES.md` and
 
 ## Roadmap
 
-Outstanding work for the next increment is tracked in
-[`program-increments/v0.0.5/ROADMAP.md`](program-increments/v0.0.5/ROADMAP.md):
-WAL segment rotation/checkpoint reclamation, TLS performance qualification and credential rotation, remaining ownership-bound performance cells, multi-core serving (`SO_REUSEPORT`), multi-tier concurrency, structured log sinks, and expanded interop/reconnect qualification.
+The v0.0.5 engineering backlog is tracked in
+[`program-increments/v0.0.5/ROADMAP.md`](program-increments/v0.0.5/ROADMAP.md).
+The dependency-ordered path to the first production release is defined in
+[`docs/PRODUCTION_RELEASE_PATH.md`](docs/PRODUCTION_RELEASE_PATH.md), with
+mandatory gates for durability, security, operations, interoperability,
+capacity, deployment and release certification. v0.0.5 completion is not
+itself production sign-off; benchmark parity and multi-core serving are
+evaluated against the declared production capacity envelope.
 
 ## Development and CI
 
