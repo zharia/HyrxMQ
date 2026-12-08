@@ -46,6 +46,17 @@ def _MAX_CHAIN_DEPTH() -> Int:
     return 16
 
 
+def _checkpoint_retry_after(current_ordinal: UInt64, interval_records: UInt64) -> UInt64:
+    """Return a saturating record-ordinal retry boundary after a failed attempt."""
+    var delay = interval_records
+    if delay == UInt64(0):
+        delay = UInt64(1)
+    var maximum = UInt64(18446744073709551615)
+    if current_ordinal > maximum - delay:
+        return maximum
+    return current_ordinal + delay
+
+
 def _router_dedup_append(
     mut dest: List[String], var name: String
 ) -> Bool:
@@ -93,6 +104,8 @@ struct Router:
     var _last_checkpoint_ordinal: UInt64
     # Retry WAL reclamation if a checkpoint committed but deletion failed.
     var _reclaim_pending: Bool
+    # Suppress per-frame retry storms after failed checkpoint/reclaim attempts.
+    var _checkpoint_retry_after_ordinal: UInt64
 
     def __init__(out self):
         self._pool = BufferPool(4096, 64)
@@ -109,6 +122,7 @@ struct Router:
         self._recovering = False
         self._last_checkpoint_ordinal = UInt64(0)
         self._reclaim_pending = False
+        self._checkpoint_retry_after_ordinal = UInt64(0)
 
     def __init__(
         out self, max_class: Int, max_pooled: Int, pool_enabled: Bool
@@ -300,15 +314,32 @@ struct Router:
         var current_ordinal = UInt64(self._journal.records_written())
         if current_ordinal < self._last_checkpoint_ordinal:
             raise "checkpoint: WAL ordinal regressed behind committed checkpoint"
+        if current_ordinal < self._checkpoint_retry_after_ordinal:
+            return 0
         if (
             interval_records > UInt64(0)
             and current_ordinal - self._last_checkpoint_ordinal >= interval_records
         ):
-            return self.checkpoint_journal()
+            try:
+                var committed = self.checkpoint_journal()
+                self._checkpoint_retry_after_ordinal = UInt64(0)
+                return committed
+            except:
+                self._checkpoint_retry_after_ordinal = _checkpoint_retry_after(
+                    current_ordinal, interval_records
+                )
+                raise
         if self._reclaim_pending:
-            var deleted = self._journal.reclaim_prefix(self._last_checkpoint_ordinal)
-            self._reclaim_pending = False
-            return deleted
+            try:
+                var deleted = self._journal.reclaim_prefix(self._last_checkpoint_ordinal)
+                self._reclaim_pending = False
+                self._checkpoint_retry_after_ordinal = UInt64(0)
+                return deleted
+            except:
+                self._checkpoint_retry_after_ordinal = _checkpoint_retry_after(
+                    current_ordinal, interval_records
+                )
+                raise
         return 0
 
     def recover(mut self) raises -> Int:

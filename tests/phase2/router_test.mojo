@@ -7,7 +7,7 @@
 from hyrx.core.buffer import Buffer
 from hyrx.core.message import Message, MessageID, Envelope
 from hyrx.core.exchange import ExchangeType, HeaderArgs
-from hyrx.core.router import Router
+from hyrx.core.router import Router, _checkpoint_retry_after
 
 from hyrx.testing import check
 
@@ -233,6 +233,22 @@ def test_delete_queue() raises:
     _ = router.delete_queue("del")
     check(router.queue_count() == 0, "L221 expect: router.queue_count() == 0")
 
+
+def test_checkpoint_retry_backoff_boundary() raises:
+    check(
+        _checkpoint_retry_after(UInt64(100), UInt64(25)) == UInt64(125),
+        "checkpoint retry waits for another record interval",
+    )
+    check(
+        _checkpoint_retry_after(UInt64(100), UInt64(0)) == UInt64(101),
+        "zero interval still advances retry boundary by one ordinal",
+    )
+    check(
+        _checkpoint_retry_after(UInt64(18446744073709551615), UInt64(1))
+        == UInt64(18446744073709551615),
+        "checkpoint retry boundary saturates rather than overflowing",
+    )
+
 def main() raises:
     test_declare_and_bind()
     test_publish_route_deliver_ack()
@@ -245,4 +261,5 @@ def main() raises:
     test_prefetch_limit()
     test_delete_exchange()
     test_delete_queue()
+    test_checkpoint_retry_backoff_boundary()
     print("ROUTER_TEST=PASS")
