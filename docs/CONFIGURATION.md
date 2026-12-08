@@ -27,13 +27,24 @@
 
 ## Validation
 
-Provide:
+**Release requirement, not an assertion of current CLI availability:** the
+target operator experience is:
 
 ```text
 hyrxmq config validate
 ```
 
-Invalid configuration must fail before the service enters ready state.
+Do not document this command as implemented until the binary exposes it and
+automated tests prove it. Until then, identify the actual startup validation
+path and ensure invalid configuration prevents the service from becoming
+ready.
+
+The production release gate requires a deterministic, automated configuration
+validation step that can run before deployment and at startup. It must reject
+unknown or invalid values, contradictory listener/security settings,
+unreadable credential and certificate files, unsafe persistence selections
+and invalid resource bounds. Validation errors must identify the setting
+without disclosing secret values.
 
 ## Hot reload
 
