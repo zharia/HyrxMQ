@@ -1768,6 +1768,7 @@ struct MessageJournal(Movable):
             return self._mem.write_bytes(RECORD_DECLARE_QUEUE(), body^)
         if self._mode == STORAGE_MODE_RUST_WAL():
             return self._rust_write_bytes(RECORD_DECLARE_QUEUE(), body^)
+        return self._file.write_bytes(RECORD_DECLARE_QUEUE(), body^)
 
     def write_exchange_declare(
         mut self, var name: String, type_code: Int
@@ -1781,6 +1782,7 @@ struct MessageJournal(Movable):
             return self._mem.write_bytes(RECORD_DECLARE_EXCHANGE(), body^)
         if self._mode == STORAGE_MODE_RUST_WAL():
             return self._rust_write_bytes(RECORD_DECLARE_EXCHANGE(), body^)
+        return self._file.write_bytes(RECORD_DECLARE_EXCHANGE(), body^)
 
     def write_exchange_delete(mut self, var name: String) raises -> Int:
         if self._mode == 0:
@@ -1791,6 +1793,7 @@ struct MessageJournal(Movable):
             return self._mem.write_bytes(RECORD_DELETE_EXCHANGE(), body^)
         if self._mode == STORAGE_MODE_RUST_WAL():
             return self._rust_write_bytes(RECORD_DELETE_EXCHANGE(), body^)
+        return self._file.write_bytes(RECORD_DELETE_EXCHANGE(), body^)
 
     def write_bind(
         mut self,
@@ -1810,6 +1813,7 @@ struct MessageJournal(Movable):
             return self._mem.write_bytes(RECORD_BIND(), body^)
         if self._mode == STORAGE_MODE_RUST_WAL():
             return self._rust_write_bytes(RECORD_BIND(), body^)
+        return self._file.write_bytes(RECORD_BIND(), body^)
 
     def write_delete_queue(mut self, var name: String) raises -> Int:
         if self._mode == 0:
@@ -1820,6 +1824,7 @@ struct MessageJournal(Movable):
             return self._mem.write_bytes(RECORD_DELETE_QUEUE(), body^)
         if self._mode == STORAGE_MODE_RUST_WAL():
             return self._rust_write_bytes(RECORD_DELETE_QUEUE(), body^)
+        return self._file.write_bytes(RECORD_DELETE_QUEUE(), body^)
 
     def write_purge(mut self, var name: String) raises -> Int:
         if self._mode == 0:
@@ -1830,6 +1835,7 @@ struct MessageJournal(Movable):
             return self._mem.write_bytes(RECORD_PURGE(), body^)
         if self._mode == STORAGE_MODE_RUST_WAL():
             return self._rust_write_bytes(RECORD_PURGE(), body^)
+        return self._file.write_bytes(RECORD_PURGE(), body^)
 
     def write_enqueue(
         mut self,
@@ -1860,6 +1866,7 @@ struct MessageJournal(Movable):
             return self._mem.write_bytes(RECORD_MSG(), body^)
         if self._mode == STORAGE_MODE_RUST_WAL():
             return self._rust_write_bytes(RECORD_MSG(), body^)
+        return self._file.write_bytes(RECORD_MSG(), body^)
 
     def write_ack(mut self, seq: Int) raises -> Int:
         """The ACK tombstone (the delivery state is fresh-empty after it)."""
@@ -1871,6 +1878,7 @@ struct MessageJournal(Movable):
             return self._mem.write_bytes(RECORD_ACK(), body^)
         if self._mode == STORAGE_MODE_RUST_WAL():
             return self._rust_write_bytes(RECORD_ACK(), body^)
+        return self._file.write_bytes(RECORD_ACK(), body^)
 
     def write_redeliver(mut self, seq: Int) raises -> Int:
         """The REDELIVER bump marker (requeue acceptance)."""
@@ -1882,6 +1890,7 @@ struct MessageJournal(Movable):
             return self._mem.write_bytes(RECORD_REDELIVER(), body^)
         if self._mode == STORAGE_MODE_RUST_WAL():
             return self._rust_write_bytes(RECORD_REDELIVER(), body^)
+        return self._file.write_bytes(RECORD_REDELIVER(), body^)
 
     def write_remove(mut self, seq: Int) raises -> Int:
         """The tombstone for expiry / dead-letter / drop outcomes (a
@@ -1894,6 +1903,7 @@ struct MessageJournal(Movable):
             return self._mem.write_bytes(RECORD_REMOVE(), body^)
         if self._mode == STORAGE_MODE_RUST_WAL():
             return self._rust_write_bytes(RECORD_REMOVE(), body^)
+        return self._file.write_bytes(RECORD_REMOVE(), body^)
 
     # ---- recovery surface ---------------------------------------------
 
