@@ -1,0 +1,52 @@
+name: M4.3 controlled A/B benchmark
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [development]
+    paths:
+      - "scripts/benchmark_m4_3_ab.sh"
+      - "scripts/report_m4_3_benchmark.py"
+      - ".github/workflows/m4-3-benchmark.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m4-3-benchmark-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout full history and submodules
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Install locked Pixi environment
+        uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.84.1
+          cache: true
+          locked: true
+
+      - name: Run paired baseline/candidate benchmark
+        env:
+          BASE_REF: 1bceeaaddbcfead1af130266b3783dc3ff01691e
+          CANDIDATE_REF: ${{ github.sha }}
+          REPETITIONS: 5
+          OUT_DIR: artifacts/m4-3-ab
+        run: bash scripts/benchmark_m4_3_ab.sh
+
+      - name: Upload raw measurements and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m4-3-ab-${{ github.sha }}
+          path: artifacts/m4-3-ab/
+          if-no-files-found: warn
+          retention-days: 90
