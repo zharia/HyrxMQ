@@ -125,11 +125,18 @@ The items below are the outstanding gaps, with the evidence that motivated each.
 **Gate:** G (Robustness)
 
 ### M3.1 Server 2×-missed-heartbeat close
-- **Gap:** server heartbeat is poll-driven, but a peer that stops sending is not
-  disconnected after the negotiated 2-missed-heartbeat window.
-- **Cost:** M · **Risk:** medium (needs a timer/age model on the poll cadence).
-- **Acceptance:** a silent peer is closed after 2× the negotiated interval.
-- **Evidence:** a test with a short heartbeat and a silent client.
+- **Gap:** implementation is present for the event-driven TCP and UDS serving
+  loops. Inbound activity is measured independently of outbound server
+  heartbeats; heartbeat-disabled and not-yet-negotiated connections are
+  excluded. A peer is expired after two negotiated heartbeat intervals.
+- **Cost:** M · **Risk:** medium.
+- **Acceptance:** [x] compile and regression CI for both event-driven transport
+  loops; [ ] live silent-peer test with a short negotiated heartbeat.
+- **Evidence:** implementation committed as
+  [0f08af6](https://github.com/zharia/HyrxMQ/commit/0f08af6093c9724b245bfad17cced83d3067d79d);
+  [fast CI run 48075840964](https://github.com/zharia/HyrxMQ/actions/runs/48075840964)
+  passed both broker build/regression and Docker persistence-recovery jobs.
+  Runtime silent-peer qualification remains NOT PROVEN.
 
 ### M3.2 Multi-consumer per connection
 - **Gap:** the engine maps one consumer per connection (`_consumers:
