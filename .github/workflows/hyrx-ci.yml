@@ -1,0 +1,48 @@
+name: Hyrx fast CI
+
+on:
+  push:
+    branches: [main, development, release-candidate]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "vendor/**"
+      - "pixi.toml"
+      - "pixi.lock"
+      - "scripts/**"
+      - ".github/workflows/hyrx-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyrx-fast-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-router-regression:
+    name: Build and Router regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Pixi and project environment
+        uses: prefix-dev/setup-pixi@v0.8.8
+        with:
+          pixi-version: v0.41.4
+          cache: true
+          cache-write: ${{ github.event_name == 'push' }}
+
+      - name: Build Hyrx Core
+        run: pixi run build
+
+      - name: Build HyrxMQ broker
+        run: pixi run hyrxmq
+
+      - name: Run Router regression tests
+        run: pixi run test-router
