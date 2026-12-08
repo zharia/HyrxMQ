@@ -204,6 +204,7 @@ try:
         connection_attempts=1, socket_timeout=5,
     ))
     ch = conn.channel()
+    ch.confirm_delivery()
     ch.basic_publish(
         exchange="", routing_key="disk-q", body=b"disk-failure",
         properties=pika.BasicProperties(delivery_mode=2),
