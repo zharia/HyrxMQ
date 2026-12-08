@@ -293,7 +293,7 @@ discovery/failover. These are Kubernetes/orchestration concerns.
 ```
 M4.3 (cheap perf)
   ↓
-M1.2 / M1.3 / M3.3 / M2.2 / M6.2   (low-cost closes)
+M1.2 / M1.3 / M3.3 / M2.2 / M6.2   (remaining low-cost closes)
   ↓
 M1.1 WAL rotation
   ↓
