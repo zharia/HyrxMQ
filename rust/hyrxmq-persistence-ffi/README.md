@@ -46,8 +46,9 @@ From the repository root:
 
 The Rust integration tests exercise raw payload fidelity, 1-based to 0-based
 ordinal mapping (including a checkpoint-truncated prefix), multi-segment
-rotation, restart/resume, the exported C ABI, and reconstruction of the
-original concatenated journal byte stream.
+rotation, restart/resume, C ABI replay, torn-tail repair, fail-closed outer
+CRC corruption handling, and single-writer contention/lock release. They
+also reconstruct the original concatenated journal byte stream.
 
 The CI workflow also compiles
 `tests/c_abi_smoke.c` against the generated static library and public header,
@@ -83,6 +84,10 @@ The isolated workflow passed on 2026-12-08:
 - [Run #63](https://github.com/zharia/HyrxMQ/actions/runs/48020688860):
   adds and passes a complete-frame CRC-corruption test; reopening fails closed
   and leaves the corrupt segment byte-for-byte unchanged.
+- [Run #69](https://github.com/zharia/HyrxMQ/actions/runs/48021502372):
+  verifies the Rust 1.85 MSRV, all adapter tests including competing-writer
+  rejection and lock release/resume, the C static-library consumer, and the
+  compiled Mojo wrapper end-to-end.
 - [Run #69](https://github.com/zharia/HyrxMQ/actions/runs/48021502372):
   verifies lazy writer-lock behavior: two handles may open an empty WAL, but
   only the first append obtains the lock; the competing append fails, and
