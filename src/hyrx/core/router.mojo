@@ -1086,29 +1086,31 @@ struct Router:
         - Queue is empty
         """
         var qname = ""
-        var maybe_delivery = Optional[Delivery]()
         try:
-            # Bind directly to the stored value: one consumer dictionary probe,
-            # no Consumer/String snapshot and no subsequent write-back probe.
+            # Bind directly to the stored value: this lookup avoids copying
+            # the Consumer and avoids a separate membership probe.
             ref consumer = self._consumers[consumer_id]
             if not consumer.can_deliver():
                 return Optional[Delivery]()
             qname = consumer.queue_name()
-
-            # Queue owns non-copyable Message values, so use one guarded
-            # subscript rather than contains() followed by another lookup.
-            maybe_delivery = self._queues[qname].dequeue()
-
-            # Keep the consumer reference until after TTL reaping so delivery
-            # accounting retains its previous commit point.
-            self._reap_queue(qname.copy())
-            if maybe_delivery:
-                consumer.record_delivery()
-                return maybe_delivery^
         except:
-            # A missing consumer or a queue deleted since registration has
-            # the established no-delivery result.
             return Optional[Delivery]()
+
+        # Queue owns non-copyable Message values, so one guarded subscript
+        # replaces contains() followed by a second lookup.
+        var maybe_delivery = Optional[Delivery]()
+        try:
+            maybe_delivery = self._queues[qname].dequeue()
+        except:
+            # A queue deleted since consumer registration yields no delivery.
+            return Optional[Delivery]()
+
+        # Preserve the previous accounting commit point: TTL reaping occurs
+        # before active-delivery accounting is incremented.
+        self._reap_queue(qname.copy())
+        if maybe_delivery:
+            self._consumers[consumer_id].record_delivery()
+            return maybe_delivery^
 
         return Optional[Delivery]()
 
