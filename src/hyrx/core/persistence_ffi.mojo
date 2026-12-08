@@ -149,6 +149,12 @@ struct RustWal(Movable):
             raise "persistence: Rust WAL sync failed; handle closed"
 
     def replay(mut self) raises -> RustWalReplay:
+        return self.replay_from(UInt64(0))
+
+    def replay_from(
+        mut self,
+        minimum_ordinal: UInt64,
+    ) raises -> RustWalReplay:
         if not self._open:
             raise "persistence: replay on a closed Rust WAL"
         var bytes_slot = stack_allocation[
@@ -156,8 +162,9 @@ struct RustWal(Movable):
         ]()
         var length_slot = stack_allocation[1, c_size_t]()
         var first_ordinal_slot = stack_allocation[1, UInt64]()
-        var status = external_call["hyrx_wal_replay", c_int](
+        var status = external_call["hyrx_wal_replay_from", c_int](
             self._handle,
+            minimum_ordinal,
             bytes_slot.unsafe_bitcast[NoneType](),
             length_slot.unsafe_bitcast[NoneType](),
             first_ordinal_slot.unsafe_bitcast[NoneType](),
