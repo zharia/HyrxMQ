@@ -158,10 +158,11 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   lookups. The former `contains()` + `[]` sequence performed two probes for
   each membership/read pair.
 - **Cost:** S · **Risk:** low.
-- **Implementation:** committed on `development`. Consumer lookup now uses one
-  `Dict.get()` probe and an owned value snapshot; queue lookup uses one
-  guarded subscript because `Queue` is non-copyable. The consumer snapshot is
-  written back only after a successful delivery.
+- **Implementation:** committed on `development`. Consumer access uses a guarded
+  reference to the stored value, followed by a second direct subscript only
+  when a delivery must be recorded. Queue access uses one guarded subscript
+  because `Queue` is non-copyable. No consumer snapshot is copied or written
+  back.
 - **Acceptance:**
   - [x] Remove the separate consumer membership probe.
   - [x] Remove the separate queue membership probe.
