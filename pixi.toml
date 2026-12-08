@@ -63,7 +63,7 @@ bench-regress = "python benchmarks/perf/compare.py --baseline benchmarks/perf/ba
 
 # Docker build + run.
 docker-build = "docker build -t hyrxmq ."
-docker-run = "docker run -d --name hyrxmq --restart unless-stopped -p 5673:5672 -v hyrxmq-data:/var/lib/hyrxmq hyrxmq"
+docker-run = "test -n \"$HYRXMQ_USERS\" || { echo 'set HYRXMQ_USERS=username:strong-password first' >&2; exit 2; }; docker run -d --name hyrxmq --restart unless-stopped -p 5673:5672 -e HYRXMQ_USERS -v hyrxmq-data:/var/lib/hyrxmq hyrxmq"
 docker-stop = "docker stop hyrxmq 2>/dev/null; docker rm hyrxmq 2>/dev/null"
 
 # Stress / soak benchmark suite
