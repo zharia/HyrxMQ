@@ -34,6 +34,7 @@ checkpoint-process-crash-test = "bash scripts/checkpoint_process_crash_harness.s
 checkpoint-reclaim-crash-test = "bash scripts/checkpoint_reclaim_crash_harness.sh"
 checkpoint-wal-lifecycle-test = "bash scripts/checkpoint_wal_lifecycle_harness.sh"
 router-checkpoint-filesystem-failure-test = "bash scripts/router_checkpoint_filesystem_failure_harness.sh"
+rust-wal-sync-failure-test = "bash scripts/rust_wal_sync_failure_harness.sh"
 rust-wal-journal-test = "bash scripts/rust_wal_journal_harness.sh"
 rust-wal-no-checkpoint-test = "bash scripts/rust_wal_no_checkpoint_harness.sh"
 
