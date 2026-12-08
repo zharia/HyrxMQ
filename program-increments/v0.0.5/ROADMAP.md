@@ -163,7 +163,7 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   refusal; no false `*_ok` or silent synchronous-method hangs. Full SASL
   challenge negotiation remains an optional future capability, not an MVP
   requirement while PLAIN is supported.
-- **Evidence:** [M3.3 protocol refusal notes](../../docs/engineering/M3.3_PROTOCOL_UNIMPLEMENTED_METHODS.md).
+- **Evidence:** [M3.3 protocol refusal notes](../../docs/engineering/M3.3_PROTOCOL_UNIMPLEMENTED_METHODS.md); both focused regressions, broker build, Router regressions, and persistent-container recovery passed in [development fast CI run 48079677928](https://github.com/zharia/HyrxMQ/actions/runs/48079677928). The unsolicited `secure-ok` handler and its imports/reply-code definition are in commits [1c20238](https://github.com/zharia/HyrxMQ/commit/1c2023880f7ffc565295353a27e5796c44986642) and [161e0ae](https://github.com/zharia/HyrxMQ/commit/161e0aeda0215e9ff4455872440d789a9b3a40ce).
 
 ---
 
