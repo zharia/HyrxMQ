@@ -71,6 +71,7 @@ def main() raises:
     # Resume from every non-empty complete-record prefix. This models a
     # process interruption after any successful append and before the next.
     for prefix_count in range(1, 8):
+        print("Preparing migration prefix " + String(prefix_count))
         var prefix_path = String(
             "build/hyrxmq-persistence-migration/rust-prefix-"
             + String(prefix_count)
@@ -92,6 +93,7 @@ def main() raises:
             source_cursor += frame_length
         partial_wal.sync()
         partial_wal.close()
+        print("Resuming migration prefix " + String(prefix_count))
 
         var resumed = migrate_legacy_journal(
             String("build/hyrxmq-persistence-migration/legacy.journal"),
@@ -102,6 +104,7 @@ def main() raises:
             or resumed.appended_records != 8 - prefix_count
         ):
             raise "migration did not resume from the exact complete-record prefix"
+        print("Verifying resumed migration prefix " + String(prefix_count))
         var resumed_retry = migrate_legacy_journal(
             String("build/hyrxmq-persistence-migration/legacy.journal"),
             prefix_path.copy(),
