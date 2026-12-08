@@ -41,7 +41,8 @@ int32_t hyrx_wal_sync(HyrxWal *handle);
 int32_t hyrx_wal_replay(
     const HyrxWal *handle,
     uint8_t **out_bytes,
-    size_t *out_length
+    size_t *out_length,
+    uint64_t *out_first_ordinal
 );
 
 /* Release memory returned by hyrx_wal_replay. */
