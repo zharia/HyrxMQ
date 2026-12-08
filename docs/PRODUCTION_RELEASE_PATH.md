@@ -60,8 +60,8 @@ limits.
   AMQP listener. Semantic health remains a PR3 requirement (DP-02).
 - [ ] Make a PVC and an explicitly qualified durable storage backend mandatory;
   choose the backend only after PR1 evidence (DP-03, DP-05).
-- [ ] Require explicit production credentials and eliminate the built-in
-  `admin/password` fallback from production boot (DP-04).
+- [ ] Pass process-level CI proving production boot rejects missing credentials
+  and the built-in `admin/password` credential (DP-04).
 - [x] Add and pass a process-level regression proving invalid storage-mode
   values abort startup before any listener binds (DP-06; fast CI run 48146448084).
 - [ ] Replace mutable `:latest` deployment with immutable version/digest
