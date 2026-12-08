@@ -1,6 +1,7 @@
 #define _XOPEN_SOURCE 700
 
 #include <ftw.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -47,4 +48,12 @@ int hyrxmq_persistence_benchmark_prepare(void) {
 
 int hyrxmq_persistence_benchmark_cleanup(void) {
     return nftw(benchmark_directory, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
+}
+
+int hyrxmq_persistence_benchmark_sync_parent(void) {
+    int fd = open(benchmark_directory, O_RDONLY | O_DIRECTORY);
+    if (fd < 0) return 1;
+    int status = fsync(fd);
+    close(fd);
+    return status == 0 ? 0 : 1;
 }
