@@ -45,8 +45,9 @@ From the repository root:
     cargo test --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml
 
 The integration tests exercise raw payload fidelity, 1-based to 0-based
-ordinal mapping, multi-segment rotation, restart/resume, and reconstruction of
-the original concatenated journal byte stream.
+ordinal mapping (including a checkpoint-truncated prefix), multi-segment
+rotation, restart/resume, the exported C ABI, and reconstruction of the
+original concatenated journal byte stream.
 
 ## Deliberate omissions
 
