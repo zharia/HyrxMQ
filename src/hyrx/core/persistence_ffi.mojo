@@ -69,7 +69,8 @@ struct RustWal(Movable):
     var _open: Bool
 
     def __init__(out self):
-        self._handle = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=0)
+        # Non-null sentinel; never dereferenced while _open is false.
+        self._handle = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=1)
         self._open = False
 
     def __init__(
