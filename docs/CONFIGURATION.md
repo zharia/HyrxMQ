@@ -72,9 +72,9 @@ rename it over the configured path) before requesting reload.
 Send `SIGHUP` to reload the configured file without restarting the broker.
 The signal handler only sets a flag; the serving loop reads and parses an
 independent candidate table before replacing the active table. A failed read
-or parse leaves the active table unchanged. This path is implemented but is
-not production-qualified until the live rotation probe passes in CI. Reload diagnostics do not print credential
-values. Existing authenticated connections remain open; only subsequent
+or parse leaves the active table unchanged. The live rotation probe passed in
+[CI run #48134638600](https://github.com/zharia/HyrxMQ/actions/runs/48134638600).
+Reload diagnostics do not print credential values. Existing authenticated connections remain open; only subsequent
 authentication attempts use the replacement table. If `HYRXMQ_USERS_FILE`
 is not configured, `SIGHUP` does not change credentials.
 
