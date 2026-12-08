@@ -495,7 +495,7 @@ struct HyrxMQConfig:
         Blank lines and full-line comments are ignored. The file is parsed into
         a fresh table before self.users is replaced; empty files are rejected.
         """
-        var contents = open(path).read()
+        var contents = open(path, "r").read()
         var spec = String("")
         var lines = contents.split("\n")
         for i in range(len(lines)):
