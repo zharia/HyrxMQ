@@ -3,7 +3,7 @@ from hyrx.testing import check
 
 
 def main() raises:
-    var path = String("build/rust-wal-journal-test/wal")
+    var path = String("build/rust-wal-journal-data/wal")
     var journal = MessageJournal.rust_wal(path.copy(), UInt64(256))
 
     var first = journal.write_queue_declare(
