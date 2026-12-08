@@ -36,7 +36,7 @@ def launch(port,tls,cert,key,work):
     logpath=os.path.join(work,"broker-%d.log"%port)
     log=open(logpath,"w")
     env=dict(os.environ,HYRXMQ_HOST="127.0.0.1",HYRXMQ_PORT=str(port),
-             HYRXMQ_USERS="admin/password")
+             HYRXMQ_USERS="admin:password")
     if tls:
         env.update(HYRXMQ_TLS_ENABLED="true",HYRXMQ_TLS_CERT=cert,
                    HYRXMQ_TLS_KEY=key,HYRXMQ_TLS_VERIFY_PEER="false")
