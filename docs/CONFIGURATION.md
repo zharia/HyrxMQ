@@ -92,6 +92,24 @@ is not configured, `SIGHUP` does not change credentials.
 Credential reload does not revoke established sessions or reload TLS
 certificates. Inline `HYRXMQ_USERS` remains startup-only.
 
+## Production authentication policy
+
+`HYRXMQ_REQUIRE_EXPLICIT_AUTH` accepts `true|false|1|0` and defaults to
+`false` for development/test binaries. The production container and
+Kubernetes qualification profile set it to `true`.
+
+When enabled, startup requires a non-empty `HYRXMQ_USERS` or
+`HYRXMQ_USERS_FILE` source and rejects the built-in `admin/password`
+development credential. The credential-file source takes precedence when
+configured. A missing source or the built-in credential aborts startup before
+the listener binds.
+
+The checked-in Kubernetes credential is only a local qualification value.
+Production deployments must inject a strong, unique credential from a Secret
+or external secret manager; do not commit it to the repository. This guard
+does not replace TLS: SASL PLAIN credentials must still travel only over a
+protected network path.
+
 ## AMQP heartbeat
 
 HYRXMQ_HEARTBEAT_SECS overrides the AMQP heartbeat interval advertised by connection.tune and used for server-originated heartbeat scheduling. The value is an integer number of seconds; 0 disables heartbeat negotiation. A peer that negotiates a non-zero interval and sends no inbound traffic is closed after two negotiated intervals. This setting is read at startup and requires a broker restart to change.
