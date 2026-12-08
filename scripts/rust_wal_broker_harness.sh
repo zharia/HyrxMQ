@@ -22,6 +22,8 @@ fail() { echo "RUST_WAL_BROKER=FAIL ($*)"; cat "$LOG" >&2 || true; exit 1; }
 command -v python >/dev/null 2>&1 || fail "python unavailable"
 python -c 'import pika' >/dev/null 2>&1 || fail "pika unavailable"
 [ -x "$BROKER" ] || fail "listener binary missing"
+mkdir -p "$ROOT/build"
+cp "$ROOT/vendor/libflare_tls.so" "$ROOT/build/libflare_tls.so" || fail "could not stage flare TLS runtime"
 
 PORT="$(python - <<'PY'
 import socket
