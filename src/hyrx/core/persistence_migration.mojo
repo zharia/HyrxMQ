@@ -72,7 +72,7 @@ def migrate_legacy_journal(
 
     var appended_records = 0
     for i in range(len(prefix.records), len(original.records)):
-        var record_type = original.records[i].rtype
+        var record_type = UInt16(original.records[i].rtype)
         var frame_body = original.records[i].body.copy()
         var frame = _encode_frame(frame_body^, record_type)
         var ordinal = wal.append(frame^)
