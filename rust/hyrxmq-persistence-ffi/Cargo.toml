@@ -1,0 +1,17 @@
+[package]
+name = "hyrxmq-persistence-ffi"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+publish = false
+license = "Apache-2.0"
+
+[lib]
+name = "hyrxmq_persistence"
+crate-type = ["staticlib", "cdylib"]
+
+[dependencies]
+durability = { version = "0.10.2", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
