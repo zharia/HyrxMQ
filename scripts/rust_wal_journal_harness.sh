@@ -4,7 +4,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 rm -rf build/rust-wal-journal-test
 cargo build --release --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml --target-dir target
-mkdir -p build
+mkdir -p build/rust-wal-journal-test
 cc -std=c11 -Wall -Wextra -Werror \
     -Irust/hyrxmq-persistence-ffi/include \
     -c rust/hyrxmq-persistence-ffi/tests/mojo_link_shim.c \
