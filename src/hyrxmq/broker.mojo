@@ -88,6 +88,12 @@ struct HyrxMQBroker:
         """Commit a Rust WAL checkpoint before any covered prefix reclamation."""
         return self._engine.checkpoint_journal()
 
+    def maybe_checkpoint_storage(
+        mut self, interval_records: UInt64
+    ) raises -> Int:
+        """Run threshold-based checkpointing and retry pending reclamation."""
+        return self._engine.maybe_checkpoint_journal(interval_records)
+
     def start(mut self) raises:
         """Validate config and mark the broker ready (in-process, NOT bound)."""
         self._config.validate()

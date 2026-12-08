@@ -128,6 +128,12 @@ struct HyrxEngine:
         """Publish a committed checkpoint and reclaim its covered Rust WAL prefix."""
         return self._router.checkpoint_journal()
 
+    def maybe_checkpoint_journal(
+        mut self, interval_records: UInt64
+    ) raises -> Int:
+        """Run threshold-based checkpointing and retry pending reclamation."""
+        return self._router.maybe_checkpoint_journal(interval_records)
+
     # ---- topology ----
 
     def declare_exchange(
