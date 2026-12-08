@@ -44,7 +44,7 @@ jobs:
         run: cargo test --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml --all-targets
 
       - name: Build C ABI libraries
-        run: cargo build --release --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml
+        run: cargo build --release --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml --target-dir target
 
       - name: Compile and run a C consumer against the static library
         run: |
