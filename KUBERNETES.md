@@ -1,19 +1,19 @@
 # HyrxMQ on Kubernetes
 
 > **Qualification status — not production-approved.** These manifests
-> currently contain development defaults and known mismatches: AMQP port
-> 5672 conflicts with the Docker image's 5673 default; HTTP probes target
-> 8080 although the current single-tier listener cannot serve admin HTTP
-> concurrently; persistence is disabled and no PVC is included by default;
-> the checked-in Secret contains `admin/password`. Do not deploy this
+> currently contain development defaults: persistence is disabled and no PVC
+> is included by default; the checked-in Secret contains `admin/password`;
+> resource limits are qualification values rather than production sizing.
+> The manifests now use AMQP TCP port 5672 and TCP socket probes; there is no
+> concurrent admin HTTP listener in this profile. Do not deploy this
 > directory to a shared or production cluster. The proposed first-release
 > contract and remediation list are in
 > [docs/PRODUCTION_DEPLOYMENT_PROFILE.md](docs/PRODUCTION_DEPLOYMENT_PROFILE.md).
 
 Operational guide for the manifests in [`k8s/`](k8s/). HyrxMQ is a
 single-instance broker; the layout below deploys exactly one broker process
-with AMQP and web listeners, configurable through a ConfigMap and credentials
-through a Secret.
+with an AMQP TCP listener, configurable through a ConfigMap and credentials
+through a Secret. It does not deploy a web or admin HTTP listener.
 
 ## 1. Manifest overview
 
@@ -23,7 +23,7 @@ through a Secret.
 | `k8s/configmap.yaml` | `ConfigMap` | `hyrxmq-config` — non-secret broker settings injected as environment variables (`envFrom.configMapRef`). |
 | `k8s/secret.yaml` | `Secret` | `hyrxmq-credentials` — `Opaque` secret holding `HYRXMQ_USERS` (`stringData`, injected via `envFrom.secretRef`). |
 | `k8s/deployment.yaml` | `Deployment` | `hyrxmq` — one broker pod, `Recreate` strategy, health probes, resource limits, graceful-shutdown lifecycle. |
-| `k8s/service.yaml` | `Service` | `hyrxmq` — `ClusterIP` exposing `amqp` (5672) and `web` (8080) to in-cluster clients. |
+| `k8s/service.yaml` | `Service` | `hyrxmq` — `ClusterIP` exposing AMQP TCP (5672) to in-cluster clients. |
 
 The Deployment selects pods by `app.kubernetes.io/name: hyrxmq`. Both the
 ConfigMap and Secret are referenced with `envFrom`, so every key becomes an
@@ -63,9 +63,8 @@ All keys below are injected verbatim into the pod environment.
 |----------|----------------------|---------|
 | `HYRXMQ_HOST` | `0.0.0.0` | Bind address for the AMQP listener. `0.0.0.0` is required inside a pod so the kubelet and Service can reach it. |
 | `HYRXMQ_PORT` | `5672` | AMQP listener port (container port `amqp`). |
-| `HYRXMQ_WEB_PORT` | `8080` | Web dashboard / management listener port (container port `web`); serves the probe endpoints. |
 | `HYRXMQ_NODE_NAME` | `hyrxmq@localhost` | Node identity used in logging and management output. |
-| `HYRXMQ_STORAGE_MODE` | `disabled` | Persistence mode: `disabled`, `memory`, or `file`. `file` requires `HYRXMQ_STORAGE_PATH` (see §7). |
+| `HYRXMQ_STORAGE_MODE` | `disabled` | Persistence mode: `disabled`, `memory`, `file`, or `rust-wal`. Both durable modes require `HYRXMQ_STORAGE_PATH`. The checked-in default is qualification-only, not production-safe. |
 | `HYRXMQ_HEARTBEAT_SECS` | `60` | AMQP heartbeat interval in seconds. |
 | `HYRXMQ_FRAME_MAX` | `131072` | Maximum AMQP frame size in bytes (128 KiB). |
 | `HYRXMQ_MAX_CONNECTIONS` | `1024` | Maximum concurrent client connections. |
@@ -120,25 +119,27 @@ kubectl -n hyrxmq create secret generic hyrxmq-credentials \
 
 ## 5. Probe semantics
 
-All three probes hit the web listener (`port: web`, i.e. `HYRXMQ_WEB_PORT`,
-default `8080`).
+The current single-tier listener exposes AMQP TCP only. The manifests therefore
+use Kubernetes TCP socket probes against the AMQP listener; they do not assume
+an HTTP health endpoint exists.
 
-| Probe | Path | initialDelay | period | timeout | failureThreshold |
-|-------|------|--------------|--------|---------|------------------|
-| `startupProbe` | `/health` | 5s | 5s | (default 1s) | 10 |
-| `livenessProbe` | `/health` | 10s | 15s | 5s | 3 |
-| `readinessProbe` | `/ready` | 5s | 10s | 3s | 2 |
+| Probe | Mechanism | Port | initialDelay | period | timeout | failureThreshold |
+|-------|-----------|------|--------------|--------|---------|------------------|
+| `startupProbe` | TCP socket | `amqp` (5672) | 5s | 5s | (default 1s) | 10 |
+| `livenessProbe` | TCP socket | `amqp` (5672) | 10s | 15s | 5s | 3 |
+| `readinessProbe` | TCP socket | `amqp` (5672) | 5s | 10s | 3s | 2 |
 
-- **startupProbe** — disables the other probes until `/health` first succeeds.
-  With `periodSeconds: 5` and `failureThreshold: 10`, the pod gets up to ~55s
-  to start before the kubelet gives up and restarts it.
-- **livenessProbe** — `/health` proves the process is alive; 3 consecutive
-  failures restart the container.
-- **readinessProbe** — `/ready` gates Service traffic. A pod that is not ready
-  is removed from the `hyrxmq` Service endpoints but is not restarted.
+- **startupProbe** — waits until the AMQP socket accepts a TCP connection
+  before enabling the other probes.
+- **livenessProbe** — detects a process whose AMQP listener is no longer
+  accepting connections; repeated failures restart the container.
+- **readinessProbe** — removes the pod from Service endpoints while the AMQP
+  socket is unavailable.
 
-Both endpoints are served by the web listener. If `/health` nor `/ready`
-responds, the pod never becomes Ready — see §10.
+These are transport-level checks, not application-level health checks. They
+do not prove persistence health, queue progress or successful authentication.
+A semantic health endpoint requires a supported concurrent management/health
+serving model and is not claimed by these manifests.
 
 ## 6. Graceful shutdown
 
@@ -263,16 +264,15 @@ queues, state, and WAL.
 ## 10. Troubleshooting
 
 **Pod never becomes Ready / probe failures**
-- Confirm the web listener is up: `kubectl -n hyrxmq exec deploy/hyrxmq -- curl -sf localhost:8080/ready`.
-- `/ready` and `/health` are served on `HYRXMQ_WEB_PORT` (8080). If you change
-  the port in the ConfigMap, the probe `port: web` name still resolves to the
-  container port — keep `containerPort`/`HYRXMQ_WEB_PORT` consistent.
+- Confirm the AMQP listener is reachable: `kubectl -n hyrxmq exec deploy/hyrxmq -- bash -c 'echo > /dev/tcp/127.0.0.1/5672'`.
+- The probes are TCP socket checks on the AMQP port, not HTTP endpoints. They
+  prove listener availability only; they do not inspect storage or queue health.
 - Slow startup: raise `startupProbe.failureThreshold` or `periodSeconds`.
 - `kubectl -n hyrxmq logs deploy/hyrxmq` and `kubectl -n hyrxmq describe pod <pod>` show probe events and restart reasons.
 
 **Port conflicts**
-- `hyrxmq` binds `HYRXMQ_PORT` (5672) and `HYRXMQ_WEB_PORT` (8080) inside the
-  pod. A second container in the same pod cannot reuse those ports.
+- `hyrxmq` binds `HYRXMQ_PORT` (5672) inside the pod. A second container in
+  the same pod cannot reuse that port.
 - A `ClusterIP` Service needs no host ports; only use `NodePort`/`LoadBalancer`
   when external access is required.
 - "address already in use" at startup usually means a stale process in the
@@ -315,8 +315,7 @@ that the checked-in defaults are a production configuration.
 Before treating these manifests as production-ready, resolve every deployment
 profile mismatch listed in
 [docs/PRODUCTION_DEPLOYMENT_PROFILE.md](docs/PRODUCTION_DEPLOYMENT_PROFILE.md),
-including the image/listener port discrepancy, unsupported HTTP probe
-assumption, disabled persistence, missing persistent volume, development
+including disabled persistence, missing persistent volume, development
 credentials, storage-backend inconsistency, immutable image provenance and
 resource headroom.
 
