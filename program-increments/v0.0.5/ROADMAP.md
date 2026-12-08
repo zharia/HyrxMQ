@@ -120,16 +120,20 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   persistent-message restart and live heartbeat qualifications.
 
 ### M2.2 Paired TLS performance probe
-- **Status:** implementation added; CI runtime qualification pending.
+- **Status:** CLOSED.
 - **Scope:** paired HyrxMQ plaintext vs TLS instances using the same binary,
   Pika client, payload, publish/get workload, and loopback path. Runs alternate
-  order and report median throughput plus p50/p95 latency.
-- **Interpretation:** this isolates HyrxMQ's TLS transport overhead. It is not
-  a TLS comparison against RabbitMQ or LavinMQ and does not claim equivalent
+  order and report throughput plus p50/p95 latency.
+- **Interpretation:** isolates HyrxMQ's TLS transport overhead. It is not a
+  TLS comparison against RabbitMQ or LavinMQ and does not claim equivalent
   cross-broker TLS configuration.
-- **Acceptance:** [x] bounded benchmark script; [x] CI invocation; [ ] successful
-  live CI run and recorded results.
-- **Evidence:** `scripts/interop/tls_perf.py`.
+- **Measured result:** TLS throughput −22.20%; p50 latency +37.04% against
+  plaintext in the three-repetition hosted-runner sample. Treat as a baseline,
+  not a production capacity claim.
+- **Acceptance:** [x] bounded benchmark script; [x] CI invocation; [x] successful
+  live CI run; [x] recorded results.
+- **Evidence:** [M2.2 benchmark report](reports/M2.2_TLS_BENCHMARK.md);
+  [CI run #197](https://github.com/zharia/HyrxMQ/actions/runs/48100049772).
 
 ### M2.3 Credential rotation without restart
 - **Gap:** `HYRXMQ_USERS` is read at startup; rotating credentials requires a
