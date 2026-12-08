@@ -89,6 +89,10 @@ struct Router:
     # may fire for a recovered entity (an EXISTS check would otherwise
     # re-journal each declare inside the replay).
     var _recovering: Bool
+    # Exclusive ordinal covered by the last committed checkpoint.
+    var _last_checkpoint_ordinal: UInt64
+    # Retry WAL reclamation if a checkpoint committed but deletion failed.
+    var _reclaim_pending: Bool
 
     def __init__(out self):
         self._pool = BufferPool(4096, 64)
@@ -103,6 +107,8 @@ struct Router:
         self._queue_index = List[String]()
         self._journal = MessageJournal()
         self._recovering = False
+        self._last_checkpoint_ordinal = UInt64(0)
+        self._reclaim_pending = False
 
     def __init__(
         out self, max_class: Int, max_pooled: Int, pool_enabled: Bool
@@ -215,6 +221,8 @@ struct Router:
         permitted replay boundary; gaps fail closed before Router state changes.
         """
         var builder = RecoveryBuilder()
+        self._last_checkpoint_ordinal = UInt64(0)
+        self._reclaim_pending = False
         if self._journal.is_rust_wal():
             var base = self._journal.checkpoint_base_path()
             var ops = SystemFileSystemOps()
@@ -223,6 +231,8 @@ struct Router:
             if ops.exists(current_path) or ops.exists(previous_path):
                 var snapshot = read_checkpoint(ops, base.copy())
                 var next_ordinal = snapshot.next_ordinal
+                self._last_checkpoint_ordinal = next_ordinal
+                self._reclaim_pending = True
                 if next_ordinal > UInt64(self._journal.records_written()):
                     raise "checkpoint: committed next_ordinal exceeds the WAL end"
                 var topology = snapshot.take_topology()
@@ -268,7 +278,33 @@ struct Router:
             generation = previous.generation + UInt64(1)
         var snapshot = CheckpointSnapshot(generation, next_ordinal, topology^)
         write_checkpoint_atomic(ops, base.copy(), snapshot)
-        return self._journal.reclaim_prefix(next_ordinal)
+        # The commit point has passed. From here onward, reclamation may be
+        # retried safely even if the first deletion attempt fails.
+        self._last_checkpoint_ordinal = next_ordinal
+        self._reclaim_pending = True
+        var deleted = self._journal.reclaim_prefix(next_ordinal)
+        self._reclaim_pending = False
+        return deleted
+
+    def maybe_checkpoint_journal(
+        mut self, interval_records: UInt64
+    ) raises -> Int:
+        """Checkpoint after a record threshold, or retry pending reclamation."""
+        if not self._journal.is_rust_wal():
+            return 0
+        var current_ordinal = UInt64(self._journal.records_written())
+        if current_ordinal < self._last_checkpoint_ordinal:
+            raise "checkpoint: WAL ordinal regressed behind committed checkpoint"
+        if (
+            interval_records > UInt64(0)
+            and current_ordinal - self._last_checkpoint_ordinal >= interval_records
+        ):
+            return self.checkpoint_journal()
+        if self._reclaim_pending:
+            var deleted = self._journal.reclaim_prefix(self._last_checkpoint_ordinal)
+            self._reclaim_pending = False
+            return deleted
+        return 0
 
     def recover(mut self) raises -> Int:
         """Replay the injected journal and materialize the recovered engine.
