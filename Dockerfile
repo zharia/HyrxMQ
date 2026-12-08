@@ -1,7 +1,7 @@
 # HyrxMQ — standalone AMQP 0-9-1 broker container.
 #
 # Build: docker build -t hyrxmq .
-# Run:   docker run --name hyrxmq -p 5673:5672 -v hyrxmq-data:/var/lib/hyrxmq hyrxmq
+# Run:   HYRXMQ_USERS='user:strong-password' docker run --name hyrxmq -e HYRXMQ_USERS -p 5673:5672 -v hyrxmq-data:/var/lib/hyrxmq hyrxmq
 #
 # The container runs the dedicated network listener, not the web demo
 # executable. Persistent Rust WAL storage is enabled by default.
