@@ -6,7 +6,7 @@ import re
 import statistics
 
 def latency_ns(text):
-    m = re.search(r"([0-9]+(?:\\.[0-9]+)?)\\s*(ns|us|µs|ms)", text)
+    m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*(ns|us|µs|ms)", text)
     if not m:
         return None
     value = float(m.group(1))
@@ -16,14 +16,14 @@ def latency_ns(text):
 def parse_file(path):
     text = open(path, encoding="utf-8").read()
     results = {}
-    blocks = re.split(r"(?m)^---\\s*$", text)
+    blocks = re.split(r"(?m)^---\s*$", text)
     for block in blocks:
-        size = re.search(r"Workload:\\s+\\d+ interleaved,\\s+(\\d+) B", block)
-        rate = re.search(r"Throughput:\\s+([0-9]+(?:\\.[0-9]+)?)\\s+msgs/sec", block)
+        size = re.search(r"Workload:\s+\d+ interleaved,\s+(\d+) B", block)
+        rate = re.search(r"Throughput:\s+([0-9]+(?:\.[0-9]+)?)\s+msgs/sec", block)
         if not size or not rate:
             continue
         def get_latency(label):
-            m = re.search(r"(?m)^\\s*" + re.escape(label) + r":\\s*(.+)$", block)
+            m = re.search(r"(?m)^\s*" + re.escape(label) + r":\s*(.+)$", block)
             return latency_ns(m.group(1)) if m else None
         results[int(size.group(1))] = {"throughput": float(rate.group(1)), "p50_ns": get_latency("p50"), "p95_ns": get_latency("p95")}
     return results
@@ -44,7 +44,7 @@ def main():
     parsed = {"base": {}, "candidate": {}}
     for revision in parsed:
         for path in sorted(glob.glob(os.path.join(args.raw_dir, f"{revision}-rep-*.txt"))):
-            rep = int(re.search(r"rep-(\\d+)", path).group(1))
+            rep = int(re.search(r"rep-(\d+)", path).group(1))
             parsed[revision][rep] = parse_file(path)
     sizes = (64, 256)
     lines = ["# M4.3 paired benchmark report", "",
@@ -72,7 +72,7 @@ def main():
     lines += ["", "## Verdict", "",
               "**PASS** — both payload sizes improved by at least 2% in the median, with wins in at least four of five paired repetitions." if all_pass else "**INCONCLUSIVE / NOT ACCEPTED** — the repeatable-improvement threshold was not met for every payload size. Keep the M4.3 performance gate open; do not infer a win from fewer source-level probes.",
               "", "Raw per-repetition output and host metadata accompany this report.", ""]
-    report = "\\n".join(lines)
+    report = "\n".join(lines)
     path = os.path.join(args.raw_dir, "REPORT_M4_3.md")
     open(path, "w", encoding="utf-8").write(report)
     print(report)
