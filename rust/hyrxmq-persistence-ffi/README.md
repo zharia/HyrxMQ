@@ -88,6 +88,10 @@ The isolated workflow passed on 2026-12-08:
   verifies the Rust 1.85 MSRV, all adapter tests including competing-writer
   rejection and lock release/resume, the C static-library consumer, and the
   compiled Mojo wrapper end-to-end.
+- [Run #72](https://github.com/zharia/HyrxMQ/actions/runs/48021750980):
+  verifies the same suite plus a Mojo-level inner-frame integrity test: the
+  Rust WAL successfully replays a valid outer payload, while HyrxMQ's existing
+  `parse_journal` rejects the deliberately corrupted inner record.
 - [Run #69](https://github.com/zharia/HyrxMQ/actions/runs/48021502372):
   verifies lazy writer-lock behavior: two handles may open an empty WAL, but
   only the first append obtains the lock; the competing append fails, and
