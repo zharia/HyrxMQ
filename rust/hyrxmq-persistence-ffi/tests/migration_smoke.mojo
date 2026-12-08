@@ -13,7 +13,7 @@ def main() raises:
     var ops = SystemFileSystemOps()
     var legacy = FileStorage[SystemFileSystemOps](
         ops^,
-        String("build/hyrxmq-persistence-migration/legacy.journal")^,
+        String("build/hyrxmq-persistence-migration/legacy.journal"),
     )
 
     for sample in range(3):
