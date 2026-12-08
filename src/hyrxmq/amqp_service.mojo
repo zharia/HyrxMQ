@@ -202,6 +202,7 @@ from hyrx.amqp.constants import (
     REPLY_ACCESS_REFUSED,
     REPLY_NOT_FOUND,
     REPLY_NOT_IMPLEMENTED,
+    REPLY_INTERNAL_ERROR,
     REPLY_PRECONDITION_FAILED,
     REPLY_NO_ROUTE,
     MethodID,
@@ -3608,19 +3609,33 @@ struct AMQPService:
             echo_props = props.copy()
         # The DEFAULT exchange ("") publishes DIRECT into the queue named by
         # the routing key (the exchange's normative pre-bound direct binding).
-        if len(exchange.bytes()) == 0:
-            routed = self._broker.publish_to_queue_with_props(
-                routing_key.copy(), body^,
-                prop_flags, props^,
+        try:
+            if len(exchange.bytes()) == 0:
+                routed = self._broker.publish_to_queue_with_props(
+                    routing_key.copy(), body^,
+                    prop_flags, props^,
+                )
+            else:
+                # headers-exchange slice: the decoded `headers` map reaches
+                # the engine envelope so a "headers" exchange can match on it.
+                # The raw prop slice still rides `props` byte-faithfully.
+                routed = self._broker.publish_with_props(
+                    exchange.copy(), routing_key.copy(), body^,
+                    prop_flags, props^, headers^,
+                )
+        except:
+            # A failed durable journal append is an internal broker failure,
+            # not a silent socket drop and never a publisher-confirm ack.
+            # The listener recognises connection.close, sends it, then tears
+            # down this connection while preserving the broker process.
+            var err = self._connection_close_error(
+                REPLY_INTERNAL_ERROR(),
+                "INTERNAL_ERROR - broker could not commit the publish",
+                BASIC_PUBLISH(),
             )
-        else:
-            # headers-exchange slice: the decoded `headers` map reaches the
-            # engine envelope so a "headers" exchange can match on it. The raw
-            # prop slice still rides `props` for byte-faithful re-emission.
-            routed = self._broker.publish_with_props(
-                exchange.copy(), routing_key.copy(), body^,
-                prop_flags, props^, headers^,
-            )
+            if err.__bool__():
+                _concat(out, err.value().copy())
+            return False
         if do_echo and routed <= 0:
             # basic.return (60,50) args: reply-code(short)=312 + reply-text
             # (shortstr)="NO_ROUTE" + exchange(shortstr) + routing-key
