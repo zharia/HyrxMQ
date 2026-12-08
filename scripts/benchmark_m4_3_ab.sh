@@ -23,7 +23,7 @@ git worktree add --detach "$TMP_DIR/candidate" "$CANDIDATE_REF"
 git -C "$TMP_DIR/base" submodule update --init --recursive
 git -C "$TMP_DIR/candidate" submodule update --init --recursive
 # Use the exact same benchmark fixture at both revisions; only engine sources differ.
-cp "$TMP_DIR/candidate/benchmarks/interleaved_direct.mojo" "$TMP_DIR/base/benchmarks/interleaved_direct.mojo"
+cp "$TMP_DIR/candidate/benchmarks/m4_3_consume_bench.mojo" "$TMP_DIR/base/benchmarks/m4_3_consume_bench.mojo"
 
 echo "BASE_REF=$BASE_REF" | tee "$OUT_DIR/metadata.txt"
 echo "CANDIDATE_REF=$CANDIDATE_REF" | tee -a "$OUT_DIR/metadata.txt"
@@ -35,9 +35,9 @@ echo "MEMORY=$(grep MemTotal /proc/meminfo | awk '{print $2 " kB"}')" | tee -a "
 echo "MOJO_VERSION=$(pixi run mojo --version 2>&1 | head -1)" | tee -a "$OUT_DIR/metadata.txt"
 
 echo 'Building baseline benchmark...'
-pixi run mojo build -I "$TMP_DIR/base/src" -I "$TMP_DIR/base/vendor/flare" "$TMP_DIR/base/benchmarks/interleaved_direct.mojo" -o "$TMP_DIR/base-bench"
+pixi run mojo build -I "$TMP_DIR/base/src" -I "$TMP_DIR/base/vendor/flare" "$TMP_DIR/base/benchmarks/m4_3_consume_bench.mojo" -o "$TMP_DIR/base-bench"
 echo 'Building candidate benchmark...'
-pixi run mojo build -I "$TMP_DIR/candidate/src" -I "$TMP_DIR/candidate/vendor/flare" "$TMP_DIR/candidate/benchmarks/interleaved_direct.mojo" -o "$TMP_DIR/candidate-bench"
+pixi run mojo build -I "$TMP_DIR/candidate/src" -I "$TMP_DIR/candidate/vendor/flare" "$TMP_DIR/candidate/benchmarks/m4_3_consume_bench.mojo" -o "$TMP_DIR/candidate-bench"
 
 run_one() {
   local revision="$1"
