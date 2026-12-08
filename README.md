@@ -213,13 +213,16 @@ measurement remain a separate performance qualification activity.
 
 ### Run the standalone broker with Docker
 
-The container listens on AMQP port `5672` and enables the Rust WAL backend.
-The development convenience task publishes it on host port `5673` to avoid
-colliding with a local RabbitMQ instance. Mounting the named volume keeps
-broker state outside the container lifecycle.
+The container listens on AMQP port `5672`, enables the Rust WAL backend and
+requires an explicitly supplied credential table. The built-in development
+`admin/password` credentials are rejected. The development convenience task
+publishes it on host port `5673` to avoid colliding with a local RabbitMQ
+instance. Mounting the named volume keeps broker state outside the container
+lifecycle.
 
 ```sh
 pixi run docker-build
+export HYRXMQ_USERS='hyrxmq:<strong-password>'
 pixi run docker-run
 docker logs -f hyrxmq
 ```
