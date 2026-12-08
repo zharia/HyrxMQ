@@ -21,11 +21,11 @@ openssl = ">=3"
 build = "mkdir -p build && bash scripts/mojo_rust_link.sh build -I src -I vendor/flare src/hyrx/main.mojo -o build/hyrx"
 hyrxmq = "mkdir -p build && bash scripts/mojo_rust_link.sh build -I src -I vendor/flare src/hyrxmq/main.mojo -o build/hyrxmq"
 hyrxmq-listen = "mkdir -p build && clang -O2 -c src/hyrxmq/shutdown_shim.c -o build/shutdown_shim.o && bash scripts/mojo_rust_link.sh build -I src -I vendor/flare -Xlinker build/shutdown_shim.o src/hyrxmq/main_listen.mojo -o build/hyrxmq-listen"
-hyrxmq-web = "mkdir -p build && cd src/hyrxmq_web/frontend && npm run build && cd ../../.. && clang -O2 -c src/hyrxmq/shutdown_shim.c -o build/shutdown_shim.o && mojo build -I src -I vendor/flare -Xlinker build/shutdown_shim.o src/hyrxmq_web/hyrxmq_web.mojo -o build/hyrxmq-web"
-hyrxmq-web-run = "mkdir -p build && mojo run -I src -I vendor/flare src/hyrxmq_web/hyrxmq_web.mojo"
+hyrxmq-web = "mkdir -p build && cd src/hyrxmq_web/frontend && npm run build && cd ../../.. && clang -O2 -c src/hyrxmq/shutdown_shim.c -o build/shutdown_shim.o && bash scripts/mojo_rust_link.sh build -I src -I vendor/flare -Xlinker build/shutdown_shim.o src/hyrxmq_web/hyrxmq_web.mojo -o build/hyrxmq-web"
+hyrxmq-web-run = "mkdir -p build && bash scripts/mojo_rust_link.sh run -I src -I vendor/flare src/hyrxmq_web/hyrxmq_web.mojo"
 test = "bash scripts/test_all.sh"
 test-router = "bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase2/router_test.mojo"
-checkpoint-codec-test = "mojo run -I src -I vendor/flare tests/phase10/checkpoint_codec_test.mojo"
+checkpoint-codec-test = "bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase10/checkpoint_codec_test.mojo"
 checkpoint-process-crash-test = "bash scripts/checkpoint_process_crash_harness.sh"
 checkpoint-reclaim-crash-test = "bash scripts/checkpoint_reclaim_crash_harness.sh"
 checkpoint-wal-lifecycle-test = "bash scripts/checkpoint_wal_lifecycle_harness.sh"
@@ -41,10 +41,10 @@ persistence-ffi-migration = "cargo build --release --manifest-path rust/hyrxmq-p
 
 # Benchmark suite (audit §19/§20/§21). Not part of scripts/test_all.sh — these
 # are long-running empirical workloads, kept out of the correctness suite.
-bench-direct = "mojo run -I src -I vendor/flare benchmarks/interleaved_direct.mojo"
-bench-transport = "mojo run -I src -I vendor/flare benchmarks/transport_matrix.mojo"
-bench-fanout = "mojo run -I src -I vendor/flare benchmarks/fanout_copy.mojo"
-bench-profile = "mojo run -I src -I vendor/flare benchmarks/profiling_probe.mojo"
+bench-direct = "bash scripts/mojo_rust_link.sh run -I src -I vendor/flare benchmarks/interleaved_direct.mojo"
+bench-transport = "bash scripts/mojo_rust_link.sh run -I src -I vendor/flare benchmarks/transport_matrix.mojo"
+bench-fanout = "bash scripts/mojo_rust_link.sh run -I src -I vendor/flare benchmarks/fanout_copy.mojo"
+bench-profile = "bash scripts/mojo_rust_link.sh run -I src -I vendor/flare benchmarks/profiling_probe.mojo"
 
 # Fair RabbitMQ-vs-HyrxMQ AMQP benchmark over a real pika client
 # (benchmarks/perf, audit §19/§20/§32/§48). Transport-symmetric: the headline

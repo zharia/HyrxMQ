@@ -34,10 +34,27 @@ echo "NPROC=$(nproc)" | tee -a "$OUT_DIR/metadata.txt"
 echo "MEMORY=$(grep MemTotal /proc/meminfo | awk '{print $2 " kB"}')" | tee -a "$OUT_DIR/metadata.txt"
 echo "MOJO_VERSION=$(pixi run mojo --version 2>&1 | head -1)" | tee -a "$OUT_DIR/metadata.txt"
 
+# The candidate now imports the Rust WAL binding through core storage.
+# Link the same C ABI into both benchmark binaries so this remains a fair
+# source-only comparison; the baseline never opens the WAL.
+cargo build --release --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml --target-dir target
+mkdir -p build
+cc -std=c11 -Wall -Wextra -Werror \
+  -Irust/hyrxmq-persistence-ffi/include \
+  -c rust/hyrxmq-persistence-ffi/tests/mojo_link_shim.c \
+  -o build/persistence_mojo_link_shim.o
 echo 'Building baseline benchmark...'
-pixi run mojo build -I "$TMP_DIR/base/src" -I "$TMP_DIR/base/vendor/flare" "$TMP_DIR/base/benchmarks/m4_3_consume_bench.mojo" -o "$TMP_DIR/base-bench"
+pixi run mojo build -I "$TMP_DIR/base/src" -I "$TMP_DIR/base/vendor/flare" "$TMP_DIR/base/benchmarks/m4_3_consume_bench.mojo" \
+  -Xlinker "$ROOT/build/persistence_mojo_link_shim.o" \
+  -Xlinker "$ROOT/target/release/libhyrxmq_persistence.a" \
+  -Xlinker -ldl -Xlinker -lpthread -Xlinker -lm -Xlinker -lrt -Xlinker -lutil \
+  -o "$TMP_DIR/base-bench"
 echo 'Building candidate benchmark...'
-pixi run mojo build -I "$TMP_DIR/candidate/src" -I "$TMP_DIR/candidate/vendor/flare" "$TMP_DIR/candidate/benchmarks/m4_3_consume_bench.mojo" -o "$TMP_DIR/candidate-bench"
+pixi run mojo build -I "$TMP_DIR/candidate/src" -I "$TMP_DIR/candidate/vendor/flare" "$TMP_DIR/candidate/benchmarks/m4_3_consume_bench.mojo" \
+  -Xlinker "$ROOT/build/persistence_mojo_link_shim.o" \
+  -Xlinker "$ROOT/target/release/libhyrxmq_persistence.a" \
+  -Xlinker -ldl -Xlinker -lpthread -Xlinker -lm -Xlinker -lrt -Xlinker -lutil \
+  -o "$TMP_DIR/candidate-bench"
 
 run_one() {
   local revision="$1"
