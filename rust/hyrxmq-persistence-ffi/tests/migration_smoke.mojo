@@ -67,37 +67,46 @@ def main() raises:
     if retry.byte_count != first.byte_count:
         raise "legacy migration retry changed source byte count"
 
-    # Resume a deliberately partial staging WAL. Seed exactly the first
-    # encoded legacy frame, then require the importer to append only the suffix.
-    var first_frame_length = (
-        (Int(legacy_bytes[0]) << 24)
-        | (Int(legacy_bytes[1]) << 16)
-        | (Int(legacy_bytes[2]) << 8)
-        | Int(legacy_bytes[3])
-    ) + 8
-    var prefix = List[UInt8]()
-    for i in range(first_frame_length):
-        prefix.append(legacy_bytes[i])
-    var partial_wal = RustWal(
-        String("build/hyrxmq-persistence-migration/rust-partial"),
-        UInt64(64 * 1024 * 1024),
-    )
-    _ = partial_wal.append(prefix^)
-    partial_wal.sync()
-    partial_wal.close()
+    # Resume from every non-empty complete-record prefix. This models a
+    # process interruption after any successful append and before the next.
+    for prefix_count in range(1, 7):
+        var prefix_path = String(
+            "build/hyrxmq-persistence-migration/rust-prefix-"
+            + String(prefix_count)
+        )
+        var partial_wal = RustWal(prefix_path.copy(), UInt64(64 * 1024 * 1024))
+        var source_cursor = 0
+        for prefix_index in range(prefix_count):
+            var body_length = (
+                (Int(legacy_bytes[source_cursor]) << 24)
+                | (Int(legacy_bytes[source_cursor + 1]) << 16)
+                | (Int(legacy_bytes[source_cursor + 2]) << 8)
+                | Int(legacy_bytes[source_cursor + 3])
+            )
+            var frame_length = body_length + 8
+            var frame = List[UInt8]()
+            for j in range(frame_length):
+                frame.append(legacy_bytes[source_cursor + j])
+            _ = partial_wal.append(frame^)
+            source_cursor += frame_length
+        partial_wal.sync()
+        partial_wal.close()
 
-    var resumed = migrate_legacy_journal(
-        String("build/hyrxmq-persistence-migration/legacy.journal"),
-        String("build/hyrxmq-persistence-migration/rust-partial"),
-    )
-    if resumed.record_count != 7 or resumed.appended_records != 6:
-        raise "partial migration did not append exactly the missing suffix"
-    var resumed_retry = migrate_legacy_journal(
-        String("build/hyrxmq-persistence-migration/legacy.journal"),
-        String("build/hyrxmq-persistence-migration/rust-partial"),
-    )
-    if resumed_retry.appended_records != 0:
-        raise "partial migration retry duplicated records"
+        var resumed = migrate_legacy_journal(
+            String("build/hyrxmq-persistence-migration/legacy.journal"),
+            prefix_path.copy(),
+        )
+        if (
+            resumed.record_count != 7
+            or resumed.appended_records != 7 - prefix_count
+        ):
+            raise "migration did not resume from the exact complete-record prefix"
+        var resumed_retry = migrate_legacy_journal(
+            String("build/hyrxmq-persistence-migration/legacy.journal"),
+            prefix_path.copy(),
+        )
+        if resumed_retry.appended_records != 0:
+            raise "migration retry duplicated records after prefix recovery"
 
     # A corrupt source must be rejected before the staging WAL is opened or
     # mutated. Restoring the source and retrying must still be an exact no-op.
