@@ -129,7 +129,7 @@ def migrate_legacy_journal(
     if source_cursor != len(source):
         raise "migration: parsed frames do not cover the complete source"
 
-    var wal = RustWal(destination_path^, UInt64(64 * 1024 * 1024))
+    var wal = RustWal(destination_path.copy(), UInt64(64 * 1024 * 1024))
 
     # Resume only from a complete, byte-identical source prefix. This makes
     # retries safe after a process crash between any two record appends.
@@ -160,8 +160,13 @@ def migrate_legacy_journal(
         appended_records += 1
 
     wal.sync()
-
-    var final_replay = wal.replay()
+    # Release the writer lock and verify through a fresh handle. A replay
+    # against the still-open writer would not prove restart recovery.
+    wal.close()
+    var verified_wal = RustWal(
+        destination_path.copy(), UInt64(64 * 1024 * 1024)
+    )
+    var final_replay = verified_wal.replay()
     var final_first_ordinal = final_replay.first_ordinal()
     var final_bytes = final_replay.to_list()
     final_replay.release()
