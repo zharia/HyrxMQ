@@ -495,6 +495,28 @@ struct HyrxMQConfig:
             parsed.append(_parse_user_entry(current))
         self.users = parsed^
 
+    def parse_users_file(mut self, path: String) raises:
+        """Replace users from a one-record-per-line credential file.
+
+        Blank lines and full-line comments are ignored. The file is parsed into
+        a fresh table before self.users is replaced; empty files are rejected.
+        """
+        var contents = open(path).read()
+        var spec = String("")
+        var lines = contents.split("\n")
+        for i in range(len(lines)):
+            var line = String(lines[i].strip())
+            if len(line.bytes()) == 0:
+                continue
+            if String(line[codepoint=0]) == "#":
+                continue
+            if len(spec.bytes()) > 0:
+                spec = spec + ","
+            spec = spec + line
+        if len(spec.bytes()) == 0:
+            raise "config: credential file contains no user records"
+        self.parse_users_env(spec^)
+
     @staticmethod
     def from_key_values(var entries: List[KeyValuePair]) raises -> HyrxMQConfig:
         """Build a config by applying ordered key/value entries over defaults.
