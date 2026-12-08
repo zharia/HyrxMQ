@@ -45,6 +45,20 @@ jobs:
       - name: Build HyrxMQ broker
         run: pixi run hyrxmq
 
+      - name: Set up Python for AMQP integration harness
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pika for AMQP integration harness
+        run: python -m pip install pika
+
+      - name: Build listener broker
+        run: pixi run hyrxmq-listen
+
+      - name: Verify read-only WAL failure containment
+        run: PYTHON=python bash scripts/disk_failure_harness.sh
+
       - name: Run Router regression tests
         run: pixi run test-router
 
