@@ -99,3 +99,69 @@ fn replay_concatenation_preserves_legacy_journal_stream() {
         .collect();
     assert_eq!(reconstructed, b"frame-oneframe-twoframe-three");
 }
+
+#[test]
+fn exported_c_abi_roundtrips_frames_and_reports_zero_based_ordinals() {
+    use std::ffi::CString;
+    use std::ptr;
+
+    let temp = tempdir().unwrap();
+    let path = CString::new(temp.path().as_os_str().as_encoded_bytes()).unwrap();
+    let mut handle: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
+
+    let status = unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 64, &mut handle) };
+    assert_eq!(status, hyrxmq_persistence::HYRX_WAL_OK);
+    assert!(!handle.is_null());
+
+    let frame_a = b"hyrx-frame-a";
+    let frame_b = b"hyrx-frame-b";
+    let mut ordinal_a = u64::MAX;
+    let mut ordinal_b = u64::MAX;
+
+    let status = unsafe {
+        hyrxmq_persistence::hyrx_wal_append(
+            handle,
+            frame_a.as_ptr(),
+            frame_a.len(),
+            &mut ordinal_a,
+        )
+    };
+    assert_eq!(status, hyrxmq_persistence::HYRX_WAL_OK);
+    let status = unsafe {
+        hyrxmq_persistence::hyrx_wal_append(
+            handle,
+            frame_b.as_ptr(),
+            frame_b.len(),
+            &mut ordinal_b,
+        )
+    };
+    assert_eq!(status, hyrxmq_persistence::HYRX_WAL_OK);
+    assert_eq!(ordinal_a, 0);
+    assert_eq!(ordinal_b, 1);
+
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_sync(handle) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+
+    let mut replayed = ptr::null_mut();
+    let mut replayed_len = 0usize;
+    let mut first_ordinal = u64::MAX;
+    let status = unsafe {
+        hyrxmq_persistence::hyrx_wal_replay(
+            handle,
+            &mut replayed,
+            &mut replayed_len,
+            &mut first_ordinal,
+        )
+    };
+    assert_eq!(status, hyrxmq_persistence::HYRX_WAL_OK);
+    assert_eq!(first_ordinal, 0);
+    let actual = unsafe { std::slice::from_raw_parts(replayed, replayed_len) };
+    assert_eq!(actual, b"hyrx-frame-ahyrx-frame-b");
+
+    unsafe {
+        hyrxmq_persistence::hyrx_wal_free_buffer(replayed, replayed_len);
+        hyrxmq_persistence::hyrx_wal_close(handle);
+    }
+}
