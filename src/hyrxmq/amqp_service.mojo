@@ -1058,6 +1058,9 @@ struct AMQPService:
     # Count of dropped protocol-error content frames (fail-closed visibility
     # for tests/status without an async logging path).
     var _content_errors: Int
+    # Periodic checkpoint cadence (zero disables; graceful shutdown still commits).
+    var _checkpoint_interval_records: UInt64
+    var _checkpoint_failures: Int
     # 0017 T3: declare-flag metadata (service-owned; single lifecycle
     # per queue/exchange, mirroring the field-table argument semantics).
     var _queue_meta: Dict[String, _QueueMeta]
@@ -1141,6 +1144,7 @@ struct AMQPService:
         var max_channels = config.max_channels_per_connection
         var max_memory = config.max_memory_bytes
         var max_auth_failures = config.max_auth_failures_per_minute
+        var checkpoint_interval = UInt64(config.storage_checkpoint_records)
         # Element-wise rebuild of the users table (an explicit __init__ chain
         # is used in place of List[UserRecord].copy() so the copy never
         # depends on a non-trivial struct list's CollectionElement conformance
@@ -1173,6 +1177,8 @@ struct AMQPService:
         self._ctags = Dict[UInt64, String]()
         self._closed_channels = Dict[UInt64, List[UInt16]]()
         self._content_errors = 0
+        self._checkpoint_interval_records = checkpoint_interval
+        self._checkpoint_failures = 0
         self._queue_meta = Dict[String, _QueueMeta]()
         self._queue_meta_keys = List[String]()
         self._exchange_meta = Dict[String, _ExchangeMeta]()
@@ -1772,6 +1778,19 @@ struct AMQPService:
         return self._handle_frame_owned(conn_id, frame.copy())
 
     def _handle_frame_owned(
+        mut self, conn_id: UInt64, var frame: AMQPFrame
+    ) raises -> Optional[List[UInt8]]:
+        """Dispatch a frame, then run record-threshold checkpoint maintenance."""
+        var response = self._dispatch_frame_owned(conn_id, frame^)
+        try:
+            _ = self._broker.maybe_checkpoint_storage(self._checkpoint_interval_records)
+        except:
+            # Maintenance failure never authorizes reclamation beyond the last
+            # committed checkpoint. Router retains a retry-pending flag.
+            self._checkpoint_failures += 1
+        return response
+
+    def _dispatch_frame_owned(
         mut self, conn_id: UInt64, var frame: AMQPFrame
     ) raises -> Optional[List[UInt8]]:
         """Decode one frame, dispatch to the broker, encode a reply.
