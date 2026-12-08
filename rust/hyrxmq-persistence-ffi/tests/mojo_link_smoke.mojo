@@ -1,5 +1,5 @@
 from std.ffi import c_int, c_size_t, external_call
-from std.memory import UnsafePointer, MutUntrackedOrigin, stack_allocation
+from std.memory import UnsafePointer, stack_allocation
 
 
 def main() raises:
