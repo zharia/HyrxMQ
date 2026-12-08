@@ -24,6 +24,7 @@ hyrxmq-listen = "mkdir -p build && clang -O2 -c src/hyrxmq/shutdown_shim.c -o bu
 hyrxmq-web = "mkdir -p build && cd src/hyrxmq_web/frontend && npm run build && cd ../../.. && clang -O2 -c src/hyrxmq/shutdown_shim.c -o build/shutdown_shim.o && mojo build -I src -I vendor/flare -Xlinker build/shutdown_shim.o src/hyrxmq_web/hyrxmq_web.mojo -o build/hyrxmq-web"
 hyrxmq-web-run = "mkdir -p build && mojo run -I src -I vendor/flare src/hyrxmq_web/hyrxmq_web.mojo"
 test = "bash scripts/test_all.sh"
+test-router = "mojo run -I src -I vendor/flare tests/phase2/router_test.mojo"
 
 # Benchmark suite (audit §19/§20/§21). Not part of scripts/test_all.sh — these
 # are long-running empirical workloads, kept out of the correctness suite.
