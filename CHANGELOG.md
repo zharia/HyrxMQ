@@ -3,13 +3,15 @@
 ## Unreleased (development)
 
 ### Added
+- `HYRXMQ_USERS_FILE` startup credential loading and SIGHUP-triggered transactional credential-table replacement; malformed reloads retain the active table. Live qualification is pending.
+- Focused live credential-rotation probe wired into fast CI.
 - Paired plaintext/TLS transport benchmark with CI-recorded baseline: TLS measured 22.20% lower throughput and 37.04% higher p50 latency in a three-repetition loopback run; see `program-increments/v0.0.5/reports/M2.2_TLS_BENCHMARK.md`.
 - Live TLS/mTLS qualification: OpenSSL-backed client-certificate chain verification, trusted-CA acceptance, missing/untrusted certificate rejection, and per-connection handshake failure containment.
 - Live negotiated-heartbeat expiry qualification for event-driven TCP and UDS.
 - Multiple independent consumers per connection, confirmed by project-owner runtime testing.
 
 ### Documentation
-- Added the M2.3 credential-rotation operational contract and acceptance criteria; runtime support remains in progress.
+- Added the M2.3 credential-rotation operational contract and acceptance criteria.
 - Corrected README capability and known-gap statements to reflect verified v0.0.5 development work.
 - Removed completed mTLS, heartbeat and multi-consumer work from the remaining roadmap sequence.
 
