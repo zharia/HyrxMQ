@@ -35,10 +35,6 @@ See include/hyrxmq_persistence.h.
   the checkpoint's next ordinal. Earlier physical records are still traversed
   and CRC-validated. If the filtered suffix is empty, the returned first
   ordinal is the requested minimum, preserving the next-append identity.
-- hyrx_wal_replay_from: filter out payloads below a checkpoint's next ordinal.
-  The reader still traverses and validates every physical WAL record, including
-  checkpoint-covered entries. If no suffix payload survives, it returns the
-  supplied minimum ordinal so the caller does not restart sequence numbering.
 - hyrx_wal_free_buffer and hyrx_wal_close: release owned resources.
 - hyrx_wal_last_error: retrieve thread-local error text.
 
@@ -113,6 +109,15 @@ The isolated workflow passed on 2026-12-08:
 - [Run #98](https://github.com/zharia/HyrxMQ/actions/runs/48023740487):
   passes the full suite and executes the five-sample Mojo/Rust A/B benchmark;
   RustWal measured 0.968x native throughput on the shared runner.
+- [Run #134](https://github.com/zharia/HyrxMQ/actions/runs/48029863027):
+  verifies filtered replay through the Mojo wrapper, including empty-suffix
+  ordinal continuity.
+- [Run #341](https://github.com/zharia/HyrxMQ/actions/runs/48034114839):
+  passes Rust 1.85, formatting, all Rust adapter tests, the static C consumer,
+  direct Mojo/Rust linking, the A/B harness, and the migration smoke. The
+  migration smoke covers all seven non-empty complete-record prefixes,
+  idempotent retry, corrupt-source rejection, and checkpoint-seeded recovery
+  parity against full replay.
 
 
 This verifies the Linux C ABI and direct Mojo native-link/call path. It does
@@ -123,9 +128,8 @@ The migration and checkpoint adoption requirements are tracked in
 `RecoveryBuilder.seed()` operation now restores a validated topology and
 rebuilds the global live-message owner index for applying a checkpoint suffix.
 A smoke test compares seeded suffix recovery against full replay, including
-redelivery of a message already present in the checkpoint. That latest
-semantic-parity test remains pending a clean CI run after the migration
-source-read fix.
+redelivery of a message already present in the checkpoint. The semantic-parity test passed in
+[Persistence FFI run 48034114839](https://github.com/zharia/HyrxMQ/actions/runs/48034114839).
 
 A reusable Mojo binding exists at `src/hyrx/core/persistence_ffi.mojo`.
 The broker still uses its existing native Mojo storage implementation.
