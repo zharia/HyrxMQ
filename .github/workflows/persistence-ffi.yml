@@ -17,6 +17,8 @@ on:
       - development
     paths:
       - "rust/hyrxmq-persistence-ffi/**"
+      - "pixi.toml"
+      - "pixi.lock"
       - ".github/workflows/persistence-ffi.yml"
 
 permissions:
