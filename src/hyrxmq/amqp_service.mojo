@@ -3444,7 +3444,7 @@ struct AMQPService:
 
     # ---- 0017 T3: ctag → consumer resolution (basic.cancel) ----
 
-    def _remove_connection_consumer(mut self, conn_id: UInt64, cid: UInt64):
+    def _remove_connection_consumer(mut self, conn_id: UInt64, cid: UInt64) raises:
         """Remove one consumer without disturbing its connection siblings."""
         if conn_id in self._consumer_ids_by_conn:
             var i = 0
@@ -4109,9 +4109,8 @@ struct AMQPService:
         var out = List[UInt8]()
         if conn_id not in self._consumer_ids_by_conn:
             return out^
-        var ids = self._consumer_ids_by_conn[conn_id]
-        for i in range(len(ids)):
-            var cid = ids[i]
+        for i in range(len(self._consumer_ids_by_conn[conn_id])):
+            var cid = self._consumer_ids_by_conn[conn_id][i]
             if cid not in self._consumer_chan:
                 continue
             var chan = self._consumer_chan[cid]
