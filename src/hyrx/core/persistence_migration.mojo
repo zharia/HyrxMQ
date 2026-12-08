@@ -71,31 +71,33 @@ def _same_topology(
             return False
 
     for i in range(len(left.queues)):
-        var lq = left.queues[i]
-        var rq = right.queues[i]
         if (
-            lq.name != rq.name
-            or lq.durable != rq.durable
-            or lq.capacity != rq.capacity
-            or lq.ttl_ms != rq.ttl_ms
-            or lq.max_length != rq.max_length
-            or lq.overflow_reject != rq.overflow_reject
-            or lq.dlx != rq.dlx
-            or lq.dlrk != rq.dlrk
-            or len(lq.msgs) != len(rq.msgs)
+            left.queues[i].name != right.queues[i].name
+            or left.queues[i].durable != right.queues[i].durable
+            or left.queues[i].capacity != right.queues[i].capacity
+            or left.queues[i].ttl_ms != right.queues[i].ttl_ms
+            or left.queues[i].max_length != right.queues[i].max_length
+            or left.queues[i].overflow_reject != right.queues[i].overflow_reject
+            or left.queues[i].dlx != right.queues[i].dlx
+            or left.queues[i].dlrk != right.queues[i].dlrk
+            or len(left.queues[i].msgs) != len(right.queues[i].msgs)
         ):
             return False
-        for j in range(len(lq.msgs)):
-            var lm = lq.msgs[j]
-            var rm = rq.msgs[j]
+        for j in range(len(left.queues[i].msgs)):
             if (
-                lm.seq != rm.seq
-                or lm.routing_key != rm.routing_key
-                or lm.prop_flags != rm.prop_flags
-                or lm.stamp_ns != rm.stamp_ns
-                or lm.bumps != rm.bumps
-                or not _same_bytes(lm.prop_bytes, rm.prop_bytes)
-                or not _same_bytes(lm.payload, rm.payload)
+                left.queues[i].msgs[j].seq != right.queues[i].msgs[j].seq
+                or left.queues[i].msgs[j].routing_key != right.queues[i].msgs[j].routing_key
+                or left.queues[i].msgs[j].prop_flags != right.queues[i].msgs[j].prop_flags
+                or left.queues[i].msgs[j].stamp_ns != right.queues[i].msgs[j].stamp_ns
+                or left.queues[i].msgs[j].bumps != right.queues[i].msgs[j].bumps
+                or not _same_bytes(
+                    left.queues[i].msgs[j].prop_bytes,
+                    right.queues[i].msgs[j].prop_bytes,
+                )
+                or not _same_bytes(
+                    left.queues[i].msgs[j].payload,
+                    right.queues[i].msgs[j].payload,
+                )
             ):
                 return False
     return True
