@@ -65,15 +65,15 @@ The isolated workflow passed on 2026-12-08:
   the same Rust/C checks plus Pixi/Mojo installation, native linking of the
   Rust static archive into a Mojo executable, and direct Mojo calls to the
   Rust C ABI for open, append, sync, replay, buffer release, and close.
+- [Run #44](https://github.com/zharia/HyrxMQ/actions/runs/48018132161):
+  the same checks plus compilation and execution through the reusable
+  `RustWal` / `RustWalReplay` Mojo wrapper.
 
 This verifies the Linux C ABI and direct Mojo native-link/call path. It does
 not yet integrate the adapter into the production broker storage path.
 
-A reusable Mojo binding now exists at `src/hyrx/core/persistence_ffi.mojo`.
-The `RustWal` and `RustWalReplay` wrappers make handle and replay-buffer
-release explicit. The Mojo smoke test now exercises these wrappers; the
-wrapper-level run is pending. The broker still uses its existing native Mojo
-storage implementation.
+A reusable Mojo binding exists at `src/hyrx/core/persistence_ffi.mojo`.
+The broker still uses its existing native Mojo storage implementation.
 
 ## Deliberate omissions
 
