@@ -1,0 +1,64 @@
+# HyrxMQ persistence FFI spike
+
+This crate is an evaluation adapter, not yet the production HyrxMQ storage
+backend. It wraps the Rust durability crate behind a narrow C ABI so the
+Mojo broker can use a mature physical WAL implementation without moving
+AMQP-specific journal semantics into Rust.
+
+## Ownership boundary
+
+- HyrxMQ owns journal record encoding, decoding, record types, message
+  ordinals, tombstones, recovery materialisation, and broker error mapping.
+- durability owns physical WAL framing, CRCs, segment files, rotation,
+  torn-tail recovery, and filesystem sync primitives.
+- Each complete existing HyrxMQ journal frame is appended as one opaque WAL
+  payload. Replay concatenates those payloads in order, reconstructing the
+  original journal byte stream.
+
+The library assigns entry IDs starting at one. The adapter returns
+entry_id minus one as the HyrxMQ zero-based journal ordinal. This conversion
+is a hard boundary invariant, not an interchangeable identifier.
+
+## ABI
+
+See include/hyrxmq_persistence.h.
+
+- hyrx_wal_open: open or resume a WAL directory.
+- hyrx_wal_append: append one opaque HyrxMQ frame and return its zero-based
+  ordinal. This is not yet a stable-storage acknowledgement.
+- hyrx_wal_sync: flush and sync the WAL file and parent directory.
+- hyrx_wal_replay: concatenate the valid payload prefix into a caller-owned
+  buffer.
+- hyrx_wal_free_buffer and hyrx_wal_close: release owned resources.
+- hyrx_wal_last_error: retrieve thread-local error text.
+
+The caller must treat any append or sync failure as a failed persistence
+operation and must not continue using a handle after a sync failure. HyrxMQ
+must translate such failures through its existing broker-level 541 path.
+
+## Build and tests
+
+From the repository root:
+
+    cargo test --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml
+
+The integration tests exercise raw payload fidelity, 1-based to 0-based
+ordinal mapping, multi-segment rotation, restart/resume, and reconstruction of
+the original concatenated journal byte stream.
+
+## Deliberate omissions
+
+This spike does not yet:
+
+- import an existing headerless HyrxMQ journal into a new WAL directory;
+- connect the C ABI to Mojo or replace FileStorage;
+- prove crash recovery under process termination at every write/rotation
+  boundary;
+- implement checkpoint snapshots or safe segment reclamation;
+- preserve the generic FileSystemOps seam through a Rust Directory
+  implementation;
+- establish performance characteristics against the current Mojo WAL.
+
+Those are adoption gates, not assumed capabilities. Do not delete or rewrite
+the existing HyrxMQ journal until a separately tested migration path is
+implemented.
