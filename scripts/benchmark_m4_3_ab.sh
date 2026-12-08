@@ -20,6 +20,8 @@ trap cleanup EXIT
 
 git worktree add --detach "$TMP_DIR/base" "$BASE_REF"
 git worktree add --detach "$TMP_DIR/candidate" "$CANDIDATE_REF"
+git -C "$TMP_DIR/base" submodule update --init --recursive
+git -C "$TMP_DIR/candidate" submodule update --init --recursive
 
 echo "BASE_REF=$BASE_REF" | tee "$OUT_DIR/metadata.txt"
 echo "CANDIDATE_REF=$CANDIDATE_REF" | tee -a "$OUT_DIR/metadata.txt"
