@@ -188,25 +188,24 @@ pub unsafe extern "C" fn hyrx_wal_replay(
 
     ffi_status(|| {
         let handle = &*handle;
-        let records = WalReader::<()>::new(handle.directory.clone())
-            .replay_bytes_best_effort()
+        let mut bytes = Vec::new();
+        let mut saw_record = false;
+        let mut first_ordinal = 0u64;
+        WalReader::<()>::new(handle.directory.clone())
+            .replay_bytes_each_best_effort(|record| {
+                if !saw_record {
+                    first_ordinal = record.entry_id.checked_sub(1).ok_or_else(|| {
+                        durability::PersistenceError::InvalidState(
+                            "WAL returned reserved entry ID zero".into(),
+                        )
+                    })?;
+                    saw_record = true;
+                }
+                bytes.extend_from_slice(&record.payload);
+                Ok(())
+            })
             .map_err(|error| error.to_string())?;
-
-        if let Some(first) = records.first() {
-            *out_first_ordinal = first
-                .entry_id
-                .checked_sub(1)
-                .ok_or_else(|| "durability returned reserved entry id zero".to_string())?;
-        }
-
-        let total = records.iter().try_fold(0usize, |sum, record| {
-            sum.checked_add(record.payload.len())
-                .ok_or_else(|| "replayed WAL exceeds addressable memory".to_string())
-        })?;
-        let mut bytes = Vec::with_capacity(total);
-        for record in records {
-            bytes.extend_from_slice(&record.payload);
-        }
+        *out_first_ordinal = first_ordinal;
 
         let mut boxed = bytes.into_boxed_slice();
         *out_length = boxed.len();
