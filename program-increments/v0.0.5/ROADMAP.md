@@ -56,7 +56,8 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   segments; [ ] fail-closed gaps and closed-segment corruption; [ ] final-tail
   truncation; [ ] crash-safe checkpoint compaction and reclamation; [ ] legacy
   single-file recovery; [ ] rotation soak.
-- **Implementation plan:** [M1.1 WAL segment design](../../docs/engineering/M1.1_WAL_SEGMENT_DESIGN.md).
+- **Implementation plan:** The original native-Mojo design is retained as historical context in [M1.1 WAL segment design](../../docs/engineering/M1.1_WAL_SEGMENT_DESIGN.md). Before implementing it, evaluate the reusable Rust WAL in [M1.1 persistence library evaluation](../../docs/engineering/M1.1_PERSISTENCE_LIBRARY_EVALUATION.md).
+- **Progress:** A Rust C-ABI spike using durability 0.10.2 has been added under rust/hyrxmq-persistence-ffi. It stores each complete HyrxMQ frame as an opaque payload and maps the library's 1-based entry IDs to HyrxMQ's zero-based ordinals. Focused tests and an isolated GitHub Actions workflow are present, but have not yet been verified by a successful CI run. The Mojo broker is unchanged; M1.1 remains OPEN.
 
 ### M1.2 Kill during flush / during recovery
 - **Gap:** none within the stated process-crash model. Host/device power-loss
