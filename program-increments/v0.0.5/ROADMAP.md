@@ -119,13 +119,17 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   The same run passed the complete fast-CI build/regression job and the Docker
   persistent-message restart and live heartbeat qualifications.
 
-### M2.2 TLS performance cells
-- **Gap:** the three-broker benchmark is plaintext only. TLS overhead is not
-  measured against RabbitMQ / LavinMQ.
-- **Cost:** S · **Risk:** low.
-- **Acceptance:** TLS cells added to the benchmark with a same-config
-  comparison.
-- **Evidence:** an updated `REPORT_*.md` including TLS cells.
+### M2.2 Paired TLS performance probe
+- **Status:** implementation added; CI runtime qualification pending.
+- **Scope:** paired HyrxMQ plaintext vs TLS instances using the same binary,
+  Pika client, payload, publish/get workload, and loopback path. Runs alternate
+  order and report median throughput plus p50/p95 latency.
+- **Interpretation:** this isolates HyrxMQ's TLS transport overhead. It is not
+  a TLS comparison against RabbitMQ or LavinMQ and does not claim equivalent
+  cross-broker TLS configuration.
+- **Acceptance:** [x] bounded benchmark script; [x] CI invocation; [ ] successful
+  live CI run and recorded results.
+- **Evidence:** `scripts/interop/tls_perf.py`.
 
 ### M2.3 Credential rotation without restart
 - **Gap:** `HYRXMQ_USERS` is read at startup; rotating credentials requires a
