@@ -48,5 +48,8 @@ jobs:
       - name: Run Router regression tests
         run: pixi run test-router
 
+      - name: Run channel.flow protocol regression
+        run: pixi run mojo run -I src -I vendor/flare tests/phase7/channel_flow_not_implemented_test.mojo
+
       - name: Validate assertion self-test harness
         run: pixi run bash scripts/test_group.sh tests/_selftest
