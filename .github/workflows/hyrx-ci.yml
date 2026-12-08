@@ -102,6 +102,9 @@ jobs:
       - name: Verify Router containment of checkpoint filesystem failure
         run: pixi run router-checkpoint-filesystem-failure-test
 
+      - name: Verify Rust WAL segment sync failure containment
+        run: pixi run rust-wal-sync-failure-test
+
       - name: Run persistence crash and torn-tail regressions
         run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase10/persistence_crash_test.mojo
 
