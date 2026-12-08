@@ -88,7 +88,7 @@ default ConfigMap; add them only when the corresponding feature is used.
 
 | Variable | Purpose |
 |----------|---------|
-| `HYRXMQ_STORAGE_PATH` | Filesystem path for the WAL when `HYRXMQ_STORAGE_MODE=file`. |
+| `HYRXMQ_STORAGE_PATH` | Filesystem path for the WAL when `HYRXMQ_STORAGE_MODE=file` or `rust-wal`. |
 | `HYRXMQ_TLS_ENABLED`, `HYRXMQ_TLS_CERT`, `HYRXMQ_TLS_KEY` | TCP-tier TLS material. |
 | `HYRXMQ_WSS_LISTEN`, `HYRXMQ_WSS_TLS_MODE`, `HYRXMQ_WSS_TLS_PATH`, `HYRXMQ_WSS_TLS_KEY`, `HYRXMQ_WSS_ORIGIN` | WebSocket listener and TLS settings. |
 | `HYRXMQ_UDS_PATH` | UNIX-domain-socket listener path. |
