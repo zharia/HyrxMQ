@@ -7,7 +7,7 @@
 #   - Consumer is a value type (copyable via implicit struct copy).
 #   - No heap-allocated fields; all fields are value types.
 
-struct Consumer:
+struct Consumer(Copyable):
     """A registered delivery target for a queue."""
 
     var _id: UInt64
