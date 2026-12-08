@@ -128,7 +128,14 @@ This verifies the Linux C ABI and direct Mojo native-link/call path. It does
 not yet integrate the adapter into the production broker storage path.
 
 The migration and checkpoint adoption requirements are tracked in
-`docs/engineering/M1.1_RUST_WAL_ADOPTION_GATES.md`. The Mojo
+`docs/engineering/M1.1_RUST_WAL_ADOPTION_GATES.md`. The versioned
+`src/hyrx/core/checkpoint.mojo` codec now serializes the complete
+`RecoveredTopology`, generation and next global ordinal. It has a fixed empty
+snapshot golden fixture, full topology round-trip coverage and CRC-corruption
+rejection. Codec, filtered replay and seeded RecoveryBuilder parity passed in
+[Persistence FFI run 48035519017](https://github.com/zharia/HyrxMQ/actions/runs/48035519017).
+The codec is not yet connected to durable sidecar publication or segment
+reclamation. The Mojo
 `RecoveryBuilder.seed()` operation now restores a validated topology and
 rebuilds the global live-message owner index for applying a checkpoint suffix.
 A smoke test compares seeded suffix recovery against full replay, including
