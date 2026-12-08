@@ -69,10 +69,11 @@ The canonical production AMQP service port is **5672/TCP**.
   availability, not full application-level dependency health; document that
   limitation.
 
-The port is intentionally standardised here at 5672. The current Dockerfile
-sets 5673 while the Kubernetes Service and manifests use 5672. PR0 remains
-open until the image, environment, container port, service target and
-qualification harness agree on one value.
+The production container and Kubernetes Service use 5672. The developer
+Docker task intentionally publishes host port 5673 to container port 5672 so
+a local RabbitMQ listener on host port 5672 does not conflict. The listen
+binary's standalone fallback remains 5673 for local development; the
+production image sets `HYRXMQ_PORT=5672` explicitly.
 
 ## 4. Persistence and storage contract
 
@@ -170,8 +171,8 @@ probe or scrape endpoint that the production binary does not serve.
 
 | ID | Current repository state | Required resolution | Gate |
 |---|---|---|---|
-| DP-01 | Dockerfile sets port 5673; Kubernetes uses 5672 | Standardise binary, image, Service and tests on 5672 | PR0 |
-| DP-02 | Kubernetes probes target HTTP 8080; admin HTTP cannot run concurrently in the current server | Use truthful TCP/local probes or implement and qualify concurrent health service | PR0 / PR3 |
+| DP-01 | Docker image and local Docker task previously used container port 5673; Kubernetes uses 5672 | Resolved in production image and Kubernetes contract: container listens on 5672; local host mapping remains 5673:5672 | PR0 |
+| DP-02 | Initial Kubernetes probes assumed HTTP 8080 although admin HTTP cannot run concurrently | Resolved in manifests: startup, liveness and readiness use TCP socket checks on AMQP 5672; semantic health remains a PR3 requirement | PR0 / PR3 |
 | DP-03 | Kubernetes ConfigMap selects `disabled`; no PVC is included in default deployment | Make durable storage and exclusive PVC mandatory | PR0 / PR1 |
 | DP-04 | Built-in `admin/password` remains a default; checked-in Secret repeats it | Require explicit production credentials and reject defaults/placeholders | PR0 / PR2 |
 | DP-05 | Dockerfile selects `rust-wal`, while Kubernetes config selects `disabled` | One authoritative production backend decision after M1.1 qualification | PR0 / PR1 |
