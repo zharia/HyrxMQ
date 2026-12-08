@@ -2,7 +2,7 @@ from std.ffi import c_int, c_size_t, external_call
 from std.memory import Layout, alloc, dealloc
 from hyrx.core.persistence_migration import migrate_legacy_journal
 from hyrx.core.persistence_ffi import RustWal
-from hyrx.core.storage import MessageJournal
+from hyrx.core.storage import MessageJournal, RecoveryBuilder, parse_journal
 
 
 def main() raises:
@@ -32,6 +32,7 @@ def main() raises:
         [UInt8(0xA0), UInt8(0xA1)], [UInt8(9), UInt8(8)], 222,
     )
     _ = legacy.write_ack(second_seq)
+    _ = legacy.write_redeliver(first_seq)
     if first_seq != 3 or second_seq != 5:
         raise "legacy fixture message ordinals are unexpected"
     var legacy_bytes = legacy.mem_pages()
@@ -51,7 +52,7 @@ def main() raises:
         String("build/hyrxmq-persistence-migration/legacy.journal"),
         String("build/hyrxmq-persistence-migration/rust"),
     )
-    if first.record_count != 7 or first.appended_records != 7:
+    if first.record_count != 8 or first.appended_records != 8:
         raise "initial legacy migration imported the wrong record count"
     if first.byte_count != len(legacy_bytes):
         raise "initial legacy migration changed source byte count"
@@ -62,14 +63,14 @@ def main() raises:
         String("build/hyrxmq-persistence-migration/legacy.journal"),
         String("build/hyrxmq-persistence-migration/rust"),
     )
-    if retry.record_count != 7 or retry.appended_records != 0:
+    if retry.record_count != 8 or retry.appended_records != 0:
         raise "legacy migration retry was not idempotent"
     if retry.byte_count != first.byte_count:
         raise "legacy migration retry changed source byte count"
 
     # Resume from every non-empty complete-record prefix. This models a
     # process interruption after any successful append and before the next.
-    for prefix_count in range(1, 7):
+    for prefix_count in range(1, 8):
         var prefix_path = String(
             "build/hyrxmq-persistence-migration/rust-prefix-"
             + String(prefix_count)
@@ -97,8 +98,8 @@ def main() raises:
             prefix_path.copy(),
         )
         if (
-            resumed.record_count != 7
-            or resumed.appended_records != 7 - prefix_count
+            resumed.record_count != 8
+            or resumed.appended_records != 8 - prefix_count
         ):
             raise "migration did not resume from the exact complete-record prefix"
         var resumed_retry = migrate_legacy_journal(
@@ -107,6 +108,81 @@ def main() raises:
         )
         if resumed_retry.appended_records != 0:
             raise "migration retry duplicated records after prefix recovery"
+
+    # A checkpointed RecoveryBuilder must continue applying suffix
+    # tombstones against message identities that originated before the
+    # checkpoint. The prefix ends after the first message's initial
+    # REDELIVER; the suffix adds/ACKs another message and redelivers the
+    # checkpoint-resident message again.
+    var prefix_bytes = List[UInt8]()
+    var suffix_bytes = List[UInt8]()
+    var checkpoint_cursor = 0
+    for _ in range(5):
+        var body_length = (
+            (Int(legacy_bytes[checkpoint_cursor]) << 24)
+            | (Int(legacy_bytes[checkpoint_cursor + 1]) << 16)
+            | (Int(legacy_bytes[checkpoint_cursor + 2]) << 8)
+            | Int(legacy_bytes[checkpoint_cursor + 3])
+        )
+        var frame_length = body_length + 8
+        for j in range(frame_length):
+            prefix_bytes.append(legacy_bytes[checkpoint_cursor + j])
+        checkpoint_cursor += frame_length
+    for i in range(checkpoint_cursor, len(legacy_bytes)):
+        suffix_bytes.append(legacy_bytes[i])
+
+    var prefix_parsed = parse_journal(prefix_bytes^, UInt64(0))
+    var checkpoint_builder = RecoveryBuilder()
+    checkpoint_builder.apply(prefix_parsed^)
+    var checkpoint_topology = checkpoint_builder.finalize()
+    if (
+        len(checkpoint_topology.queues) != 1
+        or len(checkpoint_topology.queues[0].msgs) != 1
+        or checkpoint_topology.queues[0].msgs[0].seq != UInt64(first_seq)
+        or checkpoint_topology.queues[0].msgs[0].bumps != 1
+    ):
+        raise "checkpoint fixture did not preserve its live message state"
+
+    var suffix_parsed = parse_journal(suffix_bytes^, UInt64(5))
+    var seeded_builder = RecoveryBuilder()
+    seeded_builder.seed(checkpoint_topology^)
+    seeded_builder.apply(suffix_parsed^)
+    var seeded_topology = seeded_builder.finalize()
+
+    var full_parsed = parse_journal(legacy_bytes^, UInt64(0))
+    var full_builder = RecoveryBuilder()
+    full_builder.apply(full_parsed^)
+    var full_topology = full_builder.finalize()
+    if (
+        len(seeded_topology.exchanges) != len(full_topology.exchanges)
+        or len(seeded_topology.queues) != len(full_topology.queues)
+        or len(seeded_topology.bindings) != len(full_topology.bindings)
+        or seeded_topology.recovered_messages != full_topology.recovered_messages
+        or seeded_topology.removed_total != full_topology.removed_total
+    ):
+        raise "checkpoint-seeded recovery differs from full journal replay"
+    if (
+        seeded_topology.queues[0].name != full_topology.queues[0].name
+        or seeded_topology.queues[0].durable != full_topology.queues[0].durable
+        or seeded_topology.queues[0].capacity != full_topology.queues[0].capacity
+        or len(seeded_topology.queues[0].msgs) != 1
+        or len(full_topology.queues[0].msgs) != 1
+    ):
+        raise "checkpoint-seeded queue state differs from full replay"
+    var seeded_message = seeded_topology.queues[0].msgs[0]
+    var full_message = full_topology.queues[0].msgs[0]
+    if (
+        seeded_message.seq != full_message.seq
+        or seeded_message.routing_key != full_message.routing_key
+        or seeded_message.prop_flags != full_message.prop_flags
+        or seeded_message.stamp_ns != full_message.stamp_ns
+        or seeded_message.bumps != full_message.bumps
+        or seeded_message.prop_bytes != full_message.prop_bytes
+        or seeded_message.payload != full_message.payload
+    ):
+        raise "checkpoint-seeded message state differs from full replay"
+    if seeded_message.bumps != 2 or seeded_message.seq != UInt64(first_seq):
+        raise "checkpoint suffix failed to update a pre-existing message"
 
     # A corrupt source must be rejected before the staging WAL is opened or
     # mutated. Restoring the source and retrying must still be an exact no-op.
