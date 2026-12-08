@@ -68,6 +68,9 @@ The isolated workflow passed on 2026-12-08:
 - [Run #44](https://github.com/zharia/HyrxMQ/actions/runs/48018132161):
   the same checks plus compilation and execution through the reusable
   `RustWal` / `RustWalReplay` Mojo wrapper.
+- [Run #50](https://github.com/zharia/HyrxMQ/actions/runs/48018660784):
+  verifies the declared Rust 1.85 MSRV, then repeats the complete Rust, C ABI,
+  and Mojo wrapper test sequence.
 
 This verifies the Linux C ABI and direct Mojo native-link/call path. It does
 not yet integrate the adapter into the production broker storage path.
