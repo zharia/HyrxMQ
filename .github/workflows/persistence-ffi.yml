@@ -1,6 +1,7 @@
 name: Persistence FFI
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -21,7 +22,7 @@ permissions:
 
 concurrency:
   group: persistence-ffi-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test:
