@@ -366,3 +366,67 @@ fn ffi_open_rejects_complete_outer_frame_crc_corruption_without_rewriting() {
         "a complete CRC failure must fail closed without tail repair"
     );
 }
+
+
+#[test]
+fn ffi_enforces_single_writer_per_wal_directory_and_releases_lock_on_close() {
+    use std::ffi::CString;
+    use std::ptr;
+
+    let temp = tempdir().unwrap();
+    let path = CString::new(temp.path().as_os_str().as_encoded_bytes()).unwrap();
+
+    let mut first: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 4096, &mut first) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    assert!(!first.is_null());
+
+    let mut competing: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 4096, &mut competing) },
+        hyrxmq_persistence::HYRX_WAL_ERROR
+    );
+    assert!(competing.is_null());
+
+    let mut ordinal = u64::MAX;
+    assert_eq!(
+        unsafe {
+            hyrxmq_persistence::hyrx_wal_append(first, b"owned".as_ptr(), 5, &mut ordinal)
+        },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    assert_eq!(ordinal, 0);
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_sync(first) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    unsafe { hyrxmq_persistence::hyrx_wal_close(first) };
+
+    // Closing the owning handle must release the OS lock so a later owner can
+    // resume the same directory and continue the ordinal sequence.
+    let mut resumed: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 4096, &mut resumed) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    let mut next_ordinal = u64::MAX;
+    assert_eq!(
+        unsafe {
+            hyrxmq_persistence::hyrx_wal_append(
+                resumed,
+                b"resumed".as_ptr(),
+                7,
+                &mut next_ordinal,
+            )
+        },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    assert_eq!(next_ordinal, 1);
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_sync(resumed) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    unsafe { hyrxmq_persistence::hyrx_wal_close(resumed) };
+}
