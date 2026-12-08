@@ -368,7 +368,7 @@ fn ffi_open_rejects_complete_outer_frame_crc_corruption_without_rewriting() {
 }
 
 #[test]
-fn ffi_enforces_single_writer_per_wal_directory_and_releases_lock_on_close() {
+fn ffi_serializes_writers_per_wal_directory_and_releases_lock_on_close() {
     use std::ffi::CString;
     use std::ptr;
 
@@ -382,12 +382,14 @@ fn ffi_enforces_single_writer_per_wal_directory_and_releases_lock_on_close() {
     );
     assert!(!first.is_null());
 
+    // Opening an empty WAL is lazy: the library takes its writer lock when
+    // the first append creates the WAL directory/segment.
     let mut competing: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
     assert_eq!(
         unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 4096, &mut competing) },
-        hyrxmq_persistence::HYRX_WAL_ERROR
+        hyrxmq_persistence::HYRX_WAL_OK
     );
-    assert!(competing.is_null());
+    assert!(!competing.is_null());
 
     let mut ordinal = u64::MAX;
     assert_eq!(
@@ -397,13 +399,28 @@ fn ffi_enforces_single_writer_per_wal_directory_and_releases_lock_on_close() {
         hyrxmq_persistence::HYRX_WAL_OK
     );
     assert_eq!(ordinal, 0);
+
+    let mut competing_ordinal = u64::MAX;
+    assert_eq!(
+        unsafe {
+            hyrxmq_persistence::hyrx_wal_append(
+                competing,
+                b"must-not-append".as_ptr(),
+                15,
+                &mut competing_ordinal,
+            )
+        },
+        hyrxmq_persistence::HYRX_WAL_ERROR
+    );
+    unsafe { hyrxmq_persistence::hyrx_wal_close(competing) };
+
     assert_eq!(
         unsafe { hyrxmq_persistence::hyrx_wal_sync(first) },
         hyrxmq_persistence::HYRX_WAL_OK
     );
     unsafe { hyrxmq_persistence::hyrx_wal_close(first) };
 
-    // Closing the owning handle must release the OS lock so a later owner can
+    // Closing the owning handle releases the OS lock so a later owner can
     // resume the same directory and continue the ordinal sequence.
     let mut resumed: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
     assert_eq!(
