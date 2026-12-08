@@ -12,6 +12,7 @@ from hyrx.core.storage import (
     RecoveredQueue,
     RecoveredBinding,
     RecoveredMessage,
+    FileSystemOps,
     _put_u16,
     _put_u32,
     _put_u64,
@@ -261,6 +262,66 @@ def encode_checkpoint(ref snapshot: CheckpointSnapshot) raises -> List[UInt8]:
     var checksum = _crc32(crc_input^)
     _put_u32(out, checksum)
     return out^
+
+
+def write_checkpoint_atomic[Ops: FileSystemOps](
+    mut ops: Ops,
+    var base_path: String,
+    ref snapshot: CheckpointSnapshot,
+) raises:
+    """Durably publish one versioned checkpoint sidecar.
+
+    The temporary file is synced before atomic rename. The containing
+    directory is synced after rename. A failure before the final directory
+    sync must never authorise WAL reclamation.
+    """
+    var checkpoint_path = base_path.copy() + ".checkpoint"
+    var temporary_path = (
+        base_path.copy()
+        + ".checkpoint."
+        + String(snapshot.generation)
+        + ".tmp"
+    )
+
+    var encoded = encode_checkpoint(snapshot)
+    # Refuse to publish bytes that do not pass our own strict decoder.
+    _ = decode_checkpoint(encoded.copy())
+
+    if ops.exists(temporary_path.copy()):
+        ops.remove(temporary_path.copy())
+
+    var handle = ops.open_append(temporary_path.copy())
+    try:
+        ops.append(handle, encoded^)
+        ops.sync(handle)
+    except:
+        ops.close(handle)
+        if ops.exists(temporary_path.copy()):
+            try:
+                ops.remove(temporary_path.copy())
+            except:
+                pass
+        raise
+    ops.close(handle)
+
+    # POSIX rename atomically replaces an older committed sidecar. If this
+    # fails, the old committed file remains authoritative and the temp is
+    # harmless; a later attempt removes the stale temp before writing.
+    ops.rename(temporary_path.copy(), checkpoint_path.copy())
+
+    # If this fails, the caller must not reclaim any WAL segment. The rename
+    # may be visible in this process but its directory entry is not confirmed
+    # durable across a host crash.
+    ops.sync_parent(checkpoint_path.copy())
+
+
+def read_checkpoint[Ops: FileSystemOps](
+    mut ops: Ops,
+    var base_path: String,
+) raises -> CheckpointSnapshot:
+    var checkpoint_path = base_path.copy() + ".checkpoint"
+    var encoded = ops.read_all(checkpoint_path^)
+    return decode_checkpoint(encoded^)
 
 
 def decode_checkpoint(var encoded: List[UInt8]) raises -> CheckpointSnapshot:
