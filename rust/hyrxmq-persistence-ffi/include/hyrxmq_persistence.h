@@ -1,0 +1,57 @@
+#ifndef HYRXMQ_PERSISTENCE_FFI_H
+#define HYRXMQ_PERSISTENCE_FFI_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct HyrxWal HyrxWal;
+
+enum {
+    HYRX_WAL_OK = 0,
+    HYRX_WAL_ERROR = 1,
+    HYRX_WAL_INVALID_ARGUMENT = 2
+};
+
+/* Error text is thread-local and remains valid until the next FFI call. */
+const char *hyrx_wal_last_error(void);
+
+/* Open or resume a WAL. A zero segment limit selects the library default. */
+int32_t hyrx_wal_open(
+    const char *directory,
+    uint64_t segment_limit_bytes,
+    HyrxWal **out_handle
+);
+
+/* Append one opaque HyrxMQ journal frame; returns a zero-based ordinal. */
+int32_t hyrx_wal_append(
+    HyrxWal *handle,
+    const uint8_t *bytes,
+    size_t length,
+    uint64_t *out_ordinal
+);
+
+/* Stable-storage barrier for all preceding appends. */
+int32_t hyrx_wal_sync(HyrxWal *handle);
+
+/* Replay and concatenate the valid payload prefix in ordinal order. */
+int32_t hyrx_wal_replay(
+    const HyrxWal *handle,
+    uint8_t **out_bytes,
+    size_t *out_length
+);
+
+/* Release memory returned by hyrx_wal_replay. */
+void hyrx_wal_free_buffer(uint8_t *bytes, size_t length);
+
+/* Close the handle; NULL is accepted. */
+void hyrx_wal_close(HyrxWal *handle);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
