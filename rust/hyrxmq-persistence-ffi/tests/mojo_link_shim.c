@@ -1,37 +1,23 @@
 #define _XOPEN_SOURCE 700
 
-#include "hyrxmq_persistence.h"
-
-#include <dirent.h>
-#include <stdio.h>
+#include <ftw.h>
 #include <stdlib.h>
-#include <string.h>
+#include <stdio.h>
 #include <unistd.h>
 
-/* Called from Mojo to prove the Rust static archive participates in the
- * Mojo executable's native link, rather than merely linking in a C binary. */
-int hyrxmq_persistence_link_smoke(void) {
-    char directory[] = "/tmp/hyrxmq-mojo-link-XXXXXX";
-    if (!mkdtemp(directory)) return 1;
+static char test_directory[] = "/tmp/hyrxmq-mojo-direct-XXXXXX";
 
-    HyrxWal *wal = NULL;
-    int status = hyrx_wal_open(directory, 64, &wal);
-    if (status == HYRX_WAL_OK) {
-        status = hyrx_wal_sync(wal);
-    }
-    hyrx_wal_close(wal);
+const char *hyrxmq_persistence_test_directory(void) {
+    return mkdtemp(test_directory);
+}
 
-    DIR *dir = opendir(directory);
-    if (dir) {
-        struct dirent *entry;
-        while ((entry = readdir(dir)) != NULL) {
-            if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
-            char child[4096];
-            int n = snprintf(child, sizeof(child), "%s/%s", directory, entry->d_name);
-            if (n > 0 && (size_t)n < sizeof(child)) unlink(child);
-        }
-        closedir(dir);
-    }
-    rmdir(directory);
-    return status == HYRX_WAL_OK ? 0 : 1;
+static int remove_entry(const char *path, const struct stat *info, int type, struct FTW *walk) {
+    (void)info;
+    (void)type;
+    (void)walk;
+    return remove(path);
+}
+
+int hyrxmq_persistence_test_cleanup(void) {
+    return nftw(test_directory, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
 }
