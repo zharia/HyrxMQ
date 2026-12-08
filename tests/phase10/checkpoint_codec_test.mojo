@@ -193,9 +193,14 @@ def test_atomic_publication_retains_previous_checkpoint() raises:
     var previous_path = base.copy() + ".checkpoint.previous"
     var first_temp = base.copy() + ".checkpoint.1.tmp"
     var second_temp = base.copy() + ".checkpoint.2.tmp"
-    for path in [current_path.copy(), previous_path.copy(), first_temp.copy(), second_temp.copy()]:
-        if ops.exists(path.copy()):
-            ops.remove(path^)
+    if ops.exists(current_path.copy()):
+        ops.remove(current_path.copy())
+    if ops.exists(previous_path.copy()):
+        ops.remove(previous_path.copy())
+    if ops.exists(first_temp.copy()):
+        ops.remove(first_temp.copy())
+    if ops.exists(second_temp.copy()):
+        ops.remove(second_temp.copy())
 
     var initial_topology = RecoveredTopology()
     var initial = CheckpointSnapshot(UInt64(1), UInt64(0), initial_topology^)
@@ -331,9 +336,12 @@ def test_atomic_publication_failure_matrix() raises:
         var current = base.copy() + ".checkpoint"
         var previous = base.copy() + ".checkpoint.previous"
         var temporary = base.copy() + ".checkpoint.2.tmp"
-        for path in [current.copy(), previous.copy(), temporary.copy()]:
-            if ops.exists(path.copy()):
-                ops.remove(path^)
+        if ops.exists(current.copy()):
+            ops.remove(current.copy())
+        if ops.exists(previous.copy()):
+            ops.remove(previous.copy())
+        if ops.exists(temporary.copy()):
+            ops.remove(temporary.copy())
 
         var old_topology = RecoveredTopology()
         var old_snapshot = CheckpointSnapshot(UInt64(1), UInt64(0), old_topology^)
