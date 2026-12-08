@@ -51,7 +51,7 @@ from std.ffi import (
     c_ssize_t,
     get_errno,
 )
-from std.memory import UnsafePointer, stack_allocation
+from std.memory import Pointer, UnsafePointer, stack_allocation
 from std.sys.info import platform_map
 from std.collections import List, Dict
 from std.os import listdir
@@ -593,7 +593,7 @@ comptime _C_F_OK: c_int = 0
 
 def _cstr(
     var s: String,
-    mut buf: UnsafePointer[UInt8, _],
+    mut buf: Pointer[UInt8, MutUntrackedOrigin],
 ) raises:
     """Write a bounded NUL-terminated path into caller-owned stack storage.
 
@@ -606,8 +606,8 @@ def _cstr(
     if n >= _MAX_PATH_BYTES():
         raise "storage: path longer than the " + String(_MAX_PATH_BYTES()) + " byte cap"
     for i in range(n):
-        buf[i] = b[i]
-    buf[n] = 0
+        buf[unsafe_offset=i] = b[i]
+    buf[unsafe_offset=n] = 0
 
 
 def _fail(op: String) raises:
