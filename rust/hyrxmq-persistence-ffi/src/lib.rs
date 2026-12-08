@@ -162,7 +162,6 @@ pub unsafe extern "C" fn hyrx_wal_sync(handle: *mut HyrxWal) -> i32 {
     })
 }
 
-
 #[cfg(feature = "test-hooks")]
 fn reclaim_test_pause(operation: &str, count: usize, when: &str) {
     use std::io::Write;
