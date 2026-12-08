@@ -1307,6 +1307,43 @@ struct RecoveryBuilder:
         self._removed = 0
         self._tail = False
 
+    def seed(mut self, var topology: RecoveredTopology) raises:
+        """Seed recovery from a validated checkpoint snapshot.
+
+        The builder's finalization order is intentionally preserved: the
+        topology arrays are moved in as-is, and finalize() retains its normal
+        reverse-fold behaviour. Reconstructing _owner is essential because
+        suffix ACK/REMOVE/REDELIVER records refer to globally numbered
+        messages already present in the checkpoint.
+        """
+        if (
+            len(self._exchanges) != 0
+            or len(self._queues) != 0
+            or len(self._bindings) != 0
+            or len(self._owner) != 0
+            or self._recovered != 0
+            or self._removed != 0
+        ):
+            raise "checkpoint: RecoveryBuilder seed requires an empty builder"
+
+        # Validate queue and message identities before mutating builder state.
+        for i in range(len(topology.queues)):
+            for j in range(i + 1, len(topology.queues)):
+                if topology.queues[i].name == topology.queues[j].name:
+                    raise "checkpoint: duplicate queue identity"
+            for j in range(len(topology.queues[i].msgs)):
+                var seq = topology.queues[i].msgs[j].seq
+                if seq in self._owner:
+                    raise "checkpoint: duplicate live message ordinal"
+                self._owner[seq] = topology.queues[i].name.copy()
+
+        self._exchanges = topology.exchanges^
+        self._queues = topology.queues^
+        self._bindings = topology.bindings^
+        self._recovered = topology.recovered_messages
+        self._removed = topology.removed_total
+        self._tail = topology.tail_truncated
+
     def apply(mut self, var parsed: ParsedJournal) raises:
         """Consume the ordered journal stream (records are moved out)."""
         while len(parsed.records) > 0:
