@@ -360,6 +360,10 @@ struct AMQPConnServing[Conn: AMQPConn]:
         """Commit a checkpoint and reclaim only the committed WAL prefix."""
         return self._service.checkpoint_storage()
 
+    def replace_users(mut self, var users: List[UserRecord]):
+        """Replace authentication records after candidate parsing succeeds."""
+        self._service.replace_users(users^)
+
     def start_service(mut self) raises:
         self._service.start()
 
