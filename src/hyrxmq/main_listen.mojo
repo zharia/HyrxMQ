@@ -349,10 +349,13 @@ def main() raises:
     _resolve_wss_config(cfg)
     # 0023 T3: the admin-HTTP tier configuration (env override; additive).
     _resolve_admin_http(cfg)
-    # 0017 T4: operator-supplied credentials (env override; additive). Empty
-    # = keep the admin/password default; non-empty REPLACES the users table
-    # (comma-separated `username:password[:vhost[:perms]]` entries).
-    cfg.parse_users_env(getenv("HYRXMQ_USERS", ""))
+    # Operator-supplied credentials: a credential file is authoritative
+    # when configured; otherwise retain the existing inline environment path.
+    var users_file = getenv("HYRXMQ_USERS_FILE", "")
+    if len(users_file.bytes()) > 0:
+        cfg.parse_users_file(users_file)
+    else:
+        cfg.parse_users_env(getenv("HYRXMQ_USERS", ""))
     cfg.validate()
     # v0.0.4: real SIGTERM/SIGINT handling. The linked C shim (shutdown_shim.c)
     # installs the handlers; the serving loop polls the flag and calls
