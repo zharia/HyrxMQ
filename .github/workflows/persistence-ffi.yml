@@ -9,6 +9,7 @@ on:
     paths:
       - "rust/hyrxmq-persistence-ffi/**"
       - "src/hyrx/core/persistence_ffi.mojo"
+      - "src/hyrx/core/persistence_migration.mojo"
       - "benchmarks/persistence_ffi_benchmark.mojo"
       - "pixi.toml"
       - "pixi.lock"
@@ -88,3 +89,6 @@ jobs:
       # Report only; this runner's timing is not a production performance gate.
       - name: Run informational persistence A/B benchmark
         run: pixi run persistence-ffi-benchmark
+
+      - name: Run legacy journal migration smoke
+        run: pixi run persistence-ffi-migration
