@@ -1085,36 +1085,30 @@ struct Router:
         - Consumer at prefetch limit
         - Queue is empty
         """
-        # Consumer is a small, copyable value. Dict.get() performs one
-        # probe and returns an owned snapshot; this avoids the former
-        # contains() + subscript pair and lets us defer the write-back until
-        # a delivery is actually committed.
-        var maybe_consumer = self._consumers.get(consumer_id)
-        if not maybe_consumer:
-            return Optional[Delivery]()
-        var consumer = maybe_consumer.value().copy()
-        if not consumer.can_deliver():
-            return Optional[Delivery]()
-
-        var qname = consumer.queue_name()
-
-        # Queue owns non-copyable Message values, so Dict.get() is not
-        # available here. A guarded subscript performs the lookup once.
-        # Queue.dequeue() itself is non-raising; the only expected failure
-        # in this narrow try is a queue deleted since consumer registration.
+        var qname = ""
         var maybe_delivery = Optional[Delivery]()
         try:
-            maybe_delivery = self._queues[qname].dequeue()
-        except:
-            return Optional[Delivery]()
+            # Bind directly to the stored value: one consumer dictionary probe,
+            # no Consumer/String snapshot and no subsequent write-back probe.
+            ref consumer = self._consumers[consumer_id]
+            if not consumer.can_deliver():
+                return Optional[Delivery]()
+            qname = consumer.queue_name()
 
-        # 0017 T3: x-message-ttl expiry evaluated at delivery time — the
-        # skipped (expired) messages are dead-lettered/resolved here.
-        self._reap_queue(qname.copy())
-        if maybe_delivery:
-            consumer.record_delivery()
-            self._consumers[consumer_id] = consumer^
-            return maybe_delivery^
+            # Queue owns non-copyable Message values, so use one guarded
+            # subscript rather than contains() followed by another lookup.
+            maybe_delivery = self._queues[qname].dequeue()
+
+            # Keep the consumer reference until after TTL reaping so delivery
+            # accounting retains its previous commit point.
+            self._reap_queue(qname.copy())
+            if maybe_delivery:
+                consumer.record_delivery()
+                return maybe_delivery^
+        except:
+            # A missing consumer or a queue deleted since registration has
+            # the established no-delivery result.
+            return Optional[Delivery]()
 
         return Optional[Delivery]()
 
