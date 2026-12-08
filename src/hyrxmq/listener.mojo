@@ -1617,6 +1617,10 @@ struct WSSAMQPListener[Ops: FileSystemOps]:
         """Replay the injected journal into the engine before start()."""
         return self._srv.recover_journal()
 
+    def checkpoint_storage(mut self) raises -> Int:
+        """Commit a checkpoint and reclaim only the committed WAL prefix."""
+        return self._srv.checkpoint_storage()
+
     # ---- lifecycle ----
 
     def start(mut self) raises -> Bool:
