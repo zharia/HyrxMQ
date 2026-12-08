@@ -2,7 +2,17 @@ from std.ffi import c_int, c_size_t, external_call
 from std.memory import Layout, alloc, dealloc
 from hyrx.core.persistence_migration import migrate_legacy_journal
 from hyrx.core.persistence_ffi import RustWal
-from hyrx.core.storage import MessageJournal, RecoveryBuilder, parse_journal
+from hyrx.core.storage import (
+    MessageJournal,
+    RecoveryBuilder,
+    RecoveredTopology,
+    parse_journal,
+)
+from hyrx.core.checkpoint import (
+    CheckpointSnapshot,
+    encode_checkpoint,
+    decode_checkpoint,
+)
 
 
 def main() raises:
@@ -191,6 +201,131 @@ def main() raises:
         or seeded_topology.queues[0].msgs[0].seq != UInt64(first_seq)
     ):
         raise "checkpoint suffix failed to update a pre-existing message"
+
+    # The empty checkpoint has a fixed golden encoding, including the CRC.
+    var empty_topology = RecoveredTopology()
+    var empty_snapshot = CheckpointSnapshot(
+        UInt64(1), UInt64(0), empty_topology^
+    )
+    var empty_encoded = encode_checkpoint(empty_snapshot)
+    var golden = List[UInt8]([
+        UInt8(0x48), UInt8(0x59), UInt8(0x52), UInt8(0x58),
+        UInt8(0x43), UInt8(0x4B), UInt8(0x50), UInt8(0x31),
+        UInt8(0x00), UInt8(0x01), UInt8(0x00), UInt8(0x00),
+        UInt8(0x00), UInt8(0x00), UInt8(0x00), UInt8(0x00),
+        UInt8(0x00), UInt8(0x00), UInt8(0x00), UInt8(0x01),
+        UInt8(0x00), UInt8(0x00), UInt8(0x00), UInt8(0x00),
+        UInt8(0x00), UInt8(0x00), UInt8(0x00), UInt8(0x00),
+        UInt8(0x00), UInt8(0x00), UInt8(0x00), UInt8(0x00),
+        UInt8(0x00), UInt8(0x00), UInt8(0x00), UInt8(0x00),
+        UInt8(0x00), UInt8(0x00), UInt8(0x00), UInt8(0x00),
+        UInt8(0x00), UInt8(0x00), UInt8(0x00), UInt8(0x00),
+        UInt8(0x00), UInt8(0x00), UInt8(0x00), UInt8(0x00),
+        UInt8(0x00), UInt8(0x00), UInt8(0x00), UInt8(0x00),
+        UInt8(0x00), UInt8(0x00), UInt8(0x00), UInt8(0x00),
+        UInt8(0x00), UInt8(0x00), UInt8(0x00), UInt8(0x00),
+        UInt8(0xA8), UInt8(0x24), UInt8(0xC7), UInt8(0x22),
+    ])
+    if len(empty_encoded) != len(golden):
+        raise "empty checkpoint golden length changed"
+    for i in range(len(golden)):
+        if empty_encoded[i] != golden[i]:
+            raise "empty checkpoint golden bytes changed"
+    var empty_roundtrip = decode_checkpoint(empty_encoded.copy())
+    if (
+        empty_roundtrip.generation != UInt64(1)
+        or empty_roundtrip.next_ordinal != UInt64(0)
+        or len(empty_roundtrip.topology.queues) != 0
+    ):
+        raise "empty checkpoint roundtrip changed header or topology"
+
+    # Round-trip the realistic recovery snapshot, including live message
+    # properties, payload, timestamp, redelivery count and global ordinal.
+    var full_snapshot = CheckpointSnapshot(
+        UInt64(9), UInt64(8), full_topology^
+    )
+    var full_encoded = encode_checkpoint(full_snapshot)
+    var decoded_snapshot = decode_checkpoint(full_encoded.copy())
+    if (
+        decoded_snapshot.generation != UInt64(9)
+        or decoded_snapshot.next_ordinal != UInt64(8)
+        or decoded_snapshot.topology.recovered_messages
+            != seeded_topology.recovered_messages
+        or decoded_snapshot.topology.removed_total
+            != seeded_topology.removed_total
+        or len(decoded_snapshot.topology.exchanges)
+            != len(seeded_topology.exchanges)
+        or len(decoded_snapshot.topology.queues)
+            != len(seeded_topology.queues)
+        or len(decoded_snapshot.topology.bindings)
+            != len(seeded_topology.bindings)
+    ):
+        raise "checkpoint codec changed snapshot header or collection counts"
+    if (
+        decoded_snapshot.topology.exchanges[0].name
+            != seeded_topology.exchanges[0].name
+        or decoded_snapshot.topology.exchanges[0].type_code
+            != seeded_topology.exchanges[0].type_code
+        or decoded_snapshot.topology.bindings[0].exchange
+            != seeded_topology.bindings[0].exchange
+        or decoded_snapshot.topology.bindings[0].destination
+            != seeded_topology.bindings[0].destination
+        or decoded_snapshot.topology.bindings[0].routing_key
+            != seeded_topology.bindings[0].routing_key
+        or decoded_snapshot.topology.bindings[0].e2e
+            != seeded_topology.bindings[0].e2e
+    ):
+        raise "checkpoint codec changed exchange or binding state"
+    if (
+        decoded_snapshot.topology.queues[0].name
+            != seeded_topology.queues[0].name
+        or decoded_snapshot.topology.queues[0].durable
+            != seeded_topology.queues[0].durable
+        or decoded_snapshot.topology.queues[0].capacity
+            != seeded_topology.queues[0].capacity
+        or decoded_snapshot.topology.queues[0].ttl_ms
+            != seeded_topology.queues[0].ttl_ms
+        or decoded_snapshot.topology.queues[0].max_length
+            != seeded_topology.queues[0].max_length
+        or decoded_snapshot.topology.queues[0].overflow_reject
+            != seeded_topology.queues[0].overflow_reject
+        or decoded_snapshot.topology.queues[0].dlx
+            != seeded_topology.queues[0].dlx
+        or decoded_snapshot.topology.queues[0].dlrk
+            != seeded_topology.queues[0].dlrk
+        or len(decoded_snapshot.topology.queues[0].msgs)
+            != len(seeded_topology.queues[0].msgs)
+    ):
+        raise "checkpoint codec changed queue state"
+    if (
+        decoded_snapshot.topology.queues[0].msgs[0].seq
+            != seeded_topology.queues[0].msgs[0].seq
+        or decoded_snapshot.topology.queues[0].msgs[0].routing_key
+            != seeded_topology.queues[0].msgs[0].routing_key
+        or decoded_snapshot.topology.queues[0].msgs[0].prop_flags
+            != seeded_topology.queues[0].msgs[0].prop_flags
+        or decoded_snapshot.topology.queues[0].msgs[0].prop_bytes
+            != seeded_topology.queues[0].msgs[0].prop_bytes
+        or decoded_snapshot.topology.queues[0].msgs[0].payload
+            != seeded_topology.queues[0].msgs[0].payload
+        or decoded_snapshot.topology.queues[0].msgs[0].stamp_ns
+            != seeded_topology.queues[0].msgs[0].stamp_ns
+        or decoded_snapshot.topology.queues[0].msgs[0].bumps
+            != seeded_topology.queues[0].msgs[0].bumps
+    ):
+        raise "checkpoint codec changed live message state"
+
+    var corrupt_checkpoint = full_encoded.copy()
+    corrupt_checkpoint[len(corrupt_checkpoint) - 1] = (
+        corrupt_checkpoint[len(corrupt_checkpoint) - 1] ^ UInt8(0x01)
+    )
+    var rejected_checkpoint_crc = False
+    try:
+        _ = decode_checkpoint(corrupt_checkpoint^)
+    except:
+        rejected_checkpoint_crc = True
+    if not rejected_checkpoint_crc:
+        raise "checkpoint decoder accepted a CRC-corrupt snapshot"
 
     # A corrupt source must be rejected before the staging WAL is opened or
     # mutated. Restoring the source and retrying must still be an exact no-op.
