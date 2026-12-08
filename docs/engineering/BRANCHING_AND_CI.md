@@ -46,7 +46,11 @@ parallel:
 
 Each test file runs in isolation, so failures are attributable to individual
 files. Matrix jobs report independently; one failure does not cancel the
-remaining groups.
+remaining groups. The assertion self-test includes both a positive case and an
+intentional negative case. The latter is counted as passing only when the
+assertion fails at runtime after its pre-check marker and execution does not
+reach its post-check marker; a compiler/setup failure is not accepted as the
+expected failure.
 
 The full qualification workflow runs on pushes to `release-candidate`, weekly,
 and by manual dispatch. It does not run the entire long suite on every
