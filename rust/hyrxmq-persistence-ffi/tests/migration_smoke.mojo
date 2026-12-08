@@ -6,12 +6,15 @@ from hyrx.core.storage import (
     MessageJournal,
     RecoveryBuilder,
     RecoveredTopology,
+    SystemFileSystemOps,
     parse_journal,
 )
 from hyrx.core.checkpoint import (
     CheckpointSnapshot,
     encode_checkpoint,
     decode_checkpoint,
+    write_checkpoint_atomic,
+    read_checkpoint,
 )
 
 
@@ -327,6 +330,52 @@ def main() raises:
         rejected_checkpoint_crc = True
     if not rejected_checkpoint_crc:
         raise "checkpoint decoder accepted a CRC-corrupt snapshot"
+
+    # Publish through the filesystem seam: temp write -> file sync -> atomic
+    # rename -> parent-directory sync. A second publication replaces the
+    # committed sidecar without appending to the old file.
+    var checkpoint_ops = SystemFileSystemOps()
+    var checkpoint_base = String(
+        "build/hyrxmq-persistence-migration-source/checkpoint-fixture"
+    )
+    write_checkpoint_atomic(
+        checkpoint_ops, checkpoint_base.copy(), decoded_snapshot
+    )
+    var disk_snapshot = read_checkpoint(
+        checkpoint_ops, checkpoint_base.copy()
+    )
+    if (
+        disk_snapshot.generation != UInt64(9)
+        or disk_snapshot.next_ordinal != UInt64(8)
+        or disk_snapshot.topology.queues[0].msgs[0].bumps != 2
+        or disk_snapshot.topology.queues[0].msgs[0].payload
+            != seeded_topology.queues[0].msgs[0].payload
+    ):
+        raise "durable checkpoint sidecar roundtrip changed state"
+    var temporary_checkpoint = (
+        checkpoint_base.copy()
+        + ".checkpoint."
+        + String(UInt64(9))
+        + ".tmp"
+    )
+    if checkpoint_ops.exists(temporary_checkpoint^):
+        raise "checkpoint temporary file remained after atomic publication"
+
+    # Re-publish the same generation to exercise replacement of an existing
+    # committed checkpoint rather than accidental append semantics.
+    write_checkpoint_atomic(
+        checkpoint_ops, checkpoint_base.copy(), decoded_snapshot
+    )
+    var replaced_snapshot = read_checkpoint(
+        checkpoint_ops, checkpoint_base.copy()
+    )
+    if (
+        replaced_snapshot.generation != UInt64(9)
+        or replaced_snapshot.next_ordinal != UInt64(8)
+        or replaced_snapshot.topology.queues[0].msgs[0].seq
+            != UInt64(first_seq)
+    ):
+        raise "atomic checkpoint replacement changed the committed snapshot"
 
     # A corrupt source must be rejected before the staging WAL is opened or
     # mutated. Restoring the source and retrying must still be an exact no-op.
