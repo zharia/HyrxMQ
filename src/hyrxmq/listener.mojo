@@ -46,7 +46,7 @@ from hyrx.amqp.constants import (
 )
 
 from hyrxmq.amqp_service import AMQPService
-from hyrxmq.config import HyrxMQConfig
+from hyrxmq.config import HyrxMQConfig, UserRecord
 from hyrx.core.storage import FileSystemOps, MessageJournal
 from hyrxmq.status import BrokerStatus
 from hyrxmq.shutdown import (
