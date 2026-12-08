@@ -76,7 +76,7 @@ def main() raises:
         )
         var partial_wal = RustWal(prefix_path.copy(), UInt64(64 * 1024 * 1024))
         var source_cursor = 0
-        for prefix_index in range(prefix_count):
+        for _ in range(prefix_count):
             var body_length = (
                 (Int(legacy_bytes[source_cursor]) << 24)
                 | (Int(legacy_bytes[source_cursor + 1]) << 16)
