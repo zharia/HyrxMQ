@@ -175,7 +175,7 @@ probe or scrape endpoint that the production binary does not serve.
 | DP-03 | Kubernetes ConfigMap selects `disabled`; no PVC is included in default deployment | Make durable storage and exclusive PVC mandatory | PR0 / PR1 |
 | DP-04 | Built-in `admin/password` remains a default; checked-in Secret repeats it | Require explicit production credentials and reject defaults/placeholders | PR0 / PR2 |
 | DP-05 | Dockerfile selects `rust-wal`, while Kubernetes config selects `disabled` | One authoritative production backend decision after M1.1 qualification | PR0 / PR1 |
-| DP-06 | Unknown `HYRXMQ_STORAGE_MODE` currently falls through to disabled in the listen entry point | Reject unknown values; test fail-closed startup | PR0 / PR1 |
+| DP-06 | The main listen entry point already rejects unknown storage modes during configuration validation; this behaviour lacks a focused process-level regression | Add a startup test proving invalid values abort before any listener binds | PR0 / PR1 |
 | DP-07 | Kubernetes uses mutable `:latest` and `IfNotPresent` | Deploy immutable version/digest and record source provenance | PR0 / PR6 |
 | DP-08 | Kubernetes resource memory ceiling equals the 512Mi cgroup limit | Establish broker headroom from measured runtime overhead | PR0 / PR5 |
 | DP-09 | Supported Kubernetes versions and storage/filesystem matrix are unspecified | Declare and test a bounded compatibility matrix | PR0 / PR6 |
