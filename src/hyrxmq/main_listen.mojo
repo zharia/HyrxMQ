@@ -41,6 +41,7 @@ from hyrx.core.storage import (
     STORAGE_MODE_DISABLED,
     STORAGE_MODE_FILE,
     STORAGE_MODE_MEMORY,
+    STORAGE_MODE_RUST_WAL,
 )
 from hyrxmq.config import HyrxMQConfig
 from hyrxmq.listener import AMQPListener, UDSAMQPListener, WSSAMQPListener
@@ -68,6 +69,8 @@ def _resolve_storage_mode() -> Int:
         return STORAGE_MODE_MEMORY()
     if getter == "file":
         return STORAGE_MODE_FILE()
+    if getter == "rust-wal":
+        return STORAGE_MODE_RUST_WAL()
     return STORAGE_MODE_DISABLED()
 
 
@@ -83,9 +86,13 @@ def _attach_storage_journal(mut listener: AMQPListener, mode: Int) raises:
     if mode == STORAGE_MODE_MEMORY():
         listener.attach_journal(MessageJournal.memory())
         return
-    var ops = SystemFileSystemOps()
     var path = getenv("HYRXMQ_STORAGE_PATH", "")
-    listener.attach_journal(MessageJournal.file(path^, ops^))
+    if mode == STORAGE_MODE_RUST_WAL():
+        var segment_limit = getenv("HYRXMQ_WAL_SEGMENT_BYTES", "67108864")
+        listener.attach_journal(MessageJournal.rust_wal(path^, UInt64(Int(segment_limit))))
+    else:
+        var ops = SystemFileSystemOps()
+        listener.attach_journal(MessageJournal.file(path^, ops^))
     _ = listener.recover_journal()
 
 
@@ -96,9 +103,13 @@ def _attach_storage_journal_uds(mut listener: UDSAMQPListener, mode: Int) raises
     if mode == STORAGE_MODE_MEMORY():
         listener.attach_journal(MessageJournal.memory())
         return
-    var ops = SystemFileSystemOps()
     var path = getenv("HYRXMQ_STORAGE_PATH", "")
-    listener.attach_journal(MessageJournal.file(path^, ops^))
+    if mode == STORAGE_MODE_RUST_WAL():
+        var segment_limit = getenv("HYRXMQ_WAL_SEGMENT_BYTES", "67108864")
+        listener.attach_journal(MessageJournal.rust_wal(path^, UInt64(Int(segment_limit))))
+    else:
+        var ops = SystemFileSystemOps()
+        listener.attach_journal(MessageJournal.file(path^, ops^))
     _ = listener.recover_journal()
 
 
@@ -111,9 +122,13 @@ def _attach_storage_journal_wss(
     if mode == STORAGE_MODE_MEMORY():
         listener.attach_journal(MessageJournal.memory())
         return
-    var ops = SystemFileSystemOps()
     var path = getenv("HYRXMQ_STORAGE_PATH", "")
-    listener.attach_journal(MessageJournal.file(path^, ops^))
+    if mode == STORAGE_MODE_RUST_WAL():
+        var segment_limit = getenv("HYRXMQ_WAL_SEGMENT_BYTES", "67108864")
+        listener.attach_journal(MessageJournal.rust_wal(path^, UInt64(Int(segment_limit))))
+    else:
+        var ops = SystemFileSystemOps()
+        listener.attach_journal(MessageJournal.file(path^, ops^))
     _ = listener.recover_journal()
 
 
@@ -285,13 +300,13 @@ def main() raises:
         cfg.storage_mode = "disabled"
     elif storage_mode == "memory":
         cfg.storage_mode = "memory"
-    elif storage_mode == "file":
-        cfg.storage_mode = "file"
+    elif storage_mode == "file" or storage_mode == "rust-wal":
+        cfg.storage_mode = storage_mode
         cfg.storage_path = getenv("HYRXMQ_STORAGE_PATH", "")
         if len(cfg.storage_path.strip().bytes()) == 0:
-            raise "main_listen: HYRXMQ_STORAGE_MODE=file requires HYRXMQ_STORAGE_PATH"
+            raise "main_listen: persistent storage mode requires HYRXMQ_STORAGE_PATH"
     else:
-        raise "main_listen: invalid HYRXMQ_STORAGE_MODE '" + storage_mode + "' (disabled|memory|file)"
+        raise "main_listen: invalid HYRXMQ_STORAGE_MODE '" + storage_mode + "' (disabled|memory|file|rust-wal)"
     # TCP-tier TLS (env overrides; additive, OFF by default).
     _resolve_tls_config(cfg)
     # 0023: the WSS tier configuration (env overrides; additive).

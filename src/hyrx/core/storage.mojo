@@ -59,6 +59,7 @@ from std.os.path import basename, dirname, join
 from std.time import monotonic
 
 from hyrx.core.message import Message
+from hyrx.core.persistence_ffi import RustWal
 
 
 # ---- storage-mode codes ------------------------------------------------------
@@ -76,6 +77,11 @@ def STORAGE_MODE_MEMORY() -> Int:
 def STORAGE_MODE_FILE() -> Int:
     """WAL pages appended through the injected FileSystemOps."""
     return 2
+
+
+def STORAGE_MODE_RUST_WAL() -> Int:
+    """Opaque journal frames stored in the Rust segmented WAL."""
+    return 3
 
 
 # ---- record-type constants ---------------------------------------------------
@@ -1659,6 +1665,8 @@ struct MessageJournal(Movable):
     var _mode: Int
     var _mem: MemoryStorage
     var _file: FileStorage[SystemFileSystemOps]
+    var _rust_wal: RustWal
+    var _rust_next_ordinal: UInt64
 
     def __init__(out self):
         """The disabled DEFAULT."""
@@ -1667,6 +1675,8 @@ struct MessageJournal(Movable):
         var ops = SystemFileSystemOps()
         var empty = String("")
         self._file = FileStorage[SystemFileSystemOps](ops^, empty^)
+        self._rust_wal = RustWal()
+        self._rust_next_ordinal = UInt64(0)
 
     @staticmethod
     def memory() -> MessageJournal:
@@ -1682,6 +1692,34 @@ struct MessageJournal(Movable):
         j._mode = STORAGE_MODE_FILE()
         j._file = FileStorage[SystemFileSystemOps](ops^, path^)
         return j^
+
+    @staticmethod
+    def rust_wal(
+        var path: String,
+        segment_limit_bytes: UInt64 = UInt64(0),
+    ) raises -> MessageJournal:
+        """Segmented Rust WAL; HyrxMQ retains ownership of journal framing."""
+        var j = MessageJournal()
+        j._mode = STORAGE_MODE_RUST_WAL()
+        j._rust_wal = RustWal(path^, segment_limit_bytes)
+        var replayed = j._rust_wal.replay()
+        var pages = replayed.to_list()
+        var parsed = parse_journal(pages^, replayed.first_ordinal())
+        if not parsed.complete:
+            raise "storage: Rust WAL contains an invalid HyrxMQ journal frame"
+        j._rust_next_ordinal = replayed.first_ordinal() + UInt64(len(parsed.records))
+        return j^
+
+    def _rust_write_bytes(
+        mut self, rtype: UInt16, var body: List[UInt8]
+    ) raises -> Int:
+        var frame = _encode_frame(body^, rtype)
+        var ordinal = self._rust_wal.append(frame^)
+        if ordinal != self._rust_next_ordinal:
+            raise "storage: Rust WAL ordinal discontinuity"
+        self._rust_next_ordinal += UInt64(1)
+        return Int(ordinal)
+
 
     def enabled(ref self) -> Bool:
         "Whether any storage class exists at all."
@@ -1728,7 +1766,8 @@ struct MessageJournal(Movable):
         _put_str(body, dlrk^)
         if self._mode == 1:
             return self._mem.write_bytes(RECORD_DECLARE_QUEUE(), body^)
-        return self._file.write_bytes(RECORD_DECLARE_QUEUE(), body^)
+        if self._mode == STORAGE_MODE_RUST_WAL():
+            return self._rust_write_bytes(RECORD_DECLARE_QUEUE(), body^)
 
     def write_exchange_declare(
         mut self, var name: String, type_code: Int
@@ -1740,7 +1779,8 @@ struct MessageJournal(Movable):
         _put_u64(body, UInt64(type_code))
         if self._mode == 1:
             return self._mem.write_bytes(RECORD_DECLARE_EXCHANGE(), body^)
-        return self._file.write_bytes(RECORD_DECLARE_EXCHANGE(), body^)
+        if self._mode == STORAGE_MODE_RUST_WAL():
+            return self._rust_write_bytes(RECORD_DECLARE_EXCHANGE(), body^)
 
     def write_exchange_delete(mut self, var name: String) raises -> Int:
         if self._mode == 0:
@@ -1749,7 +1789,8 @@ struct MessageJournal(Movable):
         _put_str(body, name^)
         if self._mode == 1:
             return self._mem.write_bytes(RECORD_DELETE_EXCHANGE(), body^)
-        return self._file.write_bytes(RECORD_DELETE_EXCHANGE(), body^)
+        if self._mode == STORAGE_MODE_RUST_WAL():
+            return self._rust_write_bytes(RECORD_DELETE_EXCHANGE(), body^)
 
     def write_bind(
         mut self,
@@ -1767,7 +1808,8 @@ struct MessageJournal(Movable):
         body.append(UInt8(1 if e2e else 0))
         if self._mode == 1:
             return self._mem.write_bytes(RECORD_BIND(), body^)
-        return self._file.write_bytes(RECORD_BIND(), body^)
+        if self._mode == STORAGE_MODE_RUST_WAL():
+            return self._rust_write_bytes(RECORD_BIND(), body^)
 
     def write_delete_queue(mut self, var name: String) raises -> Int:
         if self._mode == 0:
@@ -1776,7 +1818,8 @@ struct MessageJournal(Movable):
         _put_str(body, name^)
         if self._mode == 1:
             return self._mem.write_bytes(RECORD_DELETE_QUEUE(), body^)
-        return self._file.write_bytes(RECORD_DELETE_QUEUE(), body^)
+        if self._mode == STORAGE_MODE_RUST_WAL():
+            return self._rust_write_bytes(RECORD_DELETE_QUEUE(), body^)
 
     def write_purge(mut self, var name: String) raises -> Int:
         if self._mode == 0:
@@ -1785,7 +1828,8 @@ struct MessageJournal(Movable):
         _put_str(body, name^)
         if self._mode == 1:
             return self._mem.write_bytes(RECORD_PURGE(), body^)
-        return self._file.write_bytes(RECORD_PURGE(), body^)
+        if self._mode == STORAGE_MODE_RUST_WAL():
+            return self._rust_write_bytes(RECORD_PURGE(), body^)
 
     def write_enqueue(
         mut self,
@@ -1814,7 +1858,8 @@ struct MessageJournal(Movable):
         _put_u64(body, UInt64(stamp_ns))
         if self._mode == 1:
             return self._mem.write_bytes(RECORD_MSG(), body^)
-        return self._file.write_bytes(RECORD_MSG(), body^)
+        if self._mode == STORAGE_MODE_RUST_WAL():
+            return self._rust_write_bytes(RECORD_MSG(), body^)
 
     def write_ack(mut self, seq: Int) raises -> Int:
         """The ACK tombstone (the delivery state is fresh-empty after it)."""
@@ -1824,7 +1869,8 @@ struct MessageJournal(Movable):
         _put_u64(body, UInt64(seq))
         if self._mode == 1:
             return self._mem.write_bytes(RECORD_ACK(), body^)
-        return self._file.write_bytes(RECORD_ACK(), body^)
+        if self._mode == STORAGE_MODE_RUST_WAL():
+            return self._rust_write_bytes(RECORD_ACK(), body^)
 
     def write_redeliver(mut self, seq: Int) raises -> Int:
         """The REDELIVER bump marker (requeue acceptance)."""
@@ -1834,7 +1880,8 @@ struct MessageJournal(Movable):
         _put_u64(body, UInt64(seq))
         if self._mode == 1:
             return self._mem.write_bytes(RECORD_REDELIVER(), body^)
-        return self._file.write_bytes(RECORD_REDELIVER(), body^)
+        if self._mode == STORAGE_MODE_RUST_WAL():
+            return self._rust_write_bytes(RECORD_REDELIVER(), body^)
 
     def write_remove(mut self, seq: Int) raises -> Int:
         """The tombstone for expiry / dead-letter / drop outcomes (a
@@ -1845,7 +1892,8 @@ struct MessageJournal(Movable):
         _put_u64(body, UInt64(seq))
         if self._mode == 1:
             return self._mem.write_bytes(RECORD_REMOVE(), body^)
-        return self._file.write_bytes(RECORD_REMOVE(), body^)
+        if self._mode == STORAGE_MODE_RUST_WAL():
+            return self._rust_write_bytes(RECORD_REMOVE(), body^)
 
     # ---- recovery surface ---------------------------------------------
 
@@ -1856,6 +1904,14 @@ struct MessageJournal(Movable):
             return empty^
         if self._mode == 1:
             return self._mem.replay()
+        if self._mode == STORAGE_MODE_RUST_WAL():
+            var replayed = self._rust_wal.replay()
+            var pages = replayed.to_list()
+            var parsed = parse_journal(pages^, replayed.first_ordinal())
+            if not parsed.complete:
+                raise "storage: Rust WAL contains an invalid HyrxMQ journal frame"
+            self._rust_next_ordinal = replayed.first_ordinal() + UInt64(len(parsed.records))
+            return parsed^
         return self._file.replay()
 
     def records_written(ref self) -> Int:
@@ -1864,6 +1920,8 @@ struct MessageJournal(Movable):
             return 0
         if self._mode == 1:
             return self._mem.records_written()
+        if self._mode == STORAGE_MODE_RUST_WAL():
+            return Int(self._rust_next_ordinal)
         return self._file.records_written()
 
     def mem_pages(ref self) -> List[UInt8]:
@@ -1874,12 +1932,16 @@ struct MessageJournal(Movable):
 
     def sync(mut self) raises:
         """Flush the file WAL (no-op elsewhere)."""
-        if self._mode == 2:
+        if self._mode == STORAGE_MODE_FILE():
             self._file.sync()
+        elif self._mode == STORAGE_MODE_RUST_WAL():
+            self._rust_wal.sync()
 
     def close(mut self):
-        if self._mode == 2:
+        if self._mode == STORAGE_MODE_FILE():
             self._file.close()
+        elif self._mode == STORAGE_MODE_RUST_WAL():
+            self._rust_wal.close()
 
     def compact(mut self) raises -> Int:
         """Compact the WAL: rebuild from live records only. Returns bytes reclaimed.
@@ -1894,4 +1956,6 @@ struct MessageJournal(Movable):
             return 0
         if self._mode == 1:
             return self._mem.compact()
+        if self._mode == STORAGE_MODE_RUST_WAL():
+            raise "storage: compact is unsupported for segmented Rust WAL; use checkpoint-covered prefix reclamation"
         return self._file.compact()

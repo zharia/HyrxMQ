@@ -68,6 +68,10 @@ struct RustWal(Movable):
     var _handle: Pointer[UInt8, MutUntrackedOrigin]
     var _open: Bool
 
+    def __init__(out self):
+        self._handle = Pointer[UInt8, MutUntrackedOrigin]()
+        self._open = False
+
     def __init__(
         out self,
         var path: String,

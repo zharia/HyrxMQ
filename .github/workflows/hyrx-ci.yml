@@ -74,6 +74,9 @@ jobs:
       - name: Verify checkpoint-covered WAL reclamation crash boundaries
         run: pixi run checkpoint-reclaim-crash-test
 
+      - name: Verify Rust WAL-backed HyrxMQ journal
+        run: pixi run rust-wal-journal-test
+
       - name: Verify checkpoint commit before Rust WAL reclamation
         run: pixi run checkpoint-wal-lifecycle-test
 
