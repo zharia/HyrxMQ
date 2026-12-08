@@ -52,9 +52,8 @@ also reconstruct the original concatenated journal byte stream.
 
 The CI workflow also compiles
 `tests/c_abi_smoke.c` against the generated static library and public header,
-then executes it. This checks that a C consumer can link the archive and use
-open/append/sync/replay/free/close without relying on Rust-side test imports.
-It is a C ABI/linker smoke test, not yet a Mojo linkage test.
+then executes it. It separately compiles and runs the Mojo wrapper against
+the same native archive, exercising the actual Mojo-to-Rust call path.
 
 ## Verification
 
@@ -92,10 +91,10 @@ The isolated workflow passed on 2026-12-08:
   verifies the same suite plus a Mojo-level inner-frame integrity test: the
   Rust WAL successfully replays a valid outer payload, while HyrxMQ's existing
   `parse_journal` rejects the deliberately corrupted inner record.
-- [Run #69](https://github.com/zharia/HyrxMQ/actions/runs/48021502372):
-  verifies lazy writer-lock behavior: two handles may open an empty WAL, but
-  only the first append obtains the lock; the competing append fails, and
-  closing the owner permits a later handle to resume at the next ordinal.
+- [Run #80](https://github.com/zharia/HyrxMQ/actions/runs/48022218175):
+  verifies C ABI segment rotation and restart continuity across at least three
+  physical segments, including global ordinal continuity and exact replay.
+
 
 This verifies the Linux C ABI and direct Mojo native-link/call path. It does
 not yet integrate the adapter into the production broker storage path.
@@ -133,7 +132,9 @@ This spike does not yet:
 - implement checkpoint snapshots or safe segment reclamation;
 - preserve the generic FileSystemOps seam through a Rust Directory
   implementation;
-- establish performance characteristics against the current Mojo WAL.
+- establish stable performance characteristics against the current Mojo WAL.
+  An informational five-sample A/B harness is being calibrated to align the
+  file and parent-directory sync barriers; its CI timing is not a release gate.
 
 Those are adoption gates, not assumed capabilities. Do not delete or rewrite
 the existing HyrxMQ journal until a separately tested migration path is
