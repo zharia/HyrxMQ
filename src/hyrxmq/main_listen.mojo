@@ -352,11 +352,22 @@ def main() raises:
     # Operator-supplied credentials: a credential file is authoritative
     # when configured; otherwise retain the existing inline environment path.
     var users_file = getenv("HYRXMQ_USERS_FILE", "")
+    var users_env = getenv("HYRXMQ_USERS", "")
     if len(users_file.bytes()) > 0:
         cfg.parse_users_file(users_file)
     else:
-        cfg.parse_users_env(getenv("HYRXMQ_USERS", ""))
+        cfg.parse_users_env(users_env)
     cfg.validate()
+    # Production images opt into an explicit-authentication policy. The
+    # development default remains available to local tests, but a production
+    # boot must supply a credential source and must not retain admin/password.
+    var require_explicit_auth = getenv("HYRXMQ_REQUIRE_EXPLICIT_AUTH", "false")
+    if require_explicit_auth == "true" or require_explicit_auth == "1":
+        if len(users_file.bytes()) == 0 and len(users_env.strip().bytes()) == 0:
+            raise "main_listen: explicit production credentials are required"
+        cfg.validate_production_auth()
+    elif require_explicit_auth != "false" and require_explicit_auth != "0":
+        raise "main_listen: invalid HYRXMQ_REQUIRE_EXPLICIT_AUTH (true|false|1|0)"
     # v0.0.4: real SIGTERM/SIGINT handling. The linked C shim (shutdown_shim.c)
     # installs the handlers; the serving loop polls the flag and calls
     # begin_shutdown(), so the process drains and exits 0 within ~100 ms.
