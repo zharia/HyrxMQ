@@ -234,6 +234,21 @@ def test_delete_queue() raises:
     check(router.queue_count() == 0, "L221 expect: router.queue_count() == 0")
 
 
+def test_parameterized_router_constructor_checkpoint_state() raises:
+    # Exercise the non-default constructor that owns the checkpoint retry
+    # boundary. A missing field initializer is a compile-time failure in
+    # production broker assembly, but this keeps the constructor covered by
+    # the focused Router regression suite as well.
+    var router = Router(4096, 64, False)
+    check(
+        router.declare_exchange("constructor", ExchangeType.direct()),
+        "parameterized Router constructor remains operational",
+    )
+    check(
+        router.exchange_count() == 1,
+        "parameterized Router constructor initializes routing state",
+    )
+
 def test_checkpoint_retry_backoff_boundary() raises:
     check(
         _checkpoint_retry_after(UInt64(100), UInt64(25)) == UInt64(125),
@@ -262,4 +277,5 @@ def main() raises:
     test_delete_exchange()
     test_delete_queue()
     test_checkpoint_retry_backoff_boundary()
+    test_parameterized_router_constructor_checkpoint_state()
     print("ROUTER_TEST=PASS")
