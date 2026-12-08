@@ -152,7 +152,8 @@ jobs:
         run: |
           docker volume create hyrxmq-mvp-ci-data
           docker run -d --name hyrxmq-mvp-ci \
-            -p 5673:5672 -v hyrxmq-mvp-ci-data:/var/lib/hyrxmq hyrxmq:mvp
+            -p 5673:5672 -e HYRXMQ_USERS=admin:ci-test-only-credential \
+            -v hyrxmq-mvp-ci-data:/var/lib/hyrxmq hyrxmq:mvp
           for attempt in $(seq 1 60); do
             state="$(docker inspect --format='{{.State.Health.Status}}' hyrxmq-mvp-ci)"
             [ "$state" = healthy ] && exit 0
@@ -168,7 +169,7 @@ jobs:
           import pika
           c = pika.BlockingConnection(pika.ConnectionParameters(
               "127.0.0.1", 5673,
-              credentials=pika.PlainCredentials("admin", "password"),
+              credentials=pika.PlainCredentials("admin", "ci-test-only-credential"),
               connection_attempts=10, retry_delay=1, socket_timeout=5))
           ch = c.channel()
           ch.queue_declare(queue="mvp-docker-recovery", durable=True)
@@ -215,7 +216,8 @@ jobs:
       - name: Qualify live silent-peer heartbeat expiry
         run: |
           docker run -d --name hyrxmq-heartbeat-ci \
-            -p 5674:5672 -e HYRXMQ_HEARTBEAT_SECS=1 hyrxmq:mvp
+            -p 5674:5672 -e HYRXMQ_USERS=admin:ci-test-only-credential \
+            -e HYRXMQ_HEARTBEAT_SECS=1 hyrxmq:mvp
           for attempt in $(seq 1 60); do
             state="$(docker inspect --format='{{.State.Health.Status}}' hyrxmq-heartbeat-ci)"
             [ "$state" = healthy ] && break
