@@ -330,9 +330,20 @@ def main():
                 socket.create_connection((HOST, PORT), timeout=6),
                 server_hostname="localhost"
             )
-            record("mTLS rejects a client without a certificate", False,
-                   "handshake unexpectedly succeeded")
-        except ssl.SSLError as e:
+            no_cert_sock.settimeout(5)
+            # TLS 1.3 clients can return from wrap_socket before the server
+            # has processed the client's Finished and rejected an empty cert.
+            # Prove rejection at the application boundary, not at wrap_socket.
+            no_cert_sock.sendall(AMQP_HEADER)
+            ftype, payload = read_frame(no_cert_sock)
+            rejected = not (
+                ftype == 1 and len(payload) >= 4
+                and payload[0:4] == b"\x00\x0a\x00\x0a"
+            )
+            record("mTLS rejects a client without a certificate", rejected,
+                   "no AMQP connection.start received" if rejected else
+                   "server accepted unauthenticated client")
+        except (ssl.SSLError, OSError, socket.timeout) as e:
             record("mTLS rejects a client without a certificate", True, str(e))
         except Exception as e:
             record("mTLS rejects a client without a certificate", False,
@@ -362,9 +373,17 @@ def main():
                     socket.create_connection((HOST, PORT), timeout=6),
                     server_hostname="localhost"
                 )
+                bad_sock.settimeout(5)
+                bad_sock.sendall(AMQP_HEADER)
+                ftype, payload = read_frame(bad_sock)
+                rejected = not (
+                    ftype == 1 and len(payload) >= 4
+                    and payload[0:4] == b"\x00\x0a\x00\x0a"
+                )
                 record("mTLS rejects an untrusted self-signed client certificate",
-                       False, "handshake unexpectedly succeeded")
-            except ssl.SSLError as e:
+                       rejected, "no AMQP connection.start received" if rejected
+                       else "server accepted an untrusted client")
+            except (ssl.SSLError, OSError, socket.timeout) as e:
                 record("mTLS rejects an untrusted self-signed client certificate",
                        True, str(e))
             finally:
