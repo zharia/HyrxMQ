@@ -163,7 +163,9 @@ The v0.0.5 engineering backlog is tracked in
 The dependency-ordered path to the first production release is defined in
 [`docs/PRODUCTION_RELEASE_PATH.md`](docs/PRODUCTION_RELEASE_PATH.md), with
 mandatory gates for durability, security, operations, interoperability,
-capacity, deployment and release certification. v0.0.5 completion is not
+capacity, deployment and release certification. The proposed bounded
+deployment target and verified manifest mismatches are recorded in
+[`docs/PRODUCTION_DEPLOYMENT_PROFILE.md`](docs/PRODUCTION_DEPLOYMENT_PROFILE.md). v0.0.5 completion is not
 itself production sign-off; benchmark parity and multi-core serving are
 evaluated against the declared production capacity envelope.
 
