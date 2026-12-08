@@ -168,9 +168,12 @@ pub unsafe extern "C" fn hyrx_wal_sync(handle: *mut HyrxWal) -> i32 {
 /// Replay the valid WAL prefix and concatenate opaque payloads in entry order.
 ///
 /// This reconstructs the exact concatenation of HyrxMQ's original journal
-/// frames. A torn final library frame is excluded by best-effort-tail replay;
-/// corruption is returned as an error. The caller owns the returned buffer
-/// and must release it with hyrx_wal_free_buffer.
+/// frames. out_first_ordinal is the first replayed HyrxMQ ordinal and should
+/// be passed to parse_journal(start_seq). If the WAL is empty, the caller must
+/// derive the next ordinal from checkpoint state. A torn final library frame
+/// is excluded by best-effort-tail replay; corruption is returned as an error.
+/// The caller owns the returned buffer and must release it with
+/// hyrx_wal_free_buffer.
 #[no_mangle]
 pub unsafe extern "C" fn hyrx_wal_replay(
     handle: *const HyrxWal,
