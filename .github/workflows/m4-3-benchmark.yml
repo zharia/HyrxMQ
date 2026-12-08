@@ -9,6 +9,7 @@ on:
       - "src/hyrx/core/consumer.mojo"
       - "src/hyrx/embedded/api.mojo"
       - "benchmarks/interleaved_direct.mojo"
+      - "benchmarks/m4_3_consume_bench.mojo"
       - "benchmarks/direct_benchmark.mojo"
       - "pixi.toml"
       - "pixi.lock"
