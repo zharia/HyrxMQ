@@ -269,6 +269,7 @@ def _run_wss_maybe(var cfg: HyrxMQConfig) raises -> Bool:
         + String(wlistener.port())
     )
     wlistener.serve_forever()
+    _ = wlistener.checkpoint_storage()
     return True
 
 
@@ -350,6 +351,7 @@ def main() raises:
             raise "main_listen: uds listener failed to start"
         print("HyrxMQ " + node + " listening on uds:" + ulistener.path())
         ulistener.serve_forever()
+        _ = ulistener.checkpoint_storage()
         return
     var host = cfg.listen_host
     # Read the TLS settings BEFORE cfg is consumed by the listener ctor.
@@ -374,7 +376,9 @@ def main() raises:
         + String(listener.port())
     )
     listener.serve_forever()
-    # v0.0.4 graceful drain: persist the WAL, then release socket + service.
+    # Publish the topology checkpoint before reclaiming the covered Rust WAL
+    # prefix; then flush and release the listener/service.
+    _ = listener.checkpoint_storage()
     listener.flush_storage()
     listener.stop()
     print("HyrxMQ " + node + " shut down cleanly")

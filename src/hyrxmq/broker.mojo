@@ -84,6 +84,10 @@ struct HyrxMQBroker:
         """Flush the engine's attached journal (graceful-shutdown seam)."""
         self._engine.sync_journal()
 
+    def checkpoint_storage(mut self) raises -> Int:
+        """Commit a Rust WAL checkpoint before any covered prefix reclamation."""
+        return self._engine.checkpoint_journal()
+
     def start(mut self) raises:
         """Validate config and mark the broker ready (in-process, NOT bound)."""
         self._config.validate()

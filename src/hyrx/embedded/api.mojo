@@ -124,6 +124,10 @@ struct HyrxEngine:
         """Flush the attached journal (graceful-shutdown durability seam)."""
         self._router.sync_journal()
 
+    def checkpoint_journal(mut self) raises -> Int:
+        """Publish a committed checkpoint and reclaim its covered Rust WAL prefix."""
+        return self._router.checkpoint_journal()
+
     # ---- topology ----
 
     def declare_exchange(

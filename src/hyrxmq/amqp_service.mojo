@@ -1605,6 +1605,10 @@ struct AMQPService:
         shutdown durability; a no-op for the disabled/memory tiers)."""
         self._broker.sync_storage()
 
+    def checkpoint_storage(mut self) raises -> Int:
+        """Checkpoint the broker's durable topology before shutdown."""
+        return self._broker.checkpoint_storage()
+
     def start(mut self) raises:
         self._broker.start()
 

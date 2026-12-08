@@ -351,6 +351,10 @@ struct AMQPConnServing[Conn: AMQPConn]:
         """Flush the injected journal (graceful-shutdown durability seam)."""
         self._service.flush_storage()
 
+    def checkpoint_storage(mut self) raises -> Int:
+        """Commit a checkpoint and reclaim only the committed WAL prefix."""
+        return self._service.checkpoint_storage()
+
     def start_service(mut self) raises:
         self._service.start()
 
@@ -975,6 +979,10 @@ struct AMQPListener:
         """Replay the injected journal into the engine before start()."""
         return self._srv.recover_journal()
 
+    def checkpoint_storage(mut self) raises -> Int:
+        """Commit a checkpoint and reclaim only the committed WAL prefix."""
+        return self._srv.checkpoint_storage()
+
     # ---- lifecycle ----
 
     def start(mut self) raises -> Bool:
@@ -1302,6 +1310,10 @@ struct UDSAMQPListener:
     def recover_journal(mut self) raises -> Int:
         """Replay the injected journal into the engine before start()."""
         return self._srv.recover_journal()
+
+    def checkpoint_storage(mut self) raises -> Int:
+        """Commit a checkpoint and reclaim only the committed WAL prefix."""
+        return self._srv.checkpoint_storage()
 
     # ---- lifecycle ----
 
