@@ -2,7 +2,7 @@
 
 > **Qualification status — not production-approved.** These manifests
 > currently contain development defaults: persistence is disabled and no PVC
-> is included by default; the checked-in Secret contains `admin/password`;
+> is included by default; the checked-in Secret contains `admin:replace-before-deploy`;
 > resource limits are qualification values rather than production sizing.
 > The manifests now use AMQP TCP port 5672 and TCP socket probes; there is no
 > concurrent admin HTTP listener in this profile. Do not deploy this
@@ -52,7 +52,7 @@ Remove everything:
 kubectl delete -f k8s/
 ```
 
-> `secret.yaml` ships a placeholder credential (`admin/password`). Replace it
+> `secret.yaml` ships a placeholder credential (`admin:replace-before-deploy`). Replace it
 > with a real secret before applying to any shared cluster — see §4.
 
 ## 3. Configuration — ConfigMap (`hyrxmq-config`)
@@ -296,7 +296,7 @@ spec:
 
 **Credential/authentication failures**
 - Check the `hyrxmq-credentials` secret is present and injected:
-  `kubectl -n hyrxmq exec deploy/hyrxmq -- printenv HYRXMQ_USERS`.
+  `kubectl -n hyrxmq exec deploy/hyrxmq -- sh -c 'test -n "$HYRXMQ_USERS"'` (checks presence without printing the secret).
 - After rotating the secret, restart the deployment.
 
 **Graceful shutdown hangs to `SIGKILL`**
