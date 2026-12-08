@@ -526,6 +526,10 @@ struct HyrxMQConfig:
             parsed.append(_parse_user_entry(current))
         return parsed^
 
+    def parse_users_file(mut self, path: String) raises:
+        """Load a credential file into this config at startup."""
+        self.users = HyrxMQConfig.users_from_file(path)^
+
     @staticmethod
     def from_key_values(var entries: List[KeyValuePair]) raises -> HyrxMQConfig:
         """Build a config by applying ordered key/value entries over defaults.
