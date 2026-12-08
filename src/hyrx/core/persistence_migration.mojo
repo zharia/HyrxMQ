@@ -109,7 +109,9 @@ def migrate_legacy_journal(
 ) raises -> LegacyMigrationResult:
     var ops = SystemFileSystemOps()
     var source = ops.read_all(source_path^)
+    print("migration: source read")
     var original = parse_journal(source.copy())
+    print("migration: source parsed")
     if not original.complete or original.good_end != len(source):
         raise "migration: legacy journal is incomplete or corrupt"
 
@@ -129,11 +131,14 @@ def migrate_legacy_journal(
     if source_cursor != len(source):
         raise "migration: parsed frames do not cover the complete source"
 
+    print("migration: source frames canonical")
     var wal = RustWal(destination_path.copy(), UInt64(64 * 1024 * 1024))
+    print("migration: staging WAL opened")
 
     # Resume only from a complete, byte-identical source prefix. This makes
     # retries safe after a process crash between any two record appends.
     var existing_replay = wal.replay()
+    print("migration: staging WAL replayed")
     var existing_first_ordinal = existing_replay.first_ordinal()
     var existing_bytes = existing_replay.to_list()
     existing_replay.release()
@@ -160,13 +165,17 @@ def migrate_legacy_journal(
         appended_records += 1
 
     wal.sync()
+    print("migration: staging WAL synced")
     # Release the writer lock and verify through a fresh handle. A replay
     # against the still-open writer would not prove restart recovery.
     wal.close()
+    print("migration: staging writer closed")
     var verified_wal = RustWal(
         destination_path.copy(), UInt64(64 * 1024 * 1024)
     )
+    print("migration: verification WAL opened")
     var final_replay = verified_wal.replay()
+    print("migration: verification WAL replayed")
     var final_first_ordinal = final_replay.first_ordinal()
     var final_bytes = final_replay.to_list()
     final_replay.release()
@@ -205,6 +214,7 @@ def migrate_legacy_journal(
     var restored_builder = RecoveryBuilder()
     restored_builder.apply(restored_for_recovery^)
     var restored_topology = restored_builder.finalize()
+    print("migration: semantic parity checked")
     if not _same_topology(source_topology, restored_topology):
         raise "migration: recovered topology differs from legacy source"
 
@@ -212,6 +222,7 @@ def migrate_legacy_journal(
     # importer is deliberately callable again immediately for idempotent
     # retries; do not make that depend on deferred destructor timing.
     verified_wal.close()
+    print("migration: verification WAL closed")
 
     return LegacyMigrationResult(
         len(original.records),
