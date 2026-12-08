@@ -152,7 +152,7 @@ jobs:
         run: |
           docker volume create hyrxmq-mvp-ci-data
           docker run -d --name hyrxmq-mvp-ci \
-            -p 5673:5673 -v hyrxmq-mvp-ci-data:/var/lib/hyrxmq hyrxmq:mvp
+            -p 5673:5672 -v hyrxmq-mvp-ci-data:/var/lib/hyrxmq hyrxmq:mvp
           for attempt in $(seq 1 60); do
             state="$(docker inspect --format='{{.State.Health.Status}}' hyrxmq-mvp-ci)"
             [ "$state" = healthy ] && exit 0
@@ -215,7 +215,7 @@ jobs:
       - name: Qualify live silent-peer heartbeat expiry
         run: |
           docker run -d --name hyrxmq-heartbeat-ci \
-            -p 5674:5673 -e HYRXMQ_HEARTBEAT_SECS=1 hyrxmq:mvp
+            -p 5674:5672 -e HYRXMQ_HEARTBEAT_SECS=1 hyrxmq:mvp
           for attempt in $(seq 1 60); do
             state="$(docker inspect --format='{{.State.Health.Status}}' hyrxmq-heartbeat-ci)"
             [ "$state" = healthy ] && break
