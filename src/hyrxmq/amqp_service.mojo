@@ -4118,6 +4118,14 @@ struct AMQPService:
             n += 1
         return dst^
 
+    def replace_users(mut self, var users: List[UserRecord]):
+        """Install a fully parsed replacement authentication table.
+
+        The listener invokes this on its single-threaded serving loop only
+        after candidate-file parsing has succeeded.
+        """
+        self._users = users^
+
     def drain_pushes(mut self, conn_id: UInt64) raises -> List[UInt8]:
         """0027 async push — drain newly-available deliveries for `conn_id`.
 
