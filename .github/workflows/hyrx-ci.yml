@@ -143,6 +143,24 @@ jobs:
       - name: Build the production broker image
         run: docker build --tag hyrxmq:mvp .
 
+      - name: Verify production image rejects missing credentials
+        run: |
+          set +e
+          output="$(docker run --rm hyrxmq:mvp 2>&1)"
+          status=$?
+          set -e
+          [ "$status" -ne 0 ] || { echo "$output"; exit 1; }
+          echo "$output" | grep -F "explicit production credentials are required"
+
+      - name: Verify production image rejects built-in credentials
+        run: |
+          set +e
+          output="$(docker run --rm -e HYRXMQ_USERS=admin:password hyrxmq:mvp 2>&1)"
+          status=$?
+          set -e
+          [ "$status" -ne 0 ] || { echo "$output"; exit 1; }
+          echo "$output" | grep -F "built-in development credentials are forbidden"
+
       - name: Install Python AMQP client
         uses: actions/setup-python@v6
         with:
