@@ -20,9 +20,8 @@ fn seed(path: &str) {
     for i in 0u8..8 {
         let payload = [b'f', b'0' + i];
         let mut ordinal = u64::MAX;
-        let status = unsafe {
-            hyrx_wal_append(handle, payload.as_ptr(), payload.len(), &mut ordinal)
-        };
+        let status =
+            unsafe { hyrx_wal_append(handle, payload.as_ptr(), payload.len(), &mut ordinal) };
         assert_eq!(status, HYRX_WAL_OK, "WAL seed append failed");
         assert_eq!(ordinal, u64::from(i));
     }
@@ -35,7 +34,10 @@ fn reclaim(path: &str) {
     let mut deleted = 0usize;
     let status = unsafe { hyrx_wal_reclaim_prefix(handle, 4, &mut deleted) };
     assert_eq!(status, HYRX_WAL_OK, "WAL prefix reclaim failed");
-    assert_eq!(deleted, 2, "expected exactly two covered segments to be removed");
+    assert_eq!(
+        deleted, 2,
+        "expected exactly two covered segments to be removed"
+    );
     unsafe { hyrx_wal_close(handle) };
 }
 
@@ -44,9 +46,8 @@ fn verify(path: &str) {
     let mut bytes = ptr::null_mut();
     let mut length = 0usize;
     let mut first_ordinal = u64::MAX;
-    let status = unsafe {
-        hyrx_wal_replay_from(handle, 4, &mut bytes, &mut length, &mut first_ordinal)
-    };
+    let status =
+        unsafe { hyrx_wal_replay_from(handle, 4, &mut bytes, &mut length, &mut first_ordinal) };
     assert_eq!(status, HYRX_WAL_OK, "WAL suffix replay failed");
     assert_eq!(first_ordinal, 4);
     let actual = unsafe { std::slice::from_raw_parts(bytes, length) };
@@ -59,7 +60,10 @@ fn verify(path: &str) {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    assert!(args.len() == 3, "usage: checkpoint_reclaim_crash <seed|reclaim|verify> <wal-dir>");
+    assert!(
+        args.len() == 3,
+        "usage: checkpoint_reclaim_crash <seed|reclaim|verify> <wal-dir>"
+    );
     match args[1].as_str() {
         "seed" => seed(&args[2]),
         "reclaim" => reclaim(&args[2]),
