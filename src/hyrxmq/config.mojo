@@ -106,6 +106,14 @@ def _require_text(var key: String, var value: String) raises -> String:
     return t
 
 
+def parse_storage_mode(var value: String) raises -> String:
+    """Parse the storage-mode selector; unknown values must never disable persistence silently."""
+    var mode = String(value.strip())
+    if mode == "disabled" or mode == "memory" or mode == "file" or mode == "rust-wal":
+        return mode
+    raise "config: invalid storage_mode '" + mode + "' (disabled|memory|file|rust-wal)"
+
+
 def _require_int(var key: String, var value: String) raises -> Int:
     """Coerce an integer value; reject empty and non-integer with a key-named
     error so the process never panics on a malformed config (audit §17)."""
@@ -375,10 +383,7 @@ struct HyrxMQConfig:
         elif key == "node_name":
             self.node_name = _require_text(key, value)
         elif key == "storage_mode":
-            var m = _require_text(key, value)
-            if m != "disabled" and m != "memory" and m != "file" and m != "rust-wal":
-                raise "config: invalid storage_mode '" + m + "' (disabled|memory|file|rust-wal)"
-            self.storage_mode = m^
+            self.storage_mode = parse_storage_mode(value)^
         elif key == "storage_path":
             self.storage_path = _require_text(key, value)
         elif key == "storage_checkpoint_records":

@@ -43,7 +43,7 @@ from hyrx.core.storage import (
     STORAGE_MODE_MEMORY,
     STORAGE_MODE_RUST_WAL,
 )
-from hyrxmq.config import HyrxMQConfig
+from hyrxmq.config import HyrxMQConfig, parse_storage_mode
 from hyrxmq.listener import AMQPListener, UDSAMQPListener, WSSAMQPListener
 from hyrxmq.shutdown import install_shutdown_signal_handler
 from hyrx.core.storage import FileSystemOps
@@ -62,14 +62,14 @@ def _resolve_port() raises -> Int:
     return 5673
 
 
-def _resolve_storage_mode() -> Int:
-    """The configured storage mode (DISABLED by default — zero fs use)."""
-    var getter = getenv("HYRXMQ_STORAGE_MODE", "disabled")
-    if getter == "memory":
+def _resolve_storage_mode() raises -> Int:
+    """Resolve the storage mode; a typo must not silently disable durability."""
+    var mode = parse_storage_mode(getenv("HYRXMQ_STORAGE_MODE", "disabled"))
+    if mode == "memory":
         return STORAGE_MODE_MEMORY()
-    if getter == "file":
+    if mode == "file":
         return STORAGE_MODE_FILE()
-    if getter == "rust-wal":
+    if mode == "rust-wal":
         return STORAGE_MODE_RUST_WAL()
     return STORAGE_MODE_DISABLED()
 

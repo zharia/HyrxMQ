@@ -2,7 +2,7 @@
 
 from std.collections import List
 
-from hyrxmq.config import HyrxMQConfig, KeyValuePair, parse_config_line
+from hyrxmq.config import HyrxMQConfig, KeyValuePair, parse_config_line, parse_storage_mode
 
 
 from hyrx.testing import check
@@ -92,6 +92,19 @@ def test_validate() raises:
     check(raised, "out-of-range port must fail validate")
 
 
+def test_storage_mode_parser() raises:
+    check(parse_storage_mode("disabled") == "disabled", "disabled storage mode")
+    check(parse_storage_mode(" memory ") == "memory", "storage mode trims whitespace")
+    check(parse_storage_mode("file") == "file", "file storage mode")
+    check(parse_storage_mode("rust-wal") == "rust-wal", "Rust WAL storage mode")
+    var raised = False
+    try:
+        _ = parse_storage_mode("rust-wla")
+    except:
+        raised = True
+    check(raised, "unknown storage mode must fail rather than disable persistence")
+
+
 def test_rust_wal_storage_mode() raises:
     var entries = List[KeyValuePair]()
     entries.append(KeyValuePair("storage_mode", "rust-wal"))
@@ -122,5 +135,6 @@ def main() raises:
     test_from_lines_and_comments()
     test_bad_int_raises()
     test_validate()
+    test_storage_mode_parser()
     test_rust_wal_storage_mode()
     print("PHASE7_CONFIG_TEST=PASS")
