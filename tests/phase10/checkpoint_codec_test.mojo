@@ -334,14 +334,14 @@ def test_atomic_publication_failure_matrix() raises:
         var ops = SystemFileSystemOps()
         var base = String("build/checkpoint-failure-") + String(stage)
         var current = base.copy() + ".checkpoint"
-        var previous = base.copy() + ".checkpoint.previous"
-        var temporary = base.copy() + ".checkpoint.2.tmp"
+        var previous_path = base.copy() + ".checkpoint.previous"
+        var temporary_path = base.copy() + ".checkpoint.2.tmp"
         if ops.exists(current.copy()):
             ops.remove(current.copy())
-        if ops.exists(previous.copy()):
-            ops.remove(previous.copy())
-        if ops.exists(temporary.copy()):
-            ops.remove(temporary.copy())
+        if ops.exists(previous_path.copy()):
+            ops.remove(previous_path.copy())
+        if ops.exists(temporary_path.copy()):
+            ops.remove(temporary_path.copy())
 
         var old_topology = RecoveredTopology()
         var old_snapshot = CheckpointSnapshot(UInt64(1), UInt64(0), old_topology^)
@@ -373,10 +373,10 @@ def test_atomic_publication_failure_matrix() raises:
         # reclaim WAL for any injected failure, including stage six.
         if ops.exists(current.copy()):
             ops.remove(current.copy())
-        if ops.exists(previous.copy()):
-            ops.remove(previous.copy())
-        if ops.exists(temporary.copy()):
-            ops.remove(temporary.copy())
+        if ops.exists(previous_path.copy()):
+            ops.remove(previous_path.copy())
+        if ops.exists(temporary_path.copy()):
+            ops.remove(temporary_path.copy())
 
 
 
