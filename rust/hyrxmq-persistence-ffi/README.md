@@ -61,14 +61,13 @@ The isolated workflow passed on 2026-12-08:
 - [Run #24](https://github.com/zharia/HyrxMQ/actions/runs/48016668083):
   rustfmt, all five Rust integration tests, release static-library build, and
   an independently compiled C consumer.
-- [Run #32](https://github.com/zharia/HyrxMQ/actions/runs/48017310356):
+- [Run #37](https://github.com/zharia/HyrxMQ/actions/runs/48017706522):
   the same Rust/C checks plus Pixi/Mojo installation, native linking of the
-  Rust static archive into a Mojo executable, and execution of the Mojo-to-C
-  shim-to-Rust open/sync/close smoke test.
+  Rust static archive into a Mojo executable, and direct Mojo calls to the
+  Rust C ABI for open, append, sync, replay, buffer release, and close.
 
-This verifies the Linux C ABI and Mojo native-link path. It does not yet
-provide direct Mojo bindings for every WAL operation or production broker
-integration.
+This verifies the Linux C ABI and direct Mojo native-link/call path. It does
+not yet integrate the adapter into the production broker storage path.
 
 ## Deliberate omissions
 
