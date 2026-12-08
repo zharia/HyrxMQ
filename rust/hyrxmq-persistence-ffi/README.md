@@ -69,6 +69,12 @@ The isolated workflow passed on 2026-12-08:
 This verifies the Linux C ABI and direct Mojo native-link/call path. It does
 not yet integrate the adapter into the production broker storage path.
 
+A reusable Mojo binding now exists at `src/hyrx/core/persistence_ffi.mojo`.
+The `RustWal` and `RustWalReplay` wrappers make handle and replay-buffer
+release explicit. The Mojo smoke test now exercises these wrappers; the
+wrapper-level run is pending. The broker still uses its existing native Mojo
+storage implementation.
+
 ## Deliberate omissions
 
 This spike does not yet:
