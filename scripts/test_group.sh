@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Run one or more test directory groups. Each file is isolated so a failure is
+# attributed to a specific test; intended for parallel GitHub Actions jobs.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+if [ "$#" -lt 1 ]; then
+    echo "usage: $0 <test-directory> [test-directory ...]" >&2
+    exit 2
+fi
+
+if command -v mojo >/dev/null 2>&1; then
+    MOJO=(mojo)
+elif command -v pixi >/dev/null 2>&1; then
+    MOJO=(pixi run mojo)
+else
+    echo "error: neither 'mojo' nor 'pixi' found on PATH" >&2
+    exit 127
+fi
+
+files=()
+for dir in "$@"; do
+    if [ ! -d "$dir" ]; then
+        echo "error: test directory does not exist: $dir" >&2
+        exit 2
+    fi
+    while IFS= read -r file; do
+        files+=("$file")
+    done < <(find "$dir" -type f -name '*.mojo' | sort)
+done
+
+if [ "${#files[@]}" -eq 0 ]; then
+    echo "error: no Mojo test files found in requested directories" >&2
+    exit 2
+fi
+
+pass=0
+fail=0
+failed_files=()
+for file in "${files[@]}"; do
+    out="$(mktemp)"
+    err="$(mktemp)"
+    "${MOJO[@]}" run -I src -I vendor/flare "$file" >"$out" 2>"$err"
+    rc=$?
+    if [ "$rc" -eq 0 ] && grep -Eq '(=|_)PASS$' "$out"; then
+        printf 'PASS  %s\n' "$file"
+        pass=$((pass + 1))
+    else
+        printf 'FAIL  %s (exit=%s)\n' "$file" "$rc"
+        tail -10 "$out" | sed 's/^/   out| /'
+        tail -10 "$err" | sed 's/^/  err| /'
+        fail=$((fail + 1))
+        failed_files+=("$file")
+    fi
+    rm -f "$out" "$err"
+done
+
+echo
+echo "TOTAL pass=$pass fail=$fail"
+if [ "$fail" -ne 0 ]; then
+    printf 'failed: %s\n' "${failed_files[@]}"
+    exit 1
+fi
