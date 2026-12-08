@@ -13,7 +13,7 @@ fi
 for mode in invalid typo rustwal; do
   output_file="$(mktemp)"
   set +e
-  HYRXMQ_STORAGE_MODE="$mode" HYRXMQ_PORT=5672 "$BIN" >"$output_file" 2>&1
+  HYRXMQ_STORAGE_MODE="$mode" HYRXMQ_PORT=5672 timeout 10s "$BIN" >"$output_file" 2>&1
   status=$?
   set -e
 
