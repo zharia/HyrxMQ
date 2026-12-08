@@ -3126,7 +3126,13 @@ struct AMQPService:
                 consumer_queue = self._cids[ccid].copy()
         if conn_id in self._consumers:
             var cid = self._consumers.pop(conn_id)
-            _ = self._broker.unregister_consumer(cid)
+            # unregister_consumer requeues in memory before journaling its
+            # redelivery tombstones. A failed WAL append must not prevent the
+            # remaining per-connection state from being released.
+            try:
+                _ = self._broker.unregister_consumer(cid)
+            except:
+                pass
             # 0027 async push: drop the closed consumer's push state.
             if cid in self._consumer_chan:
                 _ = self._consumer_chan.pop(cid)
@@ -3134,7 +3140,10 @@ struct AMQPService:
                 _ = self._consumer_noack.pop(cid)
         if conn_id in self._get_cids:
             var gcid = self._get_cids.pop(conn_id)
-            _ = self._broker.unregister_consumer(gcid)
+            try:
+                _ = self._broker.unregister_consumer(gcid)
+            except:
+                pass
         if conn_id in self._get_tags:
             _ = self._get_tags.pop(conn_id)
         if conn_id in self._get_queues:
@@ -3207,10 +3216,21 @@ struct AMQPService:
                 var m_excl = self._queue_meta[qn.copy()].exclusive
                 var m_owner = self._queue_meta[qn.copy()].owner
                 if m_excl and m_owner == conn_id:
-                    _ = self._broker.delete_queue_checked(qn.copy(), False, False)
-                    _ = self._queue_meta.pop(qn.copy())
-                    _ = self._queue_meta_keys.pop(i2)
-                    print("hyrxmq: exclusive queue '" + qn.copy() + "' deleted (owning connection closed)")
+                    var deleted = False
+                    try:
+                        deleted = self._broker.delete_queue_checked(
+                            qn.copy(), False, False
+                        )
+                    except:
+                        deleted = False
+                    if deleted:
+                        _ = self._queue_meta.pop(qn.copy())
+                        _ = self._queue_meta_keys.pop(i2)
+                        print("hyrxmq: exclusive queue '" + qn.copy() + "' deleted (owning connection closed)")
+                    else:
+                        # Storage is unavailable: retain the metadata rather
+                        # than making an undeleted exclusive queue public.
+                        i2 += 1
                 else:
                     i2 += 1
             else:
@@ -3226,12 +3246,29 @@ struct AMQPService:
         # mid-use. That race is what made 4+ concurrent connections fail with
         # 404 NOT_FOUND on a queue just declared (three-broker benchmark).
         if len(consumer_queue.bytes()) > 0:
-            _ = self._maybe_auto_delete_queue(consumer_queue.copy())
+            try:
+                _ = self._maybe_auto_delete_queue(consumer_queue.copy())
+            except:
+                # A failed delete must not prevent connection-state cleanup.
+                pass
         # Any ctag→cid entries pointing at dead consumers are unreachable:
         # the connection's consumer ids died with _consumers/_ctrack. The
         # dicts are per-connection-clean only by cid; stale ctag→cid entries
         # resolve to dead ids and are re-popped on the next cancel attempt
         # (bounded by one entry per consumer).
+
+    def connection_closed(mut self, conn_id: UInt64):
+        """Best-effort cleanup for any transport-level connection teardown.
+
+        Client connection.close performs this before close-ok; the listener
+        also calls it when the server closes a connection after an internal
+        failure or transport loss. It is idempotent and must not prevent the
+        socket from being released if a WAL tombstone itself cannot be written.
+        """
+        try:
+            self._cleanup_connection(conn_id)
+        except:
+            pass
 
     # ---- 0017 T3: lazy x-expires + declare-flag metadata upkeep ----
 
