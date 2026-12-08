@@ -38,7 +38,7 @@ def migrate_legacy_journal(
     # byte stream before touching the destination.
     var source_cursor = 0
     for i in range(len(original.records)):
-        var record_type = original.records[i].rtype
+        var record_type = UInt16(original.records[i].rtype)
         var frame_body = original.records[i].body.copy()
         var canonical_frame = _encode_frame(frame_body^, record_type)
         if source_cursor + len(canonical_frame) > len(source):
