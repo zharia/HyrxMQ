@@ -142,7 +142,8 @@ The figures above are **measured historical baselines**, not release guarantees.
 - **External interop:** pika 1.4.4, Node `amqplib`, RabbitMQ Java client and
   Go `amqp091-go` all complete handshake/publish/consume/get/ack
   (`MULTI_INTEROP=PASS`)
-- **TCP TLS:** proven (TLS 1.3 handshake + AMQP-over-TLS)
+- **TCP TLS:** proven (TLS 1.3 handshake + AMQP-over-TLS); live peer-chain validation remains outstanding
+- **Heartbeat liveness:** event-driven TCP and UDS serving closes peers after two negotiated heartbeat intervals without inbound activity (fast CI build/regression passed; live silent-peer qualification remains outstanding)
 - **Persistence:** disabled, memory and native file journal modes, plus an
   opt-in Rust segmented-WAL backend. The Rust backend preserves HyrxMQ journal
   frames and ordinals across restart; graceful shutdown publishes a topology
@@ -159,8 +160,7 @@ Canonical engineering state: `CHANGELOG.md`, `RELEASE_NOTES.md` and
 
 Outstanding work for the next increment is tracked in
 [`program-increments/v0.0.5/ROADMAP.md`](program-increments/v0.0.5/ROADMAP.md):
-WAL segment rotation, kill-during-flush/recovery, EACCES/EROFS injection, live
-TLS certificate-chain rejection, the 2×-missed-heartbeat close, multi-consumer
+WAL segment rotation, live TLS certificate-chain rejection, multi-consumer
 per connection, multi-core serving (`SO_REUSEPORT`), the remaining
 ownership-bound performance cells, and multi-tier concurrency.
 
@@ -200,7 +200,6 @@ measurement remain a separate performance qualification activity.
 
 - Periodic checkpoint scheduling and combined broker-level checkpoint/reclaim
   process-kill validation
-- Server 2×-missed-heartbeat disconnect
 - Multiple consumers on a single connection
 - Live rejection of expired / self-signed TLS chains (policy guard only)
 - Concurrent transport tiers in one process (UDS *or* TCP at a time)
