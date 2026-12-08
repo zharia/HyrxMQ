@@ -1667,6 +1667,7 @@ struct MessageJournal(Movable):
     var _file: FileStorage[SystemFileSystemOps]
     var _rust_wal: RustWal
     var _rust_path: String
+    var _rust_first_ordinal: UInt64
     var _rust_next_ordinal: UInt64
 
     def __init__(out self):
@@ -1678,6 +1679,7 @@ struct MessageJournal(Movable):
         self._file = FileStorage[SystemFileSystemOps](ops^, empty^)
         self._rust_wal = RustWal()
         self._rust_path = String("")
+        self._rust_first_ordinal = UInt64(0)
         self._rust_next_ordinal = UInt64(0)
 
     @staticmethod
@@ -1710,6 +1712,7 @@ struct MessageJournal(Movable):
         var parsed = parse_journal(pages^, replayed.first_ordinal())
         if not parsed.complete:
             raise "storage: Rust WAL contains an invalid HyrxMQ journal frame"
+        j._rust_first_ordinal = replayed.first_ordinal()
         j._rust_next_ordinal = replayed.first_ordinal() + UInt64(len(parsed.records))
         return j^
 
@@ -1725,6 +1728,9 @@ struct MessageJournal(Movable):
 
     def is_rust_wal(ref self) -> Bool:
         return self._mode == STORAGE_MODE_RUST_WAL()
+
+    def rust_first_ordinal(ref self) -> UInt64:
+        return self._rust_first_ordinal
 
     def checkpoint_base_path(ref self) raises -> String:
         if self._mode != STORAGE_MODE_RUST_WAL():
@@ -1948,6 +1954,7 @@ struct MessageJournal(Movable):
             var parsed = parse_journal(pages^, replayed.first_ordinal())
             if not parsed.complete:
                 raise "storage: Rust WAL contains an invalid HyrxMQ journal frame"
+            self._rust_first_ordinal = replayed.first_ordinal()
             self._rust_next_ordinal = replayed.first_ordinal() + UInt64(len(parsed.records))
             return parsed^
         return self._file.replay()
