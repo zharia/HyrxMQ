@@ -621,8 +621,15 @@ def _fail(op: String) raises:
 
 @always_inline
 def _pl_open(path: Pointer[UInt8, _], flags: c_int, mode: c_int) -> c_int:
-    return external_call["open", c_int](
-        path.unsafe_bitcast[NoneType](), flags, mode
+    """POSIX openat(2) relative to AT_FDCWD.
+
+    Use the distinct four-argument symbol rather than libc open(2): Mojo's
+    stdlib file reader declares its own two-argument open symbol in the same
+    module, and the conflicting C declarations cannot be linked together.
+    AT_FDCWD is -100 on the supported Linux/macOS targets.
+    """
+    return external_call["openat", c_int](
+        c_int(-100), path.unsafe_bitcast[NoneType](), flags, mode
     )
 
 
