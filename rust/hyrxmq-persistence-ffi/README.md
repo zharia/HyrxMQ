@@ -100,6 +100,10 @@ The isolated workflow passed on 2026-12-08:
   verifies C ABI segment rotation and restart continuity across at least three
   physical segments, including global ordinal continuity and exact replay.
 
+- [Run #98](https://github.com/zharia/HyrxMQ/actions/runs/48023740487):
+  passes the full suite and executes the five-sample Mojo/Rust A/B benchmark;
+  RustWal measured 0.968x native throughput on the shared runner.
+
 
 This verifies the Linux C ABI and direct Mojo native-link/call path. It does
 not yet integrate the adapter into the production broker storage path.
