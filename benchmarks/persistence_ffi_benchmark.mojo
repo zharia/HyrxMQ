@@ -37,17 +37,18 @@ def main() raises:
         # Existing native Mojo WAL. Include a parent-directory sync so its
         # durability barrier matches the Rust adapter's file+directory sync.
         var ops = SystemFileSystemOps()
-        var native = FileStorage[SystemFileSystemOps](
-            ops^,
-            String("build/hyrxmq-persistence-bench/native-" + String(sample) + ".log")^,
+        var native_path = String(
+            "build/hyrxmq-persistence-bench/native-" + String(sample) + "/journal.log"
         )
+        var native = FileStorage[SystemFileSystemOps](ops^, native_path.copy())
         var native_start = perf_counter_ns()
         for _ in range(count):
             _ = native.write_bytes(RECORD_MSG(), body.copy())
         native.sync()
-        if external_call["hyrxmq_persistence_benchmark_sync_parent", c_int]() != 0:
+        if external_call["hyrxmq_persistence_benchmark_sync_native_parent", c_int](sample) != 0:
             raise "native benchmark parent-directory sync failed"
         native_elapsed_total += perf_counter_ns() - native_start
+        print("Native sample " + String(sample + 1) + " sync passed")
         native.close()
 
         # Rust WAL adapter. Frame encoding remains Mojo-owned; Rust stores
