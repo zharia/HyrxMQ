@@ -234,7 +234,7 @@ struct Router:
                 var snapshot = read_checkpoint(ops, base.copy())
                 var next_ordinal = snapshot.next_ordinal
                 self._last_checkpoint_ordinal = next_ordinal
-                self._reclaim_pending = True
+                self._reclaim_pending = next_ordinal > UInt64(0)
                 if next_ordinal > UInt64(self._journal.records_written()):
                     raise "checkpoint: committed next_ordinal exceeds the WAL end"
                 var topology = snapshot.take_topology()
@@ -283,6 +283,9 @@ struct Router:
         # The commit point has passed. From here onward, reclamation may be
         # retried safely even if the first deletion attempt fails.
         self._last_checkpoint_ordinal = next_ordinal
+        if next_ordinal == UInt64(0):
+            self._reclaim_pending = False
+            return 0
         self._reclaim_pending = True
         var deleted = self._journal.reclaim_prefix(next_ordinal)
         self._reclaim_pending = False

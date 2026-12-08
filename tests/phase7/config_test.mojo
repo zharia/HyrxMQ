@@ -96,10 +96,12 @@ def test_rust_wal_storage_mode() raises:
     var entries = List[KeyValuePair]()
     entries.append(KeyValuePair("storage_mode", "rust-wal"))
     entries.append(KeyValuePair("storage_path", "build/config-rust-wal/wal"))
+    entries.append(KeyValuePair("storage_checkpoint_records", "42"))
     var cfg = HyrxMQConfig.from_key_values(entries^)
     cfg.validate()
     check(cfg.storage_mode == "rust-wal", "rust-wal is an accepted opt-in mode")
     check(cfg.storage_path == "build/config-rust-wal/wal", "rust-wal requires a storage path")
+    check(cfg.storage_checkpoint_records == 42, "checkpoint cadence is configurable in journal records")
 
     var missing_path = List[KeyValuePair]()
     missing_path.append(KeyValuePair("storage_mode", "rust-wal"))

@@ -1622,7 +1622,10 @@ struct AMQPService:
         self._broker.shutdown()
 
     def health(mut self) -> String:
-        return self._broker.health()
+        var base = self._broker.health()
+        if self._checkpoint_failures > 0:
+            return base + " checkpoint_failures=" + String(self._checkpoint_failures)
+        return base
 
     def status(mut self) -> BrokerStatus:
         var s = self._broker.status()
