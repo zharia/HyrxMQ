@@ -70,8 +70,8 @@ limits.
   (DP-08).
 - [ ] Declare a bounded Kubernetes version and storage/filesystem support
   matrix (DP-09).
-- [ ] Decide whether admin HTTP remains excluded from the first release or
-  M5.1 concurrent serving is completed (DP-10).
+- [x] First-release scope explicitly excludes admin HTTP and other concurrent
+  listener tiers; M5.1 remains future scope, not a release blocker (DP-10).
 - [ ] Publish the supported AMQP feature matrix, workload envelope and
   explicit unsupported methods/behaviours.
 - [ ] Publish a known-gaps register with severity, workaround and release
