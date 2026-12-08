@@ -201,3 +201,118 @@ fn c_abi_replay_preserves_ordinal_after_checkpoint_prefix_reclamation() {
         hyrxmq_persistence::hyrx_wal_close(handle);
     }
 }
+
+
+#[test]
+fn ffi_open_repairs_torn_final_tail_before_accepting_new_appends() {
+    use std::ffi::CString;
+    use std::ptr;
+
+    let temp = tempdir().unwrap();
+    let path = CString::new(temp.path().as_os_str().as_encoded_bytes()).unwrap();
+    let open = || {
+        let mut handle: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
+        assert_eq!(
+            unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 64, &mut handle) },
+            hyrxmq_persistence::HYRX_WAL_OK
+        );
+        assert!(!handle.is_null());
+        handle
+    };
+    let append = |handle: *mut hyrxmq_persistence::HyrxWal, payload: &[u8]| {
+        let mut ordinal = u64::MAX;
+        assert_eq!(
+            unsafe {
+                hyrxmq_persistence::hyrx_wal_append(
+                    handle,
+                    payload.as_ptr(),
+                    payload.len(),
+                    &mut ordinal,
+                )
+            },
+            hyrxmq_persistence::HYRX_WAL_OK
+        );
+        ordinal
+    };
+    let replay = |handle: *mut hyrxmq_persistence::HyrxWal| {
+        let mut bytes = ptr::null_mut();
+        let mut length = 0usize;
+        let mut first_ordinal = u64::MAX;
+        assert_eq!(
+            unsafe {
+                hyrxmq_persistence::hyrx_wal_replay(
+                    handle,
+                    &mut bytes,
+                    &mut length,
+                    &mut first_ordinal,
+                )
+            },
+            hyrxmq_persistence::HYRX_WAL_OK
+        );
+        let payloads = unsafe { std::slice::from_raw_parts(bytes, length) }.to_vec();
+        unsafe { hyrxmq_persistence::hyrx_wal_free_buffer(bytes, length) };
+        (payloads, first_ordinal)
+    };
+    let close = |handle: *mut hyrxmq_persistence::HyrxWal| unsafe {
+        hyrxmq_persistence::hyrx_wal_close(handle)
+    };
+
+    let handle = open();
+    assert_eq!(append(handle, b"first"), 0);
+    assert_eq!(append(handle, b"second"), 1);
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_sync(handle) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    close(handle);
+
+    let wal_directory = temp.path().join("wal");
+    let segment_path = fs::read_dir(&wal_directory)
+        .unwrap()
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "log"))
+        .expect("one WAL segment");
+    let two_record_length = fs::metadata(&segment_path).unwrap().len();
+
+    let handle = open();
+    assert_eq!(append(handle, b"torn-tail-record"), 2);
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_sync(handle) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    close(handle);
+
+    let complete_length = fs::metadata(&segment_path).unwrap().len();
+    assert!(complete_length > two_record_length);
+    fs::OpenOptions::new()
+        .write(true)
+        .open(&segment_path)
+        .unwrap()
+        .set_len(complete_length - 1)
+        .unwrap();
+
+    // Opening the writer resumes the WAL and physically removes the torn tail.
+    let handle = open();
+    assert_eq!(
+        fs::metadata(&segment_path).unwrap().len(),
+        two_record_length
+    );
+    let (replayed, first_ordinal) = replay(handle);
+    assert_eq!(first_ordinal, 0);
+    assert_eq!(replayed, b"firstsecond");
+
+    // Appending after repair must continue at ordinal 2, not bury the torn bytes.
+    assert_eq!(append(handle, b"after-repair"), 2);
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_sync(handle) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    close(handle);
+
+    let handle = open();
+    let (replayed, first_ordinal) = replay(handle);
+    assert_eq!(first_ordinal, 0);
+    assert_eq!(replayed, b"firstsecondafter-repair");
+    close(handle);
+}
