@@ -11,6 +11,7 @@ def main() raises:
     ]()
     if status != 0:
         raise "could not prepare legacy migration fixture"
+    print("Migration fixture directories prepared")
 
     # Build a semantically meaningful legacy journal through the existing
     # production journal encoder: declarations, binding, messages and
@@ -47,11 +48,14 @@ def main() raises:
     dealloc(allocation^)
     if status != 0:
         raise "could not write legacy journal fixture"
+    print("Legacy journal fixture written")
 
+    print("Starting initial legacy import")
     var first = migrate_legacy_journal(
         String("build/hyrxmq-persistence-migration/legacy.journal"),
         String("build/hyrxmq-persistence-migration/rust"),
     )
+    print("Initial legacy import complete")
     if first.record_count != 8 or first.appended_records != 8:
         raise "initial legacy migration imported the wrong record count"
     if first.byte_count != len(legacy_bytes):
@@ -59,10 +63,12 @@ def main() raises:
 
     # A retry must recognise the already-imported exact source stream and
     # append nothing, rather than duplicating records.
+    print("Starting idempotent legacy import retry")
     var retry = migrate_legacy_journal(
         String("build/hyrxmq-persistence-migration/legacy.journal"),
         String("build/hyrxmq-persistence-migration/rust"),
     )
+    print("Idempotent legacy import retry complete")
     if retry.record_count != 8 or retry.appended_records != 0:
         raise "legacy migration retry was not idempotent"
     if retry.byte_count != first.byte_count:
