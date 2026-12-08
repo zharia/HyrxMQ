@@ -32,6 +32,8 @@ def main() raises:
 
     var native_elapsed_total: Int = 0
     var rust_elapsed_total: Int = 0
+    var native_samples = List[Int]()
+    var rust_samples = List[Int]()
 
     for sample in range(samples):
         # Existing native Mojo WAL. Include a parent-directory sync so its
@@ -47,7 +49,9 @@ def main() raises:
         native.sync()
         if external_call["hyrxmq_persistence_benchmark_sync_native_parent", c_int](sample) != 0:
             raise "native benchmark parent-directory sync failed"
-        native_elapsed_total += perf_counter_ns() - native_start
+        var native_elapsed = perf_counter_ns() - native_start
+        native_elapsed_total += native_elapsed
+        native_samples.append(native_elapsed)
         print("Native sample " + String(sample + 1) + " sync passed")
         native.close()
 
@@ -62,7 +66,9 @@ def main() raises:
             var frame = _encode_frame(body.copy(), RECORD_MSG())
             _ = rust.append(frame^)
         rust.sync()
-        rust_elapsed_total += perf_counter_ns() - rust_start
+        var rust_elapsed = perf_counter_ns() - rust_start
+        rust_elapsed_total += rust_elapsed
+        rust_samples.append(rust_elapsed)
         print("Rust sample " + String(sample + 1) + " sync passed")
         rust.close()
 
@@ -70,6 +76,14 @@ def main() raises:
         raise "could not clean persistence benchmark directory"
 
     var total_records = count * samples
+    for sample in range(samples):
+        print(
+            "Sample " + String(sample + 1)
+            + ": native " + String(native_samples[sample]) + " ns; Rust "
+            + String(rust_samples[sample]) + " ns; Rust/native "
+            + String(Float64(native_samples[sample]) / Float64(rust_samples[sample]))
+            + "x"
+        )
     var native_seconds = Float64(native_elapsed_total) / 1_000_000_000.0
     var rust_seconds = Float64(rust_elapsed_total) / 1_000_000_000.0
     var native_rate = Float64(total_records) / native_seconds
