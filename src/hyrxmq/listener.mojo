@@ -1159,7 +1159,12 @@ struct AMQPListener:
         :meth:`serve_event_driven` — one thread, rotating fairness across
         registered connections via a level-triggered readiness registry.
         Flag False => this legacy loop is byte-identical to before."""
-        if event_driven_serving():
+        # The event-driven dose reads the raw socket fd with recv(MSG_DONTWAIT).
+        # TLS connections carry ciphertext on that fd; their plaintext must be
+        # read through TCPConnection.recv_bytes() -> OpenSSL SSL_read. Until the
+        # reactor has a TLS-aware nonblocking read/write state machine, retain
+        # the correct blocking transport path for TLS listeners.
+        if event_driven_serving() and not self._transport.has_tls():
             self.serve_event_driven()
             return
         # v0.0.4: poll the accept fd with a 100 ms timeout so an IDLE broker
