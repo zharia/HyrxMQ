@@ -37,9 +37,6 @@ def main() raises:
         # Existing native Mojo WAL. Include a parent-directory sync so its
         # durability barrier matches the Rust adapter's file+directory sync.
         var ops = SystemFileSystemOps()
-        var native_path = String(
-            "build/hyrxmq-persistence-bench/native-" + String(sample) + ".log"
-        )
         var native = FileStorage[SystemFileSystemOps](
             ops^,
             String("build/hyrxmq-persistence-bench/native-" + String(sample) + ".log")^,
@@ -48,7 +45,8 @@ def main() raises:
         for _ in range(count):
             _ = native.write_bytes(RECORD_MSG(), body.copy())
         native.sync()
-        native._ops.sync_parent(native_path)
+        if external_call["hyrxmq_persistence_benchmark_sync_parent", c_int]() != 0:
+            raise "native benchmark parent-directory sync failed"
         native_elapsed_total += perf_counter_ns() - native_start
         native.close()
 
