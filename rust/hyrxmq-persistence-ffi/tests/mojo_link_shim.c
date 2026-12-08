@@ -84,10 +84,13 @@ int hyrxmq_persistence_benchmark_sync_native_parent(int sample) {
 
 
 static const char migration_directory[] = "build/hyrxmq-persistence-migration";
+static const char migration_source_directory[] = "build/hyrxmq-persistence-migration-source";
 
 int hyrxmq_persistence_migration_prepare(void) {
     (void)nftw(migration_directory, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
+    (void)nftw(migration_source_directory, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
     if (mkdir(migration_directory, 0700) != 0) return 1;
+    if (mkdir(migration_source_directory, 0700) != 0) return 1;
     char rust_directory[4096];
     int n = snprintf(
         rust_directory,
@@ -113,7 +116,9 @@ int hyrxmq_persistence_migration_prepare(void) {
 }
 
 int hyrxmq_persistence_migration_cleanup(void) {
-    return nftw(migration_directory, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
+    int migration_status = nftw(migration_directory, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
+    int source_status = nftw(migration_source_directory, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
+    return migration_status == 0 && source_status == 0 ? 0 : 1;
 }
 
 int hyrxmq_persistence_migration_write_legacy(const uint8_t *data, size_t length) {
@@ -122,7 +127,7 @@ int hyrxmq_persistence_migration_write_legacy(const uint8_t *data, size_t length
         path,
         sizeof(path),
         "%s/legacy.journal",
-        migration_directory
+        migration_source_directory
     );
     if (path_length <= 0 || (size_t)path_length >= sizeof(path)) return 1;
 
