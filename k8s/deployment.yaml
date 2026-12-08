@@ -28,9 +28,6 @@ spec:
             - name: amqp
               containerPort: 5672
               protocol: TCP
-            - name: web
-              containerPort: 8080
-              protocol: TCP
           envFrom:
             - configMapRef:
                 name: hyrxmq-config
@@ -44,25 +41,22 @@ spec:
               cpu: "2"
               memory: 512Mi
           livenessProbe:
-            httpGet:
-              path: /health
-              port: web
+            tcpSocket:
+              port: amqp
             initialDelaySeconds: 10
             periodSeconds: 15
             timeoutSeconds: 5
             failureThreshold: 3
           readinessProbe:
-            httpGet:
-              path: /ready
-              port: web
+            tcpSocket:
+              port: amqp
             initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 2
           startupProbe:
-            httpGet:
-              path: /health
-              port: web
+            tcpSocket:
+              port: amqp
             initialDelaySeconds: 5
             periodSeconds: 5
             failureThreshold: 10
