@@ -1788,7 +1788,7 @@ struct AMQPService:
             # Maintenance failure never authorizes reclamation beyond the last
             # committed checkpoint. Router retains a retry-pending flag.
             self._checkpoint_failures += 1
-        return response
+        return response^
 
     def _dispatch_frame_owned(
         mut self, conn_id: UInt64, var frame: AMQPFrame
