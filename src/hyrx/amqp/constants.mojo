@@ -252,5 +252,12 @@ def REPLY_PROTOCOL_ERROR() -> UInt16:
 def REPLY_NOT_IMPLEMENTED() -> UInt16:
     return 540
 
-def REPLY_RESOURCE_ERROR() -> UInt16:
+# Reply-code 541 INTERNAL_ERROR: the broker cannot complete the operation due
+# to an unexpected internal failure (for example, a failed durable WAL append).
+def REPLY_INTERNAL_ERROR() -> UInt16:
     return 541
+
+# Compatibility alias retained for existing tests/callers; 541 is named
+# INTERNAL_ERROR in the AMQP 0-9-1 reply-code table.
+def REPLY_RESOURCE_ERROR() -> UInt16:
+    return REPLY_INTERNAL_ERROR()
