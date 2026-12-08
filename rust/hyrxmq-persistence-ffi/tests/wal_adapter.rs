@@ -316,7 +316,6 @@ fn ffi_open_repairs_torn_final_tail_before_accepting_new_appends() {
     close(handle);
 }
 
-
 #[test]
 fn ffi_open_rejects_complete_outer_frame_crc_corruption_without_rewriting() {
     use std::ffi::CString;
@@ -330,9 +329,7 @@ fn ffi_open_rejects_complete_outer_frame_crc_corruption_without_rewriting() {
         hyrxmq_persistence::HYRX_WAL_OK
     );
     assert_eq!(
-        unsafe {
-            hyrxmq_persistence::hyrx_wal_append(handle, b"intact".as_ptr(), 6, &mut 0u64)
-        },
+        unsafe { hyrxmq_persistence::hyrx_wal_append(handle, b"intact".as_ptr(), 6, &mut 0u64) },
         hyrxmq_persistence::HYRX_WAL_OK
     );
     assert_eq!(
@@ -359,9 +356,8 @@ fn ffi_open_rejects_complete_outer_frame_crc_corruption_without_rewriting() {
     fs::write(&segment_path, &corrupted).unwrap();
 
     let mut rejected_handle: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
-    let status = unsafe {
-        hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 4096, &mut rejected_handle)
-    };
+    let status =
+        unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 4096, &mut rejected_handle) };
     assert_eq!(status, hyrxmq_persistence::HYRX_WAL_ERROR);
     assert!(rejected_handle.is_null());
     assert_eq!(
