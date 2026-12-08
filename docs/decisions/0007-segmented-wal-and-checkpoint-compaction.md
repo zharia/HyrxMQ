@@ -22,7 +22,7 @@ new data-loss window.
 
 ## Decision
 
-Use monotonically numbered WAL segments and checkpoint segments, preserving
+Use monotonically numbered WAL segments and a generation checkpoint at the base path, preserving
 the current record framing and legacy single-file compatibility.
 
 ### Names and compatibility
