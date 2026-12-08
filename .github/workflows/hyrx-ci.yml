@@ -62,6 +62,9 @@ jobs:
       - name: Verify M1.2 fsync and interrupted-recovery boundaries
         run: PYTHON=python bash scripts/m1_2_crash_harness.sh
 
+      - name: Run persistence crash and torn-tail regressions
+        run: pixi run mojo run -I src -I vendor/flare tests/phase10/persistence_crash_test.mojo
+
       - name: Run Router regression tests
         run: pixi run test-router
 
