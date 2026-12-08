@@ -84,7 +84,7 @@ if [ "$NO_BUILD" -eq 0 ]; then
     [ -x "$BROKER" ] || { log "no broker binary"; exit 1; }
   fi
   log "building ws benchmark launcher"
-  (cd "$ROOT" && timeout 1800 pixi run bash -c 'cp vendor/libflare_tls.so build/ 2>/dev/null; mojo build -I src -I vendor/flare benchmarks/interfaces/ws_broker.mojo -o build/hyrxmq-ws-bench' >/tmp/hyrxmq_ws_build.log 2>&1) \
+  (cd "$ROOT" && timeout 1800 pixi run bash -c 'cp vendor/libflare_tls.so build/ 2>/dev/null; bash scripts/mojo_rust_link.sh build -I src -I vendor/flare benchmarks/interfaces/ws_broker.mojo -o build/hyrxmq-ws-bench' >/tmp/hyrxmq_ws_build.log 2>&1) \
     || log "ws launcher build failed; see /tmp/hyrxmq_ws_build.log"
 fi
 [ -x "$BROKER" ] || { log "missing $BROKER"; exit 1; }

@@ -95,7 +95,7 @@ kill $PROBE_PID 2>/dev/null; wait $PROBE_PID 2>/dev/null
 rm -f "$UDS_PROBE"
 
 say "1. build hyrxmq-listen"
-pixi run mojo build -I src -I vendor/flare src/hyrxmq/main_listen.mojo \
+pixi run bash scripts/mojo_rust_link.sh build -I src -I vendor/flare src/hyrxmq/main_listen.mojo \
   -o build/hyrxmq-listen || die "mojo build failed"
 
 say "2..4. measure + rate + gate"

@@ -37,14 +37,14 @@ say "1. broker binary"
 if [ ! -x "$BIN" ]; then
     echo "binary not built ($BIN); building with pixi …"
     if command -v pixi >/dev/null 2>&1; then
-        ( cd "$ROOT" && pixi run mojo build -I src -I vendor/flare \
+        ( cd "$ROOT" && pixi run bash scripts/mojo_rust_link.sh build -I src -I vendor/flare \
               src/hyrxmq/main_listen.mojo -o build/hyrxmq-listen ) \
             || echo "WARN: mojo build failed"
     fi
 fi
 if [ ! -x "$BIN" ]; then
     echo "FATAL: broker binary not available at $BIN" >&2
-    echo "  build it with: pixi run mojo build -I src -I vendor/flare src/hyrxmq/main_listen.mojo -o build/hyrxmq-listen" >&2
+    echo "  build it with: pixi run bash scripts/mojo_rust_link.sh build -I src -I vendor/flare src/hyrxmq/main_listen.mojo -o build/hyrxmq-listen" >&2
     exit 3
 fi
 echo "using $BIN"
