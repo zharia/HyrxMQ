@@ -221,6 +221,7 @@ try:
     )
     conn.close()
     print("PUBLISH_RAISED=False")
+    sys.exit(1)
 except pika.exceptions.ConnectionClosedByBroker as exc:
     print("PUBLISH_RAISED=True (%s reply_code=%s reply_text=%s)" % (
         type(exc).__name__, exc.reply_code, exc.reply_text
