@@ -154,12 +154,8 @@ fn c_abi_replay_preserves_ordinal_after_checkpoint_prefix_reclamation() {
 
     let temp = tempdir().unwrap();
     let directory = FsDirectory::arc(temp.path()).unwrap();
-    let mut writer = WalWriter::<()>::open_with_options(
-        directory.clone(),
-        FlushPolicy::Manual,
-        0,
-    )
-    .unwrap();
+    let mut writer =
+        WalWriter::<()>::open_with_options(directory.clone(), FlushPolicy::Manual, 0).unwrap();
     writer.set_segment_size_limit_bytes(64);
     for frame in [
         &b"f0"[..],
