@@ -4,6 +4,7 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include <stdio.h>
 
 static const char test_directory[] = "build/hyrxmq-mojo-direct";
