@@ -50,6 +50,17 @@ int32_t hyrx_wal_replay(
     uint64_t *out_first_ordinal
 );
 
+/* Replay payloads at or after minimum_ordinal. Earlier physical records are
+ * still checksum-validated, but their payloads are filtered from the result.
+ * If no payload survives, out_first_ordinal is minimum_ordinal. */
+int32_t hyrx_wal_replay_from(
+    const HyrxWal *handle,
+    uint64_t minimum_ordinal,
+    uint8_t **out_bytes,
+    size_t *out_length,
+    uint64_t *out_first_ordinal
+);
+
 /* Release memory returned by hyrx_wal_replay. */
 void hyrx_wal_free_buffer(uint8_t *bytes, size_t length);
 
