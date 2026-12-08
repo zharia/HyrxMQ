@@ -125,10 +125,14 @@ After the persistence workflow has compiled the harness, run:
 pixi run persistence-ffi-benchmark
 ```
 
-The result is directional only: CI runner timing is not a stable performance
-claim or release gate. Repeat on an otherwise idle target machine and compare
-multiple complete runs before making an adoption decision. A benchmark runtime
-failure must be investigated rather than interpreted as a throughput result.
+The first CI measurement is recorded in
+[run 48023740487](https://github.com/zharia/HyrxMQ/actions/runs/48023740487):
+native Mojo FileStorage measured 238,211 records/s; RustWal measured 230,539
+records/s (0.968x, approximately 3.2% slower). This is a shared-runner
+directional result with no per-sample variance report. Repeat on an otherwise
+idle target machine and compare multiple complete runs before making an
+adoption decision. A benchmark runtime failure must be investigated rather
+than interpreted as a throughput result.
 
 ## Deliberate omissions
 
