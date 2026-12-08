@@ -238,6 +238,7 @@ def main() raises:
     test_publish_route_deliver_ack()
     test_publish_route_reject_redeliver()
     test_consumer_unregister()
+    test_consume_after_queue_delete()
     test_backpressure()
     test_fanout_routing()
     test_topic_routing()
