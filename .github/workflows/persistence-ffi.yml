@@ -8,6 +8,8 @@ on:
       - development
     paths:
       - "rust/hyrxmq-persistence-ffi/**"
+      - "pixi.toml"
+      - "pixi.lock"
       - ".github/workflows/persistence-ffi.yml"
   pull_request:
     branches:
@@ -55,3 +57,14 @@ jobs:
             -ldl -lpthread -lm -lrt -lutil \
             -o target/hyrxmq-persistence-c-smoke
           target/hyrxmq-persistence-c-smoke
+
+      - name: Install Pixi and the pinned Mojo environment
+        uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.84.1
+          cache: true
+          locked: true
+          cache-write: ${{ github.event_name == 'push' }}
+
+      - name: Link and run the Rust WAL from a compiled Mojo executable
+        run: pixi run persistence-ffi-mojo-link
