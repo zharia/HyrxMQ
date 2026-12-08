@@ -44,7 +44,24 @@ for file in "${files[@]}"; do
     err="$(mktemp)"
     "${MOJO[@]}" run -I src -I vendor/flare "$file" >"$out" 2>"$err"
     rc=$?
-    if [ "$rc" -eq 0 ] && grep -Eq '(=|_)PASS$' "$out"; then
+
+    if [ "$file" = "tests/_selftest/assertion_negfail.mojo" ]; then
+        # This test is deliberately supposed to fail at runtime. Accept only
+        # the expected assertion path: execution reached the pre-check marker,
+        # returned non-zero, and never reached the post-check marker.
+        if [ "$rc" -ne 0 ] &&
+           grep -q '^NEGFAIL_BEFORE$' "$out" &&
+           ! grep -q '^NEGFAIL_AFTER_MUST_NOT_PRINT$' "$out"; then
+            printf 'PASS  %s (expected assertion failure)\n' "$file"
+            pass=$((pass + 1))
+        else
+            printf 'FAIL  %s (expected assertion failure; exit=%s)\n' "$file" "$rc"
+            tail -10 "$out" | sed 's/^/   out| /'
+            tail -10 "$err" | sed 's/^/  err| /'
+            fail=$((fail + 1))
+            failed_files+=("$file")
+        fi
+    elif [ "$rc" -eq 0 ] && grep -Eq '(=|_)PASS$' "$out"; then
         printf 'PASS  %s\n' "$file"
         pass=$((pass + 1))
     else
