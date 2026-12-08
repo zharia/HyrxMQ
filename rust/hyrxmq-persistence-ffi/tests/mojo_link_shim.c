@@ -61,8 +61,18 @@ int hyrxmq_persistence_benchmark_cleanup(void) {
     return nftw(benchmark_directory, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
 }
 
-int hyrxmq_persistence_benchmark_sync_parent(void) {
-    int fd = open(benchmark_directory, O_RDONLY | O_DIRECTORY);
+int hyrxmq_persistence_benchmark_sync_native_parent(int sample) {
+    if (sample < 0 || sample >= 5) return 1;
+    char native_directory[4096];
+    int n = snprintf(
+        native_directory,
+        sizeof(native_directory),
+        "%s/native-%d",
+        benchmark_directory,
+        sample
+    );
+    if (n <= 0 || (size_t)n >= sizeof(native_directory)) return 1;
+    int fd = open(native_directory, O_RDONLY | O_DIRECTORY);
     if (fd < 0) return 1;
     int status = fsync(fd);
     close(fd);
