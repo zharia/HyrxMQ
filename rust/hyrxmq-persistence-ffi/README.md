@@ -55,6 +55,15 @@ then executes it. This checks that a C consumer can link the archive and use
 open/append/sync/replay/free/close without relying on Rust-side test imports.
 It is a C ABI/linker smoke test, not yet a Mojo linkage test.
 
+## Verification
+
+The isolated workflow passed on 2026-12-08:
+[Persistence FFI run 48016668083](https://github.com/zharia/HyrxMQ/actions/runs/48016668083).
+It passed rustfmt, all five Rust integration tests, the release static-library
+build, and the separately compiled C consumer. This verifies the Linux C ABI
+link and round-trip smoke test; Mojo/Pixi linkage and broker integration remain
+unverified.
+
 ## Deliberate omissions
 
 This spike does not yet:
