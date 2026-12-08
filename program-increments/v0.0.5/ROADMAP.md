@@ -154,11 +154,25 @@ The items below are the outstanding gaps, with the evidence that motivated each.
 - **Evidence:** scaling curves to 64+ connections.
 
 ### M4.3 Per-connection queue merge
-- **Gap:** the pubget cost is dominated by repeated consumer+queue lookups (each
-  doing `in` + `[]` double hashing) per get.
+- **Gap:** the pubget cost is dominated in part by repeated consumer+queue
+  lookups. The former `contains()` + `[]` sequence performed two probes for
+  each membership/read pair.
 - **Cost:** S · **Risk:** low.
-- **Acceptance:** one combined lookup per delivery.
-- **Evidence:** measured improvement on small-payload pubget.
+- **Implementation:** a focused change is staged on
+  `work/m4-3-single-probe-consume`. Consumer lookup now uses one
+  `Dict.get()` probe and an owned value snapshot; queue lookup uses one
+  guarded subscript because `Queue` is non-copyable. The consumer snapshot is
+  written back only after a successful delivery.
+- **Acceptance:**
+  - [x] Remove the separate consumer membership probe.
+  - [x] Remove the separate queue membership probe.
+  - [x] Preserve the missing-consumer and deleted-queue no-delivery result.
+  - [ ] Compile and run the focused Router regression tests.
+  - [ ] Measure before/after small-payload pubget on the same host and build.
+- **Evidence:** implementation and regression case are staged; performance
+  acceptance remains OPEN until a controlled benchmark demonstrates a
+  repeatable improvement. See
+  [M4.3 validation notes](../../docs/engineering/M4.3_QUEUE_LOOKUP_MERGE.md).
 
 ---
 
