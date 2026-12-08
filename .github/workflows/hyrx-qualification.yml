@@ -44,7 +44,7 @@ jobs:
             paths: "tests/integration tests/fuzz tests/performance tests/unit tests/_selftest"
     steps:
       - name: Check out repository and submodules
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           submodules: recursive
 
