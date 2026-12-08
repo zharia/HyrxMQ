@@ -53,12 +53,18 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   rotation enabled.
 
 ### M1.2 Kill during flush / during recovery
-- **Gap:** the SIGKILL harness kills mid-publish only; no kill is injected at a
-  forced `fsync` boundary or during replay.
+- **Gap:** none within the stated process-crash model. Host/device power-loss
+  semantics remain outside this SIGKILL-based test model.
 - **Cost:** S · **Risk:** low.
-- **Acceptance:** kill at the fsync boundary and during replay both recover to a
-  consistent prefix; no torn record is accepted.
-- **Evidence:** harness modes for `kill-at-flush` and `kill-during-recovery`.
+- **Acceptance:** [x] Kill immediately before and after the real WAL `fsync`;
+  [x] kill during WAL replay read; [x] recover the complete accepted message
+  set; [x] preserve the WAL across interrupted recovery; [x] run torn-tail,
+  CRC, and partial-write regressions in development fast CI.
+- **Evidence:** 32/32 messages recovered after both pre-fsync and post-fsync
+  kills; 2,500/2,500 recovered after killing replay at the `pread` boundary,
+  with unchanged WAL SHA-256. The focused persistence regression and full fast
+  CI passed in [run 48007033634](https://github.com/zharia/HyrxMQ/actions/runs/48007033634).
+  See [M1.2 crash-boundary notes](../../docs/engineering/M1.2_CRASH_BOUNDARIES.md).
 
 ### M1.3 Permission and read-only filesystem injection
 - **Gap:** the real broker path now proves EACCES when appending to an existing
