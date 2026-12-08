@@ -40,7 +40,10 @@ def main() raises:
         var native_path = String(
             "build/hyrxmq-persistence-bench/native-" + String(sample) + ".log"
         )
-        var native = FileStorage[SystemFileSystemOps](ops^, native_path^)
+        var native = FileStorage[SystemFileSystemOps](
+            ops^,
+            String("build/hyrxmq-persistence-bench/native-" + String(sample) + ".log")^,
+        )
         var native_start = perf_counter_ns()
         for _ in range(count):
             _ = native.write_bytes(RECORD_MSG(), body.copy())
