@@ -4,7 +4,6 @@
 # serializes the complete RecoveryBuilder materialization plus the global
 # next journal ordinal. Durable sidecar publication is a separate layer.
 
-from std.memory import UnsafePointer, stack_allocation
 from std.collections import List, Dict
 
 from hyrx.core.storage import (
@@ -161,29 +160,36 @@ def _checkpoint_validate_topology(
     var message_ordinals = Dict[UInt64, Bool]()
     var live_count = 0
     for i in range(len(topology.queues)):
-        var q = topology.queues[i]
-        if q.name in queue_names:
+        if topology.queues[i].name in queue_names:
             raise "checkpoint: duplicate queue identity"
-        queue_names[q.name] = True
-        if q.capacity < 0 or q.ttl_ms < 0 or q.max_length < 0:
+        queue_names[topology.queues[i].name] = True
+        if (
+            topology.queues[i].capacity < 0
+            or topology.queues[i].ttl_ms < 0
+            or topology.queues[i].max_length < 0
+        ):
             raise "checkpoint: negative queue configuration value"
-        if len(q.msgs) > CHECKPOINT_MAX_COLLECTION_ITEMS():
+        if len(topology.queues[i].msgs) > CHECKPOINT_MAX_COLLECTION_ITEMS():
             raise "checkpoint: queue message count exceeds the format limit"
-        live_count += len(q.msgs)
+        live_count += len(topology.queues[i].msgs)
         if live_count > CHECKPOINT_MAX_COLLECTION_ITEMS():
             raise "checkpoint: live message count exceeds the format limit"
-        for j in range(len(q.msgs)):
-            var msg = q.msgs[j]
-            if msg.seq >= next_ordinal:
+        for j in range(len(topology.queues[i].msgs)):
+            if topology.queues[i].msgs[j].seq >= next_ordinal:
                 raise "checkpoint: live message ordinal is not below next_ordinal"
-            if msg.seq in message_ordinals:
+            if topology.queues[i].msgs[j].seq in message_ordinals:
                 raise "checkpoint: duplicate live message ordinal"
-            message_ordinals[msg.seq] = True
-            if msg.stamp_ns < 0 or msg.bumps < 0:
+            message_ordinals[topology.queues[i].msgs[j].seq] = True
+            if (
+                topology.queues[i].msgs[j].stamp_ns < 0
+                or topology.queues[i].msgs[j].bumps < 0
+            ):
                 raise "checkpoint: negative message recovery field"
             if (
-                len(msg.prop_bytes) > CHECKPOINT_MAX_FIELD_BYTES()
-                or len(msg.payload) > CHECKPOINT_MAX_FIELD_BYTES()
+                len(topology.queues[i].msgs[j].prop_bytes)
+                    > CHECKPOINT_MAX_FIELD_BYTES()
+                or len(topology.queues[i].msgs[j].payload)
+                    > CHECKPOINT_MAX_FIELD_BYTES()
             ):
                 raise "checkpoint: message byte field exceeds the format limit"
 
@@ -215,32 +221,39 @@ def encode_checkpoint(ref snapshot: CheckpointSnapshot) raises -> List[UInt8]:
         _put_u32(out, UInt32(snapshot.topology.exchanges[i].type_code))
 
     for i in range(len(snapshot.topology.queues)):
-        var q = snapshot.topology.queues[i]
-        _checkpoint_put_string(out, q.name)
-        out.append(UInt8(1 if q.durable else 0))
-        _put_u64(out, UInt64(q.capacity))
-        _put_u64(out, UInt64(q.ttl_ms))
-        _put_u64(out, UInt64(q.max_length))
-        out.append(UInt8(1 if q.overflow_reject else 0))
-        _checkpoint_put_string(out, q.dlx)
-        _checkpoint_put_string(out, q.dlrk)
-        _put_u32(out, UInt32(len(q.msgs)))
-        for j in range(len(q.msgs)):
-            var msg = q.msgs[j]
-            _put_u64(out, msg.seq)
-            _checkpoint_put_string(out, msg.routing_key)
-            _put_u16(out, msg.prop_flags)
-            _checkpoint_put_bytes(out, msg.prop_bytes)
-            _checkpoint_put_bytes(out, msg.payload)
-            _put_u64(out, UInt64(msg.stamp_ns))
-            _put_u32(out, UInt32(msg.bumps))
+        _checkpoint_put_string(out, snapshot.topology.queues[i].name)
+        out.append(UInt8(1 if snapshot.topology.queues[i].durable else 0))
+        _put_u64(out, UInt64(snapshot.topology.queues[i].capacity))
+        _put_u64(out, UInt64(snapshot.topology.queues[i].ttl_ms))
+        _put_u64(out, UInt64(snapshot.topology.queues[i].max_length))
+        out.append(
+            UInt8(1 if snapshot.topology.queues[i].overflow_reject else 0)
+        )
+        _checkpoint_put_string(out, snapshot.topology.queues[i].dlx)
+        _checkpoint_put_string(out, snapshot.topology.queues[i].dlrk)
+        _put_u32(out, UInt32(len(snapshot.topology.queues[i].msgs)))
+        for j in range(len(snapshot.topology.queues[i].msgs)):
+            _put_u64(out, snapshot.topology.queues[i].msgs[j].seq)
+            _checkpoint_put_string(
+                out, snapshot.topology.queues[i].msgs[j].routing_key
+            )
+            _put_u16(out, snapshot.topology.queues[i].msgs[j].prop_flags)
+            _checkpoint_put_bytes(
+                out, snapshot.topology.queues[i].msgs[j].prop_bytes
+            )
+            _checkpoint_put_bytes(
+                out, snapshot.topology.queues[i].msgs[j].payload
+            )
+            _put_u64(
+                out, UInt64(snapshot.topology.queues[i].msgs[j].stamp_ns)
+            )
+            _put_u32(out, UInt32(snapshot.topology.queues[i].msgs[j].bumps))
 
     for i in range(len(snapshot.topology.bindings)):
-        var binding = snapshot.topology.bindings[i]
-        _checkpoint_put_string(out, binding.exchange)
-        _checkpoint_put_string(out, binding.destination)
-        _checkpoint_put_string(out, binding.routing_key)
-        out.append(UInt8(1 if binding.e2e else 0))
+        _checkpoint_put_string(out, snapshot.topology.bindings[i].exchange)
+        _checkpoint_put_string(out, snapshot.topology.bindings[i].destination)
+        _checkpoint_put_string(out, snapshot.topology.bindings[i].routing_key)
+        out.append(UInt8(1 if snapshot.topology.bindings[i].e2e else 0))
 
     if len(out) + 4 > CHECKPOINT_MAX_BYTES():
         raise "checkpoint: encoded snapshot exceeds the format limit"
