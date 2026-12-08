@@ -8,8 +8,9 @@
 use durability::storage::{Directory, FlushPolicy, FsDirectory};
 use durability::walog::{WalReader, WalWriter};
 use std::cell::RefCell;
-use std::ffi::{CStr, CString};
+use std::ffi::{CStr, CString, OsStr};
 use std::os::raw::c_char;
+use std::os::unix::ffi::OsStrExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::ptr;
@@ -31,7 +32,8 @@ pub struct HyrxWal {
 fn set_error(message: impl AsRef<str>) {
     let sanitized = message.as_ref().replace('\0', "�");
     LAST_ERROR.with(|slot| {
-        *slot.borrow_mut() = CString::new(sanitized).unwrap_or_else(|_| CString::default());
+        *slot.borrow_mut() = CString::new(sanitized)
+            .expect("error text was sanitised to contain no NUL bytes");
     });
 }
 
@@ -85,9 +87,9 @@ pub unsafe extern "C" fn hyrx_wal_open(
     *out_handle = ptr::null_mut();
 
     ffi_status(|| {
-        let path = required_path(directory)?.to_string_lossy().into_owned();
-        let directory = FsDirectory::arc(PathBuf::from(path))
-            .map_err(|error| error.to_string())?;
+        let c_path = required_path(directory)?;
+        let path = PathBuf::from(OsStr::from_bytes(c_path.to_bytes()));
+        let directory = FsDirectory::arc(path).map_err(|error| error.to_string())?;
         let mut writer = WalWriter::<()>::open_with_options(
             directory.clone(),
             FlushPolicy::Manual,
