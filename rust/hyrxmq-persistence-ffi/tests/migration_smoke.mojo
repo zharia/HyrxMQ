@@ -169,19 +169,27 @@ def main() raises:
         or len(full_topology.queues[0].msgs) != 1
     ):
         raise "checkpoint-seeded queue state differs from full replay"
-    var seeded_message = seeded_topology.queues[0].msgs[0]
-    var full_message = full_topology.queues[0].msgs[0]
     if (
-        seeded_message.seq != full_message.seq
-        or seeded_message.routing_key != full_message.routing_key
-        or seeded_message.prop_flags != full_message.prop_flags
-        or seeded_message.stamp_ns != full_message.stamp_ns
-        or seeded_message.bumps != full_message.bumps
-        or seeded_message.prop_bytes != full_message.prop_bytes
-        or seeded_message.payload != full_message.payload
+        seeded_topology.queues[0].msgs[0].seq
+            != full_topology.queues[0].msgs[0].seq
+        or seeded_topology.queues[0].msgs[0].routing_key
+            != full_topology.queues[0].msgs[0].routing_key
+        or seeded_topology.queues[0].msgs[0].prop_flags
+            != full_topology.queues[0].msgs[0].prop_flags
+        or seeded_topology.queues[0].msgs[0].stamp_ns
+            != full_topology.queues[0].msgs[0].stamp_ns
+        or seeded_topology.queues[0].msgs[0].bumps
+            != full_topology.queues[0].msgs[0].bumps
+        or seeded_topology.queues[0].msgs[0].prop_bytes
+            != full_topology.queues[0].msgs[0].prop_bytes
+        or seeded_topology.queues[0].msgs[0].payload
+            != full_topology.queues[0].msgs[0].payload
     ):
         raise "checkpoint-seeded message state differs from full replay"
-    if seeded_message.bumps != 2 or seeded_message.seq != UInt64(first_seq):
+    if (
+        seeded_topology.queues[0].msgs[0].bumps != 2
+        or seeded_topology.queues[0].msgs[0].seq != UInt64(first_seq)
+    ):
         raise "checkpoint suffix failed to update a pre-existing message"
 
     # A corrupt source must be rejected before the staging WAL is opened or
