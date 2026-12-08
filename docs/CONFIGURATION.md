@@ -52,6 +52,34 @@ TLS is disabled by default. Set `tls_enabled` (or `HYRXMQ_TLS_ENABLED=true`) and
 
 TLS policy or certificate-loading errors abort startup. The listener never silently falls back to plaintext after TLS was requested.
 
+## Authentication credentials
+
+The broker accepts SASL PLAIN credentials from either `HYRXMQ_USERS` or
+`HYRXMQ_USERS_FILE`.
+
+- `HYRXMQ_USERS`: inline comma-separated entries in the existing
+  `username:password[:vhost[:configure,write,read]]` format.
+- `HYRXMQ_USERS_FILE`: optional path to a UTF-8 text file. When set, it takes
+  precedence over `HYRXMQ_USERS`. Use one user entry per line; blank lines
+  and full-line comments beginning with `#` are ignored. The entry fields and
+  authorization semantics are identical to the inline form.
+
+Credential-file permissions should restrict access to the broker service
+account (for example, mode `0600`). Replace the file atomically (write a
+temporary file in the same filesystem, set ownership and permissions, then
+rename it over the configured path) before requesting reload.
+
+Send `SIGHUP` to reload the configured file without restarting the broker.
+The signal handler only sets a flag; the serving loop reads and validates the
+candidate table before replacing the active table. A failed read or parse
+leaves the active table unchanged. Reload diagnostics do not print credential
+values. Existing authenticated connections remain open; only subsequent
+authentication attempts use the replacement table. If `HYRXMQ_USERS_FILE`
+is not configured, `SIGHUP` does not change credentials.
+
+Credential reload does not revoke established sessions or reload TLS
+certificates. Inline `HYRXMQ_USERS` remains startup-only.
+
 ## AMQP heartbeat
 
 HYRXMQ_HEARTBEAT_SECS overrides the AMQP heartbeat interval advertised by connection.tune and used for server-originated heartbeat scheduling. The value is an integer number of seconds; 0 disables heartbeat negotiation. A peer that negotiates a non-zero interval and sends no inbound traffic is closed after two negotiated intervals. This setting is read at startup and requires a broker restart to change.
