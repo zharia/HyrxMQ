@@ -29,42 +29,55 @@ the current record framing and legacy single-file compatibility.
 
 Given configured base path `P`:
 
-- existing `P` is accepted as the legacy segment zero;
-- ordinary segments are `P.<20-digit-index>.seg`;
-- compacted checkpoint segments are `P.<20-digit-index>.chk`;
-- temporary compaction output uses a distinct `.tmp` suffix and is ignored
-  by recovery.
+- existing `P` without a segment header is the legacy generation-0 base WAL;
+- the base path `P` is also the committed checkpoint file after the first
+  compaction;
+- ordinary segments are
+  `P.seg.<20-digit-generation>.<20-digit-index>`;
+- uncommitted rotation/compaction output uses fixed temporary paths
+  `P.rotate.tmp` and `P.compact.tmp`, neither of which is considered by
+  recovery.
 
-The index is monotonically increasing. New segment files begin with a fixed
-32-byte header:
+New segment files begin with a fixed 40-byte header:
 
 - 8-byte magic: `HYRXWAL1`;
 - u16 format version;
 - u16 flags (checkpoint bit);
+- u64 generation;
 - u64 segment index;
 - u64 creation time in Unix milliseconds;
-- u32 CRC-32 over the preceding 28 header bytes.
+- u32 CRC-32 over the preceding 36 header bytes.
 
-The existing CRC-framed record stream follows the header unchanged. The header
-allows recovery to validate the filename metadata and lets time-based rotation
-retain the segment's creation time across broker restarts. The legacy base
-file has no header and remains readable as segment zero.
+The existing CRC-framed record stream follows the header unchanged. The
+header allows recovery to validate filename metadata and retains creation time
+across broker restarts. The legacy base file has no header and is read as
+generation 0, index 0.
+
+A checkpoint is atomically installed at `P` with generation incremented and
+index zero. Segment filenames include the generation so stale files from a
+previous generation cannot collide with new segments after an interrupted
+cleanup.
 
 ### Recovery
 
-The filesystem abstraction enumerates matching segments and returns them in
-numeric order. Recovery:
+The filesystem abstraction enumerates matching segment files and returns
+them in lexical order (fixed-width generation and index make this numeric
+order). Recovery:
 
-1. selects the newest committed checkpoint, if one exists;
-2. ignores all segments older than that checkpoint;
-3. replays the checkpoint and all subsequent ordinary segments in order;
-4. permits a torn tail only in the final active segment, truncating it to the
+1. reads `P`; a missing base with extant segment files is a fail-closed
+   orphaned-segment condition, not an empty journal;
+2. identifies the base generation from its validated header, or generation 0
+   for a legacy base;
+3. ignores segment files from older generations left by interrupted cleanup;
+4. replays only segments in the base generation, requiring indices 1..N with
+   no gaps;
+5. permits a torn tail only in the final active segment, truncating it to the
    last complete CRC-valid record;
-5. fails closed on a missing segment in the active post-checkpoint sequence,
-   or corruption in a closed segment.
+6. fails closed on a gap in the active generation or corruption in a closed
+   segment.
 
-The legacy base file is treated as segment zero when no checkpoint supersedes
-it. This permits upgrade without copying or renaming an existing WAL.
+The base file is always the generation's initial state: legacy WAL in
+generation zero, or a complete checkpoint in later generations.
 
 ### Rotation
 
@@ -75,30 +88,35 @@ than the byte limit is allowed in an otherwise empty segment.
 
 Defaults are 64 MiB per segment and one hour maximum age. The limits are
 configurable at startup. Time-based rotation compares the persisted segment
-creation timestamp with the current Unix time and is evaluated on the next
+creation timestamp with current Unix time and is evaluated on the next
 append; an idle broker does not create empty segments merely because time
 passes.
 
-Before switching segments, sync the old active segment. Create the new segment
-and sync its parent directory before appending to it. A failure during the
-transition fails the current durable publish; the writer must never continue
-appending to an older segment after a newer segment may have become visible.
+Before switching segments, sync the old active segment. Write and sync the new
+segment header in a temporary file, atomically rename it to its final
+generation/index name, and sync the parent directory before switching the
+active writer. A failure after the rename but before the directory sync
+poisons the writer: it must not continue appending to the previous segment
+because the new segment may already be visible.
 
-### Crash-safe compaction
+### Crash-safe checkpoint compaction
 
-Compaction writes a full snapshot of current topology and live messages to a
-temporary file. It then:
+Compaction writes a full snapshot of current topology and live messages to
+`P.compact.tmp` with generation+1, index zero, and the checkpoint flag. It
+then:
 
 1. syncs the temporary file;
-2. atomically renames it to a new checkpoint-segment name;
-3. syncs the parent directory, making the checkpoint name durable;
-4. only then removes older segments;
+2. closes the old active handle and atomically renames the temporary file over
+   `P`;
+3. syncs the parent directory, making the new checkpoint name durable;
+4. removes old-generation segment files;
 5. syncs the parent directory again.
 
-Recovery always starts from the newest checkpoint. Thus, if the process dies
-during old-segment deletion, the durable checkpoint remains authoritative. If
-the checkpoint was not made durable, old segments have not yet been removed.
-A temporary file is never considered committed state.
+Recovery always takes its generation from `P`. Thus, if the process dies
+during old-segment deletion, the durable checkpoint remains authoritative and
+old-generation segments are ignored. If the checkpoint rename was not made
+durable, no old-generation segment has yet been removed, so the old WAL remains
+recoverable. A temporary file is never considered committed state.
 
 This requires the filesystem operations abstraction to support segment
 enumeration, unlink, rename, and parent-directory sync. The generic
@@ -109,7 +127,7 @@ production implementation as decided in ADR-0006.
 
 - A record belongs wholly to exactly one segment.
 - Segment order is strictly increasing and is the journal replay order.
-- The active segment is the greatest committed segment index.
+- The active segment is the greatest contiguous index in the base generation.
 - A new segment is made discoverable and its parent directory synced before
   any record is appended to it.
 - A checkpoint is synced and its directory entry made durable before any
@@ -125,7 +143,7 @@ production implementation as decided in ADR-0006.
 - The filesystem trait grows to include enumeration, rename, remove, and
   parent-directory sync operations; fake implementations must implement them.
 - Recovery and compaction become more involved but have explicit crash states.
-- Existing single-file WALs remain readable without migration.
+- Existing single-file WALs remain readable as generation 0 without migration.
 - Compaction becomes replacement-based rather than destructive in-place
   truncation.
 - Segment rotation bounds individual file size; total retained bytes are
