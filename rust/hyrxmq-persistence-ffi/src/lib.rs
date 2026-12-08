@@ -20,9 +20,13 @@ thread_local! {
     static LAST_ERROR: RefCell<CString> = RefCell::new(CString::new("").expect("empty CString"));
 }
 
-const OK: i32 = 0;
-const ERROR: i32 = 1;
-const INVALID_ARGUMENT: i32 = 2;
+pub const HYRX_WAL_OK: i32 = 0;
+pub const HYRX_WAL_ERROR: i32 = 1;
+pub const HYRX_WAL_INVALID_ARGUMENT: i32 = 2;
+
+const OK: i32 = HYRX_WAL_OK;
+const ERROR: i32 = HYRX_WAL_ERROR;
+const INVALID_ARGUMENT: i32 = HYRX_WAL_INVALID_ARGUMENT;
 
 pub struct HyrxWal {
     directory: Arc<dyn Directory>,
