@@ -58,11 +58,17 @@ It is a C ABI/linker smoke test, not yet a Mojo linkage test.
 ## Verification
 
 The isolated workflow passed on 2026-12-08:
-[Persistence FFI run 48016668083](https://github.com/zharia/HyrxMQ/actions/runs/48016668083).
-It passed rustfmt, all five Rust integration tests, the release static-library
-build, and the separately compiled C consumer. This verifies the Linux C ABI
-link and round-trip smoke test; The Mojo link smoke is a separate CI gate; production broker integration
-remains unverified.
+- [Run #24](https://github.com/zharia/HyrxMQ/actions/runs/48016668083):
+  rustfmt, all five Rust integration tests, release static-library build, and
+  an independently compiled C consumer.
+- [Run #32](https://github.com/zharia/HyrxMQ/actions/runs/48017310356):
+  the same Rust/C checks plus Pixi/Mojo installation, native linking of the
+  Rust static archive into a Mojo executable, and execution of the Mojo-to-C
+  shim-to-Rust open/sync/close smoke test.
+
+This verifies the Linux C ABI and Mojo native-link path. It does not yet
+provide direct Mojo bindings for every WAL operation or production broker
+integration.
 
 ## Deliberate omissions
 
