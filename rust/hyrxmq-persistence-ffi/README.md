@@ -112,9 +112,12 @@ The broker still uses its existing native Mojo storage implementation.
 
 ## Preliminary A/B benchmark
 
-A manual Mojo benchmark compares the existing native FileStorage path with
-RustWal using the same journal body/frame workload and one final sync barrier.
-The harness is at `benchmarks/persistence_ffi_benchmark.mojo`.
+A Mojo benchmark compares the existing native FileStorage path with RustWal
+using the same HyrxMQ frame workload. It runs five fresh, isolated directory
+pairs; both backends perform a file sync and a sync of the directory containing
+their active journal/segment. Per-sample markers identify which backend reaches
+its durability barrier. The harness is at
+`benchmarks/persistence_ffi_benchmark.mojo`.
 
 After the persistence workflow has compiled the harness, run:
 
@@ -122,9 +125,10 @@ After the persistence workflow has compiled the harness, run:
 pixi run persistence-ffi-benchmark
 ```
 
-The result is directional only: it is a single-run microbenchmark, not a
-stable performance claim. Repeat on an otherwise idle target machine and
-compare multiple runs before making an adoption decision.
+The result is directional only: CI runner timing is not a stable performance
+claim or release gate. Repeat on an otherwise idle target machine and compare
+multiple complete runs before making an adoption decision. A benchmark runtime
+failure must be investigated rather than interpreted as a throughput result.
 
 ## Deliberate omissions
 
@@ -138,8 +142,11 @@ This spike does not yet:
 - preserve the generic FileSystemOps seam through a Rust Directory
   implementation;
 - establish stable performance characteristics against the current Mojo WAL.
-  An informational five-sample A/B harness is being calibrated to align the
-  file and parent-directory sync barriers; its CI timing is not a release gate.
+  An informational five-sample A/B harness uses isolated per-sample directories
+  and matching file-plus-containing-directory sync barriers. Its first runtime
+  attempt failed while opening a parent directory (errno 20); the harness now
+  emits per-backend sync markers and requires a fresh CI execution before its
+  runtime or timing can be considered verified.
 
 Those are adoption gates, not assumed capabilities. Do not delete or rewrite
 the existing HyrxMQ journal until a separately tested migration path is
