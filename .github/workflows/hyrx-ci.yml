@@ -47,3 +47,6 @@ jobs:
 
       - name: Run Router regression tests
         run: pixi run test-router
+
+      - name: Validate assertion self-test harness
+        run: pixi run bash scripts/test_group.sh tests/_selftest
