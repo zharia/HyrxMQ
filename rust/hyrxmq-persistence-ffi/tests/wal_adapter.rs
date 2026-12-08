@@ -439,3 +439,92 @@ fn ffi_serializes_writers_per_wal_directory_and_releases_lock_on_close() {
     );
     unsafe { hyrxmq_persistence::hyrx_wal_close(resumed) };
 }
+
+
+#[test]
+fn c_abi_segment_rotation_and_restart_preserve_global_ordinals() {
+    use std::ffi::CString;
+    use std::ptr;
+
+    let temp = tempdir().unwrap();
+    let path = CString::new(temp.path().as_os_str().as_encoded_bytes()).unwrap();
+
+    let open = || {
+        let mut handle: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
+        assert_eq!(
+            unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 64, &mut handle) },
+            hyrxmq_persistence::HYRX_WAL_OK
+        );
+        assert!(!handle.is_null());
+        handle
+    };
+    let append = |handle: *mut hyrxmq_persistence::HyrxWal, payload: &[u8]| {
+        let mut ordinal = u64::MAX;
+        assert_eq!(
+            unsafe {
+                hyrxmq_persistence::hyrx_wal_append(
+                    handle,
+                    payload.as_ptr(),
+                    payload.len(),
+                    &mut ordinal,
+                )
+            },
+            hyrxmq_persistence::HYRX_WAL_OK
+        );
+        ordinal
+    };
+
+    let handle = open();
+    for i in 0u8..10 {
+        let payload = [i, 0xA5, 0x5A, i.wrapping_add(1)];
+        assert_eq!(append(handle, &payload), u64::from(i));
+    }
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_sync(handle) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    unsafe { hyrxmq_persistence::hyrx_wal_close(handle) };
+
+    let segment_count = fs::read_dir(temp.path().join("wal"))
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "log"))
+        .count();
+    assert!(segment_count >= 3, "expected at least three physical segments");
+
+    // A fresh FFI handle must continue the one global sequence, not restart
+    // ordinals at each segment or at process/handle restart.
+    let handle = open();
+    assert_eq!(append(handle, b"after-rotation-restart"), 10);
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_sync(handle) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+
+    let mut bytes = ptr::null_mut();
+    let mut length = 0usize;
+    let mut first_ordinal = u64::MAX;
+    assert_eq!(
+        unsafe {
+            hyrxmq_persistence::hyrx_wal_replay(
+                handle,
+                &mut bytes,
+                &mut length,
+                &mut first_ordinal,
+            )
+        },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    assert_eq!(first_ordinal, 0);
+    let replayed = unsafe { std::slice::from_raw_parts(bytes, length) };
+    let mut expected = Vec::new();
+    for i in 0u8..10 {
+        expected.extend_from_slice(&[i, 0xA5, 0x5A, i.wrapping_add(1)]);
+    }
+    expected.extend_from_slice(b"after-rotation-restart");
+    assert_eq!(replayed, expected);
+    unsafe {
+        hyrxmq_persistence::hyrx_wal_free_buffer(bytes, length);
+        hyrxmq_persistence::hyrx_wal_close(handle);
+    }
+}
