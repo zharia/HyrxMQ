@@ -208,6 +208,11 @@ def migrate_legacy_journal(
     if not _same_topology(source_topology, restored_topology):
         raise "migration: recovered topology differs from legacy source"
 
+    # Release the verification reader/writer handle before returning. The
+    # importer is deliberately callable again immediately for idempotent
+    # retries; do not make that depend on deferred destructor timing.
+    verified_wal.close()
+
     return LegacyMigrationResult(
         len(original.records),
         len(source),
