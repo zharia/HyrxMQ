@@ -120,11 +120,18 @@ try:
     print("PUBLISH_FAILED=False")
     conn.close()
     sys.exit(1)
-except Exception as exc:
-    print("PUBLISH_FAILED=True (%s)" % type(exc).__name__)
+except pika.exceptions.ConnectionClosedByBroker as exc:
+    print("PUBLISH_FAILED=True (%s reply_code=%s reply_text=%s)" % (
+        type(exc).__name__, exc.reply_code, exc.reply_text
+    ))
+    if exc.reply_code != 541 or "INTERNAL_ERROR" not in exc.reply_text:
+        sys.exit(1)
     sys.exit(0)
+except Exception as exc:
+    print("PUBLISH_FAILED_WRONG_ERROR=True (%s)" % type(exc).__name__)
+    sys.exit(1)
 PY
-[ "$?" -eq 0 ] || fail "EROFS was not surfaced to the publisher"
+[ "$?" -eq 0 ] || fail "EROFS was not mapped to connection.close 541 INTERNAL_ERROR"
 
 sleep 0.2
 kill -0 "$BROKER_PID" 2>/dev/null || fail "broker process exited"
