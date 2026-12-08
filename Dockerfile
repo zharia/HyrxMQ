@@ -31,14 +31,17 @@ RUN mkdir -p build && pixi install && \
     pixi run bash scripts/mojo_rust_link.sh build -I src -I vendor/flare \
       -Xlinker build/shutdown_shim.o src/hyrxmq/main_listen.mojo -o build/hyrxmq-listen
 
-RUN mkdir -p /runtime-libs && \
-    cp /app/.pixi/envs/default/lib/libKGENCompilerRTShared.so /runtime-libs/ && \
-    cp /app/.pixi/envs/default/lib/libMSupportGlobals.so /runtime-libs/ && \
-    cp /app/.pixi/envs/default/lib/libAsyncRTRuntimeGlobals.so /runtime-libs/ && \
-    cp /app/.pixi/envs/default/lib/libstdc++.so.6 /runtime-libs/ && \
-    cp /app/.pixi/envs/default/lib/libgcc_s.so.1 /runtime-libs/ && \
-    cp /app/.pixi/envs/default/lib/libcrypto.so.3 /runtime-libs/ && \
-    cp /app/.pixi/envs/default/lib/libssl.so.3 /runtime-libs/ 2>/dev/null; true && \
+RUN set -eux; \
+    mkdir -p /runtime-libs; \
+    cp /app/.pixi/envs/default/lib/libKGENCompilerRTShared.so /runtime-libs/; \
+    cp /app/.pixi/envs/default/lib/libMSupportGlobals.so /runtime-libs/; \
+    cp /app/.pixi/envs/default/lib/libAsyncRTRuntimeGlobals.so /runtime-libs/; \
+    cp /app/.pixi/envs/default/lib/libstdc++.so.6 /runtime-libs/; \
+    cp /app/.pixi/envs/default/lib/libgcc_s.so.1 /runtime-libs/; \
+    cp /app/.pixi/envs/default/lib/libcrypto.so.3 /runtime-libs/; \
+    if [ -f /app/.pixi/envs/default/lib/libssl.so.3 ]; then \
+      cp /app/.pixi/envs/default/lib/libssl.so.3 /runtime-libs/; \
+    fi; \
     cp /usr/local/lib/libcut_preload.so /runtime-libs/
 
 FROM ubuntu:22.04 AS runtime
