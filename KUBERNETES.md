@@ -1,5 +1,15 @@
 # HyrxMQ on Kubernetes
 
+> **Qualification status — not production-approved.** These manifests
+> currently contain development defaults and known mismatches: AMQP port
+> 5672 conflicts with the Docker image's 5673 default; HTTP probes target
+> 8080 although the current single-tier listener cannot serve admin HTTP
+> concurrently; persistence is disabled and no PVC is included by default;
+> the checked-in Secret contains `admin/password`. Do not deploy this
+> directory to a shared or production cluster. The proposed first-release
+> contract and remediation list are in
+> [docs/PRODUCTION_DEPLOYMENT_PROFILE.md](docs/PRODUCTION_DEPLOYMENT_PROFILE.md).
+
 Operational guide for the manifests in [`k8s/`](k8s/). HyrxMQ is a
 single-instance broker; the layout below deploys exactly one broker process
 with AMQP and web listeners, configurable through a ConfigMap and credentials
@@ -293,3 +303,25 @@ spec:
 - If the container is killed at the 30s grace deadline, increase
   `terminationGracePeriodSeconds` or reduce drain time. Confirm the image links
   the signal shim (`hyrxmq-listen`) — the plain `mojo run` JIT path does not.
+
+
+## 11. Production-readiness boundary
+
+The manifests in this directory were used for kind lifecycle qualification.
+A successful kind rollout proves that this particular test deployment can
+start, respond to its configured probes and terminate; it does not establish
+that the checked-in defaults are a production configuration.
+
+Before treating these manifests as production-ready, resolve every deployment
+profile mismatch listed in
+[docs/PRODUCTION_DEPLOYMENT_PROFILE.md](docs/PRODUCTION_DEPLOYMENT_PROFILE.md),
+including the image/listener port discrepancy, unsupported HTTP probe
+assumption, disabled persistence, missing persistent volume, development
+credentials, storage-backend inconsistency, immutable image provenance and
+resource headroom.
+
+The first production deployment is deliberately bounded to one broker
+replica and one exclusive persistent volume. Do not increase replicas or
+share the broker data directory. Do not configure the admin HTTP port in the
+current single-tier serving binary: it fails startup when that unsupported
+concurrent tier is requested.
