@@ -440,6 +440,10 @@ struct AMQPConnServing[Conn: AMQPConn]:
         self._closed[slot] = True
         self._active -= 1
         if self._conns[slot].__bool__():
+            var conn_id = self._conns[slot].value().conn_id()
+            # Every server-side teardown path releases AMQP service state too.
+            # This is idempotent with the client's explicit connection.close.
+            self._service.connection_closed(conn_id)
             self._conns[slot].value().close()
 
     def close_slot(mut self, slot: Int):
