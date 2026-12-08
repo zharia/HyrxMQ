@@ -3,6 +3,7 @@
 ## Unreleased (development)
 
 ### Added
+- Paired plaintext/TLS transport benchmark with CI-recorded baseline: TLS measured 22.20% lower throughput and 37.04% higher p50 latency in a three-repetition loopback run; see `program-increments/v0.0.5/reports/M2.2_TLS_BENCHMARK.md`.
 - Live TLS/mTLS qualification: OpenSSL-backed client-certificate chain verification, trusted-CA acceptance, missing/untrusted certificate rejection, and per-connection handshake failure containment.
 - Live negotiated-heartbeat expiry qualification for event-driven TCP and UDS.
 - Multiple independent consumers per connection, confirmed by project-owner runtime testing.
