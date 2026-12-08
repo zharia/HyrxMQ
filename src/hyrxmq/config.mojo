@@ -370,7 +370,7 @@ struct HyrxMQConfig:
             self.node_name = _require_text(key, value)
         elif key == "storage_mode":
             var m = _require_text(key, value)
-            if m != "disabled" and m != "memory" and m != "file":
+            if m != "disabled" and m != "memory" and m != "file" and m != "rust-wal":
                 raise "config: invalid storage_mode '" + m + "' (disabled|memory|file|rust-wal)"
             self.storage_mode = m^
         elif key == "storage_path":
