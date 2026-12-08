@@ -56,6 +56,9 @@ jobs:
       - name: Build listener broker
         run: pixi run hyrxmq-listen
 
+      - name: Verify opt-in Rust WAL broker restart recovery
+        run: PYTHON=python bash scripts/rust_wal_broker_harness.sh
+
       - name: Verify read-only WAL failure containment
         run: PYTHON=python bash scripts/disk_failure_harness.sh
 
