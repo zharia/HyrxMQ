@@ -136,12 +136,29 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   [CI run #197](https://github.com/zharia/HyrxMQ/actions/runs/48100049772).
 
 ### M2.3 Credential rotation without restart
+- **Status:** IN PROGRESS — operational contract and implementation plan recorded;
+  runtime reload remains to be implemented and qualified.
 - **Gap:** `HYRXMQ_USERS` is read at startup; rotating credentials requires a
   restart.
-- **Cost:** M · **Risk:** medium.
-- **Acceptance:** a reload path (signal or admin endpoint) re-reads the users
-  table.
-- **Evidence:** a rotation test.
+- **Design:** optional `HYRXMQ_USERS_FILE` takes precedence over the inline
+  `HYRXMQ_USERS` value. The file uses one user record per line, with the same
+  `username:password[:vhost[:configure,write,read]]` fields; blank lines and
+  lines whose first non-whitespace character is `#` are ignored. `SIGHUP`
+  requests a reload. The complete replacement table must parse and validate
+  before it is installed; read/parse/validation failure leaves the active
+  table unchanged and must never log credential material. Existing sessions
+  remain connected; subsequent SASL authentications use the new table. The
+  file should be provisioned with restrictive permissions (for example 0600)
+  and updated by write-to-temp plus atomic rename before signalling.
+- **Acceptance:** [ ] startup file loading; [ ] SIGHUP reload without process
+  restart; [ ] new credentials accepted and replaced credentials rejected;
+  [ ] malformed/unreadable replacement retains the active table; [ ] live
+  qualification and CI evidence.
+- **Implementation note:** signal handlers only set an async-signal-safe flag;
+  file I/O, parsing, validation and table replacement occur in the serving
+  loop, not in signal context.
+- **Evidence:** pending implementation and live rotation qualification.
+
 
 ---
 
