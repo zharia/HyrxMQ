@@ -11,13 +11,64 @@ from hyrx.core.storage import (
     RecoveredTopology,
     RecoveredQueue,
     RecoveredMessage,
+    FileSystemOps,
+    SystemFileSystemOps,
 )
 from hyrx.core.checkpoint import (
     CheckpointSnapshot,
     encode_checkpoint,
     decode_checkpoint,
+    write_checkpoint_atomic,
+    read_checkpoint,
 )
 from hyrx.testing import check
+
+
+struct FailingParentSyncOps(FileSystemOps):
+    var inner: SystemFileSystemOps
+    var parent_sync_calls: Int
+    var fail_on_parent_sync: Int
+
+    def __init__(out self, fail_on_parent_sync: Int):
+        self.inner = SystemFileSystemOps()
+        self.parent_sync_calls = 0
+        self.fail_on_parent_sync = fail_on_parent_sync
+
+    def read_all(mut self, var path: String) raises -> List[UInt8]:
+        return self.inner.read_all(path^)
+
+    def exists(mut self, var path: String) -> Bool:
+        return self.inner.exists(path^)
+
+    def open_append(mut self, var path: String) raises -> Int:
+        return self.inner.open_append(path^)
+
+    def append(mut self, handle: Int, var data: List[UInt8]) raises:
+        self.inner.append(handle, data^)
+
+    def sync(mut self, handle: Int) raises:
+        self.inner.sync(handle)
+
+    def truncate(mut self, handle: Int, length: Int) raises:
+        self.inner.truncate(handle, length)
+
+    def close(mut self, handle: Int):
+        self.inner.close(handle)
+
+    def list_segments(mut self, var base_path: String) raises -> List[String]:
+        return self.inner.list_segments(base_path^)
+
+    def rename(mut self, var source: String, var destination: String) raises:
+        self.inner.rename(source^, destination^)
+
+    def remove(mut self, var path: String) raises:
+        self.inner.remove(path^)
+
+    def sync_parent(mut self, var path: String) raises:
+        self.parent_sync_calls += 1
+        if self.parent_sync_calls == self.fail_on_parent_sync:
+            raise "injected checkpoint parent-directory sync failure"
+        self.inner.sync_parent(path^)
 
 
 def bytes_equal(a: List[UInt8], b: List[UInt8]) -> Bool:
