@@ -62,6 +62,7 @@ def main() raises:
             _ = rust.append(frame^)
         rust.sync()
         rust_elapsed_total += perf_counter_ns() - rust_start
+        print("Rust sample " + String(sample + 1) + " sync passed")
         rust.close()
 
     if external_call["hyrxmq_persistence_benchmark_cleanup", c_int]() != 0:
