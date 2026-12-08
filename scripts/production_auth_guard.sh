@@ -17,7 +17,7 @@ run_rejected() {
   local output_file
   output_file="$(mktemp)"
   set +e
-  env HYRXMQ_REQUIRE_EXPLICIT_AUTH=true HYRXMQ_PORT=5672 "$@" "$BIN" >"$output_file" 2>&1
+  "$@" >"$output_file" 2>&1
   local status=$?
   set -e
 
@@ -38,10 +38,13 @@ run_rejected() {
 
 run_rejected "missing explicit credential source" \
   "explicit production credentials are required" \
-  env -u HYRXMQ_USERS -u HYRXMQ_USERS_FILE
+  env -u HYRXMQ_USERS -u HYRXMQ_USERS_FILE \
+    HYRXMQ_REQUIRE_EXPLICIT_AUTH=true HYRXMQ_PORT=5672 "$BIN"
 
 run_rejected "built-in admin/password credential" \
   "built-in development credentials are forbidden" \
-  env HYRXMQ_USERS=admin:password -u HYRXMQ_USERS_FILE
+  env -u HYRXMQ_USERS_FILE \
+    HYRXMQ_REQUIRE_EXPLICIT_AUTH=true HYRXMQ_PORT=5672 \
+    HYRXMQ_USERS=admin:password "$BIN"
 
 echo "PRODUCTION_AUTH_GUARD=PASS"
