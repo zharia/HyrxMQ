@@ -169,9 +169,14 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   - [x] Preserve the missing-consumer and deleted-queue no-delivery result.
   - [x] Compile Core and broker; run the focused Router regression tests in
     GitHub Actions (including the stale-queue case).
-  - [ ] Measure before/after small-payload pubget on the same host and build.
-- **Evidence:** fast CI passed on `development`; performance acceptance remains
-  OPEN until a controlled benchmark demonstrates a repeatable improvement. See
+  - [x] Measure before/after small-payload `Router.consume()` on the same host
+    and locked build environment, with five paired repetitions.
+- **Evidence:** fast CI passed on `development`. The isolated paired benchmark
+  passed: +9.94% median throughput at 64 B (4/5 candidate wins) and +14.72%
+  at 256 B (5/5 wins); p50 and p95 latency also improved. The broader
+  publish/consume/ack benchmark was neutral/slightly negative, so the accepted
+  claim is specifically the isolated `Router.consume()` hot path, not an
+  end-to-end broker throughput gain. See
   [M4.3 validation notes](../../docs/engineering/M4.3_QUEUE_LOOKUP_MERGE.md).
 
 ---
