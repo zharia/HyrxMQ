@@ -593,7 +593,7 @@ comptime _C_F_OK: c_int = 0
 
 def _cstr(
     var s: String,
-    buf: UnsafePointer[UInt8, _],
+    mut buf: UnsafePointer[UInt8, _],
 ) raises:
     """Write a bounded NUL-terminated path into caller-owned stack storage.
 
