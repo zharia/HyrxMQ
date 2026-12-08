@@ -2,6 +2,9 @@
 
 #include <ftw.h>
 #include <fcntl.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stddef.h>
 #include <sys/stat.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -98,4 +101,31 @@ int hyrxmq_persistence_migration_prepare(void) {
 
 int hyrxmq_persistence_migration_cleanup(void) {
     return nftw(migration_directory, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
+}
+
+int hyrxmq_persistence_migration_write_legacy(const uint8_t *data, size_t length) {
+    char path[4096];
+    int path_length = snprintf(
+        path,
+        sizeof(path),
+        "%s/legacy.journal",
+        migration_directory
+    );
+    if (path_length <= 0 || (size_t)path_length >= sizeof(path)) return 1;
+
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (fd < 0) return 1;
+    size_t offset = 0;
+    while (offset < length) {
+        ssize_t written = write(fd, data + offset, length - offset);
+        if (written < 0 && errno == EINTR) continue;
+        if (written <= 0) {
+            close(fd);
+            return 1;
+        }
+        offset += (size_t)written;
+    }
+    int status = fsync(fd);
+    close(fd);
+    return status == 0 ? 0 : 1;
 }
