@@ -99,6 +99,9 @@ jobs:
       - name: Verify checkpoint commit before Rust WAL reclamation
         run: pixi run checkpoint-wal-lifecycle-test
 
+      - name: Verify Router containment of checkpoint filesystem failure
+        run: pixi run router-checkpoint-filesystem-failure-test
+
       - name: Run persistence crash and torn-tail regressions
         run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase10/persistence_crash_test.mojo
 
