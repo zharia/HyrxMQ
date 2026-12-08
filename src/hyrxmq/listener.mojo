@@ -1090,9 +1090,8 @@ struct AMQPListener:
                 print("hyrxmq: SIGHUP ignored; HYRXMQ_USERS_FILE is not configured")
             else:
                 try:
-                    var candidate = HyrxMQConfig()
-                    candidate.parse_users_file(path)
-                    self._srv.replace_users(candidate.users^)
+                    var candidate_users = HyrxMQConfig.users_from_file(path)
+                    self._srv.replace_users(candidate_users^)
                     print("hyrxmq: credential table reloaded")
                 except:
                     print("hyrxmq: credential reload rejected; active table unchanged")
@@ -1409,9 +1408,8 @@ struct UDSAMQPListener:
             var path = getenv("HYRXMQ_USERS_FILE", "")
             if len(path.bytes()) > 0:
                 try:
-                    var candidate = HyrxMQConfig()
-                    candidate.parse_users_file(path)
-                    self._srv.replace_users(candidate.users^)
+                    var candidate_users = HyrxMQConfig.users_from_file(path)
+                    self._srv.replace_users(candidate_users^)
                     print("hyrxmq: credential table reloaded")
                 except:
                     print("hyrxmq: credential reload rejected; active table unchanged")
@@ -1743,9 +1741,8 @@ struct WSSAMQPListener[Ops: FileSystemOps]:
             var path = getenv("HYRXMQ_USERS_FILE", "")
             if len(path.bytes()) > 0:
                 try:
-                    var candidate = HyrxMQConfig()
-                    candidate.parse_users_file(path)
-                    self._srv.replace_users(candidate.users^)
+                    var candidate_users = HyrxMQConfig.users_from_file(path)
+                    self._srv.replace_users(candidate_users^)
                     print("hyrxmq: credential table reloaded")
                 except:
                     print("hyrxmq: credential reload rejected; active table unchanged")
