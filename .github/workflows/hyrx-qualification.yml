@@ -1,0 +1,60 @@
+name: Hyrx qualification
+
+on:
+  push:
+    branches: [release-candidate]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "vendor/**"
+      - "pixi.toml"
+      - "pixi.lock"
+      - "scripts/**"
+      - ".github/workflows/hyrx-qualification.yml"
+  schedule:
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyrx-qualification-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  suite:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - name: Phase 0–2 core semantics
+            paths: "tests/phase0 tests/phase1 tests/phase2"
+          - name: Phase 3–5 transports and protocol foundations
+            paths: "tests/phase3 tests/phase4 tests/phase5"
+          - name: Phase 6–8 AMQP and broker behaviour
+            paths: "tests/phase6 tests/phase7 tests/phase8"
+          - name: Phase 9–10 persistence and lifecycle
+            paths: "tests/phase9 tests/phase10"
+          - name: Integration, fuzz, performance and unit suites
+            paths: "tests/integration tests/fuzz tests/performance tests/unit tests/_selftest"
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Pixi and project environment
+        uses: prefix-dev/setup-pixi@v0.8.8
+        with:
+          pixi-version: v0.41.4
+          cache: true
+          cache-write: ${{ github.event_name != 'schedule' }}
+
+      - name: Run isolated test group
+        shell: bash
+        run: pixi run bash scripts/test_group.sh ${{ matrix.paths }}
