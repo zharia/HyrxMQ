@@ -333,32 +333,53 @@ discovery/failover. These are Kubernetes/orchestration concerns.
 
 ---
 
-## Suggested sequencing
+## v0.0.5 completion and production-release relationship
 
-```
-M2.2 TLS benchmark cells · M2.3 credential reload · M6.2 reconnect churn
-  ↓
-M1.1 WAL segment rotation + checkpoint/reclamation (durability-critical)
-  ↓
-M4.1 ownership-bound performance cells
-  ↓
-M5.1 multi-tier thread model · M4.2 multi-core serving
-  ↓
-M5.2 structured log sinks · M6.1 extended client matrix
-  ↓
-release checkpoint
-```
+v0.0.5 is an engineering increment, not itself the production release.
+Completing every optimisation item in this roadmap is not the release
+criterion. In particular, the goal of winning or tying every three-broker
+benchmark cell within 2% is a competitive optimisation target, not a
+production correctness gate. Multi-core serving and concurrent listener tiers
+are evaluated against the declared deployment profile and measured capacity.
 
-Closed items are deliberately omitted from the remaining sequence: M2.1
-server-side mTLS verification, M3.1 heartbeat expiry, M3.2 multi-consumer per
-connection, and M4.3 queue lookup merge.
+The authoritative, dependency-ordered production path is
+[HyrxMQ Production Release Path](../../docs/PRODUCTION_RELEASE_PATH.md).
+It defines PR0–PR6, release-blocking versus conditional work, evidence rules
+and the final release decision. The golden path is:
 
-## Exit criteria for v0.0.5
+1. PR0 — freeze the product, protocol and deployment contract.
+2. PR1 — qualify durability, failure containment and recovery.
+3. PR2 — qualify security, authorization and isolation.
+4. PR3 — complete operational lifecycle and observability.
+5. PR4 — qualify client interoperability and resilience.
+6. PR5 — establish the supported capacity envelope.
+7. PR6 — certify deployment, backup/restore, upgrade policy and release
+   artefacts.
 
-- All M1–M3 acceptance items met with evidence.
-- Every three-broker benchmark throughput cell fastest or tied (≤2%).
-- Multi-consumer and multi-tier concurrency proven under load.
-- Sign-off report with an honest known-gaps table.
+Work may proceed in parallel where the production path permits, but release
+sign-off requires every mandatory gate to pass or have an explicitly accepted
+exception. Clustering, consensus, replication and cross-node failover remain
+out of scope.
+
+## v0.0.5 engineering exit criteria
+
+- [ ] Remaining M1.1 broker-level storage failure matrix, target-host A/B
+  evidence and sustained rotation/recovery soak are complete.
+- [ ] M2 security and credential/TLS operational boundaries are accurately
+  documented and qualified.
+- [ ] M3 protocol behaviour remains regression-clean.
+- [ ] M5 operational limitations and observability gaps are closed or
+  explicitly transferred to a production-path gate with an accepted release
+  disposition.
+- [ ] M6 client feature matrix and reconnect/churn evidence are complete.
+- [ ] Every completed item links reproducible evidence; remaining work is
+  listed as FAIL or NOT PROVEN, not implied complete.
+- [ ] v0.0.5 engineering sign-off records remaining production blockers and
+  links the PR0–PR6 release programme.
+
+M4.1 all-cell benchmark parity and M4.2 multi-core serving are not automatic
+v0.0.5 exit blockers. They are decided against the production capacity
+envelope in PR5.
 
 ---
 
