@@ -5,22 +5,22 @@
 # encoding, global ordinals, checkpoints, recovery materialisation, and broker
 # error mapping.
 #
-# Handles and replay buffers are explicitly released. Do not let either
-# pointer escape its owning wrapper.
+# Handles and replay buffers are RAII-managed. Explicit close/release remain
+# available when callers need to end ownership earlier.
 
 from std.ffi import c_int, c_size_t, external_call
-from std.memory import UnsafePointer, stack_allocation
+from std.memory import Pointer, stack_allocation
 
 
 struct RustWalReplay(Movable):
-    var _bytes: UnsafePointer[UInt8, MutUntrackedOrigin]
+    var _bytes: Pointer[UInt8, MutUntrackedOrigin]
     var _length: Int
     var _first_ordinal: UInt64
     var _released: Bool
 
     def __init__(
         out self,
-        bytes: UnsafePointer[UInt8, MutUntrackedOrigin],
+        bytes: Pointer[UInt8, MutUntrackedOrigin],
         length: Int,
         first_ordinal: UInt64,
     ):
@@ -28,6 +28,12 @@ struct RustWalReplay(Movable):
         self._length = length
         self._first_ordinal = first_ordinal
         self._released = False
+
+    def __deinit__(deinit self):
+        if not self._released:
+            external_call["hyrx_wal_free_buffer", NoneType](
+                self._bytes, c_size_t(self._length)
+            )
 
     def length(ref self) -> Int:
         return self._length
@@ -40,7 +46,7 @@ struct RustWalReplay(Movable):
             raise "persistence: replay buffer has been released"
         if index < 0 or index >= self._length:
             raise "persistence: replay byte index is out of range"
-        return self._bytes[index]
+        return self._bytes[unsafe_offset=index]
 
     def release(mut self):
         if not self._released:
@@ -51,7 +57,7 @@ struct RustWalReplay(Movable):
 
 
 struct RustWal(Movable):
-    var _handle: UnsafePointer[UInt8, MutUntrackedOrigin]
+    var _handle: Pointer[UInt8, MutUntrackedOrigin]
     var _open: Bool
 
     def __init__(
@@ -64,11 +70,11 @@ struct RustWal(Movable):
         var path_bytes = path.as_bytes()
         var path_ptr = stack_allocation[4096, UInt8]()
         for i in range(len(path_bytes)):
-            path_ptr[i] = path_bytes[i]
-        path_ptr[len(path_bytes)] = 0
+            path_ptr[unsafe_offset=i] = path_bytes[i]
+        path_ptr[unsafe_offset=len(path_bytes)] = 0
 
         var handle_slot = stack_allocation[
-            1, UnsafePointer[UInt8, MutUntrackedOrigin]
+            1, Pointer[UInt8, MutUntrackedOrigin]
         ]()
         var status = external_call["hyrx_wal_open", c_int](
             path_ptr,
@@ -77,12 +83,16 @@ struct RustWal(Movable):
         )
         if status != 0:
             raise "persistence: Rust WAL open failed"
-        self._handle = handle_slot[0]
+        self._handle = handle_slot[unsafe_offset=0]
         self._open = True
+
+    def __deinit__(deinit self):
+        if self._open:
+            external_call["hyrx_wal_close", NoneType](self._handle)
 
     def append(
         mut self,
-        bytes: UnsafePointer[UInt8, _],
+        bytes: Pointer[UInt8, _],
         length: Int,
     ) raises -> UInt64:
         if not self._open:
@@ -97,21 +107,23 @@ struct RustWal(Movable):
             ordinal_slot.unsafe_bitcast[NoneType](),
         )
         if status != 0:
-            raise "persistence: Rust WAL append failed"
-        return ordinal_slot[0]
+            self.close()
+            raise "persistence: Rust WAL append failed; handle closed"
+        return ordinal_slot[unsafe_offset=0]
 
     def sync(mut self) raises:
         if not self._open:
             raise "persistence: sync on a closed Rust WAL"
         var status = external_call["hyrx_wal_sync", c_int](self._handle)
         if status != 0:
-            raise "persistence: Rust WAL sync failed"
+            self.close()
+            raise "persistence: Rust WAL sync failed; handle closed"
 
     def replay(mut self) raises -> RustWalReplay:
         if not self._open:
             raise "persistence: replay on a closed Rust WAL"
         var bytes_slot = stack_allocation[
-            1, UnsafePointer[UInt8, MutUntrackedOrigin]
+            1, Pointer[UInt8, MutUntrackedOrigin]
         ]()
         var length_slot = stack_allocation[1, c_size_t]()
         var first_ordinal_slot = stack_allocation[1, UInt64]()
@@ -122,11 +134,12 @@ struct RustWal(Movable):
             first_ordinal_slot.unsafe_bitcast[NoneType](),
         )
         if status != 0:
-            raise "persistence: Rust WAL replay failed"
+            self.close()
+            raise "persistence: Rust WAL replay failed; handle closed"
         return RustWalReplay(
-            bytes_slot[0],
-            Int(length_slot[0]),
-            first_ordinal_slot[0],
+            bytes_slot[unsafe_offset=0],
+            Int(length_slot[unsafe_offset=0]),
+            first_ordinal_slot[unsafe_offset=0],
         )
 
     def close(mut self):
