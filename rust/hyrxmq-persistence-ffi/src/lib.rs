@@ -200,9 +200,9 @@ fn reclaim_test_pause(_operation: &str, _count: usize, _when: &str) {}
 /// <= checkpoint_next_ordinal are covered. The newest segment is always kept
 /// as the active writer segment.
 ///
-/// Unlike durability::WalMaintenance::truncate_prefix, this adapter uses
-/// Directory::delete_durable for every removed segment, syncing the parent
-/// directory after each unlink. Deletions proceed oldest-first, so a crash
+/// Unlike durability::WalMaintenance::truncate_prefix, this adapter deletes
+/// each segment and explicitly syncs its parent directory. Deletions proceed
+/// oldest-first, so a crash
 /// leaves a contiguous surviving suffix. The checkpoint must already have
 /// been durably committed by the HyrxMQ caller.
 #[no_mangle]
