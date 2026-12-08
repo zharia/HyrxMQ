@@ -158,8 +158,7 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   lookups. The former `contains()` + `[]` sequence performed two probes for
   each membership/read pair.
 - **Cost:** S · **Risk:** low.
-- **Implementation:** a focused change is staged on
-  `work/m4-3-single-probe-consume`. Consumer lookup now uses one
+- **Implementation:** committed on `development`. Consumer lookup now uses one
   `Dict.get()` probe and an owned value snapshot; queue lookup uses one
   guarded subscript because `Queue` is non-copyable. The consumer snapshot is
   written back only after a successful delivery.
@@ -167,11 +166,11 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   - [x] Remove the separate consumer membership probe.
   - [x] Remove the separate queue membership probe.
   - [x] Preserve the missing-consumer and deleted-queue no-delivery result.
-  - [ ] Compile and run the focused Router regression tests.
+  - [x] Compile Core and broker; run the focused Router regression tests in
+    GitHub Actions (including the stale-queue case).
   - [ ] Measure before/after small-payload pubget on the same host and build.
-- **Evidence:** implementation and regression case are staged; performance
-  acceptance remains OPEN until a controlled benchmark demonstrates a
-  repeatable improvement. See
+- **Evidence:** fast CI passed on `development`; performance acceptance remains
+  OPEN until a controlled benchmark demonstrates a repeatable improvement. See
   [M4.3 validation notes](../../docs/engineering/M4.3_QUEUE_LOOKUP_MERGE.md).
 
 ---
