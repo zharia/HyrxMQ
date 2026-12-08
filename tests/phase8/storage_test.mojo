@@ -88,6 +88,18 @@ struct FakeOps(Movable, Deinitable, FileSystemOps):
         self.closes += 1
 
 
+
+    def list_segments(mut self, var base_path: String) raises -> List[String]:
+        return List[String]()
+
+    def rename(mut self, var source: String, var destination: String) raises:
+        pass
+
+    def remove(mut self, var path: String) raises:
+        pass
+
+    def sync_parent(mut self, var path: String) raises:
+        pass
 # ---- payloads ----------------------------------------------------------------
 
 def fake_body(flag: Int) -> List[UInt8]:
