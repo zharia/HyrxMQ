@@ -213,7 +213,7 @@ fn ffi_open_repairs_torn_final_tail_before_accepting_new_appends() {
     let open = || {
         let mut handle: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
         assert_eq!(
-            unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 64, &mut handle) },
+            unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 4096, &mut handle) },
             hyrxmq_persistence::HYRX_WAL_OK
         );
         assert!(!handle.is_null());
