@@ -77,6 +77,9 @@ The isolated workflow passed on 2026-12-08:
 - [Run #56](https://github.com/zharia/HyrxMQ/actions/runs/48019658506):
   verifies the Rust 1.85 MSRV and full suite with Mojo `List[UInt8]` append
   and replay-to-list conversion.
+- [Run #60](https://github.com/zharia/HyrxMQ/actions/runs/48020286477):
+  adds and passes the C ABI torn-tail recovery test: truncate the final record,
+  reopen and repair, append at the next ordinal, then reopen and replay again.
 
 This verifies the Linux C ABI and direct Mojo native-link/call path. It does
 not yet integrate the adapter into the production broker storage path.
