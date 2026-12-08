@@ -23,10 +23,6 @@ def main() raises:
         _ = legacy.write_bytes(RECORD_MSG(), body^)
 
     legacy.sync()
-    var parent_ops = SystemFileSystemOps()
-    parent_ops.sync_parent(
-        String("build/hyrxmq-persistence-migration/legacy.journal")
-    )
     legacy.close()
 
     var first = migrate_legacy_journal(
