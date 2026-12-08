@@ -36,8 +36,8 @@ pub struct HyrxWal {
 fn set_error(message: impl AsRef<str>) {
     let sanitized = message.as_ref().replace('\0', "�");
     LAST_ERROR.with(|slot| {
-        *slot.borrow_mut() = CString::new(sanitized)
-            .expect("error text was sanitised to contain no NUL bytes");
+        *slot.borrow_mut() =
+            CString::new(sanitized).expect("error text was sanitised to contain no NUL bytes");
     });
 }
 
@@ -94,12 +94,9 @@ pub unsafe extern "C" fn hyrx_wal_open(
         let c_path = required_path(directory)?;
         let path = PathBuf::from(OsStr::from_bytes(c_path.to_bytes()));
         let directory = FsDirectory::arc(path).map_err(|error| error.to_string())?;
-        let mut writer = WalWriter::<()>::open_with_options(
-            directory.clone(),
-            FlushPolicy::Manual,
-            0,
-        )
-        .map_err(|error| error.to_string())?;
+        let mut writer =
+            WalWriter::<()>::open_with_options(directory.clone(), FlushPolicy::Manual, 0)
+                .map_err(|error| error.to_string())?;
 
         if segment_limit_bytes != 0 {
             writer.set_segment_size_limit_bytes(segment_limit_bytes);
