@@ -202,7 +202,6 @@ fn c_abi_replay_preserves_ordinal_after_checkpoint_prefix_reclamation() {
     }
 }
 
-
 #[test]
 fn ffi_open_repairs_torn_final_tail_before_accepting_new_appends() {
     use std::ffi::CString;
