@@ -148,6 +148,27 @@ struct RustWal(Movable):
             self.close()
             raise "persistence: Rust WAL sync failed; handle closed"
 
+    def reclaim_prefix(
+        mut self,
+        checkpoint_next_ordinal: UInt64,
+    ) raises -> Int:
+        """Durably remove only WAL segments covered by a committed checkpoint.
+
+        The checkpoint's next ordinal is exclusive: WAL entry IDs up to and
+        including that value are covered. The newest segment remains active.
+        """
+        if not self._open:
+            raise "persistence: reclaim on a closed Rust WAL"
+        var deleted_slot = stack_allocation[1, c_size_t]()
+        var status = external_call["hyrx_wal_reclaim_prefix", c_int](
+            self._handle,
+            checkpoint_next_ordinal,
+            deleted_slot.unsafe_bitcast[NoneType](),
+        )
+        if status != 0:
+            raise "persistence: Rust WAL prefix reclamation failed"
+        return Int(deleted_slot[unsafe_offset=0])
+
     def replay(mut self) raises -> RustWalReplay:
         return self.replay_from(UInt64(0))
 

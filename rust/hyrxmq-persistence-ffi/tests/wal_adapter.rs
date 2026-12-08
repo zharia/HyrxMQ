@@ -1,5 +1,5 @@
 use durability::storage::{FlushPolicy, FsDirectory};
-use durability::walog::{WalMaintenance, WalReader, WalWriter};
+use durability::walog::{WalReader, WalWriter};
 use std::fs;
 use tempfile::tempdir;
 
@@ -315,16 +315,36 @@ fn c_abi_replay_preserves_ordinal_after_checkpoint_prefix_reclamation() {
     writer.flush_and_sync().unwrap();
     drop(writer);
 
-    // The checkpoint covers entries 1..=4. The remaining suffix begins at ID 5.
-    let removed = WalMaintenance::new(directory).truncate_prefix(4).unwrap();
-    assert!(removed >= 1);
-
+    // Open the FFI writer and ask it to reclaim only after a checkpoint at
+    // next_ordinal=4 has been durably committed by the caller.
     let path = CString::new(temp.path().as_os_str().as_encoded_bytes()).unwrap();
     let mut handle: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
     assert_eq!(
         unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 64, &mut handle) },
         hyrxmq_persistence::HYRX_WAL_OK
     );
+
+    let mut deleted = usize::MAX;
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_reclaim_prefix(handle, 0, &mut deleted) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    assert_eq!(deleted, 0, "ordinal zero covers no WAL entries");
+
+    // A checkpoint cannot claim coverage beyond the WAL's current sequence.
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_reclaim_prefix(handle, 99, &mut deleted) },
+        hyrxmq_persistence::HYRX_WAL_ERROR
+    );
+    assert_eq!(deleted, 0, "invalid checkpoint range must not delete segments");
+
+    // The checkpoint covers journal ordinals 0..4, corresponding to WAL IDs
+    // 1..=4. The surviving suffix begins at ordinal 4 (WAL ID 5).
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_reclaim_prefix(handle, 4, &mut deleted) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    assert!(deleted >= 1, "at least one fully covered segment is removed");
 
     let mut bytes = ptr::null_mut();
     let mut length = 0usize;

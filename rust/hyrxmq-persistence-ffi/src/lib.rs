@@ -6,7 +6,7 @@
 //! existing zero-based journal ordinal (entry_id - 1).
 
 use durability::storage::{Directory, FlushPolicy, FsDirectory};
-use durability::walog::{WalReader, WalWriter};
+use durability::walog::{WalMaintenance, WalReader, WalWriter};
 use std::cell::RefCell;
 use std::ffi::{CStr, CString, OsStr};
 use std::os::raw::c_char;
@@ -159,6 +159,73 @@ pub unsafe extern "C" fn hyrx_wal_sync(handle: *mut HyrxWal) -> i32 {
             .writer
             .flush_and_sync()
             .map_err(|error| error.to_string())
+    })
+}
+
+
+/// Reclaim only complete WAL segments covered by a committed HyrxMQ checkpoint.
+///
+/// checkpoint_next_ordinal is the first HyrxMQ journal ordinal not represented
+/// by the checkpoint. Since WAL entry IDs are ordinal + 1, entries with IDs
+/// <= checkpoint_next_ordinal are covered. The newest segment is always kept
+/// as the active writer segment.
+///
+/// Unlike durability::WalMaintenance::truncate_prefix, this adapter uses
+/// Directory::delete_durable for every removed segment, syncing the parent
+/// directory after each unlink. Deletions proceed oldest-first, so a crash
+/// leaves a contiguous surviving suffix. The checkpoint must already have
+/// been durably committed by the HyrxMQ caller.
+#[no_mangle]
+pub unsafe extern "C" fn hyrx_wal_reclaim_prefix(
+    handle: *mut HyrxWal,
+    checkpoint_next_ordinal: u64,
+    out_deleted_segments: *mut usize,
+) -> i32 {
+    if handle.is_null() || out_deleted_segments.is_null() {
+        set_error("invalid reclaim argument");
+        return INVALID_ARGUMENT;
+    }
+    *out_deleted_segments = 0;
+
+    ffi_status(|| {
+        let handle = &mut *handle;
+        let wal_next_ordinal = handle
+            .writer
+            .next_entry_id()
+            .checked_sub(1)
+            .ok_or_else(|| "WAL next entry ID is invalid".to_string())?;
+        if checkpoint_next_ordinal > wal_next_ordinal {
+            return Err(format!(
+                "checkpoint next ordinal {checkpoint_next_ordinal} exceeds WAL next ordinal {wal_next_ordinal}"
+            ));
+        }
+
+        // Establish a stable scan boundary before inspecting segment ranges.
+        handle
+            .writer
+            .flush_and_sync()
+            .map_err(|error| error.to_string())?;
+
+        let maintenance = WalMaintenance::new(handle.directory.clone());
+        let mut ranges = maintenance
+            .segment_ranges_strict()
+            .map_err(|error| error.to_string())?;
+        ranges.pop(); // never remove the newest/active segment
+
+        for segment in ranges {
+            let Some(last_entry_id) = segment.end_entry_id else {
+                continue;
+            };
+            if last_entry_id > checkpoint_next_ordinal {
+                break;
+            }
+            handle
+                .directory
+                .delete_durable(&segment.path)
+                .map_err(|error| error.to_string())?;
+            *out_deleted_segments += 1;
+        }
+        Ok(())
     })
 }
 
