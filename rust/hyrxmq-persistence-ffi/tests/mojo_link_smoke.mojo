@@ -15,10 +15,12 @@ def exercise_raii(path: String) raises:
     ]
     var second_frame: List[UInt8] = [UInt8(0xAA), UInt8(0xBB)]
 
-    var ordinal = wal.append(first_frame^)
+    var first_frame_for_append = first_frame.copy()
+    var ordinal = wal.append(first_frame_for_append^)
     if ordinal != 0:
         raise "Rust WAL returned the wrong first zero-based ordinal"
-    ordinal = wal.append(second_frame^)
+    var second_frame_for_append = second_frame.copy()
+    ordinal = wal.append(second_frame_for_append^)
     if ordinal != 1:
         raise "Rust WAL returned the wrong second zero-based ordinal"
     wal.sync()
