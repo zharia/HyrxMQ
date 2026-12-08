@@ -7,29 +7,47 @@ from hyrx.testing import check
 def exercise_raii(path: String) raises:
     var wal = RustWal(path, UInt64(64))
 
-    var frame: List[UInt8] = [
+    var first_frame: List[UInt8] = [
         UInt8(0x48),
         UInt8(0x59),
         UInt8(0x52),
         UInt8(0x58),
     ]
-    var expected = frame.copy()
+    var second_frame: List[UInt8] = [UInt8(0xAA), UInt8(0xBB)]
 
-    var ordinal = wal.append(frame^)
+    var ordinal = wal.append(first_frame^)
     if ordinal != 0:
-        raise "Rust WAL returned the wrong zero-based ordinal"
+        raise "Rust WAL returned the wrong first zero-based ordinal"
+    ordinal = wal.append(second_frame^)
+    if ordinal != 1:
+        raise "Rust WAL returned the wrong second zero-based ordinal"
     wal.sync()
 
     var replay = wal.replay()
-    if replay.length() != 4 or replay.first_ordinal() != 0:
+    if replay.length() != 6 or replay.first_ordinal() != 0:
         raise "Mojo replay returned the wrong length or first ordinal"
     var replayed = replay.to_list()
     for i in range(4):
-        if replayed[i] != expected[i]:
-            raise "Mojo replay changed opaque journal bytes"
+        if replayed[i] != first_frame[i]:
+            raise "Mojo replay changed the first opaque journal frame"
+    for i in range(2):
+        if replayed[4 + i] != second_frame[i]:
+            raise "Mojo replay changed the second opaque journal frame"
 
-    # Deliberately omit release() and close(): __deinit__ must release both
-    # the replay buffer and WAL handle at function scope exit.
+    var suffix = wal.replay_from(UInt64(1))
+    if suffix.first_ordinal() != 1 or suffix.length() != 2:
+        raise "checkpoint-filtered replay returned the wrong suffix boundary"
+    var suffix_bytes = suffix.to_list()
+    if suffix_bytes[0] != UInt8(0xAA) or suffix_bytes[1] != UInt8(0xBB):
+        raise "checkpoint-filtered replay changed suffix bytes"
+
+    var empty_suffix = wal.replay_from(UInt64(2))
+    if empty_suffix.first_ordinal() != 2 or empty_suffix.length() != 0:
+        raise "empty checkpoint suffix did not preserve the next ordinal"
+
+    # Deliberately omit release() and close(): __deinit__ must release all
+    # replay buffers and the WAL handle at function scope exit.
+
 
 
 
