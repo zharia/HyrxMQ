@@ -1326,17 +1326,20 @@ struct RecoveryBuilder:
         ):
             raise "checkpoint: RecoveryBuilder seed requires an empty builder"
 
-        # Validate queue and message identities before mutating builder state.
+        # Build the owner index separately so a rejected snapshot leaves
+        # the empty builder untouched and can be diagnosed/retried safely.
+        var owner = Dict[UInt64, String]()
         for i in range(len(topology.queues)):
             for j in range(i + 1, len(topology.queues)):
                 if topology.queues[i].name == topology.queues[j].name:
                     raise "checkpoint: duplicate queue identity"
             for j in range(len(topology.queues[i].msgs)):
                 var seq = topology.queues[i].msgs[j].seq
-                if seq in self._owner:
+                if seq in owner:
                     raise "checkpoint: duplicate live message ordinal"
-                self._owner[seq] = topology.queues[i].name.copy()
+                owner[seq] = topology.queues[i].name.copy()
 
+        self._owner = owner^
         self._exchanges = topology.exchanges^
         self._queues = topology.queues^
         self._bindings = topology.bindings^
