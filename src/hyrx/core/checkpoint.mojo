@@ -306,25 +306,25 @@ def write_checkpoint_atomic[Ops: FileSystemOps](
     var has_current = ops.exists(checkpoint_path.copy())
     var has_previous = ops.exists(previous_path.copy())
     if has_current:
+        var current_valid = False
         try:
-            var current_snapshot = _read_checkpoint_file(
-                ops, checkpoint_path.copy()
-            )
-            if has_previous:
-                ops.remove(previous_path.copy())
-                ops.sync_parent(checkpoint_path.copy())
+            _ = _read_checkpoint_file(ops, checkpoint_path.copy())
+            current_valid = True
         except:
             if not has_previous:
                 raise
-            var previous_snapshot = _read_checkpoint_file(
-                ops, previous_path.copy()
-            )
+            # The new current sidecar was not committed. Restore the previous
+            # checkpoint before beginning another publication attempt.
+            _ = _read_checkpoint_file(ops, previous_path.copy())
             ops.rename(previous_path.copy(), checkpoint_path.copy())
             ops.sync_parent(checkpoint_path.copy())
+        if current_valid and has_previous:
+            # Current is valid and could only coexist with previous after its
+            # parent sync. The backup is now stale and may be removed.
+            ops.remove(previous_path.copy())
+            ops.sync_parent(checkpoint_path.copy())
     elif has_previous:
-        var previous_snapshot = _read_checkpoint_file(
-            ops, previous_path.copy()
-        )
+        _ = _read_checkpoint_file(ops, previous_path.copy())
         ops.rename(previous_path.copy(), checkpoint_path.copy())
         ops.sync_parent(checkpoint_path.copy())
 
