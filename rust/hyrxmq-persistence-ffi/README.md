@@ -156,8 +156,8 @@ semantic verifier, but does not yet:
   timings. Hosted-runner results are too variable for an adoption decision.
 
 Those are adoption gates, not assumed capabilities. Do not delete or rewrite
-the existing HyrxMQ journal until a separately tested migration path is
-implemented.
+the existing HyrxMQ journal until a production cutover and rollback path is
+implemented and verified.
 
 
 ## Legacy journal migration verifier
@@ -172,7 +172,7 @@ compares the exact byte stream, record identities and recovered topology.
 The CI smoke fixture exercises a real HyrxMQ journal containing queue and
 exchange declarations, a binding, two messages, a redelivery marker and an
 acknowledgement. It verifies a fresh import, retry idempotence, resumption from
-every non-empty complete-record prefix (six interruption boundaries), and
+every pre-seeded non-empty complete-record prefix (six interruption-state boundaries), and
 rejection of a CRC-corrupt source without mutating the staged WAL. The close-
 and-reopen verification and full prefix matrix passed in
 [Persistence FFI run 48028474558](https://github.com/zharia/HyrxMQ/actions/runs/48028474558).
