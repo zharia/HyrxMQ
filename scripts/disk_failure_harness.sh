@@ -41,7 +41,7 @@ build_broker() {
             pixi run hyrxmq-listen
         else
             mkdir -p "$ROOT/build"
-            mojo build -I src -I vendor/flare src/hyrxmq/main_listen.mojo -o "$BROKER"
+            bash scripts/mojo_rust_link.sh build -I src -I vendor/flare src/hyrxmq/main_listen.mojo -o "$BROKER"
         fi
     else
         echo "disk-failure: broker present at $BROKER"

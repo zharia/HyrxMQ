@@ -16,8 +16,8 @@ fail() { echo "CHECKPOINT_PROCESS_CRASH=FAIL ($*)"; exit 1; }
 
 command -v gcc >/dev/null 2>&1 || fail "gcc unavailable"
 mkdir -p "$ROOT/build"
-pixi run mojo build -I src -I vendor/flare tests/phase10/checkpoint_process_crash_writer.mojo -o "$WRITER"
-pixi run mojo build -I src -I vendor/flare tests/phase10/checkpoint_process_crash_reader.mojo -o "$READER"
+pixi run bash scripts/mojo_rust_link.sh build -I src -I vendor/flare tests/phase10/checkpoint_process_crash_writer.mojo -o "$WRITER"
+pixi run bash scripts/mojo_rust_link.sh build -I src -I vendor/flare tests/phase10/checkpoint_process_crash_reader.mojo -o "$READER"
 gcc -shared -fPIC -O2 -Wall -Wextra -Werror scripts/checkpoint_process_crash_inject.c -o "$SHIM"
 
 run_case() {

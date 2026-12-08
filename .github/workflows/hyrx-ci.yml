@@ -66,7 +66,7 @@ jobs:
         run: PYTHON=python bash scripts/erofs_failure_harness.sh
 
       - name: Run AMQP reply-code constants regression
-        run: pixi run mojo run -I src -I vendor/flare tests/phase6/amqp_constants_test.mojo
+        run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase6/amqp_constants_test.mojo
 
       - name: Verify checkpoint publication process-crash boundaries
         run: pixi run checkpoint-process-crash-test
@@ -81,13 +81,13 @@ jobs:
         run: pixi run checkpoint-wal-lifecycle-test
 
       - name: Run persistence crash and torn-tail regressions
-        run: pixi run mojo run -I src -I vendor/flare tests/phase10/persistence_crash_test.mojo
+        run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase10/persistence_crash_test.mojo
 
       - name: Run Router regression tests
         run: pixi run test-router
 
       - name: Run channel.flow protocol regression
-        run: pixi run mojo run -I src -I vendor/flare tests/phase7/channel_flow_not_implemented_test.mojo
+        run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase7/channel_flow_not_implemented_test.mojo
 
       - name: Validate assertion self-test harness
         run: pixi run bash scripts/test_group.sh tests/_selftest

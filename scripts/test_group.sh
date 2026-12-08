@@ -12,9 +12,9 @@ if [ "$#" -lt 1 ]; then
 fi
 
 if command -v mojo >/dev/null 2>&1; then
-    MOJO=(mojo)
+    MOJO=(bash scripts/mojo_rust_link.sh)
 elif command -v pixi >/dev/null 2>&1; then
-    MOJO=(pixi run mojo)
+    MOJO=(pixi run bash scripts/mojo_rust_link.sh)
 else
     echo "error: neither 'mojo' nor 'pixi' found on PATH" >&2
     exit 127
