@@ -112,6 +112,18 @@ struct FakeOps(Movable, Deinitable, FileSystemOps):
         pass
 
 
+
+    def list_segments(mut self, var base_path: String) raises -> List[String]:
+        return List[String]()
+
+    def rename(mut self, var source: String, var destination: String) raises:
+        pass
+
+    def remove(mut self, var path: String) raises:
+        pass
+
+    def sync_parent(mut self, var path: String) raises:
+        pass
 # ---- the failing filesystem (append raises; optional torn half-write) --------
 
 struct FailingOps(Movable, Deinitable, FileSystemOps):
@@ -160,6 +172,18 @@ struct FailingOps(Movable, Deinitable, FileSystemOps):
         pass
 
 
+
+    def list_segments(mut self, var base_path: String) raises -> List[String]:
+        return List[String]()
+
+    def rename(mut self, var source: String, var destination: String) raises:
+        pass
+
+    def remove(mut self, var path: String) raises:
+        pass
+
+    def sync_parent(mut self, var path: String) raises:
+        pass
 # ---- 1. write-ahead: MSG recovers with no queue receiving it -----------------
 
 def test_write_ahead_recovers_unrouted_msg() raises:
