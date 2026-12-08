@@ -225,7 +225,7 @@ struct Router:
                 var next_ordinal = snapshot.next_ordinal
                 if next_ordinal > UInt64(self._journal.records_written()):
                     raise "checkpoint: committed next_ordinal exceeds the WAL end"
-                var topology = snapshot.topology^
+                var topology = snapshot.take_topology()
                 builder.seed(topology^)
                 var suffix = self._journal.replay_from(next_ordinal)
                 if len(suffix.records) > 0:
