@@ -54,6 +54,8 @@ from std.ffi import (
 from std.memory import UnsafePointer, stack_allocation
 from std.sys.info import platform_map
 from std.collections import List, Dict
+from std.os import listdir
+from std.os.path import basename, dirname, join
 from std.time import monotonic
 
 from hyrx.core.message import Message
@@ -479,6 +481,22 @@ trait FileSystemOps(Movable, Deinitable):
         recovery)."""
         ...
 
+    def list_segments(mut self, var base_path: String) raises -> List[String]:
+        """Return all ordinary segment paths belonging to this WAL base."""
+        ...
+
+    def rename(mut self, var source: String, var destination: String) raises:
+        """Atomically rename a file within one filesystem."""
+        ...
+
+    def remove(mut self, var path: String) raises:
+        """Remove one file; missing paths are an error."""
+        ...
+
+    def sync_parent(mut self, var path: String) raises:
+        """Synchronise the directory entry containing path."""
+        ...
+
 
 # ---- the POSIX implementation (the ONLY libc glue in this layer) -----------------
 
@@ -489,6 +507,9 @@ comptime _C_O_WRONLY: c_int = c_int(_pm["O_WRONLY", linux=1, macos=1]())
 comptime _C_O_CREAT: c_int = c_int(_pm["O_CREAT", linux=0o100, macos=0o1000]())
 comptime _C_O_APPEND: c_int = c_int(
     _pm["O_APPEND", linux=0o2000, macos=0o2000]()
+)
+comptime _C_O_DIRECTORY: c_int = c_int(
+    _pm["O_DIRECTORY", linux=0o200000, macos=0x100000]()
 )
 comptime _C_F_OK: c_int = 0
 
@@ -558,6 +579,20 @@ def _pl_fsync(fd: c_int) -> c_int:
 @always_inline
 def _pl_ftruncate(fd: c_int, length: c_size_t) -> c_int:
     return external_call["ftruncate", c_int](fd, length)
+
+@always_inline
+def _pl_rename(
+    source: UnsafePointer[UInt8, _], destination: UnsafePointer[UInt8, _]
+) -> c_int:
+    return external_call["rename", c_int](
+        source.unsafe_bitcast[NoneType](),
+        destination.unsafe_bitcast[NoneType](),
+    )
+
+
+@always_inline
+def _pl_unlink(path: UnsafePointer[UInt8, _]) -> c_int:
+    return external_call["unlink", c_int](path.unsafe_bitcast[NoneType]())
 
 
 struct SystemFileSystemOps(FileSystemOps):
@@ -645,6 +680,46 @@ struct SystemFileSystemOps(FileSystemOps):
     def close(mut self, handle: Int):
         """Best-effort close (never raises: recovery must not break on it)."""
         _ = _pl_close(c_int(handle))
+
+    def list_segments(mut self, var base_path: String) raises -> List[String]:
+        """List only ordinary segments whose basename begins with base+'.seg.'."""
+        var directory = dirname(base_path)
+        if directory == "":
+            directory = "."
+        var prefix = basename(base_path) + ".seg."
+        var entries = listdir(directory)
+        var out = List[String]()
+        for entry in entries:
+            if entry.startswith(prefix):
+                out.append(join(directory, entry))
+        return out^
+
+    def rename(mut self, var source: String, var destination: String) raises:
+        var src = _cstr(source^)
+        var dst = _cstr(destination^)
+        if _pl_rename(src, dst) < 0:
+            _fail("rename")
+
+    def remove(mut self, var path: String) raises:
+        var p = _cstr(path^)
+        if _pl_unlink(p) < 0:
+            _fail("unlink")
+
+    def sync_parent(mut self, var path: String) raises:
+        var directory = dirname(path)
+        if directory == "":
+            directory = "."
+        var p = _cstr(directory^)
+        var fd = _pl_open(
+            p, c_int(_C_O_RDONLY | _C_O_DIRECTORY), c_int(0)
+        )
+        if fd < 0:
+            _fail("open(parent directory)")
+        if _pl_fsync(fd) < 0:
+            _ = _pl_close(fd)
+            _fail("fsync(parent directory)")
+        if _pl_close(fd) < 0:
+            _fail("close(parent directory)")
 
 
 # ---- the two WAL backends ---------------------------------------------------------
