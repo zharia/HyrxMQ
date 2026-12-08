@@ -136,33 +136,37 @@ The items below are the outstanding gaps, with the evidence that motivated each.
   [CI run #197](https://github.com/zharia/HyrxMQ/actions/runs/48100049772).
 
 ### M2.3 Credential rotation without restart
-- **Status:** IN PROGRESS — startup file loading and SIGHUP-driven candidate-table
-  replacement are implemented; live CI qualification is pending.
-- **Gap:** `HYRXMQ_USERS` is read at startup; rotating credentials requires a
-  restart.
-- **Design:** optional `HYRXMQ_USERS_FILE` takes precedence over the inline
-  `HYRXMQ_USERS` value. The file uses one user record per line, with the same
+- **Status:** IN PROGRESS — startup file selection and SIGHUP reload plumbing
+  are implemented. Compilation and live qualification remain outstanding.
+- **Gap:** `HYRXMQ_USERS` is startup-only; rotating credentials requires a
+  restart unless the file-backed reload path is qualified.
+- **Design:** optional `HYRXMQ_USERS_FILE` takes precedence over inline
+  `HYRXMQ_USERS`. The file uses one user record per line, with the same
   `username:password[:vhost[:configure,write,read]]` fields; blank lines and
-  lines whose first non-whitespace character is `#` are ignored. `SIGHUP`
-  requests a reload. The complete replacement table must parse and validate
-  before it is installed; read/parse/validation failure leaves the active
-  table unchanged and must never log credential material. Existing sessions
-  remain connected; subsequent SASL authentications use the new table. The
-  file should be provisioned with restrictive permissions (for example 0600)
-  and updated by write-to-temp plus atomic rename before signalling.
-- **Acceptance:** [x] startup file loading; [x] SIGHUP reload path on TCP, UDS
-  and WSS serving loops; [ ] new credentials accepted and replaced credentials
-  rejected; [ ] malformed/unreadable replacement retains the active table;
-  [ ] live qualification and CI evidence. The focused live probe is wired into
-  fast CI; [run #206](https://github.com/zharia/HyrxMQ/actions/runs/48107217869)
-  is queued/pending.
-- **Implementation note:** signal handlers only set an async-signal-safe flag;
-  file I/O, parsing, validation and table replacement occur in the serving
-  loop, not in signal context.
-- **Evidence:** implementation in `config.mojo`, `shutdown_shim.c`,
-  `shutdown.mojo`, `amqp_service.mojo`, `listener.mojo` and
-  `main_listen.mojo`; live qualification: pending in [fast CI run #206](https://github.com/zharia/HyrxMQ/actions/runs/48107217869).
-
+  full-line comments are ignored. SIGHUP sets a signal-safe flag. File I/O,
+  parsing and replacement occur on the serving thread. Parsing produces an
+  independent candidate list; the active table is replaced only after the
+  candidate has been read and parsed successfully. Existing sessions remain
+  established; subsequent SASL authentications use the replacement table.
+- **Acceptance:** [x] startup file selection and precedence implemented;
+  [x] flag-only signal handler; [x] reload hooks on TCP, UDS and WSS serving
+  loops; [ ] listener and production-image builds pass; [ ] new credentials
+  accepted and replaced credentials rejected; [ ] malformed/unreadable
+  replacement retains the active table; [ ] live qualification and CI evidence.
+- **Implementation correction:** CI #209 exposed a Mojo ownership error when
+  moving `users` out of a temporary configuration object. The parser now
+  returns an independent `List[UserRecord]`; the listener installs that
+  candidate directly. A startup wrapper was restored after the next build
+  exposed its removal from `HyrxMQConfig`.
+- **Evidence:** [CI run #209](https://github.com/zharia/HyrxMQ/actions/runs/48120838744)
+  failed at listener compilation on the now-corrected startup-wrapper issue.
+  The current build for commit `8d803f3` is
+  [CI run 48130712322](https://github.com/zharia/HyrxMQ/actions/runs/48130712322);
+  its result and live-probe outcome are pending.
+- **Operational boundary:** use restrictive file permissions (for example
+  0600), write a complete temporary file on the same filesystem, atomically
+  rename it into place, then signal the broker. Reload does not revoke
+  established sessions or reload TLS certificates.
 
 ---
 
