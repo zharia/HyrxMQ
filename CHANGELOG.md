@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased (development)
+
+### Added
+- Live TLS/mTLS qualification: OpenSSL-backed client-certificate chain verification, trusted-CA acceptance, missing/untrusted certificate rejection, and per-connection handshake failure containment.
+- Live negotiated-heartbeat expiry qualification for event-driven TCP and UDS.
+- Multiple independent consumers per connection, confirmed by project-owner runtime testing.
+
+### Documentation
+- Corrected README capability and known-gap statements to reflect verified v0.0.5 development work.
+- Removed completed mTLS, heartbeat and multi-consumer work from the remaining roadmap sequence.
+
+
 ## v0.0.4 (2026-09-15) — Production Readiness
 
 ### Added
