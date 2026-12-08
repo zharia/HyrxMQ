@@ -21,6 +21,7 @@
 static volatile sig_atomic_t fsync_paused = 0;
 static volatile sig_atomic_t pread_paused = 0;
 static unsigned long long pread_bytes = 0;
+static unsigned long long pwrite_successes = 0;
 
 static int is_target_wal(int fd) {
     const char *target = getenv("HYRXMQ_TEST_WAL_PATH");
@@ -75,6 +76,27 @@ ssize_t pread(int fd, void *buf, size_t count, off_t offset) {
             pread_paused = 1;
             mark_and_stop("pread-during-journal-recovery");
         }
+    }
+    return rc;
+}
+
+/* Deterministic mid-run filesystem error for M1.3. Fail WAL pwrite calls
+ * after the configured number of successful writes, returning EROFS. */
+ssize_t pwrite(int fd, const void *buf, size_t count, off_t offset) {
+    if (is_target_wal(fd)) {
+        const char *fail_after = getenv("HYRXMQ_TEST_PWRITE_FAIL_AFTER");
+        if (fail_after && *fail_after) {
+            unsigned long long threshold = strtoull(fail_after, NULL, 10);
+            if (pwrite_successes >= threshold) {
+                errno = EROFS;
+                return -1;
+            }
+        }
+    }
+
+    ssize_t rc = (ssize_t)syscall(SYS_pwrite64, fd, buf, count, offset);
+    if (is_target_wal(fd) && rc > 0) {
+        pwrite_successes++;
     }
     return rc;
 }
