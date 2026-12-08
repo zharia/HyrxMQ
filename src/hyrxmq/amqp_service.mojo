@@ -3216,20 +3216,22 @@ struct AMQPService:
                 var m_excl = self._queue_meta[qn.copy()].exclusive
                 var m_owner = self._queue_meta[qn.copy()].owner
                 if m_excl and m_owner == conn_id:
-                    var deleted = False
+                    var deleted = -1
                     try:
                         deleted = self._broker.delete_queue_checked(
                             qn.copy(), False, False
                         )
                     except:
-                        deleted = False
-                    if deleted:
+                        # Router deletes the in-memory queue before appending
+                        # its DELETE_QUEUE record, so a raised WAL failure
+                        # still means this exclusive queue is gone in memory.
+                        deleted = 0
+                    if deleted >= 0:
                         _ = self._queue_meta.pop(qn.copy())
                         _ = self._queue_meta_keys.pop(i2)
                         print("hyrxmq: exclusive queue '" + qn.copy() + "' deleted (owning connection closed)")
                     else:
-                        # Storage is unavailable: retain the metadata rather
-                        # than making an undeleted exclusive queue public.
+                        # A negative sentinel means deletion was refused.
                         i2 += 1
                 else:
                     i2 += 1
