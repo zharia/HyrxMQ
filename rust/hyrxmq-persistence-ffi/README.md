@@ -74,9 +74,15 @@ The isolated workflow passed on 2026-12-08:
 - [Run #53](https://github.com/zharia/HyrxMQ/actions/runs/48019098299):
   verifies the modern Mojo `Pointer` wrapper and RAII destruction of the WAL
   handle and replay buffer when the wrapper scope ends.
+- [Run #56](https://github.com/zharia/HyrxMQ/actions/runs/48019658506):
+  verifies the Rust 1.85 MSRV and full suite with Mojo `List[UInt8]` append
+  and replay-to-list conversion.
 
 This verifies the Linux C ABI and direct Mojo native-link/call path. It does
 not yet integrate the adapter into the production broker storage path.
+
+The migration and checkpoint adoption requirements are tracked in
+`docs/engineering/M1.1_RUST_WAL_ADOPTION_GATES.md`.
 
 A reusable Mojo binding exists at `src/hyrx/core/persistence_ffi.mojo`.
 The broker still uses its existing native Mojo storage implementation.
