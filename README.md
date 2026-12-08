@@ -135,10 +135,9 @@ HyrxMQ led the publish, publish/get and publisher-confirm workload groups; **Lav
 
 The figures above are **measured historical baselines**, not release guarantees. Hyrx Core transport benchmarks, the three-broker comparison, and thresholded certification are separate test programmes; passing one does not imply passing the others. Every new headline should be accompanied by a dated report, source revision, host signature, reproducible command and raw results.
 
-## Current status (v0.0.4)
+## Current development status (v0.0.5)
 
-- **Test suite:** 77 pass / 1 fail (`pixi run test`; the failure is the
-  deliberate `assertion_negfail` negative self-test)
+- **Baseline:** v0.0.4 is signed off. The v0.0.5 work-in-progress is tracked in the roadmap below; CI evidence is linked per completed milestone.
 - **External interop:** pika 1.4.4, Node `amqplib`, RabbitMQ Java client and
   Go `amqp091-go` all complete handshake/publish/consume/get/ack
   (`MULTI_INTEROP=PASS`)
@@ -196,8 +195,6 @@ measurement remain a separate performance qualification activity.
 
 ## What HyrxMQ does NOT implement
 
-- Periodic checkpoint scheduling and combined broker-level checkpoint/reclaim
-  process-kill validation
 - Periodic checkpoint scheduling and complete process-kill validation of checkpoint/reclamation
 - TLS serving through the event-driven reactor (TLS currently uses the serial TCP path)
 - Expiry-specific TLS certificate vectors have not been separately qualified
