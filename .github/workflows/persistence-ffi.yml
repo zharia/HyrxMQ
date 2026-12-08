@@ -44,10 +44,10 @@ jobs:
           components: rustfmt
 
       - name: Install declared Rust MSRV
-        run: rustup toolchain install 1.80 --profile minimal
+        run: rustup toolchain install 1.85 --profile minimal
 
-      - name: Verify the declared Rust MSRV
-        run: cargo +1.80 test --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml --all-targets
+      - name: Verify the declared Rust 1.85 MSRV
+        run: cargo +1.85 test --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml --all-targets
 
       - name: Check formatting
         run: cargo fmt --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml --all -- --check
