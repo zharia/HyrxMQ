@@ -1,7 +1,7 @@
 # HyrxMQ — standalone AMQP 0-9-1 broker container.
 #
 # Build: docker build -t hyrxmq .
-# Run:   docker run --name hyrxmq -p 5673:5673 -v hyrxmq-data:/var/lib/hyrxmq hyrxmq
+# Run:   docker run --name hyrxmq -p 5673:5672 -v hyrxmq-data:/var/lib/hyrxmq hyrxmq
 #
 # The container runs the dedicated network listener, not the web demo
 # executable. Persistent Rust WAL storage is enabled by default.
@@ -60,11 +60,11 @@ COPY --from=build /app/vendor/libflare_tls.so /app/build/libflare_tls.so
 
 RUN ldconfig /usr/local/lib /app/build
 
-EXPOSE 5673
+EXPOSE 5672
 VOLUME ["/var/lib/hyrxmq"]
 
 ENV HYRXMQ_HOST=0.0.0.0
-ENV HYRXMQ_PORT=5673
+ENV HYRXMQ_PORT=5672
 ENV HYRXMQ_STORAGE_MODE=rust-wal
 ENV HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq
 ENV HYRXMQ_CHECKPOINT_RECORDS=10000
