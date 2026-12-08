@@ -128,13 +128,13 @@ def _parse_user_entry(var entry: String) raises -> UserRecord:
     """
     var parts = entry.split(":")
     if len(parts) < 2 or len(parts) > 4:
-        raise "config: malformed HYRXMQ_USERS entry '" + entry + "'"
+        raise "config: malformed credential entry"
     var user = String(parts[0].strip())
     var passwd = String(parts[1].strip())
     if len(user.bytes()) == 0:
-        raise "config: HYRXMQ_USERS entry '" + entry + "' has an empty username"
+        raise "config: credential entry has an empty username"
     if len(passwd.bytes()) == 0:
-        raise "config: HYRXMQ_USERS entry '" + entry + "' has an empty password"
+        raise "config: credential entry has an empty password"
     var vhost = String("/")
     if len(parts) >= 3:
         var v = String(parts[2].strip())
@@ -149,7 +149,7 @@ def _parse_user_entry(var entry: String) raises -> UserRecord:
         can_read = False
         var perms = String(parts[3].strip())
         if len(perms.bytes()) == 0:
-            raise "config: HYRXMQ_USERS entry '" + entry + "' has an empty permission list"
+            raise "config: credential entry has an empty permission list"
         var items = perms.split(",")
         for j in range(len(items)):
             var p = String(items[j].strip())
@@ -163,11 +163,7 @@ def _parse_user_entry(var entry: String) raises -> UserRecord:
                 can_read = True
             else:
                 raise (
-                    "config: HYRXMQ_USERS entry '"
-                    + entry
-                    + "' has unknown permission '"
-                    + p
-                    + "' (configure|write|read)"
+                    "config: credential entry has an unknown permission (configure|write|read)"
                 )
     return UserRecord(user^, passwd^, vhost^, can_configure, can_write, can_read)
 
@@ -486,9 +482,7 @@ struct HyrxMQConfig:
             else:
                 if len(current.bytes()) == 0:
                     raise (
-                        "config: malformed HYRXMQ_USERS entry '"
-                        + tok
-                        + "' (expected username:password)"
+                        "config: malformed credential entry (expected username:password)"
                     )
                 current = current + "," + tok
         if len(current.bytes()) > 0:
