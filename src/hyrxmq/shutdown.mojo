@@ -55,6 +55,16 @@ def reset_os_shutdown_flag():
     _ = external_call["hyrxmq_reset_shutdown_flag", NoneType]()
 
 
+def os_credentials_reload_requested() -> Bool:
+    """True once SIGHUP has requested a credential-table reload."""
+    return external_call["hyrxmq_credentials_reload_requested", c_int]() != 0
+
+
+def reset_os_credentials_reload_flag():
+    """Clear the pending SIGHUP flag after the serving loop consumes it."""
+    _ = external_call["hyrxmq_reset_credentials_reload_flag", NoneType]()
+
+
 struct ShutdownState:
     """Mutable shutdown flag shared between listener and web handler."""
 
