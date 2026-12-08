@@ -55,6 +55,10 @@ struct CheckpointSnapshot(Movable):
         self.next_ordinal = next_ordinal
         self.topology = topology^
 
+    def take_topology(mut self) -> RecoveredTopology:
+        """Consume the snapshot and move out its complete topology."""
+        return self.topology^
+
 
 def _checkpoint_put_string(mut out: List[UInt8], value: String) raises:
     var bytes = value.as_bytes()
