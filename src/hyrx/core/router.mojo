@@ -1085,22 +1085,35 @@ struct Router:
         - Consumer at prefetch limit
         - Queue is empty
         """
-        if consumer_id not in self._consumers:
+        # Consumer is a small, copyable value. Dict.get() performs one
+        # probe and returns an owned snapshot; this avoids the former
+        # contains() + subscript pair and lets us defer the write-back until
+        # a delivery is actually committed.
+        var maybe_consumer = self._consumers.get(consumer_id)
+        if not maybe_consumer:
+            return Optional[Delivery]()
+        var consumer = maybe_consumer.value()
+        if not consumer.can_deliver():
             return Optional[Delivery]()
 
-        if not self._consumers[consumer_id].can_deliver():
+        var qname = consumer.queue_name()
+
+        # Queue owns non-copyable Message values, so Dict.get() is not
+        # available here. A guarded subscript performs the lookup once.
+        # Queue.dequeue() itself is non-raising; the only expected failure
+        # in this narrow try is a queue deleted since consumer registration.
+        var maybe_delivery = Optional[Delivery]()
+        try:
+            maybe_delivery = self._queues[qname].dequeue()
+        except:
             return Optional[Delivery]()
 
-        var qname = self._consumers[consumer_id].queue_name()
-        if qname not in self._queues:
-            return Optional[Delivery]()
-
-        var maybe_delivery = self._queues[qname].dequeue()
         # 0017 T3: x-message-ttl expiry evaluated at delivery time — the
         # skipped (expired) messages are dead-lettered/resolved here.
         self._reap_queue(qname.copy())
         if maybe_delivery:
-            self._consumers[consumer_id].record_delivery()
+            consumer.record_delivery()
+            self._consumers[consumer_id] = consumer^
             return maybe_delivery^
 
         return Optional[Delivery]()
