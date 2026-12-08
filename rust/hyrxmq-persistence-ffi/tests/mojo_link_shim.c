@@ -32,15 +32,25 @@ int hyrxmq_persistence_benchmark_prepare(void) {
     (void)nftw(benchmark_directory, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
     if (mkdir(benchmark_directory, 0700) != 0) return 1;
     for (int sample = 0; sample < 5; ++sample) {
+        char native_directory[4096];
         char rust_directory[4096];
-        int n = snprintf(
+        int native_n = snprintf(
+            native_directory,
+            sizeof(native_directory),
+            "%s/native-%d",
+            benchmark_directory,
+            sample
+        );
+        int rust_n = snprintf(
             rust_directory,
             sizeof(rust_directory),
             "%s/rust-%d",
             benchmark_directory,
             sample
         );
-        if (n <= 0 || (size_t)n >= sizeof(rust_directory)) return 1;
+        if (native_n <= 0 || (size_t)native_n >= sizeof(native_directory)) return 1;
+        if (rust_n <= 0 || (size_t)rust_n >= sizeof(rust_directory)) return 1;
+        if (mkdir(native_directory, 0700) != 0) return 1;
         if (mkdir(rust_directory, 0700) != 0) return 1;
     }
     return 0;
