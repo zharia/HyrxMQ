@@ -382,7 +382,7 @@ def test_atomic_publication_failure_matrix() raises:
 
 
 
-def write_corrupt_file(ops: SystemFileSystemOps, var path: String) raises:
+def write_corrupt_file(mut ops: SystemFileSystemOps, var path: String) raises:
     var handle = ops.open_append(path^)
     var invalid = List[UInt8]()
     invalid.append(UInt8(0x00))
