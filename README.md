@@ -142,6 +142,7 @@ The figures above are **measured historical baselines**, not release guarantees.
   Go `amqp091-go` all complete handshake/publish/consume/get/ack
   (`MULTI_INTEROP=PASS`)
 - **TCP TLS/mTLS:** TLS 1.3 + AMQP `connection.start` over TLS; OpenSSL-backed client-certificate chain validation rejects missing and untrusted certificates and accepts an explicitly trusted certificate. HyrxMQ contains no custom certificate verifier. TLS connections use the serial TCP serving path; plaintext TCP remains event-driven.
+- **TLS performance:** paired plaintext-vs-TLS HyrxMQ benchmark is implemented in `scripts/interop/tls_perf.py`; it reports throughput and p50/p95 latency deltas. CI qualification is pending.
 - **Heartbeat liveness:** event-driven TCP and UDS close negotiated silent peers after two heartbeat intervals; live Docker qualification passed in development fast CI.
 - **Persistence:** disabled, memory and native file journal modes, plus an
   opt-in Rust segmented-WAL backend. The Rust backend preserves HyrxMQ journal
@@ -159,7 +160,7 @@ Canonical engineering state: `CHANGELOG.md`, `RELEASE_NOTES.md` and
 
 Outstanding work for the next increment is tracked in
 [`program-increments/v0.0.5/ROADMAP.md`](program-increments/v0.0.5/ROADMAP.md):
-WAL segment rotation/checkpoint reclamation, TLS benchmark cells and credential rotation, remaining ownership-bound performance cells, multi-core serving (`SO_REUSEPORT`), multi-tier concurrency, structured log sinks, and expanded interop/reconnect qualification.
+WAL segment rotation/checkpoint reclamation, TLS performance qualification and credential rotation, remaining ownership-bound performance cells, multi-core serving (`SO_REUSEPORT`), multi-tier concurrency, structured log sinks, and expanded interop/reconnect qualification.
 
 ## Development and CI
 
