@@ -2,12 +2,7 @@ name: Lean formalisation
 
 on:
   push:
-    branches: [main]
-    paths:
-      - "formalization/**"
-      - "docs/FORMALIZATION.md"
-      - ".github/workflows/lean.yml"
-  pull_request:
+    branches: [main, development, release-candidate]
     paths:
       - "formalization/**"
       - "docs/FORMALIZATION.md"
