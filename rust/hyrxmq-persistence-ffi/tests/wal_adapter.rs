@@ -393,9 +393,7 @@ fn ffi_serializes_writers_per_wal_directory_and_releases_lock_on_close() {
 
     let mut ordinal = u64::MAX;
     assert_eq!(
-        unsafe {
-            hyrxmq_persistence::hyrx_wal_append(first, b"owned".as_ptr(), 5, &mut ordinal)
-        },
+        unsafe { hyrxmq_persistence::hyrx_wal_append(first, b"owned".as_ptr(), 5, &mut ordinal) },
         hyrxmq_persistence::HYRX_WAL_OK
     );
     assert_eq!(ordinal, 0);
@@ -429,14 +427,7 @@ fn ffi_serializes_writers_per_wal_directory_and_releases_lock_on_close() {
     );
     let mut next_ordinal = u64::MAX;
     assert_eq!(
-        unsafe {
-            hyrxmq_persistence::hyrx_wal_append(
-                resumed,
-                b"resumed".as_ptr(),
-                7,
-                &mut next_ordinal,
-            )
-        },
+        unsafe { hyrxmq_persistence::hyrx_wal_append(resumed, b"resumed".as_ptr(), 7, &mut next_ordinal) },
         hyrxmq_persistence::HYRX_WAL_OK
     );
     assert_eq!(next_ordinal, 1);
