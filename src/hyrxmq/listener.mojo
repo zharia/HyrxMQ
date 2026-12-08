@@ -493,6 +493,36 @@ struct AMQPConnServing[Conn: AMQPConn]:
                 continue
         return expired^
 
+    def check_missed_heartbeats(mut self) -> List[Int]:
+        """Return connections silent for two negotiated heartbeat intervals.
+
+        AMQP 0-9-1 requires a peer to be considered unreachable after two
+        heartbeat intervals without receiving traffic. _last_active is
+        refreshed only by successful inbound reads, so server-originated
+        heartbeat frames cannot keep an unresponsive peer alive.
+        """
+        var expired = List[Int]()
+        var now = Int(monotonic() // 1_000_000)
+        for slot in range(len(self._conns)):
+            if self._closed[slot]:
+                continue
+            try:
+                if not self._conns[slot].__bool__():
+                    continue
+                var conn_id = self._conns[slot].value().conn_id()
+                var heartbeat_secs = self._service.negotiated_heartbeat(conn_id)
+                if heartbeat_secs <= 0:
+                    continue
+                if conn_id not in self._last_active:
+                    continue
+                if now - self._last_active[conn_id] >= heartbeat_secs * 2000:
+                    expired.append(slot)
+            except:
+                # Connections which have not completed heartbeat negotiation
+                # are governed by handshake/idle limits, not heartbeat expiry.
+                continue
+        return expired^
+
     def check_heartbeats(mut self):
         """Send one heartbeat frame on each connection idle for >= interval.
 
@@ -1183,6 +1213,9 @@ struct AMQPListener:
                     self._serve_readiness(poller, slot_of_fd, events[i])
             # M4: idle timeout check after event processing
             var idle_expired = self._srv.check_idle_connections()
+            var heartbeat_expired = self._srv.check_missed_heartbeats()
+            for j in range(len(heartbeat_expired)):
+                idle_expired.append(heartbeat_expired[j])
             for j in range(len(idle_expired)):
                 var idle_slot = idle_expired[j]
                 var idle_fd = self._srv.slot_conn_fd(idle_slot)
@@ -1455,6 +1488,9 @@ struct UDSAMQPListener:
                     self._serve_readiness(poller, slot_of_fd, events[i])
             # M4: idle timeout check after event processing
             var idle_expired = self._srv.check_idle_connections()
+            var heartbeat_expired = self._srv.check_missed_heartbeats()
+            for j in range(len(heartbeat_expired)):
+                idle_expired.append(heartbeat_expired[j])
             for j in range(len(idle_expired)):
                 var idle_slot = idle_expired[j]
                 var idle_fd = self._srv.slot_conn_fd(idle_slot)
