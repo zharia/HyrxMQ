@@ -18,7 +18,7 @@ def parse_file(path):
     results = {}
     blocks = re.split(r"(?m)^---\s*$", text)
     for block in blocks:
-        size = re.search(r"Workload:\s+Router\\.consume,\\s+(\\d+) B", block)
+        size = re.search(r"Workload:\s+Router\.consume,\s+(\d+) B", block)
         rate = re.search(r"Throughput:\s+([0-9]+(?:\.[0-9]+)?)\s+msgs/sec", block)
         if not size or not rate:
             continue
