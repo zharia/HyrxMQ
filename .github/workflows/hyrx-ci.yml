@@ -59,6 +59,9 @@ jobs:
       - name: Build listener broker
         run: pixi run hyrxmq-listen
 
+      - name: Verify credential-file rotation without restart
+        run: PYTHONPATH="$(python -c 'import site; print(site.getsitepackages()[0])')" pixi run python scripts/interop/credential_rotation_probe.py
+
       # Pixi activation builds Flare's OpenSSL FFI; the probe checks AMQP and mTLS rejection.
       - name: Verify TCP TLS and mutual-TLS certificate enforcement
         run: PYTHONPATH="$(python -c 'import site; print(site.getsitepackages()[0])')" pixi run python scripts/interop/tls_probe.py
