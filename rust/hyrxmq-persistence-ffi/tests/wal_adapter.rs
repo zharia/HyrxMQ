@@ -22,12 +22,8 @@ fn raw_payloads_survive_sync_restart_and_segment_rotation() {
         .map(|n| vec![n, 0, 0xff, n.wrapping_add(1)])
         .collect();
 
-    let mut writer = WalWriter::<()>::open_with_options(
-        directory.clone(),
-        FlushPolicy::Manual,
-        0,
-    )
-    .unwrap();
+    let mut writer =
+        WalWriter::<()>::open_with_options(directory.clone(), FlushPolicy::Manual, 0).unwrap();
     writer.set_segment_size_limit_bytes(64);
 
     let mut ids = Vec::new();
@@ -42,7 +38,10 @@ fn raw_payloads_survive_sync_restart_and_segment_rotation() {
         .filter_map(Result::ok)
         .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "log"))
         .count();
-    assert!(segment_count >= 3, "expected rotation across at least 3 segments");
+    assert!(
+        segment_count >= 3,
+        "expected rotation across at least 3 segments"
+    );
 
     let reader = WalReader::<()>::new(directory.clone());
     let records = reader.replay_bytes_best_effort().unwrap();
@@ -54,12 +53,8 @@ fn raw_payloads_survive_sync_restart_and_segment_rotation() {
     }
 
     // Reopen the same directory: the library must resume after the last ID.
-    let mut resumed = WalWriter::<()>::open_with_options(
-        directory.clone(),
-        FlushPolicy::Manual,
-        0,
-    )
-    .unwrap();
+    let mut resumed =
+        WalWriter::<()>::open_with_options(directory.clone(), FlushPolicy::Manual, 0).unwrap();
     let next_id = resumed.append_bytes(b"after-restart").unwrap();
     assert_eq!(ordinal(next_id), payloads.len() as u64);
     resumed.flush_and_sync().unwrap();
@@ -78,12 +73,8 @@ fn replay_concatenation_preserves_legacy_journal_stream() {
     let directory = FsDirectory::arc(temp.path()).unwrap();
     let frames: [&[u8]; 3] = [b"frame-one", b"frame-two", b"frame-three"];
 
-    let mut writer = WalWriter::<()>::open_with_options(
-        directory.clone(),
-        FlushPolicy::Manual,
-        0,
-    )
-    .unwrap();
+    let mut writer =
+        WalWriter::<()>::open_with_options(directory.clone(), FlushPolicy::Manual, 0).unwrap();
     for frame in frames {
         writer.append_bytes(frame).unwrap();
     }
@@ -119,21 +110,11 @@ fn exported_c_abi_roundtrips_frames_and_reports_zero_based_ordinals() {
     let mut ordinal_b = u64::MAX;
 
     let status = unsafe {
-        hyrxmq_persistence::hyrx_wal_append(
-            handle,
-            frame_a.as_ptr(),
-            frame_a.len(),
-            &mut ordinal_a,
-        )
+        hyrxmq_persistence::hyrx_wal_append(handle, frame_a.as_ptr(), frame_a.len(), &mut ordinal_a)
     };
     assert_eq!(status, hyrxmq_persistence::HYRX_WAL_OK);
     let status = unsafe {
-        hyrxmq_persistence::hyrx_wal_append(
-            handle,
-            frame_b.as_ptr(),
-            frame_b.len(),
-            &mut ordinal_b,
-        )
+        hyrxmq_persistence::hyrx_wal_append(handle, frame_b.as_ptr(), frame_b.len(), &mut ordinal_b)
     };
     assert_eq!(status, hyrxmq_persistence::HYRX_WAL_OK);
     assert_eq!(ordinal_a, 0);
@@ -180,7 +161,14 @@ fn c_abi_replay_preserves_ordinal_after_checkpoint_prefix_reclamation() {
     )
     .unwrap();
     writer.set_segment_size_limit_bytes(64);
-    for frame in [&b"f0"[..], &b"f1"[..], &b"f2"[..], &b"f3"[..], &b"f4"[..], &b"f5"[..]] {
+    for frame in [
+        &b"f0"[..],
+        &b"f1"[..],
+        &b"f2"[..],
+        &b"f3"[..],
+        &b"f4"[..],
+        &b"f5"[..],
+    ] {
         writer.append_bytes(frame).unwrap();
     }
     writer.flush_and_sync().unwrap();
@@ -202,12 +190,7 @@ fn c_abi_replay_preserves_ordinal_after_checkpoint_prefix_reclamation() {
     let mut first_ordinal = u64::MAX;
     assert_eq!(
         unsafe {
-            hyrxmq_persistence::hyrx_wal_replay(
-                handle,
-                &mut bytes,
-                &mut length,
-                &mut first_ordinal,
-            )
+            hyrxmq_persistence::hyrx_wal_replay(handle, &mut bytes, &mut length, &mut first_ordinal)
         },
         hyrxmq_persistence::HYRX_WAL_OK
     );
