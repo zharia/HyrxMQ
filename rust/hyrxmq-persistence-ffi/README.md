@@ -61,15 +61,15 @@ The isolated workflow passed on 2026-12-08:
 [Persistence FFI run 48016668083](https://github.com/zharia/HyrxMQ/actions/runs/48016668083).
 It passed rustfmt, all five Rust integration tests, the release static-library
 build, and the separately compiled C consumer. This verifies the Linux C ABI
-link and round-trip smoke test; Mojo/Pixi linkage and broker integration remain
-unverified.
+link and round-trip smoke test; The Mojo link smoke is a separate CI gate; production broker integration
+remains unverified.
 
 ## Deliberate omissions
 
 This spike does not yet:
 
 - import an existing headerless HyrxMQ journal into a new WAL directory;
-- connect the C ABI to Mojo or replace FileStorage;
+- integrate the adapter into the production Mojo storage path or replace FileStorage;
 - prove crash recovery under process termination at every write/rotation
   boundary;
 - implement checkpoint snapshots or safe segment reclamation;
