@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# disk_failure_harness.sh — filesystem-failure behaviour for HyrxMQ (M3.3).
+# disk_failure_harness.sh — filesystem-failure behaviour for HyrxMQ (M1.3).
 #
 #  1. create a directory and make it read-only (chmod 500);
 #  2. start the broker with HYRXMQ_STORAGE_MODE=file pointing the WAL at it;
@@ -117,44 +117,86 @@ WAL="$RODIR/wal.log"
 LOG="$TMPROOT/broker.log"
 PORT="$(free_port)"
 
-# chmod 500 does NOT deny writes to root. When the harness is run as root
-# (common in containers), deliberately run the broker as nobody so this test
-# exercises a real EACCES instead of accidentally passing with privilege.
+# chmod 500 does NOT deny writes to root. When run as root (common in
+# containers), run the broker as nobody so the permissions test is genuine.
 if [ "$(id -u)" -eq 0 ]; then
     if ! command -v setpriv >/dev/null 2>&1 || ! getent passwd nobody >/dev/null 2>&1; then
         echo "DISK_FAILURE_HARNESS=FAIL (cannot drop root privileges for EACCES test)" >&2
         exit 1
     fi
-    chown -R nobody:nogroup "$TMPROOT"
+    NOBODY_UID="$(id -u nobody)"
+    NOBODY_GID="$(id -g nobody)"
+    chown -R "$NOBODY_UID:$NOBODY_GID" "$TMPROOT"
     chmod 755 "$TMPROOT"
-    chmod 500 "$RODIR"
-    setpriv --reuid=nobody --regid=nogroup --clear-groups \
-        env HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT="$PORT" \
-        HYRXMQ_STORAGE_MODE=file HYRXMQ_STORAGE_PATH="$WAL" \
-        "$BROKER" >"$LOG" 2>&1 &
+    BROKER_RUN=(setpriv --reuid="$NOBODY_UID" --regid="$NOBODY_GID" --clear-groups env)
 else
-    chmod 500 "$RODIR"
-    HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT="$PORT" \
-        HYRXMQ_STORAGE_MODE=file HYRXMQ_STORAGE_PATH="$WAL" \
-        "$BROKER" >"$LOG" 2>&1 &
+    BROKER_RUN=(env)
 fi
-BROKER_PID=$!
 
-if ! wait_port 127.0.0.1 "$PORT"; then
-    echo "disk-failure: broker did not become ready" >&2
-    cat "$LOG" >&2
-    echo "DISK_FAILURE_HARNESS=FAIL (start)"
+start_broker() {
+    "${BROKER_RUN[@]}" HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT="$PORT" \
+        HYRXMQ_STORAGE_MODE=file HYRXMQ_STORAGE_PATH="$WAL" \
+        "$BROKER" >>"$LOG" 2>&1 &
+    BROKER_PID=$!
+    if ! wait_port 127.0.0.1 "$PORT"; then
+        echo "disk-failure: broker did not become ready" >&2
+        cat "$LOG" >&2
+        return 1
+    fi
+    return 0
+}
+
+# First create a valid durable queue and WAL record while the directory is
+# writable. Then restart with the existing WAL readable but not writable. This
+# isolates the message-append failure from queue-declaration failure.
+chmod 700 "$RODIR"
+if ! start_broker; then
+    echo "DISK_FAILURE_HARNESS=FAIL (initial start)"
     exit 1
 fi
-echo "disk-failure: broker up on $PORT with read-only WAL dir $RODIR"
 
-# attempt to publish durable messages (the WAL cannot be created/appended)
 "$PY" - "$PORT" <<'PY'
 import sys
 import pika
-
 port = int(sys.argv[1])
-raised = False
+conn = pika.BlockingConnection(pika.ConnectionParameters(
+    host="127.0.0.1", port=port,
+    credentials=pika.PlainCredentials("admin", "password"),
+    connection_attempts=1, socket_timeout=5,
+))
+ch = conn.channel()
+ch.queue_declare(queue="disk-q", durable=True)
+conn.close()
+print("DURABLE_QUEUE_SETUP=ok")
+PY
+setup_rc=$?
+if [ "$setup_rc" -ne 0 ] || [ ! -f "$WAL" ]; then
+    echo "DISK_FAILURE_HARNESS=FAIL (could not prepare durable WAL)"
+    exit 1
+fi
+
+# Abruptly stop the broker; restart against the same WAL. The broker identity
+# can read the existing file but cannot open it for append.
+kill -9 "$BROKER_PID" 2>/dev/null
+wait "$BROKER_PID" 2>/dev/null
+BROKER_PID=""
+before_size="$(stat -c %s "$WAL")"
+chmod 400 "$WAL"
+chmod 500 "$RODIR"
+
+if ! start_broker; then
+    echo "DISK_FAILURE_HARNESS=FAIL (read-only restart)"
+    exit 1
+fi
+echo "disk-failure: broker restarted with read-only WAL (bytes=$before_size)"
+
+# This publish targets the already-declared durable queue. Its WAL append must
+# fail at open_append; a successful return would acknowledge an unpersisted
+# durable message.
+"$PY" - "$PORT" <<'PY'
+import sys
+import pika
+port = int(sys.argv[1])
 try:
     conn = pika.BlockingConnection(pika.ConnectionParameters(
         host="127.0.0.1", port=port,
@@ -162,32 +204,31 @@ try:
         connection_attempts=1, socket_timeout=5,
     ))
     ch = conn.channel()
-    ch.queue_declare(queue="disk-q", durable=True)
     ch.basic_publish(
         exchange="", routing_key="disk-q", body=b"disk-failure",
         properties=pika.BasicProperties(delivery_mode=2),
     )
     conn.close()
+    print("PUBLISH_RAISED=False")
 except Exception as exc:
-    raised = True
-    print("disk-failure: publish surfaced:", type(exc).__name__)
-print("PUBLISH_RAISED=%s" % raised)
-sys.exit(1 if raised else 0)
+    print("PUBLISH_RAISED=True (%s)" % type(exc).__name__)
+    sys.exit(1)
 PY
 pub_rc=$?
+publish_failed="no"
+[ "$pub_rc" -ne 0 ] && publish_failed="yes"
 
 sleep 0.2
-
 alive="no"
 if kill -0 "$BROKER_PID" 2>/dev/null; then alive="yes"; fi
 echo "disk-failure: broker process alive=$alive"
 
-# health probe: a BRAND-NEW connection must still negotiate
+# A fresh client connection must still negotiate after the failed durable
+# publish; this distinguishes a contained write failure from broker death.
 health="no"
 "$PY" - "$PORT" <<'PY'
 import sys
 import pika
-
 port = int(sys.argv[1])
 try:
     conn = pika.BlockingConnection(pika.ConnectionParameters(
@@ -204,32 +245,24 @@ except Exception as exc:
     sys.exit(1)
 PY
 health_rc=$?
-if [ "$health_rc" -eq 0 ]; then health="yes"; fi
-echo "disk-failure: broker health (fresh connection)=$health"
+[ "$health_rc" -eq 0 ] && health="yes"
 
-# The durable publish MUST surface the failed WAL open/append. A successful
-# client return would mean the broker acknowledged a write it could not persist.
-publish_failed="no"
-[ "$pub_rc" -ne 0 ] && publish_failed="yes"
-echo "disk-failure: durable publish surfaced failure=$publish_failed"
+after_size="$(stat -c %s "$WAL")"
+echo "disk-failure: publish_failed=$publish_failed health=$health WAL_before=$before_size WAL_after=$after_size"
 
-# Restore permissions before cleanup and verify that EACCES prevented even
-# creation of the WAL file.
-chmod 700 "$RODIR"
-wal_exists="no"
-[ -e "$WAL" ] && wal_exists="yes"
-echo "disk-failure: WAL created despite read-only dir=$wal_exists"
-
-# stop the broker cleanly (it must still respond to SIGKILL)
 kill -9 "$BROKER_PID" 2>/dev/null
 wait "$BROKER_PID" 2>/dev/null
 BROKER_PID=""
 
+# Restore write access so the EXIT trap can remove the temporary tree.
+chmod 600 "$WAL"
+chmod 700 "$RODIR"
+
 if [ "$alive" = "yes" ] && [ "$health" = "yes" ] &&
-   [ "$publish_failed" = "yes" ] && [ "$wal_exists" = "no" ]; then
-    echo "DISK_FAILURE_HARNESS=PASS (EACCES surfaced; broker alive and serving)"
+   [ "$publish_failed" = "yes" ] && [ "$before_size" = "$after_size" ]; then
+    echo "DISK_FAILURE_HARNESS=PASS (EACCES on durable append; broker alive and serving)"
     exit 0
 else
-    echo "DISK_FAILURE_HARNESS=FAIL (alive=$alive health=$health publish_failed=$publish_failed wal_exists=$wal_exists publish_rc=$pub_rc)"
+    echo "DISK_FAILURE_HARNESS=FAIL (alive=$alive health=$health publish_failed=$publish_failed WAL_before=$before_size WAL_after=$after_size)"
     exit 1
 fi
