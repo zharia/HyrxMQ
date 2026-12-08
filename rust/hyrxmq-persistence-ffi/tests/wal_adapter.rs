@@ -315,3 +315,58 @@ fn ffi_open_repairs_torn_final_tail_before_accepting_new_appends() {
     assert_eq!(replayed, b"firstsecondafter-repair");
     close(handle);
 }
+
+
+#[test]
+fn ffi_open_rejects_complete_outer_frame_crc_corruption_without_rewriting() {
+    use std::ffi::CString;
+    use std::ptr;
+
+    let temp = tempdir().unwrap();
+    let path = CString::new(temp.path().as_os_str().as_encoded_bytes()).unwrap();
+    let mut handle: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 4096, &mut handle) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    assert_eq!(
+        unsafe {
+            hyrxmq_persistence::hyrx_wal_append(handle, b"intact".as_ptr(), 6, &mut 0u64)
+        },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    assert_eq!(
+        unsafe { hyrxmq_persistence::hyrx_wal_sync(handle) },
+        hyrxmq_persistence::HYRX_WAL_OK
+    );
+    unsafe { hyrxmq_persistence::hyrx_wal_close(handle) };
+
+    let segment_path = fs::read_dir(temp.path().join("wal"))
+        .unwrap()
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "log"))
+        .expect("one WAL segment");
+    let original = fs::read(&segment_path).unwrap();
+
+    // Segment header = 24 bytes; WAL frame header = length + entry ID + CRC
+    // = 16 bytes. Flip a payload byte while leaving the complete frame length
+    // and CRC field in place, producing a complete-frame checksum failure.
+    let payload_offset = 24 + 16;
+    assert!(original.len() > payload_offset);
+    let mut corrupted = original.clone();
+    corrupted[payload_offset] ^= 0x80;
+    fs::write(&segment_path, &corrupted).unwrap();
+
+    let mut rejected_handle: *mut hyrxmq_persistence::HyrxWal = ptr::null_mut();
+    let status = unsafe {
+        hyrxmq_persistence::hyrx_wal_open(path.as_ptr(), 4096, &mut rejected_handle)
+    };
+    assert_eq!(status, hyrxmq_persistence::HYRX_WAL_ERROR);
+    assert!(rejected_handle.is_null());
+    assert_eq!(
+        fs::read(&segment_path).unwrap(),
+        corrupted,
+        "a complete CRC failure must fail closed without tail repair"
+    );
+}
