@@ -123,8 +123,9 @@
 #   dispatch; only the listener's handshake phases gate frames).
 # - get-ok message-count is always 0: the engine exposes no queue-depth read-back
 #   (the field is wire-correct in length, not accurate in value).
-# - channel.flow (20,20) has no handler; publish `immediate=1` is parsed and
-#   ignored (unroutable-immediate has no return in this broker).
+# - channel.flow (20,20) is explicitly refused with channel.close 540
+#   NOT_IMPLEMENTED; publish `immediate=1` is parsed and ignored
+#   (unroutable-immediate has no return in this broker).
 
 from std.collections import Dict, List, Optional
 from std.memory import unsafe_memcpy
@@ -153,6 +154,7 @@ from hyrx.amqp.constants import (
     CONNECTION_CLOSE_OK,
     CHANNEL_OPEN,
     CHANNEL_OPEN_OK,
+    CHANNEL_FLOW,
     CHANNEL_CLOSE,
     CHANNEL_CLOSE_OK,
     EXCHANGE_DECLARE,
@@ -199,6 +201,7 @@ from hyrx.amqp.constants import (
     TX_ROLLBACK_OK,
     REPLY_ACCESS_REFUSED,
     REPLY_NOT_FOUND,
+    REPLY_NOT_IMPLEMENTED,
     REPLY_PRECONDITION_FAILED,
     REPLY_NO_ROUTE,
     MethodID,
@@ -2064,6 +2067,23 @@ struct AMQPService:
                 CHANNEL_CLOSE_OK().class_id,
                 CHANNEL_CLOSE_OK().method_id,
                 List[UInt8](),
+            )
+
+        # ---- channel.flow (20,20): unsupported method is a channel error ----
+        # channel.flow is synchronous, but this broker has no flow-control
+        # state machine. Do not silently leave the peer waiting and do not
+        # fabricate channel.flow-ok (which is the server's reply to a
+        # server-initiated flow request). Close this channel with the normative
+        # NOT_IMPLEMENTED reply and identify the exact failing method.
+        if mid == CHANNEL_FLOW():
+            _ = reader.read_octet()  # active bit
+            self._mark_channel_closed(conn_id, chan)
+            self._chan_drop(conn_id, chan)
+            return self._channel_error(
+                chan,
+                REPLY_NOT_IMPLEMENTED(),
+                "NOT_IMPLEMENTED - channel.flow is not supported",
+                mid,
             )
 
         # ---- exchange ----
