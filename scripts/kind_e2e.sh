@@ -112,14 +112,14 @@ READY="$(kubectl --context "${CTX}" -n "${NS}" get pod "${POD}" \
   -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')"
 [ "${READY}" = "True" ] && pass "Ready=True" || fail "Ready=${READY}"
 
-# ── 7. liveness + readiness endpoints (in-pod) ──────────────────────────────
-echo "== 7. probe endpoints =="
-H="$(kubectl --context "${CTX}" -n "${NS}" exec "${POD}" -- \
-  curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health 2>/dev/null)"
-[ "${H}" = "200" ] && pass "/health -> 200" || fail "/health -> ${H}"
-R="$(kubectl --context "${CTX}" -n "${NS}" exec "${POD}" -- \
-  curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/ready 2>/dev/null)"
-[ "${R}" = "200" ] && pass "/ready -> 200" || fail "/ready -> ${R}"
+# ── 7. AMQP TCP listener probe (in-pod) ─────────────────────────────────────
+echo "== 7. AMQP listener probe =="
+if kubectl --context "${CTX}" -n "${NS}" exec "${POD}" -- \
+  bash -c 'echo > /dev/tcp/127.0.0.1/5672' >/dev/null 2>&1; then
+  pass "AMQP TCP listener reachable on 5672"
+else
+  fail "AMQP TCP listener is not reachable on 5672"
+fi
 
 # ── 8. resource limits ──────────────────────────────────────────────────────
 echo "== 8. resource limits =="
