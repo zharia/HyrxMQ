@@ -186,6 +186,55 @@ def test_truncation_rejection() raises:
     check(rejected, "checkpoint: truncated file is rejected")
 
 
+def test_atomic_publication_retains_previous_checkpoint() raises:
+    var ops = SystemFileSystemOps()
+    var base = String("build/checkpoint-atomic-fault")
+    var current_path = base.copy() + ".checkpoint"
+    var previous_path = base.copy() + ".checkpoint.previous"
+    var first_temp = base.copy() + ".checkpoint.1.tmp"
+    var second_temp = base.copy() + ".checkpoint.2.tmp"
+    for path in [current_path.copy(), previous_path.copy(), first_temp.copy(), second_temp.copy()]:
+        if ops.exists(path.copy()):
+            ops.remove(path^)
+
+    var initial_topology = RecoveredTopology()
+    var initial = CheckpointSnapshot(UInt64(1), UInt64(0), initial_topology^)
+    write_checkpoint_atomic(ops, base.copy(), initial)
+
+    var next_topology = RecoveredTopology()
+    var next_snapshot = CheckpointSnapshot(UInt64(2), UInt64(0), next_topology^)
+    var failing_ops = FailingParentSyncOps(1)
+    var publication_failed = False
+    try:
+        write_checkpoint_atomic(failing_ops, base.copy(), next_snapshot)
+    except:
+        publication_failed = True
+    check(
+        publication_failed,
+        "checkpoint: injected parent sync failure is reported",
+    )
+
+    # The injected failure occurs after current -> previous but before the
+    # new current rename. Recovery must find the durable previous slot.
+    var recovered = read_checkpoint(ops, base.copy())
+    check(
+        recovered.generation == UInt64(1),
+        "checkpoint: previous generation survives interrupted replacement",
+    )
+
+    # A retry restores the previous slot, then commits the new generation.
+    write_checkpoint_atomic(ops, base.copy(), next_snapshot)
+    var committed = read_checkpoint(ops, base.copy())
+    check(
+        committed.generation == UInt64(2),
+        "checkpoint: retry completes replacement after interrupted publication",
+    )
+    check(
+        not ops.exists(previous_path.copy()),
+        "checkpoint: previous slot is removed only after new commit",
+    )
+
+
 def test_invalid_message_ordinal_rejection() raises:
     var topology = RecoveredTopology()
     var q = RecoveredQueue("bad-q", True, 8, 0, 0, False, String(""), String(""))
