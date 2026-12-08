@@ -192,6 +192,9 @@ struct HyrxMQConfig:
     # disabled/memory tiers is REJECTED in validate()).
     var storage_mode: String
     var storage_path: String
+    # Periodic Rust WAL checkpoint threshold in appended journal records.
+    # Zero disables periodic checkpoints; graceful shutdown still checkpoints.
+    var storage_checkpoint_records: Int
 
     # TCP-tier TLS (optional, off by default). When tls_enabled is True
     # and cert/key paths are set, accepted TCP connections are wrapped
@@ -253,6 +256,7 @@ struct HyrxMQConfig:
         self.users.append(UserRecord("admin", "password"))
         self.storage_mode = "disabled"
         self.storage_path = ""
+        self.storage_checkpoint_records = 10000
         self.tls_enabled = False
         self.tls_cert_path = ""
         self.tls_key_path = ""
@@ -286,6 +290,7 @@ struct HyrxMQConfig:
         self.users = existing.users.copy()
         self.storage_mode = existing.storage_mode
         self.storage_path = existing.storage_path.copy()
+        self.storage_checkpoint_records = existing.storage_checkpoint_records
         self.tls_enabled = existing.tls_enabled
         self.tls_cert_path = existing.tls_cert_path.copy()
         self.tls_key_path = existing.tls_key_path.copy()
@@ -323,6 +328,7 @@ struct HyrxMQConfig:
         c.users = self.users.copy()
         c.storage_mode = self.storage_mode.copy()
         c.storage_path = self.storage_path.copy()
+        c.storage_checkpoint_records = self.storage_checkpoint_records
         c.tls_enabled = self.tls_enabled
         c.tls_cert_path = self.tls_cert_path.copy()
         c.tls_key_path = self.tls_key_path.copy()
@@ -602,6 +608,8 @@ struct HyrxMQConfig:
             raise "config: max_unacked must be positive"
         if self.max_auth_failures_per_minute <= 0:
             raise "config: max_auth_failures_per_minute must be positive"
+        if self.storage_checkpoint_records < 0:
+            raise "config: storage_checkpoint_records must be zero or positive"
         if self.wss_tls_mode == "path":
             if len(self.wss_tls_path.strip().bytes()) == 0:
                 raise "config: wss_tls_mode='path' requires a non-empty wss_tls_path (the cert chain PEM)"
