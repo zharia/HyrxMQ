@@ -381,6 +381,8 @@ struct HyrxMQConfig:
             self.storage_mode = m^
         elif key == "storage_path":
             self.storage_path = _require_text(key, value)
+        elif key == "storage_checkpoint_records":
+            self.storage_checkpoint_records = _require_int(key, value)
         elif key == "tls_enabled":
             var t = value.strip()
             if t == "true" or t == "1":
