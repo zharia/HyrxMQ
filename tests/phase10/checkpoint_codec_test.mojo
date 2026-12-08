@@ -154,9 +154,134 @@ def test_invalid_message_ordinal_rejection() raises:
     check(rejected, "checkpoint: live message ordinal must precede next ordinal")
 
 
+
+
+# ---- atomic publication fault injection ---------------------------------------
+
+# Minimal in-memory filesystem for the checkpoint protocol. The committed
+# sidecar and generation temp file are distinct; fault stages are:
+# 1 partial write, 2 file sync, 3 rename, 4 parent-directory sync.
+struct CheckpointFaultOps(Movable, Deinitable, FileSystemOps):
+    var committed: List[UInt8]
+    var temporary: List[UInt8]
+    var current_path: String
+    var fail_stage: Int
+
+    def __init__(out self, fail_stage: Int = 0):
+        self.committed = List[UInt8]()
+        self.temporary = List[UInt8]()
+        self.current_path = String("")
+        self.fail_stage = fail_stage
+
+    def read_all(mut self, var path: String) raises -> List[UInt8]:
+        if len(self.committed) == 0:
+            raise "checkpoint fault ops: no committed sidecar"
+        return self.committed.copy()
+
+    def exists(mut self, var path: String) -> Bool:
+        if path.endswith(".tmp"):
+            return len(self.temporary) > 0
+        return len(self.committed) > 0
+
+    def open_append(mut self, var path: String) raises -> Int:
+        self.current_path = path^
+        self.temporary = List[UInt8]()
+        return 11
+
+    def append(mut self, handle: Int, var data: List[UInt8]) raises:
+        if self.fail_stage == 1:
+            var half = len(data) // 2
+            for i in range(half):
+                self.temporary.append(data[i])
+            raise "checkpoint fault: partial write"
+        for i in range(len(data)):
+            self.temporary.append(data[i])
+
+    def sync(mut self, handle: Int) raises:
+        if self.fail_stage == 2:
+            raise "checkpoint fault: file sync"
+
+    def truncate(mut self, handle: Int, length: Int) raises:
+        pass
+
+    def close(mut self, handle: Int):
+        pass
+
+    def list_segments(mut self, var base_path: String) raises -> List[String]:
+        return List[String]()
+
+    def rename(mut self, var source: String, var destination: String) raises:
+        if self.fail_stage == 3:
+            raise "checkpoint fault: rename"
+        self.committed = self.temporary.copy()
+        self.temporary = List[UInt8]()
+
+    def remove(mut self, var path: String) raises:
+        if path.endswith(".tmp"):
+            self.temporary = List[UInt8]()
+        else:
+            self.committed = List[UInt8]()
+
+    def sync_parent(mut self, var path: String) raises:
+        if self.fail_stage == 4:
+            raise "checkpoint fault: parent directory sync"
+
+
+def test_atomic_publication_fault_boundaries() raises:
+    var ops = CheckpointFaultOps()
+    var empty_topology = RecoveredTopology()
+    var first = CheckpointSnapshot(UInt64(1), UInt64(0), empty_topology^)
+    var base = String("fault://checkpoint")
+    write_checkpoint_atomic(ops, base.copy(), first^)
+    var old_bytes = ops.committed.copy()
+    check(len(old_bytes) > 0, "checkpoint publication: baseline sidecar exists")
+
+    for stage in range(1, 5):
+        ops.fail_stage = stage
+        var next_topology = RecoveredTopology()
+        var next_snapshot = CheckpointSnapshot(
+            UInt64(2), UInt64(0), next_topology^
+        )
+        var raised = False
+        try:
+            write_checkpoint_atomic(ops, base.copy(), next_snapshot^)
+        except:
+            raised = True
+        check(raised, "checkpoint publication: injected boundary raises")
+        if stage < 4:
+            check(
+                bytes_equal(ops.committed, old_bytes),
+                "checkpoint publication: pre-directory-sync failure preserves old sidecar",
+            )
+        # Parent sync occurs after rename: the new name may be visible, but
+        # the operation raises and therefore cannot authorize reclamation.
+        if stage == 4:
+            check(
+                decode_checkpoint(ops.committed.copy()).generation == UInt64(2),
+                "checkpoint publication: post-rename failure is visible but unconfirmed",
+            )
+
+        ops.fail_stage = 0
+        var retry_topology = RecoveredTopology()
+        var retry_snapshot = CheckpointSnapshot(
+            UInt64(2), UInt64(0), retry_topology^
+        )
+        write_checkpoint_atomic(ops, base.copy(), retry_snapshot^)
+        check(
+            read_checkpoint(ops, base.copy()).generation == UInt64(2),
+            "checkpoint publication: retry commits generation two",
+        )
+        check(
+            not ops.exists(String("fault://checkpoint.checkpoint.2.tmp")),
+            "checkpoint publication: retry removes stale temp",
+        )
+
+
+
 def main() raises:
     test_topology_round_trip()
     test_crc_rejection()
     test_truncation_rejection()
     test_invalid_message_ordinal_rejection()
+    test_atomic_publication_fault_boundaries()
     print("CHECKPOINT_CODEC_TEST=PASS")
