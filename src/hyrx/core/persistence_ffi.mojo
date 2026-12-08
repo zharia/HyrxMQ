@@ -9,7 +9,7 @@
 # available when callers need to end ownership earlier.
 
 from std.ffi import c_int, c_size_t, external_call
-from std.memory import Pointer, stack_allocation
+from std.memory import Layout, Pointer, alloc, dealloc, stack_allocation
 
 
 struct RustWalReplay(Movable):
@@ -47,6 +47,14 @@ struct RustWalReplay(Movable):
         if index < 0 or index >= self._length:
             raise "persistence: replay byte index is out of range"
         return self._bytes[unsafe_offset=index]
+
+    def to_list(ref self) raises -> List[UInt8]:
+        if self._released:
+            raise "persistence: replay buffer has been released"
+        var output = List[UInt8]()
+        for i in range(self._length):
+            output.append(self._bytes[unsafe_offset=i])
+        return output^
 
     def release(mut self):
         if not self._released:
@@ -106,6 +114,27 @@ struct RustWal(Movable):
             c_size_t(length),
             ordinal_slot.unsafe_bitcast[NoneType](),
         )
+        if status != 0:
+            self.close()
+            raise "persistence: Rust WAL append failed; handle closed"
+        return ordinal_slot[unsafe_offset=0]
+
+    def append(mut self, var bytes: List[UInt8]) raises -> UInt64:
+        if not self._open:
+            raise "persistence: append on a closed Rust WAL"
+        var length = len(bytes)
+        var allocation = alloc(Layout[UInt8](count=length))
+        var data_ptr = allocation.unsafe_ptr()
+        for i in range(length):
+            data_ptr[unsafe_offset=i] = bytes[i]
+        var ordinal_slot = stack_allocation[1, UInt64]()
+        var status = external_call["hyrx_wal_append", c_int](
+            self._handle,
+            data_ptr,
+            c_size_t(length),
+            ordinal_slot.unsafe_bitcast[NoneType](),
+        )
+        dealloc(allocation^)
         if status != 0:
             self.close()
             raise "persistence: Rust WAL append failed; handle closed"
