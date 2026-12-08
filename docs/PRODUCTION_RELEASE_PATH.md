@@ -53,17 +53,17 @@ limits.
 - [ ] Approve the bounded first-release profile: one Linux x86_64 broker,
   one process/replica, AMQP TCP as the mandatory transport, durable exclusive
   storage, and no clustering or in-process admin HTTP promise.
-- [x] Standardise the production container, Service, probes and qualification
+- [ ] Requalify the production container, Service, probes and qualification
   harness on AMQP port 5672; the developer host mapping remains 5673:5672
   solely to avoid local RabbitMQ port conflicts (DP-01).
-- [x] Make Kubernetes probes target the AMQP TCP listener actually served by
-  the selected binary. Semantic health remains a PR3 requirement (DP-02).
+- [ ] Pass kind lifecycle requalification with TCP socket probes against the
+  AMQP listener. Semantic health remains a PR3 requirement (DP-02).
 - [ ] Make a PVC and an explicitly qualified durable storage backend mandatory;
   choose the backend only after PR1 evidence (DP-03, DP-05).
 - [ ] Require explicit production credentials and eliminate the built-in
   `admin/password` fallback from production boot (DP-04).
-- [ ] Add a process-level regression proving invalid storage-mode values
-  abort startup before any listener binds (DP-06).
+- [x] Add and pass a process-level regression proving invalid storage-mode
+  values abort startup before any listener binds (DP-06; fast CI run 48146448084).
 - [ ] Replace mutable `:latest` deployment with immutable version/digest
   provenance (DP-07).
 - [ ] Define a memory ceiling with measured headroom below the cgroup limit
