@@ -30,14 +30,25 @@ the current record framing and legacy single-file compatibility.
 Given configured base path `P`:
 
 - existing `P` is accepted as the legacy segment zero;
-- ordinary segments are `P.seg.<20-digit-index>`;
-- compacted checkpoint segments are `P.chk.<20-digit-index>`;
+- ordinary segments are `P.<20-digit-index>.seg`;
+- compacted checkpoint segments are `P.<20-digit-index>.chk`;
 - temporary compaction output uses a distinct `.tmp` suffix and is ignored
   by recovery.
 
-The index is monotonically increasing. Segment content remains the existing
-CRC-framed record stream; the segment filename carries its ordering and
-checkpoint role. No record-format migration is required.
+The index is monotonically increasing. New segment files begin with a fixed
+32-byte header:
+
+- 8-byte magic: `HYRXWAL1`;
+- u16 format version;
+- u16 flags (checkpoint bit);
+- u64 segment index;
+- u64 creation time in Unix milliseconds;
+- u32 CRC-32 over the preceding 28 header bytes.
+
+The existing CRC-framed record stream follows the header unchanged. The header
+allows recovery to validate the filename metadata and lets time-based rotation
+retain the segment's creation time across broker restarts. The legacy base
+file has no header and remains readable as segment zero.
 
 ### Recovery
 
@@ -63,8 +74,10 @@ exceeds the configured maximum age and is non-empty. A single record larger
 than the byte limit is allowed in an otherwise empty segment.
 
 Defaults are 64 MiB per segment and one hour maximum age. The limits are
-configurable at startup. Time-based rotation is evaluated on the next append;
-an idle broker does not create empty segments merely because time passes.
+configurable at startup. Time-based rotation compares the persisted segment
+creation timestamp with the current Unix time and is evaluated on the next
+append; an idle broker does not create empty segments merely because time
+passes.
 
 Before switching segments, sync the old active segment. Create the new segment
 and sync its parent directory before appending to it. A failure during the
