@@ -167,15 +167,16 @@ implemented.
 staging importer. It validates the entire legacy file before opening the
 staging WAL, proves the existing parser's frames re-encode byte-for-byte,
 resumes only from an exact complete source prefix, checks every appended
-ordinal, syncs the WAL, then reopens/replays and compares the exact byte stream,
-record identities and recovered topology.
+ordinal, syncs and closes the WAL, then opens a fresh handle to replay and
+compares the exact byte stream, record identities and recovered topology.
 
 The CI smoke fixture exercises a real HyrxMQ journal containing queue and
 exchange declarations, a binding, two messages, a redelivery marker and an
 acknowledgement. It verifies a fresh import, retry idempotence, resumption from
-a pre-existing one-frame prefix, and rejection of a CRC-corrupt source without
-mutating the staged WAL. This passed in
-[Persistence FFI run 48027771061](https://github.com/zharia/HyrxMQ/actions/runs/48027771061).
+every non-empty complete-record prefix (six interruption boundaries), and
+rejection of a CRC-corrupt source without mutating the staged WAL. The close-
+and-reopen verification and full prefix matrix passed in
+[Persistence FFI run 48028474558](https://github.com/zharia/HyrxMQ/actions/runs/48028474558).
 
 This is a migration verifier, not a production migration command. It does not
 publish backend-selection metadata, change startup authority, or provide the
