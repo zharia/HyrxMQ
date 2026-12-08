@@ -45,3 +45,13 @@ jobs:
 
       - name: Build C ABI libraries
         run: cargo build --release --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml
+
+      - name: Compile and run a C consumer against the static library
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror \
+            -Irust/hyrxmq-persistence-ffi/include \
+            rust/hyrxmq-persistence-ffi/tests/c_abi_smoke.c \
+            target/release/libhyrxmq_persistence.a \
+            -ldl -lpthread -lm -lrt -lutil \
+            -o target/hyrxmq-persistence-c-smoke
+          target/hyrxmq-persistence-c-smoke
