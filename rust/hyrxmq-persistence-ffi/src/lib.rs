@@ -1,0 +1,219 @@
+//! Narrow C ABI adapter for the HyrxMQ persistence-library spike.
+//!
+//! HyrxMQ journal records remain opaque payloads. The durability crate owns
+//! physical WAL framing, segment rotation, checksums, and filesystem sync.
+//! HyrxMQ owns record interpretation and maps entry_id (1-based) to its
+//! existing zero-based journal ordinal (entry_id - 1).
+
+use durability::storage::{Directory, FlushPolicy, FsDirectory};
+use durability::walog::{WalReader, WalWriter};
+use std::cell::RefCell;
+use std::ffi::{CStr, CString};
+use std::os::raw::c_char;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::PathBuf;
+use std::ptr;
+use std::sync::Arc;
+
+thread_local! {
+    static LAST_ERROR: RefCell<CString> = RefCell::new(CString::new("").expect("empty CString"));
+}
+
+const OK: i32 = 0;
+const ERROR: i32 = 1;
+const INVALID_ARGUMENT: i32 = 2;
+
+pub struct HyrxWal {
+    directory: Arc<dyn Directory>,
+    writer: WalWriter<()>,
+}
+
+fn set_error(message: impl AsRef<str>) {
+    let sanitized = message.as_ref().replace('\0', "�");
+    LAST_ERROR.with(|slot| {
+        *slot.borrow_mut() = CString::new(sanitized).unwrap_or_else(|_| CString::default());
+    });
+}
+
+fn ffi_status(operation: impl FnOnce() -> Result<(), String>) -> i32 {
+    match catch_unwind(AssertUnwindSafe(operation)) {
+        Ok(Ok(())) => {
+            set_error("");
+            OK
+        }
+        Ok(Err(message)) => {
+            set_error(message);
+            ERROR
+        }
+        Err(_) => {
+            set_error("panic contained at HyrxMQ persistence FFI boundary");
+            ERROR
+        }
+    }
+}
+
+unsafe fn required_path<'a>(path: *const c_char) -> Result<&'a CStr, String> {
+    if path.is_null() {
+        return Err("path pointer is null".into());
+    }
+    Ok(CStr::from_ptr(path))
+}
+
+/// Return the most recent error for the calling thread.
+///
+/// The returned pointer remains valid until the next FFI call on this thread.
+#[no_mangle]
+pub extern "C" fn hyrx_wal_last_error() -> *const c_char {
+    LAST_ERROR.with(|slot| slot.borrow().as_ptr())
+}
+
+/// Open or resume a WAL rooted at directory.
+///
+/// segment_limit_bytes == 0 selects the library default. The WAL uses manual
+/// flushing with an unbuffered writer so append and stable-storage sync remain
+/// separate, explicit operations. out_handle must be a valid writable slot.
+#[no_mangle]
+pub unsafe extern "C" fn hyrx_wal_open(
+    directory: *const c_char,
+    segment_limit_bytes: u64,
+    out_handle: *mut *mut HyrxWal,
+) -> i32 {
+    if out_handle.is_null() {
+        set_error("out_handle pointer is null");
+        return INVALID_ARGUMENT;
+    }
+    *out_handle = ptr::null_mut();
+
+    ffi_status(|| {
+        let path = required_path(directory)?.to_string_lossy().into_owned();
+        let directory = FsDirectory::arc(PathBuf::from(path))
+            .map_err(|error| error.to_string())?;
+        let mut writer = WalWriter::<()>::open_with_options(
+            directory.clone(),
+            FlushPolicy::Manual,
+            0,
+        )
+        .map_err(|error| error.to_string())?;
+
+        if segment_limit_bytes != 0 {
+            writer.set_segment_size_limit_bytes(segment_limit_bytes);
+        }
+
+        let handle = Box::new(HyrxWal { directory, writer });
+        *out_handle = Box::into_raw(handle);
+        Ok(())
+    })
+}
+
+/// Append one complete HyrxMQ journal frame as an opaque WAL payload.
+///
+/// The returned ordinal is zero-based and preserves HyrxMQ's existing
+/// message/tombstone identity convention. The append is not stable until
+/// hyrx_wal_sync succeeds.
+#[no_mangle]
+pub unsafe extern "C" fn hyrx_wal_append(
+    handle: *mut HyrxWal,
+    bytes: *const u8,
+    length: usize,
+    out_ordinal: *mut u64,
+) -> i32 {
+    if handle.is_null() || out_ordinal.is_null() || (bytes.is_null() && length != 0) {
+        set_error("invalid append argument");
+        return INVALID_ARGUMENT;
+    }
+
+    ffi_status(|| {
+        let payload: &[u8] = if length == 0 {
+            &[]
+        } else {
+            std::slice::from_raw_parts(bytes, length)
+        };
+        let handle = &mut *handle;
+        let entry_id = handle
+            .writer
+            .append_bytes(payload)
+            .map_err(|error| error.to_string())?;
+        let ordinal = entry_id
+            .checked_sub(1)
+            .ok_or_else(|| "durability returned reserved entry id zero".to_string())?;
+        *out_ordinal = ordinal;
+        Ok(())
+    })
+}
+
+/// Flush buffered data and sync the active WAL file and its parent directory.
+///
+/// A failure poisons the underlying writer. The caller must close it and
+/// surface the failure through HyrxMQ's existing storage-error path.
+#[no_mangle]
+pub unsafe extern "C" fn hyrx_wal_sync(handle: *mut HyrxWal) -> i32 {
+    if handle.is_null() {
+        set_error("handle pointer is null");
+        return INVALID_ARGUMENT;
+    }
+    ffi_status(|| {
+        (&mut *handle)
+            .writer
+            .flush_and_sync()
+            .map_err(|error| error.to_string())
+    })
+}
+
+/// Replay the valid WAL prefix and concatenate opaque payloads in entry order.
+///
+/// This reconstructs the exact concatenation of HyrxMQ's original journal
+/// frames. A torn final library frame is excluded by best-effort-tail replay;
+/// corruption is returned as an error. The caller owns the returned buffer
+/// and must release it with hyrx_wal_free_buffer.
+#[no_mangle]
+pub unsafe extern "C" fn hyrx_wal_replay(
+    handle: *const HyrxWal,
+    out_bytes: *mut *mut u8,
+    out_length: *mut usize,
+) -> i32 {
+    if handle.is_null() || out_bytes.is_null() || out_length.is_null() {
+        set_error("invalid replay argument");
+        return INVALID_ARGUMENT;
+    }
+    *out_bytes = ptr::null_mut();
+    *out_length = 0;
+
+    ffi_status(|| {
+        let handle = &*handle;
+        let records = WalReader::<()>::new(handle.directory.clone())
+            .replay_bytes_best_effort()
+            .map_err(|error| error.to_string())?;
+
+        let total = records.iter().try_fold(0usize, |sum, record| {
+            sum.checked_add(record.payload.len())
+                .ok_or_else(|| "replayed WAL exceeds addressable memory".to_string())
+        })?;
+        let mut bytes = Vec::with_capacity(total);
+        for record in records {
+            bytes.extend_from_slice(&record.payload);
+        }
+
+        let mut boxed = bytes.into_boxed_slice();
+        *out_length = boxed.len();
+        *out_bytes = boxed.as_mut_ptr();
+        std::mem::forget(boxed);
+        Ok(())
+    })
+}
+
+/// Release a buffer returned by hyrx_wal_replay.
+#[no_mangle]
+pub unsafe extern "C" fn hyrx_wal_free_buffer(bytes: *mut u8, length: usize) {
+    if !bytes.is_null() {
+        let slice = std::ptr::slice_from_raw_parts_mut(bytes, length);
+        drop(Box::from_raw(slice));
+    }
+}
+
+/// Close a WAL handle. A null handle is ignored.
+#[no_mangle]
+pub unsafe extern "C" fn hyrx_wal_close(handle: *mut HyrxWal) {
+    if !handle.is_null() {
+        drop(Box::from_raw(handle));
+    }
+}
