@@ -141,6 +141,7 @@ struct Router:
         self._recovering = False
         self._last_checkpoint_ordinal = UInt64(0)
         self._reclaim_pending = False
+        self._checkpoint_retry_after_ordinal = UInt64(0)
 
     # ---- 0018: pluggable storage (the single fs seam stays injected) ----
 
