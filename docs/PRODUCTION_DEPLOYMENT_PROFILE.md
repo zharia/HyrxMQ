@@ -174,7 +174,7 @@ probe or scrape endpoint that the production binary does not serve.
 | DP-01 | Docker image and local Docker task previously used container port 5673; Kubernetes uses 5672 | Image, container healthcheck, Service and CI host mapping now target container port 5672; await current Docker-image CI evidence | PR0 |
 | DP-02 | Initial Kubernetes probes assumed HTTP 8080 although admin HTTP cannot run concurrently | Manifests and kind harness now use TCP socket checks on AMQP 5672; kind lifecycle requalification is pending | PR0 / PR3 |
 | DP-03 | Kubernetes ConfigMap selects `disabled`; no PVC is included in default deployment | Make durable storage and exclusive PVC mandatory | PR0 / PR1 |
-| DP-04 | Built-in `admin/password` remains a default; checked-in Secret repeats it | Require explicit production credentials and reject defaults/placeholders | PR0 / PR2 |
+| DP-04 | The broker retains a development default unless explicitly overridden | Docker image and Kubernetes ConfigMap now enable explicit-auth mode; listener rejects missing credentials and built-in `admin/password`; process-level CI evidence pending. Checked-in Secret remains qualification-only | PR0 / PR2 |
 | DP-05 | Dockerfile selects `rust-wal`, while Kubernetes config selects `disabled` | One authoritative production backend decision after M1.1 qualification | PR0 / PR1 |
 | DP-06 | The main listen entry point already rejects unknown storage modes during configuration validation | Process-level negative startup regression added; fast CI passed run 48146448084 | Closed |
 | DP-07 | Kubernetes uses mutable `:latest` and `IfNotPresent` | Deploy immutable version/digest and record source provenance | PR0 / PR6 |
@@ -196,8 +196,8 @@ manifests.
   single-writer volume semantics.
 - [ ] Decide whether the first release exposes only AMQP TCP; management HTTP
   remains excluded unless concurrent serving is delivered.
-- [ ] Define production authentication policy and remove default credentials
-  from the production boot path.
+- [ ] Pass the process-level production-auth regression in CI and verify the
+  production image cannot boot without explicit non-default credentials (DP-04).
 - [ ] Record the persistence backend as pending PR1 qualification; do not
   advertise a default before the evidence-based decision.
 - [ ] Define immutable image provenance and release versioning.
