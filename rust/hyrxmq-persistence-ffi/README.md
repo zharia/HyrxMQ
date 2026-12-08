@@ -159,3 +159,25 @@ This spike does not yet:
 Those are adoption gates, not assumed capabilities. Do not delete or rewrite
 the existing HyrxMQ journal until a separately tested migration path is
 implemented.
+
+
+## Legacy journal migration verifier
+
+`src/hyrx/core/persistence_migration.mojo` implements a separate, restartable
+staging importer. It validates the entire legacy file before opening the
+staging WAL, proves the existing parser's frames re-encode byte-for-byte,
+resumes only from an exact complete source prefix, checks every appended
+ordinal, syncs the WAL, then reopens/replays and compares the exact byte stream,
+record identities and recovered topology.
+
+The CI smoke fixture exercises a real HyrxMQ journal containing queue and
+exchange declarations, a binding, two messages, a redelivery marker and an
+acknowledgement. It verifies a fresh import, retry idempotence, resumption from
+a pre-existing one-frame prefix, and rejection of a CRC-corrupt source without
+mutating the staged WAL. This passed in
+[Persistence FFI run 48027771061](https://github.com/zharia/HyrxMQ/actions/runs/48027771061).
+
+This is a migration verifier, not a production migration command. It does not
+publish backend-selection metadata, change startup authority, or provide the
+full process-kill matrix at every migration boundary. The old journal remains
+authoritative and the production broker backend is unchanged.
