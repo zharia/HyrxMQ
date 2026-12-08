@@ -264,6 +264,19 @@ def test_journal_format_parity() raises:
     check(rtype == 1, "framing: the record type prefix = DECLARE_QUEUE")
 
 
+def test_segment_replay_preserves_global_ordinals() raises:
+    """A segment parser continues the global record ordinal, not zero."""
+    var mem = MemoryStorage()
+    _ = mem.write_bytes(UInt16(6), fake_body(1))
+    _ = mem.write_bytes(UInt16(6), fake_body(2))
+    var pages = mem.journal_bytes()
+    var parsed = parse_journal(pages^, UInt64(41))
+    check(len(parsed.records) == 2, "segments: both records parse")
+    check(parsed.records[0].seq == UInt64(41), "segments: first ordinal continues")
+    check(parsed.records[1].seq == UInt64(42), "segments: second ordinal continues")
+    check(parsed.good_end == len(pages), "segments: good_end remains segment-local")
+
+
 def test_crc32_vector() raises:
     """CRC-32 pinned to the canonical IEEE vector."""
     var data = List[UInt8]()
@@ -444,6 +457,7 @@ def main() raises:
     test_file_shared_cycle()
     test_journal_format_parity()
     test_crc32_vector()
+    test_segment_replay_preserves_global_ordinals()
     test_delivery_mode_decode()
     test_file_wal_fake_ops_traffic()
     test_crash_tail_recovery()
