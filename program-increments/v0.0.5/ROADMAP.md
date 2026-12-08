@@ -44,13 +44,19 @@ The items below are the outstanding gaps, with the evidence that motivated each.
 **Gate:** D (Durability)
 
 ### M1.1 WAL segment rotation
-- **Gap:** the WAL is a single append-only log; it grows without bound for a
-  long-lived broker. `compact()` reclaims tombstones but does not rotate.
+- **Gap:** implementation remains outstanding. The current file backend still
+  uses one WAL path and in-place compaction; that compaction must become
+  replacement-based before segments can be safely reclaimed.
 - **Cost:** M · **Risk:** medium (recovery must span segments).
-- **Acceptance:** a size/time rotation policy rolls to a new segment; recovery
-  replays all segments in order; `compact()` can drop fully-tombstoned segments.
-- **Evidence:** a rotation test; a recovery test over ≥3 segments; a soak with
-  rotation enabled.
+- **Design:** accepted in [ADR-0007](../../docs/decisions/0007-segmented-wal-and-checkpoint-compaction.md).
+  Legacy single-file compatibility is retained; numbered segments preserve
+  the existing CRC record format; checkpoint compaction commits a synced
+  snapshot before deleting superseded segments.
+- **Acceptance:** [ ] size/time rotation; [ ] ordered recovery across ≥3
+  segments; [ ] fail-closed gaps and closed-segment corruption; [ ] final-tail
+  truncation; [ ] crash-safe checkpoint compaction and reclamation; [ ] legacy
+  single-file recovery; [ ] rotation soak.
+- **Implementation plan:** [M1.1 WAL segment design](../../docs/engineering/M1.1_WAL_SEGMENT_DESIGN.md).
 
 ### M1.2 Kill during flush / during recovery
 - **Gap:** none within the stated process-crash model. Host/device power-loss
