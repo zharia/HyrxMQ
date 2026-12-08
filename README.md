@@ -142,8 +142,8 @@ The figures above are **measured historical baselines**, not release guarantees.
 - **External interop:** pika 1.4.4, Node `amqplib`, RabbitMQ Java client and
   Go `amqp091-go` all complete handshake/publish/consume/get/ack
   (`MULTI_INTEROP=PASS`)
-- **TCP TLS:** proven (TLS 1.3 handshake + AMQP-over-TLS); live peer-chain validation remains outstanding
-- **Heartbeat liveness:** event-driven TCP and UDS serving closes peers after two negotiated heartbeat intervals without inbound activity (fast CI build/regression passed; live silent-peer qualification remains outstanding)
+- **TCP TLS/mTLS:** TLS 1.3 + AMQP `connection.start` over TLS; OpenSSL-backed client-certificate chain validation rejects missing and untrusted certificates and accepts an explicitly trusted certificate. HyrxMQ contains no custom certificate verifier. TLS connections use the serial TCP serving path; plaintext TCP remains event-driven.
+- **Heartbeat liveness:** event-driven TCP and UDS close negotiated silent peers after two heartbeat intervals; live Docker qualification passed in development fast CI.
 - **Persistence:** disabled, memory and native file journal modes, plus an
   opt-in Rust segmented-WAL backend. The Rust backend preserves HyrxMQ journal
   frames and ordinals across restart; graceful shutdown publishes a topology
@@ -160,9 +160,7 @@ Canonical engineering state: `CHANGELOG.md`, `RELEASE_NOTES.md` and
 
 Outstanding work for the next increment is tracked in
 [`program-increments/v0.0.5/ROADMAP.md`](program-increments/v0.0.5/ROADMAP.md):
-WAL segment rotation, live TLS certificate-chain rejection, multi-consumer
-per connection, multi-core serving (`SO_REUSEPORT`), the remaining
-ownership-bound performance cells, and multi-tier concurrency.
+WAL segment rotation/checkpoint reclamation, TLS benchmark cells and credential rotation, remaining ownership-bound performance cells, multi-core serving (`SO_REUSEPORT`), multi-tier concurrency, structured log sinks, and expanded interop/reconnect qualification.
 
 ## Development and CI
 
@@ -186,7 +184,7 @@ measurement remain a separate performance qualification activity.
   exchange-to-exchange, headers exchange matching (x-match all/any), `frame_max`
   / `channel_max` negotiation
 - Security: SASL PLAIN, per-user vhost + ACLs (configure/write/read), auth
-  failure rate limiting, TLS policy guard, `HYRXMQ_USERS` configuration
+  failure rate limiting, OpenSSL-backed TLS/mTLS via Flare, `HYRXMQ_USERS` configuration
 - Transports: TCP (+ optional TLS), UDS (incl. abstract namespace), WSS
 - Persistence: disabled / memory WAL / file WAL tiers; opt-in Rust segmented WAL
   with checkpoint-aware startup recovery and graceful-shutdown reclamation
@@ -200,8 +198,9 @@ measurement remain a separate performance qualification activity.
 
 - Periodic checkpoint scheduling and combined broker-level checkpoint/reclaim
   process-kill validation
-- Multiple consumers on a single connection
-- Live rejection of expired / self-signed TLS chains (policy guard only)
+- Periodic checkpoint scheduling and complete process-kill validation of checkpoint/reclamation
+- TLS serving through the event-driven reactor (TLS currently uses the serial TCP path)
+- Expiry-specific TLS certificate vectors have not been separately qualified
 - Concurrent transport tiers in one process (UDS *or* TCP at a time)
 - Distributed clustering (explicit non-goal; Kubernetes is the orchestration substrate)
 
