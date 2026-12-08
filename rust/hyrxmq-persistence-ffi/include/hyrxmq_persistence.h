@@ -19,7 +19,10 @@ enum {
 /* Error text is thread-local and remains valid until the next FFI call. */
 const char *hyrx_wal_last_error(void);
 
-/* Open or resume a WAL. A zero segment limit selects the library default. */
+/* Open or resume a WAL. A zero segment limit selects the library default.
+ * Handles are single-thread-owned: serialize calls to each handle. The
+ * directory writer lock is acquired on first append, not on open; a second
+ * handle may open but its append fails while another writer owns the WAL. */
 int32_t hyrx_wal_open(
     const char *directory,
     uint64_t segment_limit_bytes,
@@ -50,7 +53,8 @@ int32_t hyrx_wal_replay(
 /* Release memory returned by hyrx_wal_replay. */
 void hyrx_wal_free_buffer(uint8_t *bytes, size_t length);
 
-/* Close the handle; NULL is accepted. */
+/* Close the handle; NULL is accepted. Closing the owner releases the writer
+ * lock so a later handle can resume the same WAL directory. */
 void hyrx_wal_close(HyrxWal *handle);
 
 #ifdef __cplusplus
