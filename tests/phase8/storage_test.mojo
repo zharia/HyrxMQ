@@ -33,6 +33,8 @@ from hyrx.core.storage import (
     RecoveryBuilder,
     props_delivery_mode,
     parse_journal,
+    encode_segment_header,
+    parse_segment_header,
     _crc32,
 )
 from hyrx.core.exchange import HeaderArgs
@@ -277,6 +279,33 @@ def test_journal_format_parity() raises:
     check(rtype == 1, "framing: the record type prefix = DECLARE_QUEUE")
 
 
+def test_segment_header_round_trip_and_integrity() raises:
+    var header = encode_segment_header(
+        UInt64(7), UInt64(3), UInt64(1730000000123), True
+    )
+    check(
+        len(header) == 40,
+        "segment header: fixed-width header is 40 bytes",
+    )
+    var decoded = parse_segment_header(header)
+    check(decoded.generation == UInt64(7), "segment header: generation round-trips")
+    check(decoded.index == UInt64(3), "segment header: index round-trips")
+    check(
+        decoded.created_unix_ms == UInt64(1730000000123),
+        "segment header: creation time round-trips",
+    )
+    check(decoded.checkpoint, "segment header: checkpoint flag round-trips")
+
+    var corrupt = header.copy()
+    corrupt[0] = UInt8(0)
+    var rejected = False
+    try:
+        _ = parse_segment_header(corrupt)
+    except:
+        rejected = True
+    check(rejected, "segment header: invalid magic is rejected")
+
+
 def test_segment_replay_preserves_global_ordinals() raises:
     """A segment parser continues the global record ordinal, not zero."""
     var mem = MemoryStorage()
@@ -471,6 +500,7 @@ def main() raises:
     test_journal_format_parity()
     test_crc32_vector()
     test_segment_replay_preserves_global_ordinals()
+    test_segment_header_round_trip_and_integrity()
     test_delivery_mode_decode()
     test_file_wal_fake_ops_traffic()
     test_crash_tail_recovery()
