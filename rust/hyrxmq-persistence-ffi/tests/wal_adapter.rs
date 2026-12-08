@@ -367,7 +367,6 @@ fn ffi_open_rejects_complete_outer_frame_crc_corruption_without_rewriting() {
     );
 }
 
-
 #[test]
 fn ffi_enforces_single_writer_per_wal_directory_and_releases_lock_on_close() {
     use std::ffi::CString;
