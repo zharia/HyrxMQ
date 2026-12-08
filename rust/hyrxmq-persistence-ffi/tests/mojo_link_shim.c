@@ -97,15 +97,20 @@ int hyrxmq_persistence_migration_prepare(void) {
     );
     if (n <= 0 || (size_t)n >= sizeof(rust_directory)) return 1;
     if (mkdir(rust_directory, 0700) != 0) return 1;
-    char partial_directory[4096];
-    int partial_n = snprintf(
-        partial_directory,
-        sizeof(partial_directory),
-        "%s/rust-partial",
-        migration_directory
-    );
-    if (partial_n <= 0 || (size_t)partial_n >= sizeof(partial_directory)) return 1;
-    return mkdir(partial_directory, 0700);
+    if (mkdir(rust_directory, 0700) != 0) return 1;
+    for (int prefix = 1; prefix <= 6; ++prefix) {
+        char prefix_directory[4096];
+        int prefix_n = snprintf(
+            prefix_directory,
+            sizeof(prefix_directory),
+            "%s/rust-prefix-%d",
+            migration_directory,
+            prefix
+        );
+        if (prefix_n <= 0 || (size_t)prefix_n >= sizeof(prefix_directory)) return 1;
+        if (mkdir(prefix_directory, 0700) != 0) return 1;
+    }
+    return 0;
 }
 
 int hyrxmq_persistence_migration_cleanup(void) {
