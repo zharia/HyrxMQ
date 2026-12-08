@@ -1311,10 +1311,10 @@ struct RecoveryBuilder:
         """Seed recovery from a validated checkpoint snapshot.
 
         The builder's finalization order is intentionally preserved: the
-        topology arrays are moved in as-is, and finalize() retains its normal
-        reverse-fold behaviour. Reconstructing _owner is essential because
-        suffix ACK/REMOVE/REDELIVER records refer to globally numbered
-        messages already present in the checkpoint.
+        finalized topology arrays are reversed back into internal append
+        order, so a subsequent finalize() emits the same order. Reconstructing
+        _owner is essential because suffix ACK/REMOVE/REDELIVER records refer
+        to globally numbered messages already present in the checkpoint.
         """
         if (
             len(self._exchanges) != 0
