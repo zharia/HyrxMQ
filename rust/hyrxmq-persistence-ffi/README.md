@@ -44,10 +44,16 @@ From the repository root:
 
     cargo test --manifest-path rust/hyrxmq-persistence-ffi/Cargo.toml
 
-The integration tests exercise raw payload fidelity, 1-based to 0-based
+The Rust integration tests exercise raw payload fidelity, 1-based to 0-based
 ordinal mapping (including a checkpoint-truncated prefix), multi-segment
 rotation, restart/resume, the exported C ABI, and reconstruction of the
 original concatenated journal byte stream.
+
+The CI workflow also compiles
+`tests/c_abi_smoke.c` against the generated static library and public header,
+then executes it. This checks that a C consumer can link the archive and use
+open/append/sync/replay/free/close without relying on Rust-side test imports.
+It is a C ABI/linker smoke test, not yet a Mojo linkage test.
 
 ## Deliberate omissions
 
