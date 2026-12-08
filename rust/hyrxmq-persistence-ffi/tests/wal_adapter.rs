@@ -336,7 +336,10 @@ fn c_abi_replay_preserves_ordinal_after_checkpoint_prefix_reclamation() {
         unsafe { hyrxmq_persistence::hyrx_wal_reclaim_prefix(handle, 99, &mut deleted) },
         hyrxmq_persistence::HYRX_WAL_ERROR
     );
-    assert_eq!(deleted, 0, "invalid checkpoint range must not delete segments");
+    assert_eq!(
+        deleted, 0,
+        "invalid checkpoint range must not delete segments"
+    );
 
     // The checkpoint covers journal ordinals 0..4, corresponding to WAL IDs
     // 1..=4. The surviving suffix begins at ordinal 4 (WAL ID 5).
@@ -344,7 +347,10 @@ fn c_abi_replay_preserves_ordinal_after_checkpoint_prefix_reclamation() {
         unsafe { hyrxmq_persistence::hyrx_wal_reclaim_prefix(handle, 4, &mut deleted) },
         hyrxmq_persistence::HYRX_WAL_OK
     );
-    assert!(deleted >= 1, "at least one fully covered segment is removed");
+    assert!(
+        deleted >= 1,
+        "at least one fully covered segment is removed"
+    );
 
     let mut bytes = ptr::null_mut();
     let mut length = 0usize;

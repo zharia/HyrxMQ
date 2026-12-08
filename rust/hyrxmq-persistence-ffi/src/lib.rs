@@ -162,7 +162,6 @@ pub unsafe extern "C" fn hyrx_wal_sync(handle: *mut HyrxWal) -> i32 {
     })
 }
 
-
 /// Reclaim only complete WAL segments covered by a committed HyrxMQ checkpoint.
 ///
 /// checkpoint_next_ordinal is the first HyrxMQ journal ordinal not represented
