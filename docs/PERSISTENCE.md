@@ -33,39 +33,73 @@ rejected. Set `HYRXMQ_STORAGE_MODE=rust-wal` to opt in; the
 journal records (zero disables periodic checkpoints, not the final
 graceful-shutdown checkpoint).
 
-## Durability modes
+## Durability contract — release requirement
 
-At minimum distinguish conceptually:
+The names below are conceptual categories, not a claim that four selectable
+modes are implemented. The production contract must specify the exact
+acknowledgement boundary, ordering, crash model and performance cost of every
+supported mode before it is advertised:
 
-- ephemeral
-- buffered durable
-- durable/flush-bounded
-- strict durability
+- **Ephemeral:** accepted state may be lost on process termination.
+- **Buffered durable:** data is written to the operating system but may not
+  yet have crossed a stable-storage barrier.
+- **Flush-bounded:** the documented acknowledgement boundary follows the
+  relevant WAL sync/fsync barrier.
+- **Strict durability:** the strongest supported persistence guarantee,
+  including the precise treatment of data and directory metadata.
 
-Exact semantics must be specified before implementation.
+For each implemented mode, document whether publisher confirms and broker
+acknowledgements wait for stable storage, what a successful return guarantees,
+and what can be lost after process crash, host power loss or device failure.
+Do not use the word "durable" without naming the relevant failure model.
 
-## Recovery requirements
+The Rust WAL's append operation is not itself a stable-storage acknowledgement:
+HyrxMQ must invoke its sync barrier at the defined durability boundary. A sync
+failure must poison/close the WAL wrapper, surface a storage failure and avoid
+acknowledging the mutation. Explicit `rust-wal` selection must fail closed on
+missing, corrupt or unopenable WAL/checkpoint state. It must never silently
+fall back to another backend.
 
-Validated by `tests/phase8/storage_test.mojo` and
-`tests/phase10/persistence_crash_test.mojo`:
+No deployed legacy WALs require migration. Production migration, backend
+selection sidecars and rollback machinery are therefore out of scope. The
+migration verifier remains an isolated parser/import regression fixture.
 
-- clean shutdown — **TESTED** (sync-before-replay equivalence; v0.0.3)
-- crash during append — **TESTED** (torn-tail detection + truncation)
-- crash during rotation — **NOT TESTED** (M1.1 implementation pending)
-- crash during checkpoint publication — **TESTED** (14 process-kill boundaries
-  across fsync, rename and unlink; checkpoint sidecar recovery validates the
-  committed generation)
-- partial final record — **TESTED** (test_crash_tail_recovery + phase10 framing corruption)
-- corrupted record — **TESTED** (CRC-32 rejection; phase10 body-byte flip fails closed)
-- missing segment — **NOT TESTED** (no segment rotation)
-- disk full — **PARTIALLY TESTED** (phase10 FailingOps raises on append; cleaner error path)
-- permission failure — **TESTED** (EACCES on an existing WAL append; M1.3)
-- read-only filesystem during append — **TESTED** (injected EROFS; M1.3)
-- process killed immediately before/after real fsync — **TESTED** (M1.2; not a host power-loss test)
-- replay after unclean termination — **TESTED** (torn-tail replay; interrupted pread; M1.2)
-- WAL write-ahead (unrouted message recovered) — **TESTED** (phase10)
-- ack / remove tombstones — **TESTED** (phase10)
-- multi-queue persistence — **TESTED** (phase10; durable recovered, non-durable not materialized)
+## Recovery qualification status
+
+The current v0.0.5 implementation and evidence are tracked in
+[the production release path](PRODUCTION_RELEASE_PATH.md) and the
+[M1.1 Rust WAL adoption gates](engineering/M1.1_RUST_WAL_ADOPTION_GATES.md).
+The status below distinguishes demonstrated behaviour from remaining
+production qualification:
+
+- Clean shutdown and restart recovery — **TESTED**.
+- Append tail truncation and recovery — **TESTED**.
+- Rust WAL segment rotation and ordered recovery across at least three
+  segments — **TESTED**.
+- Checkpoint publication and reclamation process-crash boundaries —
+  **TESTED**; checkpoint validity is required before covered WAL history is
+  reclaimed.
+- Complete-record CRC corruption and invalid inner HyrxMQ frame —
+  **TESTED**, fail closed.
+- EACCES and EROFS on live append — **TESTED**; errors are surfaced and the
+  WAL is not silently replaced.
+- Process killed immediately before/after real fsync and during replay —
+  **TESTED** within the process-crash model; this is not a host power-loss or
+  physical-device failure test.
+- Router checkpoint-publication EIO containment — **TESTED** in fast CI.
+- Full broker-level disk-full, permission, read-only and fsync matrix across
+  remaining maintenance and journal paths — **OPEN**.
+- Sustained rotation/checkpoint/recovery soak on the intended deployment
+  storage — **OPEN**.
+- Target-host native-file versus Rust-WAL A/B benchmark — **OPEN**; hosted
+  runner measurements vary and do not justify a default-backend performance
+  claim.
+
+The detailed evidence and adoption decision are maintained in
+[M1.1 Rust WAL adoption gates](engineering/M1.1_RUST_WAL_ADOPTION_GATES.md).
+SIGKILL tests establish process-crash behaviour only. Do not claim protection
+against host power loss, controller-cache loss or physical-device failure
+without a test and storage-stack contract that actually covers those events.
 
 ## Performance
 
