@@ -1,7 +1,7 @@
 //! Small subprocess fixture for process-kill tests of checkpoint WAL reclamation.
 use hyrxmq_persistence::{
-    hyrx_wal_append, hyrx_wal_close, hyrx_wal_open, hyrx_wal_reclaim_prefix,
-    hyrx_wal_replay_from, hyrx_wal_sync, HyrxWal, HYRX_WAL_OK,
+    hyrx_wal_append, hyrx_wal_close, hyrx_wal_open, hyrx_wal_reclaim_prefix, hyrx_wal_replay_from,
+    hyrx_wal_sync, HyrxWal, HYRX_WAL_OK,
 };
 use std::ffi::CString;
 use std::ptr;
