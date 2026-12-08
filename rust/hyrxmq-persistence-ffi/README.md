@@ -118,6 +118,10 @@ The isolated workflow passed on 2026-12-08:
   migration smoke covers all seven non-empty complete-record prefixes,
   idempotent retry, corrupt-source rejection, and checkpoint-seeded recovery
   parity against full replay.
+- [Run #344](https://github.com/zharia/HyrxMQ/actions/runs/48034423940):
+  repeats the complete suite after removing temporary diagnostic tracing;
+  all Rust, C, Mojo, benchmark, seven-prefix migration and checkpoint-seeded
+  recovery parity checks pass.
 
 
 This verifies the Linux C ABI and direct Mojo native-link/call path. It does
