@@ -111,8 +111,8 @@ kubectl -n hyrxmq create secret generic hyrxmq-credentials \
   --from-literal=HYRXMQ_USERS='admin:<strong-password>'
 ```
 
-- `HYRXMQ_USERS` encodes the credential list. The placeholder value is
-  `admin/password`; replace it.
+- `HYRXMQ_USERS` encodes the credential list. The checked-in placeholder is
+  `admin:replace-before-deploy`; replace it before any shared deployment.
 - To rotate, update the secret and restart: `kubectl -n hyrxmq rollout restart deployment/hyrxmq`.
 - For GitOps, manage the secret with SealedSecrets / SOPS / an external secret
   operator rather than plaintext YAML.
