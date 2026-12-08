@@ -108,10 +108,9 @@ def migrate_legacy_journal(
     var destination_path: String,
 ) raises -> LegacyMigrationResult:
     var ops = SystemFileSystemOps()
-    if not ops.exists(source_path.copy()):
-        raise "migration: source journal does not exist at requested path"
-    print("migration: source exists")
-    var source = ops.read_all(source_path^)
+    # Read directly rather than relying on a separate access(F_OK) probe.
+    # The open/read operation is authoritative and avoids a probe/read race.
+    var source = ops.read_all(source_path.copy())
     print("migration: source read")
     var original = parse_journal(source.copy())
     print("migration: source parsed")
