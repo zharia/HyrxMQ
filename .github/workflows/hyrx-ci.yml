@@ -223,7 +223,7 @@ jobs:
           import pika
           c = pika.BlockingConnection(pika.ConnectionParameters(
               "127.0.0.1", 5673,
-              credentials=pika.PlainCredentials("admin", "password"),
+              credentials=pika.PlainCredentials("admin", "ci-test-only-credential"),
               connection_attempts=10, retry_delay=1, socket_timeout=5))
           ch = c.channel()
           method, props, body = ch.basic_get("mvp-docker-recovery", auto_ack=False)
