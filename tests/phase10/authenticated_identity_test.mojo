@@ -1,0 +1,97 @@
+# Phase 10 — authenticated AMQP identity binding tests.
+#
+# Verifies strict BasicProperties.user_id decoding, absent-property compatibility,
+# and the service-owned per-connection SASL identity lifecycle.
+
+from std.collections import List
+
+from hyrxmq.amqp_service import (
+    AMQPService,
+    decode_user_id_property,
+)
+from hyrxmq.config import HyrxMQConfig
+from hyrx.testing import check
+
+
+def test_user_id_only() raises:
+    var props = List[UInt8]()
+    props.append(3)
+    props.append(ord("b"))
+    props.append(ord("o"))
+    props.append(ord("b"))
+    var value = decode_user_id_property(UInt16(0x0010), props)
+    check(value.__bool__(), "user_id property is present")
+    check(value.value() == "bob", "user_id is decoded exactly")
+
+
+def test_user_id_after_preceding_properties() raises:
+    var props = List[UInt8]()
+    # content-type = "app"
+    props.append(3)
+    props.append(ord("a"))
+    props.append(ord("p"))
+    props.append(ord("p"))
+    # delivery-mode = 2
+    props.append(2)
+    # correlation-id = "c"
+    props.append(1)
+    props.append(ord("c"))
+    # timestamp = 8 bytes
+    for i in range(8):
+        props.append(0)
+    # type = "t"
+    props.append(1)
+    props.append(ord("t"))
+    # user_id = "alice"
+    props.append(5)
+    props.append(ord("a"))
+    props.append(ord("l"))
+    props.append(ord("i"))
+    props.append(ord("c"))
+    props.append(ord("e"))
+    var flags = UInt16(0x9470)
+    var value = decode_user_id_property(flags, props)
+    check(value.__bool__(), "user_id follows preceding AMQP properties")
+    check(value.value() == "alice", "preceding fields are skipped correctly")
+
+
+def test_absent_user_id_is_compatible() raises:
+    var props = List[UInt8]()
+    var value = decode_user_id_property(UInt16(0), props)
+    check(not value.__bool__(), "missing user_id remains valid and absent")
+
+
+def test_malformed_user_id_fails_closed() raises:
+    var props = List[UInt8]()
+    props.append(4)
+    props.append(ord("b"))
+    props.append(ord("o"))
+    var raised = False
+    try:
+        var value = decode_user_id_property(UInt16(0x0010), props)
+    except:
+        raised = True
+    check(raised, "truncated user_id is rejected")
+
+
+def test_connection_identity_lifecycle() raises:
+    var cfg = HyrxMQConfig()
+    var svc = AMQPService(cfg^)
+    var absent = svc.authenticated_username(77)
+    check(not absent.__bool__(), "identity absent before successful authentication")
+    svc._conn_username[77] = "alice"
+    var present = svc.authenticated_username(77)
+    check(present.__bool__(), "authenticated identity is available")
+    check(present.value() == "alice", "identity accessor returns server-owned username")
+    svc._cleanup_connection(77)
+    var cleared = svc.authenticated_username(77)
+    check(not cleared.__bool__(), "connection cleanup clears authenticated identity")
+
+
+def main() raises:
+    test_user_id_only()
+    test_user_id_after_preceding_properties()
+    test_absent_user_id_is_compatible()
+    test_malformed_user_id_fails_closed()
+    test_connection_identity_lifecycle()
+    print("AUTHENTICATED_IDENTITY_TEST=PASS")
