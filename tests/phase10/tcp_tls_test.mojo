@@ -26,7 +26,7 @@ from flare.tcp import TcpListener, TcpStream
 from flare.tls import TlsConfig, TlsStream, TlsVerify
 from flare.net import IpAddr, SocketAddr
 
-from hyrx.transport.tcp import TCPListener, TCPConnection
+from hyrx.transport.tcp import TCPListener, TCPConnection, TLSClientConnection
 from hyrx.transport.transport import TransportConfig
 from hyrx.core.storage import FileSystemOps, SystemFileSystemOps
 
@@ -229,9 +229,36 @@ def test_tcp_plaintext_unchanged() raises:
     listener.stop()
 
 
+
+
+# ---- (e) verified TLS client policy ---------------------------------------
+
+def test_tls_client_requires_verification() raises:
+    """The client transport rejects disabled peer verification before dialing."""
+    var defaults = TlsConfig()
+    check(
+        defaults.verify == TlsVerify.REQUIRED,
+        "tls_client: default verifies the server certificate",
+    )
+
+    var rejected = False
+    try:
+        var insecure = TlsConfig.insecure()
+        var conn = TLSClientConnection.connect(
+            "127.0.0.1", UInt16(5671), insecure
+        )
+        conn.close()
+    except:
+        rejected = True
+    check(
+        rejected,
+        "tls_client: insecure verification policy is rejected before connect",
+    )
+
 # ---- main -------------------------------------------------------------------
 
 def main() raises:
     test_tls_config_apply()
     test_tcp_plaintext_unchanged()
+    test_tls_client_requires_verification()
     print("PHASE10_TCP_TLS_TEST=PASS")
