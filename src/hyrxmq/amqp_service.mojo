@@ -695,7 +695,7 @@ def decode_user_id_property(
         raise "truncated AMQP basic property octet"
 
     # correlation-id, reply-to, expiration, message-id, type: shortstr
-    for bit in [0x0400, 0x0200, 0x0100, 0x0080, 0x0020]:
+    for bit in [UInt16(0x0400), UInt16(0x0200), UInt16(0x0100), UInt16(0x0080), UInt16(0x0020)]:
         if (prop_flags & bit) != 0:
             if pos >= len(prop_bytes):
                 raise "truncated AMQP basic shortstr property"
