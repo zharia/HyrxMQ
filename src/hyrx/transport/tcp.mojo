@@ -17,6 +17,7 @@ from flare.tcp import TcpListener, TcpStream
 from flare.net import IpAddr, SocketAddr, _find_flare_lib
 from flare.net._libc import _setsockopt
 from flare.runtime._libc_time import libc_nanosleep_ms
+from flare.tls import TlsConfig, TlsStream, TlsVerify
 from flare.tls._server_ffi import (
     ServerCtx,
     server_ssl_new_accept,
@@ -344,3 +345,92 @@ struct TCPConnection(Movable, AMQPConn):
 
     def is_connected(ref self) -> Bool:
         return self._base.is_connected()
+
+
+# ── Verified TLS client transport ──────────────────────────────────────────
+
+struct TLSClientConnection(Movable):
+    """Client-side AMQP byte stream over verified TLS.
+
+    This is deliberately separate from TCPConnection: the latter wraps the
+    broker's accepted socket and server-side TLS FFI handles. Client TLS uses
+    Flare's supported TlsStream API, including CA validation, hostname
+    verification and SNI.
+
+    Peer verification is mandatory. Callers may supply a custom CA bundle or
+    mTLS identity through TlsConfig, but TlsVerify.NONE is rejected here.
+    """
+
+    var _stream: TlsStream
+    var _connected: Bool
+
+    def __init__(out self, var stream: TlsStream):
+        self._stream = stream^
+        self._connected = True
+
+    @staticmethod
+    def connect(
+        host: String, port: UInt16, config: TlsConfig = TlsConfig()
+    ) raises -> TLSClientConnection:
+        """Connect and complete a certificate-verified TLS handshake."""
+        if config.verify != TlsVerify.REQUIRED:
+            raise "TLSClientConnection.connect: peer verification is mandatory"
+        var stream = TlsStream.connect(host, port, config)
+        return TLSClientConnection(stream^)
+
+    def send_bytes(mut self, var data: List[UInt8]) raises -> Int:
+        """Write all bytes to the TLS peer; returns bytes sent."""
+        if not self._connected:
+            raise "TLSClientConnection.send_bytes: connection is closed"
+        var total = len(data)
+        var sent = 0
+        while sent < total:
+            var chunk = Span[UInt8, _](
+                unsafe_ptr=data.unsafe_ptr() + sent,
+                length=total - sent,
+            )
+            var wrote = self._stream.write(chunk)
+            if wrote <= 0:
+                raise "TLSClientConnection.send_bytes: TLS write made no progress"
+            sent += wrote
+        return sent
+
+    def recv_bytes(mut self, max_bytes: Int) raises -> List[UInt8]:
+        """Read up to max_bytes decrypted bytes; empty means clean EOF."""
+        if not self._connected or max_bytes <= 0:
+            return List[UInt8]()
+        var buf = List[UInt8](unsafe_uninit_length=max_bytes)
+        var got = self._stream.read(buf.unsafe_ptr(), max_bytes)
+        if got <= 0:
+            return List[UInt8]()
+        if got < max_bytes:
+            buf.resize(unsafe_uninit_length=got)
+        return buf^
+
+    def recv_exact(mut self, n: Int) raises -> List[UInt8]:
+        """Read exactly n decrypted bytes or raise on EOF."""
+        if n < 0:
+            raise "TLSClientConnection.recv_exact: negative length"
+        var out = List[UInt8]()
+        while len(out) < n:
+            var chunk = self.recv_bytes(n - len(out))
+            if len(chunk) == 0:
+                raise (
+                    "TLSClientConnection.recv_exact: EOF after "
+                    + String(len(out))
+                    + " of "
+                    + String(n)
+                    + " bytes"
+                )
+            for i in range(len(chunk)):
+                out.append(chunk[i])
+        return out^
+
+    def close(mut self):
+        """Send TLS close_notify and close the underlying TCP stream."""
+        if self._connected:
+            self._stream.close()
+            self._connected = False
+
+    def is_connected(ref self) -> Bool:
+        return self._connected
