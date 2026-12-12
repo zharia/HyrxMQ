@@ -644,6 +644,84 @@ def _skip_shortstr(ref data: List[UInt8], pos: Int) -> Int:
     return next
 
 
+def decode_user_id_property(
+    prop_flags: UInt16, ref prop_bytes: List[UInt8]
+) raises -> Optional[String]:
+    """Decode BasicProperties.user_id without modifying the raw property slice.
+
+    The user-id bit is 0x0010. All preceding BasicProperties fields are skipped
+    in AMQP property order with strict bounds checks. Malformed property data
+    raises so callers fail closed rather than treating malformed identity as
+    an absent identity.
+    """
+    if (prop_flags & 0x0010) == 0:
+        return Optional[String]()
+    var pos = 0
+
+    # content-type, content-encoding: shortstr
+    if (prop_flags & 0x8000) != 0:
+        if pos >= len(prop_bytes):
+            raise "truncated AMQP content-type property"
+        pos += 1 + Int(prop_bytes[pos])
+        if pos > len(prop_bytes):
+            raise "truncated AMQP content-type value"
+    if (prop_flags & 0x4000) != 0:
+        if pos >= len(prop_bytes):
+            raise "truncated AMQP content-encoding property"
+        pos += 1 + Int(prop_bytes[pos])
+        if pos > len(prop_bytes):
+            raise "truncated AMQP content-encoding value"
+
+    # headers: field-table (u32 length + table bytes)
+    if (prop_flags & 0x2000) != 0:
+        if pos + 4 > len(prop_bytes):
+            raise "truncated AMQP headers property length"
+        var table_len = (
+            (Int(prop_bytes[pos]) << 24)
+            | (Int(prop_bytes[pos + 1]) << 16)
+            | (Int(prop_bytes[pos + 2]) << 8)
+            | Int(prop_bytes[pos + 3])
+        )
+        if table_len < 0 or pos + 4 + table_len > len(prop_bytes):
+            raise "truncated AMQP headers property table"
+        pos += 4 + table_len
+
+    # delivery-mode and priority: octets
+    if (prop_flags & 0x1000) != 0:
+        pos += 1
+    if (prop_flags & 0x0800) != 0:
+        pos += 1
+    if pos > len(prop_bytes):
+        raise "truncated AMQP basic property octet"
+
+    # correlation-id, reply-to, expiration, message-id, type: shortstr
+    for bit in [0x0400, 0x0200, 0x0100, 0x0080, 0x0020]:
+        if (prop_flags & bit) != 0:
+            if pos >= len(prop_bytes):
+                raise "truncated AMQP basic shortstr property"
+            pos += 1 + Int(prop_bytes[pos])
+            if pos > len(prop_bytes):
+                raise "truncated AMQP basic shortstr value"
+
+    # timestamp: unsigned 64-bit integer
+    if (prop_flags & 0x0040) != 0:
+        pos += 8
+        if pos > len(prop_bytes):
+            raise "truncated AMQP timestamp property"
+
+    # user-id: shortstr
+    if pos >= len(prop_bytes):
+        raise "truncated AMQP user-id property"
+    var n = Int(prop_bytes[pos])
+    pos += 1
+    if pos + n > len(prop_bytes):
+        raise "truncated AMQP user-id value"
+    var user_id = String()
+    for i in range(n):
+        user_id.append(Codepoint(prop_bytes[pos + i]))
+    return Optional[String](user_id^)
+
+
 def decode_headers_property(
     prop_flags: UInt16, ref prop_bytes: List[UInt8]
 ) raises -> Dict[String, String]:
@@ -1102,6 +1180,10 @@ struct AMQPService:
     # 0025 M2: per-connection vhost and ACL permissions (set on SASL auth).
     var _conn_vhost: Dict[UInt64, String]
     var _conn_permissions: Dict[UInt64, _PermBits]
+    # Authenticated SASL authcid, stored only after successful credential
+    # validation and cleared with the connection. BasicProperties.user_id is
+    # accepted only when it matches this server-owned identity.
+    var _conn_username: Dict[UInt64, String]
     # 0025 M2: auth failure counter (visible in status).
     var _auth_failures: Int
     # M2.1: sliding-window auth-failure limiter. Millisecond timestamps of
@@ -1217,6 +1299,7 @@ struct AMQPService:
         # 0025 M2: per-connection ACL state.
         self._conn_vhost = Dict[UInt64, String]()
         self._conn_permissions = Dict[UInt64, _PermBits]()
+        self._conn_username = Dict[UInt64, String>()
         self._auth_failures = 0
         # M2.1: sliding-window auth-failure limiter state.
         self._auth_failure_window = List[Int]()
@@ -1582,6 +1665,18 @@ struct AMQPService:
         return staged^
 
     # ---- 0025: vhost resource scoping ----
+
+    def authenticated_username(
+        ref self, conn_id: UInt64
+    ) -> Optional[String]:
+        """Return the SASL-authenticated username for a live connection.
+
+        This is broker-owned identity, not a value read from message content.
+        The optional is empty before authentication and after connection cleanup.
+        """
+        if conn_id not in self._conn_username:
+            return Optional[String]()
+        return Optional[String](self._conn_username[conn_id].copy())
 
     def _vhost_scope(
         ref self, conn_id: UInt64, var name: String
@@ -2013,6 +2108,7 @@ struct AMQPService:
                 self._users[matched_user_idx].can_write,
                 self._users[matched_user_idx].can_read,
             )
+            self._conn_username[conn_id] = authcid.copy()
             return self._reply_tune(chan)
 
         if mid == CONNECTION_TUNE_OK():
@@ -3290,6 +3386,8 @@ struct AMQPService:
             _ = self._conn_vhost.pop(conn_id)
         if conn_id in self._conn_permissions:
             _ = self._conn_permissions.pop(conn_id)
+        if conn_id in self._conn_username:
+            _ = self._conn_username.pop(conn_id)
         # 0017 T3: exclusive CLIENT-connection-owned queues die with their
         # connection (one-connection lifetime): delete + drop metadata.
         var i2 = 0
@@ -3611,6 +3709,26 @@ struct AMQPService:
         # copy of the raw property bytes per publish).
         var prop_slice = List[UInt8]()
         swap(prop_slice, hdr.properties)
+        # AMQP BasicProperties.user_id is client-supplied data. It becomes a
+        # trustworthy subject only after binding it to the successful SASL
+        # identity on THIS connection. Absence remains valid for generic AMQP;
+        # downstream control protocols may require the property themselves.
+        var supplied_user = decode_user_id_property(
+            hdr.property_flags, prop_slice
+        )
+        if supplied_user.__bool__():
+            if (
+                conn_id not in self._conn_username
+                or supplied_user.value() != self._conn_username[conn_id]
+            ):
+                self._clear_pending(conn_id)
+                self._mark_channel_closed(conn_id, frame.channel)
+                return self._channel_error(
+                    frame.channel,
+                    REPLY_ACCESS_REFUSED(),
+                    "ACCESS_REFUSED - AMQP user_id does not match authenticated user",
+                    BASIC_PUBLISH(),
+                )
         # headers-exchange slice: decode the `headers` property into a routing
         # map from a COPY of the slice. The slice itself is stored untouched
         # below, so re-emission stays byte-identical whether or not a client
