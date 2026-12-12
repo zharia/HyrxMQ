@@ -238,6 +238,9 @@ jobs:
           PY
 
       - name: Qualify live silent-peer heartbeat expiry
+        env:
+          HYRXMQ_AMQP_USER: admin
+          HYRXMQ_AMQP_PASSWORD: ci-test-only-credential
         run: |
           docker run -d --name hyrxmq-heartbeat-ci \
             -p 5674:5672 -e HYRXMQ_USERS=admin:ci-test-only-credential \
