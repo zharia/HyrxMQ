@@ -72,6 +72,9 @@ jobs:
       - name: Verify TCP TLS and mutual-TLS certificate enforcement
         run: PYTHONPATH="$(python -c 'import site; print(site.getsitepackages()[0])')" pixi run python scripts/interop/tls_probe.py
 
+      - name: Verify AMQPS server certificate chain and hostname authentication
+        run: PYTHONPATH="$(python -c 'import site; print(site.getsitepackages()[0])')" pixi run python scripts/interop/tls_server_auth_probe.py
+
       - name: Measure paired plaintext and TLS transport overhead
         run: PYTHONPATH="$(python -c 'import site; print(site.getsitepackages()[0])')" pixi run python scripts/interop/tls_perf.py
 
