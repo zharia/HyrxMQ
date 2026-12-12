@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Live AMQP silent-peer heartbeat expiry qualification."""
 from __future__ import annotations
+import os
 import socket
 import struct
 import sys
 import time
+
 
 def recv_exact(sock: socket.socket, size: int) -> bytes:
     chunks = bytearray()
@@ -15,6 +17,7 @@ def recv_exact(sock: socket.socket, size: int) -> bytes:
         chunks.extend(part)
     return bytes(chunks)
 
+
 def recv_frame(sock: socket.socket) -> tuple[int, int, bytes]:
     frame_type, channel, size = struct.unpack(">BHI", recv_exact(sock, 7))
     payload = recv_exact(sock, size)
@@ -22,12 +25,17 @@ def recv_frame(sock: socket.socket) -> tuple[int, int, bytes]:
         raise AssertionError("invalid AMQP frame terminator")
     return frame_type, channel, payload
 
+
 def send_method(sock: socket.socket, class_id: int, method_id: int, args: bytes) -> None:
     payload = struct.pack(">HH", class_id, method_id) + args
     sock.sendall(struct.pack(">BHI", 1, 0, len(payload)) + payload + b"\xce")
 
+
 def shortstr(value: bytes) -> bytes:
+    if len(value) > 255:
+        raise ValueError("AMQP short string exceeds 255 bytes")
     return bytes([len(value)]) + value
+
 
 def next_method(sock: socket.socket, expected: tuple[int, int]) -> bytes:
     deadline = time.monotonic() + 8
@@ -43,10 +51,11 @@ def next_method(sock: socket.socket, expected: tuple[int, int]) -> bytes:
         return payload[4:]
     raise AssertionError(f"timed out waiting for {expected}")
 
-def handshake(sock: socket.socket) -> None:
+
+def handshake(sock: socket.socket, username: str, password: str) -> None:
     sock.sendall(b"AMQP\x00\x00\x09\x01")
     next_method(sock, (10, 10))
-    response = b"\x00admin\x00password"
+    response = b"\x00" + username.encode() + b"\x00" + password.encode()
     start_ok = (
         struct.pack(">I", 0) + shortstr(b"PLAIN")
         + struct.pack(">I", len(response)) + response + shortstr(b"en_US")
@@ -62,12 +71,17 @@ def handshake(sock: socket.socket) -> None:
     send_method(sock, 10, 40, shortstr(b"/") + shortstr(b"") + b"\x00")
     next_method(sock, (10, 41))
 
+
 def main() -> int:
     host = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1"
     port = int(sys.argv[2]) if len(sys.argv) > 2 else 5674
+    username = os.environ.get("HYRXMQ_AMQP_USER", "admin")
+    password = os.environ.get("HYRXMQ_AMQP_PASSWORD")
+    if password is None:
+        raise SystemExit("HYRXMQ_AMQP_PASSWORD must be set to match the broker credentials")
     with socket.create_connection((host, port), timeout=5) as sock:
         sock.settimeout(8)
-        handshake(sock)
+        handshake(sock, username, password)
         deadline = time.monotonic() + 7
         while time.monotonic() < deadline:
             try:
@@ -79,6 +93,7 @@ def main() -> int:
                 return 0
             # Ignore server heartbeats; this client deliberately sends nothing.
         raise AssertionError("broker did not close the silent peer within the deadline")
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
