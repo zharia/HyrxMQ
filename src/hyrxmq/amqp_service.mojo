@@ -1299,7 +1299,7 @@ struct AMQPService:
         # 0025 M2: per-connection ACL state.
         self._conn_vhost = Dict[UInt64, String]()
         self._conn_permissions = Dict[UInt64, _PermBits]()
-        self._conn_username = Dict[UInt64, String>()
+        self._conn_username = Dict[UInt64, String]()
         self._auth_failures = 0
         # M2.1: sliding-window auth-failure limiter state.
         self._auth_failure_window = List[Int]()
