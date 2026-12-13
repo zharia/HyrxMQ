@@ -33,6 +33,9 @@ spec:
                 name: hyrxmq-config
             - secretRef:
                 name: hyrxmq-credentials
+            - secretRef:
+                name: hyrxmq-wss-tls
+                optional: true
           resources:
             requests:
               cpu: 500m

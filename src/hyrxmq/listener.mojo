@@ -1647,6 +1647,14 @@ def _wss_config_from(ref config: HyrxMQConfig) raises -> WssConfig:
     wcfg.tls_mode = config.wss_tls_mode.copy()
     wcfg.tls_cert_path = config.wss_tls_path.copy()
     wcfg.tls_key_path = config.wss_tls_key_path.copy()
+    # Injected PEM is copied byte-for-byte into the transport-owned config;
+    # it never passes through a filesystem adapter or temporary file.
+    var cert_bytes = config.wss_tls_cert_pem.as_bytes()
+    for i in range(len(cert_bytes)):
+        wcfg.cert_pem_bytes.append(cert_bytes[i])
+    var key_bytes = config.wss_tls_key_pem.as_bytes()
+    for i in range(len(key_bytes)):
+        wcfg.key_pem_bytes.append(key_bytes[i])
     if len(config.wss_origin_allowlist) != 0:
         wcfg.allow_all = False
         for i in range(len(config.wss_origin_allowlist)):
@@ -1706,12 +1714,10 @@ struct WSSAMQPListener[Ops: FileSystemOps]:
     def start(mut self) raises -> Bool:
         """Start the broker service and bind the WSS listener.
 
-        Normative refusals (0023): a tier configured with NO cert source
-        (tls_mode "none" or an unset injected source after the full
-        range of checks) does not start — the raise carries the reason
-        and NOTHING is half-bound. The injected PEM-bytes mode cannot
-        load in this vendor snapshot (see WSSListener.start's
-        NEEDS-PROBE note); it fails before any bind as well."""
+        A tier configured with no certificate source (tls_mode "none")
+        is refused before the service or listener starts. Injected PEM
+        and path-based PEM are loaded by the transport before bind, so
+        malformed material cannot leave a half-started listener."""
         if self._transport.tls_mode() == "none":
             raise (
                 "WSSAMQPListener.start: no cert source configured "
@@ -1806,21 +1812,14 @@ struct WSSAMQPListener[Ops: FileSystemOps]:
         return served
 
     def serve_forever(mut self) raises:
-        """The accept loop over the WSS listener.
+        """Accept and serve WSS connections through the framed byte API.
 
-        The 0015 serving-model flag is CONSULTED here (the same
-        pairing as the TCP/UDS twins), but the event-driven dose is
-        NORMATIVE-REFUSED for this tier: the dose's `_recv_dontwait`
-        reads the borrowed fd (plaintext) and would corrupt a TLS
-        carrier. Raise carries the reason; the legacy loop (reads via
-        `WSSConnection.recv_bytes`) is the served path."""
-        if event_driven_serving():
-            raise (
-                "WSSAMQPListener.serve_forever: event-driven serving "
-                "reads the raw fd (plaintext seam) and is not valid on "
-                "the TLS-carrying wss tier; use the legacy loop "
-                "(event_driven_serving = False)"
-            )
+        The TCP/UDS event loop cannot be reused here: its readiness dose
+        reads the raw fd, which is ciphertext under TLS and still requires
+        WebSocket frame decoding. WSS therefore uses the serial serving
+        path and `WSSConnection.recv_bytes`. This is correct but currently
+        permits only one active WSS connection at a time; multiplexed WSS
+        requires a WebSocket/TLS-aware readiness adapter."""
         while self._running:
             self.poll_os_signal()
             if not self._running:

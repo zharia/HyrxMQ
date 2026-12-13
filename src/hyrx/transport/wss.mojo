@@ -31,8 +31,8 @@
 # Cert models (0023): "injected" = PEM bytes in the config struct (zero
 # fs); "path" = cert/key FILES, pre-validated exactly once through the
 # injected `FileSystemOps` seam and then handed to the OpenSSL
-# lifecycle (see the NEEDS-PROBE note on WSSListener.start for why the
-# bytes variant cannot load in this vendor snapshot).
+# lifecycle. Injected mode constructs the OpenSSL context directly from
+# PEM bytes through Flare's memory-BIO FFI; path mode retains the file API.
 #
 # NO fs WRITE anywhere: path mode is reads only (`ops.read_all`);
 # injected mode never touches the fs at all.
@@ -70,7 +70,7 @@ def WSS_TLS_MODE_NONE() -> String:
 
 
 def WSS_TLS_MODE_INJECTED() -> String:
-    """PEM bytes in config (zero fs). NEEDS-PROBE: WSSListener.start."""
+    """PEM bytes in config (zero filesystem access)."""
     return "injected"
 
 
@@ -522,6 +522,19 @@ struct WSSConnection(Movable, AMQPConn):
         return out^
 
 
+def _pem_bytes_to_string(ref pem: List[UInt8]) raises -> String:
+    """Convert ASCII PEM bytes to an owned String for the C FFI."""
+    var out = String(capacity=len(pem))
+    for i in range(len(pem)):
+        var byte = pem[i]
+        if byte == 0:
+            raise "WSSListener: PEM input contains an embedded NUL byte"
+        if byte > 127:
+            raise "WSSListener: PEM input must contain ASCII bytes"
+        out += chr(Int(byte))
+    return out^
+
+
 # ---- HTTP upgrade rejection rows (normative 0023 rows) --------------------
 
 def _find_colon(var s: String) -> Int:
@@ -759,20 +772,18 @@ struct WSSListener[Ops: FileSystemOps](Movable):
         return self._cfg.tls_mode
 
     def start(mut self) raises -> Bool:
-        """Bind; (path model) load the TLS context. True on success."""
+        """Load the selected TLS context, then bind. True on success."""
         if self._cfg.tls_mode == WSS_TLS_MODE_INJECTED():
-            # NEEDS-PROBE (0023): libflare_tls in this vendor snapshot
-            # loads certs from FILES only (flare_ssl_ctx_new_server /
-            # flare_ssl_ctx_load_cert_key both take paths; no
-            # from-memory export). Injected bytes are carried in
-            # WssConfig and validated, but the tier refuses to start
-            # until the vendor lands a memory-load FFI export — raised
-            # BEFORE any bind, so nothing is half-started.
-            raise (
-                "WSSListener.start: injected PEM cert mode needs a "
-                "cert-from-memory FFI export in libflare_tls (absent in "
-                "this vendor snapshot); configure wss_tls_mode=path"
-            )
+            # PEM is supplied as bytes by the caller. PEM grammar is ASCII;
+            # reject NUL/non-ASCII before crossing the C-string FFI boundary.
+            if len(self._cfg.cert_pem_bytes) == 0:
+                raise "WSSListener.start: injected cert PEM is empty"
+            if len(self._cfg.key_pem_bytes) == 0:
+                raise "WSSListener.start: injected key PEM is empty"
+            var cert_pem = _pem_bytes_to_string(self._cfg.cert_pem_bytes)
+            var key_pem = _pem_bytes_to_string(self._cfg.key_pem_bytes)
+            var ctx = ServerCtx.new_from_pem(cert_pem, key_pem)
+            self._ctx = ctx^
         if self._cfg.tls_mode == WSS_TLS_MODE_PATH():
             # The ONLY fs touch in the tier: read each PEM once through
             # the INJECTED seam (never libc directly) to prove

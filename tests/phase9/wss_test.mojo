@@ -31,23 +31,19 @@
 #   (e) close_codes    close-code mapping: the AMQP connection.close flow
 #                       answers close-ok FIRST, then maps to the WS close
 #                       handshake with code 1000.
-#   (f) injected_refusal  the injected-PEM cert mode's normative refusal
-#                       (vendor FFI pending) — exact message shape, with
-#                       ZERO ops-seam calls before it (counted).
-#   path_mode_counts   (path tier): path mode pre-validates cert/key with
-#                       EXACTLY TWO ops.read_all calls in the load-bearing
-#                       key-first order, and OUR code never calls open(2):
-#                       the REAL OpenSSL ctx opens the REAL files itself.
+#   (f) injected_context  injected PEM starts a real TLS listener without
+#                         touching the filesystem seam; malformed PEM and
+#                         mismatched cert/key pairs fail before bind.
+#   path_mode_counts      path mode pre-validates cert/key with EXACTLY TWO
+#                         ops.read_all calls in the load-bearing key-first
+#                         order, and OpenSSL opens the files itself.
 #   (g) admin_http     /health + /stats + exact-path + method + 404 rows on
 #                       the admin plane.
 #
-# NO-fs honesty (0023 receipt): the ONLY fs touch HyrxMQ code makes in the
-# wss tier is ops.read_all through the INJECTED FileSystemOps seam (the
-# counted fake in the counter rows, SystemFileSystemOps for the real-file
-# row) — libflare_tls then opens the PEM files ITSELF (path-only vendor
-# API; the dual-read shape is documented in wss.mojo). The wss tier
-# performs NO fs WRITE anywhere (the fixture PEM files here are written
-# by the TEST's own fixture plumbing).
+# NO-fs honesty: injected mode constructs OpenSSL's SSL_CTX from in-memory
+# PEM buffers and makes ZERO FileSystemOps calls. Path mode uses the
+# injected read seam for its two preflight reads, then OpenSSL opens the
+# named files. The WSS tier performs NO filesystem writes.
 
 from std.os import unlink
 
@@ -78,7 +74,7 @@ from hyrx.transport.wss import WSSListener, WSSConnection, WssConfig
 from hyrx.transport.tcp import TCPConnection
 from hyrx.core.storage import FileSystemOps, SystemFileSystemOps
 
-from hyrxmq.listener import AMQPConnServing, WSSAMQPListener
+from hyrxmq.listener import AMQPConnServing, WSSAMQPListener, _wss_config_from
 from hyrxmq.config import HyrxMQConfig
 from hyrxmq.amqp_service import (
     ByteReader,
@@ -592,14 +588,6 @@ def NONE_REFUSAL() -> String:
         "WSSAMQPListener.start: no cert source configured "
         "(wss_tls_mode=none); the wss tier refuses to start. "
         "Set wss_tls_mode to injected or path."
-    )
-
-
-def INJECTED_REFUSAL() -> String:
-    return (
-        "WSSListener.start: injected PEM cert mode needs a "
-        "cert-from-memory FFI export in libflare_tls (absent in "
-        "this vendor snapshot); configure wss_tls_mode=path"
     )
 
 
@@ -1217,45 +1205,69 @@ def test_wss_close_codes() raises:
     server.listener.stop()
 
 
-# ---- (f) the injected-mode refusal row ---------------------------------------
+# ---- (f) the injected-PEM context row ----------------------------------------
 
-def test_wss_injected_refusal() raises:
-    """(f) The injected-PEM cert mode refuses in this vendor snapshot
-    (the vendor's TLS layer is path-only; no cert-from-memory FFI export
-    exists). The refusal fires BEFORE any bind, carries the exact
-    normative shape, and ZERO ops-seam calls happened before it — the
-    counted no-fs guarantee for that mode."""
+def OTHER_KEY_PEM() -> String:
+    return (
+        "-----BEGIN PRIVATE KEY-----\n"
+        "MC4CAQAwBQYDK2VwBCIEIERDNxhD4Xt6pgRnmPV3pzcK0+GO1+FWPeQpAuNGnaSA\n"
+        "-----END PRIVATE KEY-----\n"
+    )
+
+
+def test_wss_injected_context() raises:
+    """Injected PEM must build a real SSL_CTX without filesystem access.
+
+    The same path also rejects malformed material and a valid but
+    mismatched private key before binding the listener."""
     var ops = CountOps()
-    ops.cert_path = ""
-    ops.key_path = ""
-    var wcfg = WssConfig()
-    wcfg.tls_mode = "injected"
-    wcfg.cert_pem_bytes = bytes_of(CERT_PEM())
-    wcfg.key_pem_bytes = bytes_of(KEY_PEM())
+    var broker_cfg = HyrxMQConfig()
+    broker_cfg.wss_tls_mode = "injected"
+    broker_cfg.wss_tls_cert_pem = CERT_PEM()
+    broker_cfg.wss_tls_key_pem = KEY_PEM()
+    broker_cfg.validate()
+    var copied_cfg = broker_cfg.copy()
+    check(copied_cfg.wss_tls_cert_pem == CERT_PEM(), "config copy preserves injected cert")
+    check(copied_cfg.wss_tls_key_pem == KEY_PEM(), "config copy preserves injected key")
+    var wcfg = _wss_config_from(broker_cfg)
+    check(len(wcfg.cert_pem_bytes) == len(bytes_of(CERT_PEM())), "broker config projects cert bytes")
+    check(len(wcfg.key_pem_bytes) == len(bytes_of(KEY_PEM())), "broker config projects key bytes")
     var listener = WSSListener[CountOps](wcfg^, ops^)
-    check(
-        listener.tls_mode() == "injected",
-        "injected_refusal: the tier carries the injected tls_mode",
-    )
-    var msg = ""
+    check(listener.tls_mode() == "injected", "injected mode is retained")
+    check(listener.start(), "valid injected PEM starts WSS listener")
+    check(listener.is_listening(), "valid injected PEM binds listener")
+    check(listener._ops.reads == 0, "injected mode makes zero fs seam reads")
+    listener.stop()
+
+    var malformed_ops = CountOps()
+    var malformed = WssConfig()
+    malformed.tls_mode = "injected"
+    malformed.cert_pem_bytes = bytes_of("not a certificate")
+    malformed.key_pem_bytes = bytes_of(KEY_PEM())
+    var malformed_listener = WSSListener[CountOps](malformed^, malformed_ops^)
+    var malformed_rejected = False
     try:
-        _ = listener.start()
-    except e:
-        msg = String(e)
-    check(msg != "", "injected_refusal: the refusal raises")
-    check(
-        msg == INJECTED_REFUSAL(),
-        "injected_refusal: the refusal carries the exact normative shape",
-    )
-    check(
-        listener._ops.reads == 0,
-        "injected_refusal: ZERO ops.read_all calls before the refusal "
-        "(the mode NEVER touches the fs seam)",
-    )
-    check(
-        not listener.is_listening(),
-        "injected_refusal: the refusal fires BEFORE any bind",
-    )
+        _ = malformed_listener.start()
+    except:
+        malformed_rejected = True
+    check(malformed_rejected, "malformed injected certificate is rejected")
+    check(not malformed_listener.is_listening(), "malformed PEM fails before bind")
+    check(malformed_listener._ops.reads == 0, "malformed mode makes zero fs reads")
+
+    var mismatch_ops = CountOps()
+    var mismatch = WssConfig()
+    mismatch.tls_mode = "injected"
+    mismatch.cert_pem_bytes = bytes_of(CERT_PEM())
+    mismatch.key_pem_bytes = bytes_of(OTHER_KEY_PEM())
+    var mismatch_listener = WSSListener[CountOps](mismatch^, mismatch_ops^)
+    var mismatch_rejected = False
+    try:
+        _ = mismatch_listener.start()
+    except:
+        mismatch_rejected = True
+    check(mismatch_rejected, "mismatched injected certificate/key is rejected")
+    check(not mismatch_listener.is_listening(), "mismatched pair fails before bind")
+    check(mismatch_listener._ops.reads == 0, "mismatch mode makes zero fs reads")
 
 
 # ---- the path tier: real files + the counted seam ----------------------------
@@ -1459,7 +1471,7 @@ def main() raises:
     test_wss_roundtrip()
     test_wss_origin_rows()
     test_wss_close_codes()
-    test_wss_injected_refusal()
+    test_wss_injected_context()
     test_wss_path_mode_counts()
     test_admin_http()
     print("WSS_TRANSPORT_TEST=PASS")
