@@ -28,11 +28,14 @@ def connect(credentials):
     )
 
 
-def assert_message(connection, queue, expected):
+def assert_message(connection, queue, expected, expected_user_id=None):
     channel = connection.channel()
     method, properties, body = channel.basic_get(queue, auto_ack=True)
     assert method is not None, f"expected a routed message in {queue}"
     assert body == expected, (queue, body, expected)
+    assert properties.user_id == expected_user_id, (
+        queue, properties.user_id, expected_user_id
+    )
     method, properties, body = channel.basic_get(queue, auto_ack=True)
     assert method is None, f"unexpected extra message in {queue}"
 
@@ -77,12 +80,12 @@ def main():
         # A supplied user_id matching this connection's SASL authcid is valid.
         publish(admin_ch, "identity-match", b"matched", user_id="admin")
         admin.process_data_events(time_limit=0.2)
-        assert_message(admin, "identity-match", b"matched")
+        assert_message(admin, "identity-match", b"matched", "admin")
 
         # Two simultaneously live connections retain separate identities.
         publish(alice_ch, "identity-alice", b"alice", user_id="alice")
         alice.process_data_events(time_limit=0.2)
-        assert_message(alice, "identity-alice", b"alice")
+        assert_message(alice, "identity-alice", b"alice", "alice")
 
         # An admin connection cannot assert Alice's identity.
         mismatch_ch = admin.channel()
@@ -108,7 +111,7 @@ def main():
         ch.queue_declare(queue="identity-reconnect", durable=False, auto_delete=True)
         publish(ch, "identity-reconnect", b"reconnected", user_id="admin")
         reconnected.process_data_events(time_limit=0.2)
-        assert_message(reconnected, "identity-reconnect", b"reconnected")
+        assert_message(reconnected, "identity-reconnect", b"reconnected", "admin")
     finally:
         if reconnected.is_open:
             reconnected.close()
