@@ -91,7 +91,8 @@ default ConfigMap; add them only when the corresponding feature is used.
 |----------|---------|
 | `HYRXMQ_STORAGE_PATH` | Filesystem path for the WAL when `HYRXMQ_STORAGE_MODE=file` or `rust-wal`. |
 | `HYRXMQ_TLS_ENABLED`, `HYRXMQ_TLS_CERT`, `HYRXMQ_TLS_KEY` | TCP-tier TLS material. |
-| `HYRXMQ_WSS_LISTEN`, `HYRXMQ_WSS_TLS_MODE`, `HYRXMQ_WSS_TLS_PATH`, `HYRXMQ_WSS_TLS_KEY`, `HYRXMQ_WSS_ORIGIN` | WebSocket listener and TLS settings. |
+| `HYRXMQ_WSS_LISTEN`, `HYRXMQ_WSS_TLS_MODE`, `HYRXMQ_WSS_TLS_PATH`, `HYRXMQ_WSS_TLS_KEY`, `HYRXMQ_WSS_ORIGIN` | WebSocket listener, path-based TLS and origin settings. |
+| `HYRXMQ_WSS_TLS_CERT_PEM`, `HYRXMQ_WSS_TLS_KEY_PEM` | Injected WSS certificate chain and private key PEM. Secret values; loaded directly into memory, never written to temporary files. |
 | `HYRXMQ_UDS_PATH` | UNIX-domain-socket listener path. |
 | `HYRXMQ_ADMIN_HTTP` | Management HTTP endpoint binding. |
 | `HYRXMQ_USERS` | Operator-supplied credential table. Comma-separated `username:password[:vhost[:configure,write,read]]` entries (vhost default `/`, perms default all). Non-empty REPLACES the built-in `admin/password` default; empty/absent keeps it. Production mode requires an explicit source and rejects the built-in credential. A malformed entry aborts startup. Delivered through the `hyrxmq-credentials` Secret (§4), not the ConfigMap. |
@@ -114,6 +115,18 @@ kubectl -n hyrxmq create secret generic hyrxmq-credentials \
 
 - `HYRXMQ_USERS` encodes the credential list. The checked-in placeholder is
   `admin:replace-before-deploy`; replace it before any shared deployment.
+- For injected WSS TLS, add the PEM material to the same Secret (or a
+  dedicated Secret referenced by the pod) using keys matching the environment
+  names. For example:
+
+```bash
+kubectl -n hyrxmq create secret generic hyrxmq-wss-tls \\
+  --from-file=HYRXMQ_WSS_TLS_CERT_PEM=fullchain.pem \\
+  --from-file=HYRXMQ_WSS_TLS_KEY_PEM=privkey.pem
+```
+
+  Then add `hyrxmq-wss-tls` as an `envFrom.secretRef` in the Deployment and
+  set `HYRXMQ_WSS_TLS_MODE=injected` plus `HYRXMQ_WSS_LISTEN` in the ConfigMap.
 - To rotate, update the secret and restart: `kubectl -n hyrxmq rollout restart deployment/hyrxmq`.
 - For GitOps, manage the secret with SealedSecrets / SOPS / an external secret
   operator rather than plaintext YAML.
