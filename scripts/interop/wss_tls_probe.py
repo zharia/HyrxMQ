@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Real TLS + RFC 6455 acceptance probe for HyrxMQ's injected WSS mode.
+
+The broker receives its certificate and private key through environment
+variables. The server-side implementation must not write either to disk.
+This probe uses a separate process because a blocking TLS handshake needs
+both peers to make progress concurrently.
+"""
+import os
+import shutil
+import socket
+import ssl
+import subprocess
+import tempfile
+import time
+
+from tls_probe import BIN, HOST, CERT_PEM, KEY_PEM, record, table
+
+PORT = int(os.environ.get("HYRXMQ_WSS_PORT", "5699"))
+WS_ACCEPT = b"Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+
+
+def start_wss_broker():
+    log = tempfile.NamedTemporaryFile(prefix="hyrxmq-wss-tls-", suffix=".log", delete=False)
+    log_path = log.name
+    env = dict(os.environ)
+    env.update({
+        "HYRXMQ_HOST": HOST,
+        "HYRXMQ_WSS_LISTEN": str(PORT),
+        "HYRXMQ_WSS_TLS_MODE": "injected",
+        "HYRXMQ_WSS_TLS_PATH": "",
+        "HYRXMQ_WSS_TLS_KEY": "",
+        "HYRXMQ_WSS_TLS_CERT_PEM": CERT_PEM,
+        "HYRXMQ_WSS_TLS_KEY_PEM": KEY_PEM,
+        "HYRXMQ_WSS_ORIGIN": "",
+        "HYRXMQ_TLS_ENABLED": "false",
+        "HYRXMQ_STORAGE_MODE": "disabled",
+        "HYRXMQ_ADMIN_HTTP": "0",
+        "HYRXMQ_USERS": "admin:ci-test-only-credential",
+        "HYRXMQ_REQUIRE_EXPLICIT_AUTH": "true",
+    })
+    proc = subprocess.Popen([BIN], stdout=log, stderr=subprocess.STDOUT, env=env)
+    log.close()
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            with open(log_path, encoding="utf-8", errors="replace") as fh:
+                detail = fh.read()
+            raise RuntimeError("WSS broker exited early (%s):\n%s" % (proc.returncode, detail))
+        with open(log_path, encoding="utf-8", errors="replace") as fh:
+            output = fh.read()
+        if "listening on wss://" in output:
+            return proc, log_path
+        time.sleep(0.1)
+    proc.terminate()
+    try:
+        proc.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+    with open(log_path, encoding="utf-8", errors="replace") as fh:
+        detail = fh.read()
+    raise RuntimeError("WSS broker did not report readiness:\n%s" % detail)
+
+
+def stop_wss_broker(proc, log_path):
+    if proc is not None:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=4)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=2)
+    if log_path and os.path.exists(log_path):
+        os.unlink(log_path)
+
+
+def rejected_tls(context, server_name):
+    raw = socket.create_connection((HOST, PORT), timeout=5)
+    try:
+        tls = context.wrap_socket(raw, server_hostname=server_name)
+        tls.close()
+        return False, "TLS unexpectedly completed"
+    except (ssl.SSLError, OSError, TimeoutError) as exc:
+        return True, "%s: %s" % (type(exc).__name__, exc)
+    finally:
+        time.sleep(0.08)
+
+
+def plaintext_rejected():
+    with socket.create_connection((HOST, PORT), timeout=5) as raw:
+        raw.settimeout(3)
+        raw.sendall(
+            ("GET /ws HTTP/1.1\r\nHost: localhost:%d\r\n\r\n" % PORT).encode("ascii")
+        )
+        try:
+            response = raw.recv(1024)
+        except (OSError, TimeoutError):
+            response = b""
+    time.sleep(0.08)
+    return not response.startswith(b"HTTP/1.1 101"), repr(response[:100])
+
+
+def websocket_upgrade(context):
+    raw = socket.create_connection((HOST, PORT), timeout=5)
+    with context.wrap_socket(raw, server_hostname="localhost") as tls:
+        tls.settimeout(5)
+        version = tls.version()
+        request = (
+            "GET /ws HTTP/1.1\r\n"
+            "Host: localhost:%d\r\n" % PORT
+            "Upgrade: websocket\r\n"
+            "Connection: Upgrade\r\n"
+            "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+            "Sec-WebSocket-Version: 13\r\n"
+            "Sec-WebSocket-Protocol: amqp\r\n"
+            "Origin: https://localhost\r\n"
+            "\r\n"
+        ).encode("ascii")
+        tls.sendall(request)
+        response = bytearray()
+        while b"\r\n\r\n" not in response and len(response) < 4096:
+            chunk = tls.recv(1024)
+            if not chunk:
+                break
+            response.extend(chunk)
+        return version, bytes(response)
+
+
+def main():
+    if not os.path.exists(BIN):
+        raise SystemExit("BINARY MISSING: build with pixi run hyrxmq-listen")
+    workdir = tempfile.mkdtemp(prefix="hyrxmq-wss-auth-")
+    cert_path = os.path.join(workdir, "server-ca.pem")
+    unrelated_ca = os.path.join(workdir, "unrelated-ca.pem")
+    unrelated_key = os.path.join(workdir, "unrelated-ca-key.pem")
+    with open(cert_path, "w", encoding="ascii") as fh:
+        fh.write(CERT_PEM)
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+         "-keyout", unrelated_key, "-out", unrelated_ca, "-days", "2",
+         "-subj", "/CN=unrelated-test-ca"],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    proc = None
+    log_path = None
+    try:
+        proc, log_path = start_wss_broker()
+        record("broker starts with injected PEM environment", True, "wss://%s:%d" % (HOST, PORT))
+
+        ok, detail = plaintext_rejected()
+        record("plaintext is rejected by the WSS TLS listener", ok, detail)
+
+        trusted = ssl.create_default_context(cafile=cert_path)
+        trusted.check_hostname = True
+        ok, detail = rejected_tls(trusted, "not-localhost.invalid")
+        record("trusted certificate with wrong hostname is rejected", ok, detail)
+
+        untrusted = ssl.create_default_context(cafile=unrelated_ca)
+        untrusted.check_hostname = False
+        ok, detail = rejected_tls(untrusted, "localhost")
+        record("unrelated trust anchor is rejected", ok, detail)
+
+        version = "unknown"
+        response = b""
+        try:
+            version, response = websocket_upgrade(trusted)
+            ok = (
+                version in ("TLSv1.2", "TLSv1.3")
+                and b"HTTP/1.1 101 Switching Protocols" in response
+                and WS_ACCEPT in response
+                and b"Sec-WebSocket-Protocol: amqp" in response
+            )
+            detail = "TLS=%s; response=%r" % (version, response.split(b"\r\n", 1)[0])
+        except Exception as exc:
+            ok = False
+            detail = "%s: %s" % (type(exc).__name__, exc)
+        record("trusted localhost TLS completes RFC 6455 AMQP upgrade", ok, detail)
+        return 0 if table() else 1
+    finally:
+        stop_wss_broker(proc, log_path)
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
