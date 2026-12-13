@@ -61,6 +61,52 @@ def test_absent_user_id_is_compatible() raises:
     check(not value.__bool__(), "missing user_id remains valid and absent")
 
 
+
+def _contains_error_fragment(var value: String) -> Bool:
+    var target = List[UInt8]()
+    target.append(UInt8(116))  # t
+    target.append(UInt8(114))  # r
+    target.append(UInt8(117))  # u
+    target.append(UInt8(110))  # n
+    target.append(UInt8(99))   # c
+    target.append(UInt8(97))   # a
+    target.append(UInt8(116))  # t
+    target.append(UInt8(101))  # e
+    target.append(UInt8(100))  # d
+    target.append(UInt8(32))   # space
+    target.append(UInt8(65))   # A
+    target.append(UInt8(77))   # M
+    target.append(UInt8(81))   # Q
+    target.append(UInt8(80))   # P
+    target.append(UInt8(32))   # space
+    target.append(UInt8(117))  # u
+    target.append(UInt8(115))  # s
+    target.append(UInt8(101))  # e
+    target.append(UInt8(114))  # r
+    target.append(UInt8(45))   # -
+    target.append(UInt8(105))  # i
+    target.append(UInt8(100))  # d
+    target.append(UInt8(32))   # space
+    target.append(UInt8(118))  # v
+    target.append(UInt8(97))   # a
+    target.append(UInt8(108))  # l
+    target.append(UInt8(117))  # u
+    target.append(UInt8(101))  # e
+    var n = value.byte_length()
+    var m = len(target)
+    if n < m:
+        return False
+    var ptr = value.unsafe_ptr()
+    for i in range(n - m + 1):
+        var matched = True
+        for j in range(m):
+            if ptr[i + j] != target[j]:
+                matched = False
+                break
+        if matched:
+            return True
+    return False
+
 def test_malformed_user_id_fails_closed() raises:
     var props = List[UInt8]()
     props.append(4)
@@ -74,7 +120,7 @@ def test_malformed_user_id_fails_closed() raises:
         raised = True
         message = String(e)
     check(raised, "truncated user_id is rejected")
-    check(message.contains("truncated AMQP user-id value"), "malformed property reports the expected error")
+    check(_contains_error_fragment(message), "malformed property reports the expected error")
 
 
 def test_connection_identity_lifecycle() raises:
