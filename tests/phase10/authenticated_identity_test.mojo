@@ -52,7 +52,9 @@ def test_user_id_after_preceding_properties() raises:
     props.append(UInt8(ord("c")))
     props.append(UInt8(ord("e")))
     var flags = UInt16(0x9470)
-    var value = decode_user_id_property(flags, props)
+    var malformed = False
+    var value = decode_user_id_property(flags, props, malformed)
+    check(not malformed, "preceding AMQP properties are well formed")
     check(value.__bool__(), "user_id follows preceding AMQP properties")
     check(value.value() == "alice", "preceding fields are skipped correctly")
 
