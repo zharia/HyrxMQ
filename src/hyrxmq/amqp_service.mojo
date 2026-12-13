@@ -1668,7 +1668,7 @@ struct AMQPService:
 
     def authenticated_username(
         ref self, conn_id: UInt64
-    ) -> Optional[String]:
+    ) raises -> Optional[String]:
         """Return the SASL-authenticated username for a live connection.
 
         This is broker-owned identity, not a value read from message content.
