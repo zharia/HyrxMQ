@@ -16,9 +16,9 @@ from hyrx.testing import check
 def test_user_id_only() raises:
     var props = List[UInt8]()
     props.append(3)
-    props.append(ord("b"))
-    props.append(ord("o"))
-    props.append(ord("b"))
+    props.append(UInt8(ord("b")))
+    props.append(UInt8(ord("o")))
+    props.append(UInt8(ord("b")))
     var value = decode_user_id_property(UInt16(0x0010), props)
     check(value.__bool__(), "user_id property is present")
     check(value.value() == "bob", "user_id is decoded exactly")
@@ -28,27 +28,27 @@ def test_user_id_after_preceding_properties() raises:
     var props = List[UInt8]()
     # content-type = "app"
     props.append(3)
-    props.append(ord("a"))
-    props.append(ord("p"))
-    props.append(ord("p"))
+    props.append(UInt8(ord("a")))
+    props.append(UInt8(ord("p")))
+    props.append(UInt8(ord("p")))
     # delivery-mode = 2
     props.append(2)
     # correlation-id = "c"
     props.append(1)
-    props.append(ord("c"))
+    props.append(UInt8(ord("c")))
     # timestamp = 8 bytes
     for i in range(8):
         props.append(0)
     # type = "t"
     props.append(1)
-    props.append(ord("t"))
+    props.append(UInt8(ord("t")))
     # user_id = "alice"
     props.append(5)
-    props.append(ord("a"))
-    props.append(ord("l"))
-    props.append(ord("i"))
-    props.append(ord("c"))
-    props.append(ord("e"))
+    props.append(UInt8(ord("a")))
+    props.append(UInt8(ord("l")))
+    props.append(UInt8(ord("i")))
+    props.append(UInt8(ord("c")))
+    props.append(UInt8(ord("e")))
     var flags = UInt16(0x9470)
     var value = decode_user_id_property(flags, props)
     check(value.__bool__(), "user_id follows preceding AMQP properties")
@@ -64,8 +64,8 @@ def test_absent_user_id_is_compatible() raises:
 def test_malformed_user_id_fails_closed() raises:
     var props = List[UInt8]()
     props.append(4)
-    props.append(ord("b"))
-    props.append(ord("o"))
+    props.append(UInt8(ord("b")))
+    props.append(UInt8(ord("o")))
     var raised = False
     try:
         var value = decode_user_id_property(UInt16(0x0010), props)
