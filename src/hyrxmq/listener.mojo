@@ -1647,6 +1647,14 @@ def _wss_config_from(ref config: HyrxMQConfig) raises -> WssConfig:
     wcfg.tls_mode = config.wss_tls_mode.copy()
     wcfg.tls_cert_path = config.wss_tls_path.copy()
     wcfg.tls_key_path = config.wss_tls_key_path.copy()
+    # Injected PEM is copied byte-for-byte into the transport-owned config;
+    # it never passes through a filesystem adapter or temporary file.
+    var cert_bytes = config.wss_tls_cert_pem.as_bytes()
+    for i in range(len(cert_bytes)):
+        wcfg.cert_pem_bytes.append(cert_bytes[i])
+    var key_bytes = config.wss_tls_key_pem.as_bytes()
+    for i in range(len(key_bytes)):
+        wcfg.key_pem_bytes.append(key_bytes[i])
     if len(config.wss_origin_allowlist) != 0:
         wcfg.allow_all = False
         for i in range(len(config.wss_origin_allowlist)):
