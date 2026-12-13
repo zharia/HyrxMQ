@@ -579,14 +579,6 @@ def NONE_REFUSAL() -> String:
     )
 
 
-def INJECTED_REFUSAL() -> String:
-    return (
-        "WSSListener.start: injected PEM cert mode needs a "
-        "cert-from-memory FFI export in libflare_tls (absent in "
-        "this vendor snapshot); configure wss_tls_mode=path"
-    )
-
-
 struct WsServer:
     """The tier-level listen/serve composition (exactly what WSSAMQPListener
     composes: a WSSListener + the shared AMQPConnServing[WSSConnection]).
