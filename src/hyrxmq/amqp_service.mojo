@@ -703,8 +703,8 @@ def decode_user_id_property(
         malformed = True
         return Optional[String]()
 
-    # correlation-id, reply-to, expiration, message-id, type: shortstr
-    for bit in [UInt16(0x0400), UInt16(0x0200), UInt16(0x0100), UInt16(0x0080), UInt16(0x0020)]:
+    # correlation-id, reply-to, expiration, message-id: shortstr
+    for bit in [UInt16(0x0400), UInt16(0x0200), UInt16(0x0100), UInt16(0x0080)]:
         if (prop_flags & bit) != 0:
             if pos >= len(prop_bytes):
                 malformed = True
@@ -714,9 +714,19 @@ def decode_user_id_property(
                 malformed = True
                 return Optional[String]()
 
-    # timestamp: unsigned 64-bit integer
+    # timestamp: unsigned 64-bit integer (precedes type in AMQP order)
     if (prop_flags & 0x0040) != 0:
         pos += 8
+        if pos > len(prop_bytes):
+            malformed = True
+            return Optional[String]()
+
+    # type: shortstr
+    if (prop_flags & 0x0020) != 0:
+        if pos >= len(prop_bytes):
+            malformed = True
+            return Optional[String]()
+        pos += 1 + Int(prop_bytes[pos])
         if pos > len(prop_bytes):
             malformed = True
             return Optional[String]()
