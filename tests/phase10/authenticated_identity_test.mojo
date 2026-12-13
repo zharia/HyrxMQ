@@ -38,12 +38,12 @@ def test_user_id_after_preceding_properties() raises:
     # correlation-id = "c"
     props.append(1)
     props.append(UInt8(ord("c")))
-    # type = "t" (AMQP BasicProperties order places type before timestamp)
-    props.append(1)
-    props.append(UInt8(ord("t")))
-    # timestamp = 8 bytes
+    # timestamp = 8 bytes (AMQP BasicProperties order: timestamp precedes type)
     for _ in range(8):
         props.append(0)
+    # type = "t"
+    props.append(1)
+    props.append(UInt8(ord("t")))
     # user_id = "alice"
     props.append(5)
     props.append(UInt8(ord("a")))
