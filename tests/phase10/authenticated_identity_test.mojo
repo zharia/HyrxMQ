@@ -38,12 +38,12 @@ def test_user_id_after_preceding_properties() raises:
     # correlation-id = "c"
     props.append(1)
     props.append(UInt8(ord("c")))
+    # type = "t" (AMQP BasicProperties order places type before timestamp)
+    props.append(1)
+    props.append(UInt8(ord("t")))
     # timestamp = 8 bytes
     for _ in range(8):
         props.append(0)
-    # type = "t"
-    props.append(1)
-    props.append(UInt8(ord("t")))
     # user_id = "alice"
     props.append(5)
     props.append(UInt8(ord("a")))
@@ -65,7 +65,6 @@ def test_absent_user_id_is_compatible() raises:
     var value = decode_user_id_property(UInt16(0), props, malformed)
     check(not malformed, "absent user_id is not malformed")
     check(not value.__bool__(), "missing user_id remains valid and absent")
-
 
 
 def test_malformed_user_id_fails_closed() raises:
