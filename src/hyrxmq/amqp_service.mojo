@@ -647,7 +647,7 @@ def _skip_shortstr(ref data: List[UInt8], pos: Int) -> Int:
 def decode_user_id_property(
     prop_flags: UInt16,
     ref prop_bytes: List[UInt8],
-    mut ref malformed: Bool,
+    mut malformed: Bool,
 ) -> Optional[String]:
     """Decode BasicProperties.user_id without modifying the raw property slice.
 
