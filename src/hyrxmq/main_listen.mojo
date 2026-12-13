@@ -184,9 +184,10 @@ def _resolve_wss_config(mut cfg: HyrxMQConfig) raises:
                            boot with it unset);
     - HYRXMQ_WSS_TLS_MODE: none|injected|path (default none = no cert
       source => the tier refuses to start when the port is open);
-    - HYRXMQ_WSS_TLS_PATH  / HYRXMQ_WSS_TLS_KEY : the path-model cert
-      chain + key PEM paths (injected mode carries bytes in the tier
-      config directly — no env for bytes);
+    - HYRXMQ_WSS_TLS_PATH / HYRXMQ_WSS_TLS_KEY: path-model cert chain
+      and key files;
+    - HYRXMQ_WSS_TLS_CERT_PEM / HYRXMQ_WSS_TLS_KEY_PEM: injected PEM
+      values (raw PEM text; supply through a Kubernetes Secret).
     - HYRXMQ_WSS_ORIGIN  : comma-separated allowlist (0023: EXTENSIBLE
       origin policy — absent = allow-all DEFAULT, an active list
       restricts to it).
@@ -208,6 +209,8 @@ def _resolve_wss_config(mut cfg: HyrxMQConfig) raises:
         )
     cfg.wss_tls_path = getenv("HYRXMQ_WSS_TLS_PATH", "")
     cfg.wss_tls_key_path = getenv("HYRXMQ_WSS_TLS_KEY", "")
+    cfg.wss_tls_cert_pem = getenv("HYRXMQ_WSS_TLS_CERT_PEM", "")
+    cfg.wss_tls_key_pem = getenv("HYRXMQ_WSS_TLS_KEY_PEM", "")
     var origins = getenv("HYRXMQ_WSS_ORIGIN", "")
     if len(origins.bytes()) > 0:
         var items = origins.split(",")
