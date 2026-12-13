@@ -1812,21 +1812,14 @@ struct WSSAMQPListener[Ops: FileSystemOps]:
         return served
 
     def serve_forever(mut self) raises:
-        """The accept loop over the WSS listener.
+        """Accept and serve WSS connections through the framed byte API.
 
-        The 0015 serving-model flag is CONSULTED here (the same
-        pairing as the TCP/UDS twins), but the event-driven dose is
-        NORMATIVE-REFUSED for this tier: the dose's `_recv_dontwait`
-        reads the borrowed fd (plaintext) and would corrupt a TLS
-        carrier. Raise carries the reason; the legacy loop (reads via
-        `WSSConnection.recv_bytes`) is the served path."""
-        if event_driven_serving():
-            raise (
-                "WSSAMQPListener.serve_forever: event-driven serving "
-                "reads the raw fd (plaintext seam) and is not valid on "
-                "the TLS-carrying wss tier; use the legacy loop "
-                "(event_driven_serving = False)"
-            )
+        The TCP/UDS event loop cannot be reused here: its readiness dose
+        reads the raw fd, which is ciphertext under TLS and still requires
+        WebSocket frame decoding. WSS therefore uses the serial serving
+        path and `WSSConnection.recv_bytes`. This is correct but currently
+        permits only one active WSS connection at a time; multiplexed WSS
+        requires a WebSocket/TLS-aware readiness adapter."""
         while self._running:
             self.poll_os_signal()
             if not self._running:
