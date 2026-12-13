@@ -1,8 +1,9 @@
 name: Hyrx fast CI
 
 on:
+  # Fast CI must cover every durable workstream branch, not only the
+  # integration and release branches.
   push:
-    branches: [main, development, release-candidate]
     paths:
       - "src/**"
       - "tests/**"
