@@ -661,21 +661,21 @@ def decode_user_id_property(
     # content-type, content-encoding: shortstr
     if (prop_flags & 0x8000) != 0:
         if pos >= len(prop_bytes):
-            raise "truncated AMQP content-type property"
+            raise Error("truncated AMQP content-type property")
         pos += 1 + Int(prop_bytes[pos])
         if pos > len(prop_bytes):
-            raise "truncated AMQP content-type value"
+            raise Error("truncated AMQP content-type value")
     if (prop_flags & 0x4000) != 0:
         if pos >= len(prop_bytes):
-            raise "truncated AMQP content-encoding property"
+            raise Error("truncated AMQP content-encoding property")
         pos += 1 + Int(prop_bytes[pos])
         if pos > len(prop_bytes):
-            raise "truncated AMQP content-encoding value"
+            raise Error("truncated AMQP content-encoding value")
 
     # headers: field-table (u32 length + table bytes)
     if (prop_flags & 0x2000) != 0:
         if pos + 4 > len(prop_bytes):
-            raise "truncated AMQP headers property length"
+            raise Error("truncated AMQP headers property length")
         var table_len = (
             (Int(prop_bytes[pos]) << 24)
             | (Int(prop_bytes[pos + 1]) << 16)
@@ -683,7 +683,7 @@ def decode_user_id_property(
             | Int(prop_bytes[pos + 3])
         )
         if table_len < 0 or pos + 4 + table_len > len(prop_bytes):
-            raise "truncated AMQP headers property table"
+            raise Error("truncated AMQP headers property table")
         pos += 4 + table_len
 
     # delivery-mode and priority: octets
@@ -692,30 +692,30 @@ def decode_user_id_property(
     if (prop_flags & 0x0800) != 0:
         pos += 1
     if pos > len(prop_bytes):
-        raise "truncated AMQP basic property octet"
+        raise Error("truncated AMQP basic property octet")
 
     # correlation-id, reply-to, expiration, message-id, type: shortstr
     for bit in [UInt16(0x0400), UInt16(0x0200), UInt16(0x0100), UInt16(0x0080), UInt16(0x0020)]:
         if (prop_flags & bit) != 0:
             if pos >= len(prop_bytes):
-                raise "truncated AMQP basic shortstr property"
+                raise Error("truncated AMQP basic shortstr property")
             pos += 1 + Int(prop_bytes[pos])
             if pos > len(prop_bytes):
-                raise "truncated AMQP basic shortstr value"
+                raise Error("truncated AMQP basic shortstr value")
 
     # timestamp: unsigned 64-bit integer
     if (prop_flags & 0x0040) != 0:
         pos += 8
         if pos > len(prop_bytes):
-            raise "truncated AMQP timestamp property"
+            raise Error("truncated AMQP timestamp property")
 
     # user-id: shortstr
     if pos >= len(prop_bytes):
-        raise "truncated AMQP user-id property"
+        raise Error("truncated AMQP user-id property")
     var n = Int(prop_bytes[pos])
     pos += 1
     if pos + n > len(prop_bytes):
-        raise "truncated AMQP user-id value"
+        raise Error("truncated AMQP user-id value")
     var user_id = String()
     for i in range(n):
         user_id.append(Codepoint(prop_bytes[pos + i]))
