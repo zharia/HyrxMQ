@@ -1,22 +1,54 @@
 # Repository branch and verification policy
 
-## Long-lived branches
+## Branch topology and workstream ownership
 
-HyrxMQ uses a deliberately small branch topology:
+The repository uses a small set of durable, explicitly defined branches. Branches
+represent stable development workstreams or release states; they are not
+disposable containers for individual features, fixes, tasks or agents.
 
-- `main`: stable, release-quality history. Only accepted release candidates
-  are promoted here.
-- `development`: the single active integration and development branch.
-  Ordinary implementation, refactoring, tests and documentation are committed
-  directly here.
-- `release-candidate`: a temporary, release-only branch. Create it from
-  `development` when a release is being qualified; remove it after promotion
-  or abandonment.
+- `main`: the stable, release-quality line. It receives only significant or
+  completed work that is ready to be treated as an accepted project milestone
+  or release.
+- `development`: the shared integration workstream for changes that span
+  workstreams or have no narrower established owner.
+- **Named workstream branches**: persistent branches with an explicit,
+  documented area of responsibility (for example, `tls-wss-injected-pem`).
+  Development belonging to a defined workstream is performed directly on that
+  workstream's branch and remains there while the work is in progress.
 
-Do not create per-feature, per-fix, per-agent or per-task branches. Do not open
-routine feature pull requests. Work is integrated directly on `development`.
-A release candidate is promoted to `main` only after its qualification gates
-pass. The RC branch is not a second permanent development line.
+### Mandatory rules
+
+1. **Do not create separate feature branches.** Feature development, fixes,
+   refactoring, tests and documentation are not to be carried out on temporary
+   per-feature, per-fix, per-task or per-agent branches.
+2. **Use the established workstream branch.** Before changing code, identify
+   the defined workstream that owns the change and commit directly to that
+   branch. Do not move ongoing work to a newly invented branch merely to
+   isolate a feature.
+3. **Keep workstream boundaries intact.** Distinct workstreams remain on their
+   own named branches. Do not routinely collapse all work into
+   `development`, nor merge one workstream into another merely because a
+   change has been made. Cross-workstream changes must be deliberately
+   integrated where their dependency or shared ownership requires it.
+4. **Promote selectively to `main`.** Routine commits and unfinished
+   intermediate work remain on their workstream branches. Promote only
+   significant or completed work that has the appropriate verification and
+   is suitable for the stable project line.
+5. **No routine feature pull requests.** The normal workflow is direct commits
+   to the appropriate existing workstream branch. Do not create pull requests
+   as a substitute for the branch model. Respect branch protections and
+   required checks; never bypass them or force-push to achieve integration.
+6. **Preserve established branch names and scope.** Do not rename, delete,
+   repurpose or replace a defined workstream branch without an explicit
+   project-level decision. A new durable workstream branch is appropriate only
+   when a genuinely distinct, continuing area of work is established and its
+   scope is documented.
+
+A workstream branch is not a feature branch: it has an enduring scope and
+continues to carry that workstream's development across multiple changes and
+milestones. The fact that a change is small does not justify creating a new
+branch; the fact that work is significant does not by itself justify creating
+a temporary feature branch.
 
 ## Verification tiers
 
@@ -33,7 +65,7 @@ pass. The RC branch is not a second permanent development line.
 This is intentionally short and deterministic. It is not a substitute for the
 full suite.
 
-### Release candidate and scheduled qualification
+### Release and milestone qualification
 
 `.github/workflows/hyrx-qualification.yml` runs independent test groups in
 parallel:
@@ -52,9 +84,9 @@ assertion fails at runtime after its pre-check marker and execution does not
 reach its post-check marker; a compiler/setup failure is not accepted as the
 expected failure.
 
-The full qualification workflow runs on pushes to `release-candidate`, weekly,
-and by manual dispatch. It does not run the entire long suite on every
-`development` push.
+The full qualification workflow runs on its configured release/milestone
+triggers, weekly and by manual dispatch. It is not required to run the entire
+long suite on every ordinary development push.
 
 ## Performance qualification
 
@@ -64,13 +96,21 @@ host/workload, preserve raw results, and compare repeated runs against a pinned
 baseline. CI correctness results must never be represented as performance
 certification.
 
-## Release promotion
+## Promotion to main
 
-1. Freeze the intended `development` revision into `release-candidate`.
-2. Run fast CI and the full qualification matrix on that revision.
-3. Resolve failures on `development`, then refresh the RC from the accepted
-   development state and rerun affected gates.
-4. Promote the qualified RC to `main`.
-5. Tag the release and remove the temporary RC branch.
+1. Identify a significant or completed workstream deliverable; unfinished
+   intermediate work remains on its workstream branch.
+2. Verify the exact source revision with the checks appropriate to the scope
+   and risk of the deliverable. Run the full qualification suite when the
+   change is release- or milestone-level.
+3. Resolve failures on the owning workstream branch, not on a temporary
+   feature branch.
+4. Promote the accepted workstream revision to `main` through the repository's
+   permitted integration mechanism. Preserve required checks and branch
+   protections.
+5. Record the promoted milestone or release in the changelog/release
+   documentation as appropriate.
 
-No release is promoted solely because compilation succeeds.
+Compilation alone is not sufficient evidence for promotion. Promotion is a
+deliberate milestone boundary, not the destination for every development
+commit.
