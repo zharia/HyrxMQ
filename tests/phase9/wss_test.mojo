@@ -74,7 +74,7 @@ from hyrx.transport.wss import WSSListener, WSSConnection, WssConfig
 from hyrx.transport.tcp import TCPConnection
 from hyrx.core.storage import FileSystemOps, SystemFileSystemOps
 
-from hyrxmq.listener import AMQPConnServing, WSSAMQPListener
+from hyrxmq.listener import AMQPConnServing, WSSAMQPListener, _wss_config_from
 from hyrxmq.config import HyrxMQConfig
 from hyrxmq.amqp_service import (
     ByteReader,
@@ -1209,10 +1209,17 @@ def test_wss_injected_context() raises:
     The same path also rejects malformed material and a valid but
     mismatched private key before binding the listener."""
     var ops = CountOps()
-    var wcfg = WssConfig()
-    wcfg.tls_mode = "injected"
-    wcfg.cert_pem_bytes = bytes_of(CERT_PEM())
-    wcfg.key_pem_bytes = bytes_of(KEY_PEM())
+    var broker_cfg = HyrxMQConfig()
+    broker_cfg.wss_tls_mode = "injected"
+    broker_cfg.wss_tls_cert_pem = CERT_PEM()
+    broker_cfg.wss_tls_key_pem = KEY_PEM()
+    broker_cfg.validate()
+    var copied_cfg = broker_cfg.copy()
+    check(copied_cfg.wss_tls_cert_pem == CERT_PEM(), "config copy preserves injected cert")
+    check(copied_cfg.wss_tls_key_pem == KEY_PEM(), "config copy preserves injected key")
+    var wcfg = _wss_config_from(broker_cfg)
+    check(len(wcfg.cert_pem_bytes) == len(bytes_of(CERT_PEM())), "broker config projects cert bytes")
+    check(len(wcfg.key_pem_bytes) == len(bytes_of(KEY_PEM())), "broker config projects key bytes")
     var listener = WSSListener[CountOps](wcfg^, ops^)
     check(listener.tls_mode() == "injected", "injected mode is retained")
     check(listener.start(), "valid injected PEM starts WSS listener")
