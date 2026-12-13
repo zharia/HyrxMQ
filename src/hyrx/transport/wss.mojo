@@ -31,8 +31,8 @@
 # Cert models (0023): "injected" = PEM bytes in the config struct (zero
 # fs); "path" = cert/key FILES, pre-validated exactly once through the
 # injected `FileSystemOps` seam and then handed to the OpenSSL
-# lifecycle (see the NEEDS-PROBE note on WSSListener.start for why the
-# bytes variant cannot load in this vendor snapshot).
+# lifecycle. Injected mode constructs the OpenSSL context directly from
+# PEM bytes through Flare's memory-BIO FFI; path mode retains the file API.
 #
 # NO fs WRITE anywhere: path mode is reads only (`ops.read_all`);
 # injected mode never touches the fs at all.
@@ -70,7 +70,7 @@ def WSS_TLS_MODE_NONE() -> String:
 
 
 def WSS_TLS_MODE_INJECTED() -> String:
-    """PEM bytes in config (zero fs). NEEDS-PROBE: WSSListener.start."""
+    """PEM bytes in config (zero filesystem access)."""
     return "injected"
 
 
@@ -772,7 +772,7 @@ struct WSSListener[Ops: FileSystemOps](Movable):
         return self._cfg.tls_mode
 
     def start(mut self) raises -> Bool:
-        """Bind; (path model) load the TLS context. True on success."""
+        """Load the selected TLS context, then bind. True on success."""
         if self._cfg.tls_mode == WSS_TLS_MODE_INJECTED():
             # PEM is supplied as bytes by the caller. PEM grammar is ASCII;
             # reject NUL/non-ASCII before crossing the C-string FFI boundary.
