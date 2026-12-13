@@ -171,11 +171,14 @@ evaluated against the declared production capacity envelope.
 
 ## Development and CI
 
-The repository uses only three branch roles: `main` (stable), `development`
-(active integration), and a temporary `release-candidate` branch when a release
-is being qualified. Routine development is committed directly to
-`development`; feature branches and routine feature pull requests are not part
-of the workflow. See
+The repository uses `main` for stable, significant or completed
+milestones, and durable, explicitly defined workstream branches for ongoing
+development (including `development` and named specialist workstreams).
+Feature work is committed directly to its owning workstream branch: do not
+create temporary per-feature, per-fix, per-task or per-agent branches.
+Intermediate work remains on its workstream branch; only significant or
+completed, appropriately verified work is promoted to `main`. Routine feature
+pull requests are not part of the workflow. See
 [`docs/engineering/BRANCHING_AND_CI.md`](docs/engineering/BRANCHING_AND_CI.md).
 
 GitHub Actions separates fast per-push checks (Core and broker builds plus the
