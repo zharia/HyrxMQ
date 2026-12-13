@@ -14,6 +14,19 @@ on:
       - "docker-compose.yml"
       - "public/GETTING_STARTED.md"
       - ".github/workflows/hyrx-ci.yml"
+  pull_request:
+    branches: [development]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "vendor/**"
+      - "pixi.toml"
+      - "pixi.lock"
+      - "scripts/**"
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "public/GETTING_STARTED.md"
+      - ".github/workflows/hyrx-ci.yml"
   workflow_dispatch:
 
 permissions:
@@ -119,6 +132,8 @@ jobs:
 
       - name: Run Router regression tests
         run: pixi run test-router
+      - name: Run WSS and injected-PEM TLS integration regression
+        run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase9/wss_test.mojo
 
       - name: Run channel.flow protocol regression
         run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase7/channel_flow_not_implemented_test.mojo
