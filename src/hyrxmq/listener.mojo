@@ -1714,12 +1714,10 @@ struct WSSAMQPListener[Ops: FileSystemOps]:
     def start(mut self) raises -> Bool:
         """Start the broker service and bind the WSS listener.
 
-        Normative refusals (0023): a tier configured with NO cert source
-        (tls_mode "none" or an unset injected source after the full
-        range of checks) does not start — the raise carries the reason
-        and NOTHING is half-bound. The injected PEM-bytes mode cannot
-        load in this vendor snapshot (see WSSListener.start's
-        NEEDS-PROBE note); it fails before any bind as well."""
+        A tier configured with no certificate source (tls_mode "none")
+        is refused before the service or listener starts. Injected PEM
+        and path-based PEM are loaded by the transport before bind, so
+        malformed material cannot leave a half-started listener."""
         if self._transport.tls_mode() == "none":
             raise (
                 "WSSAMQPListener.start: no cert source configured "
