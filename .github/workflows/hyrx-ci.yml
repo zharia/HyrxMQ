@@ -197,7 +197,8 @@ jobs:
         run: |
           docker volume create hyrxmq-mvp-ci-data
           docker run -d --name hyrxmq-mvp-ci \
-            -p 5673:5672 -e HYRXMQ_USERS=admin:ci-test-only-credential \
+            -p 5673:5672 \
+            -e HYRXMQ_USERS=admin:ci-test-only-credential,alice:ci-alice-only-credential \
             -v hyrxmq-mvp-ci-data:/var/lib/hyrxmq hyrxmq:mvp
           for attempt in $(seq 1 60); do
             state="$(docker inspect --format='{{.State.Health.Status}}' hyrxmq-mvp-ci)"
@@ -207,6 +208,9 @@ jobs:
           done
           docker logs hyrxmq-mvp-ci
           exit 1
+
+      - name: Verify authenticated AMQP user_id binding over live TCP
+        run: python tests/interop/authenticated_identity_probe.py
 
       - name: Publish a persistent AMQP message
         run: |
