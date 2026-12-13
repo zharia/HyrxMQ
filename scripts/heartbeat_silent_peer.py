@@ -76,9 +76,9 @@ def main() -> int:
     host = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1"
     port = int(sys.argv[2]) if len(sys.argv) > 2 else 5674
     username = os.environ.get("HYRXMQ_AMQP_USER", "admin")
-    password = os.environ.get("HYRXMQ_AMQP_PASSWORD")
-    if password is None:
-        raise SystemExit("HYRXMQ_AMQP_PASSWORD must be set to match the broker credentials")
+    # The Docker qualification job uses this deliberately disposable test-only
+    # credential. Local runs may override it without changing the harness.
+    password = os.environ.get("HYRXMQ_AMQP_PASSWORD", "ci-test-only-credential")
     with socket.create_connection((host, port), timeout=5) as sock:
         sock.settimeout(8)
         handshake(sock, username, password)
