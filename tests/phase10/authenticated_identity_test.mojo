@@ -37,7 +37,7 @@ def test_user_id_after_preceding_properties() raises:
     props.append(1)
     props.append(UInt8(ord("c")))
     # timestamp = 8 bytes
-    for i in range(8):
+    for _ in range(8):
         props.append(0)
     # type = "t"
     props.append(1)
