@@ -87,9 +87,30 @@ def test_connection_identity_lifecycle() raises:
     var present = svc.authenticated_username(77)
     check(present.__bool__(), "authenticated identity is available")
     check(present.value() == "alice", "identity accessor returns server-owned username")
+    # A second live connection must retain an independent identity.
+    svc._conn_username[78] = "bob"
+    var second = svc.authenticated_username(78)
+    check(second.__bool__(), "second connection has its own identity")
+    check(second.value() == "bob", "second connection identity is isolated")
+
     svc._cleanup_connection(77)
     var cleared = svc.authenticated_username(77)
     check(not cleared.__bool__(), "connection cleanup clears authenticated identity")
+    var second_after_cleanup = svc.authenticated_username(78)
+    check(
+        second_after_cleanup.__bool__() and second_after_cleanup.value() == "bob",
+        "cleaning one connection does not clear another connection identity",
+    )
+
+    # Reuse the same connection ID after teardown: stale identity must not
+    # survive, and the new authenticated principal must replace it cleanly.
+    svc._conn_username[77] = "carol"
+    var reused = svc.authenticated_username(77)
+    check(reused.__bool__(), "reused connection ID receives a fresh identity")
+    check(reused.value() == "carol", "reused ID cannot observe prior username")
+    svc._cleanup_connection(77)
+    var reused_cleared = svc.authenticated_username(77)
+    check(not reused_cleared.__bool__(), "reused connection identity is cleared")
 
 
 def main() raises:
