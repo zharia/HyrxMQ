@@ -645,15 +645,18 @@ def _skip_shortstr(ref data: List[UInt8], pos: Int) -> Int:
 
 
 def decode_user_id_property(
-    prop_flags: UInt16, ref prop_bytes: List[UInt8]
-) raises -> Optional[String]:
+    prop_flags: UInt16,
+    ref prop_bytes: List[UInt8],
+    ref malformed: Bool,
+) -> Optional[String]:
     """Decode BasicProperties.user_id without modifying the raw property slice.
 
     The user-id bit is 0x0010. All preceding BasicProperties fields are skipped
-    in AMQP property order with strict bounds checks. Malformed property data
-    raises so callers fail closed rather than treating malformed identity as
-    an absent identity.
+    in AMQP property order with strict bounds checks. Malformed property data is
+    reported separately from an absent user-id so callers can fail closed
+    without propagating an untrusted-frame parse error through the broker.
     """
+    malformed = False
     if (prop_flags & 0x0010) == 0:
         return Optional[String]()
     var pos = 0
@@ -661,21 +664,26 @@ def decode_user_id_property(
     # content-type, content-encoding: shortstr
     if (prop_flags & 0x8000) != 0:
         if pos >= len(prop_bytes):
-            raise Error("truncated AMQP content-type property")
+            malformed = True
+            return Optional[String]()
         pos += 1 + Int(prop_bytes[pos])
         if pos > len(prop_bytes):
-            raise Error("truncated AMQP content-type value")
+            malformed = True
+            return Optional[String]()
     if (prop_flags & 0x4000) != 0:
         if pos >= len(prop_bytes):
-            raise Error("truncated AMQP content-encoding property")
+            malformed = True
+            return Optional[String]()
         pos += 1 + Int(prop_bytes[pos])
         if pos > len(prop_bytes):
-            raise Error("truncated AMQP content-encoding value")
+            malformed = True
+            return Optional[String]()
 
     # headers: field-table (u32 length + table bytes)
     if (prop_flags & 0x2000) != 0:
         if pos + 4 > len(prop_bytes):
-            raise Error("truncated AMQP headers property length")
+            malformed = True
+            return Optional[String]()
         var table_len = (
             (Int(prop_bytes[pos]) << 24)
             | (Int(prop_bytes[pos + 1]) << 16)
@@ -683,7 +691,8 @@ def decode_user_id_property(
             | Int(prop_bytes[pos + 3])
         )
         if table_len < 0 or pos + 4 + table_len > len(prop_bytes):
-            raise Error("truncated AMQP headers property table")
+            malformed = True
+            return Optional[String]()
         pos += 4 + table_len
 
     # delivery-mode and priority: octets
@@ -692,36 +701,40 @@ def decode_user_id_property(
     if (prop_flags & 0x0800) != 0:
         pos += 1
     if pos > len(prop_bytes):
-        raise Error("truncated AMQP basic property octet")
+        malformed = True
+        return Optional[String]()
 
     # correlation-id, reply-to, expiration, message-id, type: shortstr
     for bit in [UInt16(0x0400), UInt16(0x0200), UInt16(0x0100), UInt16(0x0080), UInt16(0x0020)]:
         if (prop_flags & bit) != 0:
             if pos >= len(prop_bytes):
-                raise Error("truncated AMQP basic shortstr property")
+                malformed = True
+                return Optional[String]()
             pos += 1 + Int(prop_bytes[pos])
             if pos > len(prop_bytes):
-                raise Error("truncated AMQP basic shortstr value")
+                malformed = True
+                return Optional[String]()
 
     # timestamp: unsigned 64-bit integer
     if (prop_flags & 0x0040) != 0:
         pos += 8
         if pos > len(prop_bytes):
-            raise Error("truncated AMQP timestamp property")
+            malformed = True
+            return Optional[String]()
 
     # user-id: shortstr
     if pos >= len(prop_bytes):
-        raise Error("truncated AMQP user-id property")
+        malformed = True
+        return Optional[String]()
     var n = Int(prop_bytes[pos])
     pos += 1
     if pos + n > len(prop_bytes):
-        raise Error("truncated AMQP user-id value")
+        malformed = True
+        return Optional[String]()
     var user_id = String()
     for i in range(n):
         user_id.append(Codepoint(prop_bytes[pos + i]))
     return Optional[String](user_id^)
-
-
 def decode_headers_property(
     prop_flags: UInt16, ref prop_bytes: List[UInt8]
 ) raises -> Dict[String, String]:
@@ -3713,9 +3726,19 @@ struct AMQPService:
         # trustworthy subject only after binding it to the successful SASL
         # identity on THIS connection. Absence remains valid for generic AMQP;
         # downstream control protocols may require the property themselves.
+        var malformed_user_property = False
         var supplied_user = decode_user_id_property(
-            hdr.property_flags, prop_slice
+            hdr.property_flags, prop_slice, malformed_user_property
         )
+        if malformed_user_property:
+            self._clear_pending(conn_id)
+            self._mark_channel_closed(conn_id, frame.channel)
+            return self._channel_error(
+                frame.channel,
+                REPLY_ACCESS_REFUSED(),
+                "ACCESS_REFUSED - malformed AMQP user_id property",
+                BASIC_PUBLISH(),
+            )
         if supplied_user.__bool__():
             if (
                 conn_id not in self._conn_username
