@@ -253,6 +253,18 @@ struct CountOps(Movable, Deinitable, FileSystemOps):
     def close(mut self, handle: Int):
         pass
 
+    def list_segments(mut self, var base_path: String) raises -> List[String]:
+        return List[String]()
+
+    def rename(mut self, var source: String, var destination: String) raises:
+        pass
+
+    def remove(mut self, var path: String) raises:
+        pass
+
+    def sync_parent(mut self, var path: String) raises:
+        pass
+
 
 # ---- the browser-side WS fixture (client half of the direct flow) ----------
 
