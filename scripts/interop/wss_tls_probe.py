@@ -108,14 +108,14 @@ def websocket_upgrade(context):
         version = tls.version()
         request = (
             "GET /ws HTTP/1.1\r\n"
-            "Host: localhost:%d\r\n" % PORT
-            "Upgrade: websocket\r\n"
-            "Connection: Upgrade\r\n"
-            "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
-            "Sec-WebSocket-Version: 13\r\n"
-            "Sec-WebSocket-Protocol: amqp\r\n"
-            "Origin: https://localhost\r\n"
-            "\r\n"
+            + ("Host: localhost:%d\r\n" % PORT)
+            + "Upgrade: websocket\r\n"
+            + "Connection: Upgrade\r\n"
+            + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+            + "Sec-WebSocket-Version: 13\r\n"
+            + "Sec-WebSocket-Protocol: amqp\r\n"
+            + "Origin: https://localhost\r\n"
+            + "\r\n"
         ).encode("ascii")
         tls.sendall(request)
         response = bytearray()
