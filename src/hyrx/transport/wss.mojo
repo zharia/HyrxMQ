@@ -522,7 +522,7 @@ struct WSSConnection(Movable, AMQPConn):
         return out^
 
 
-def _pem_bytes_to_string(var pem: List[UInt8]) raises -> String:
+def _pem_bytes_to_string(ref pem: List[UInt8]) raises -> String:
     """Convert ASCII PEM bytes to an owned String for the C FFI."""
     var out = String(capacity=len(pem))
     for i in range(len(pem)):
