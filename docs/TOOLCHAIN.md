@@ -63,10 +63,61 @@ for:
 
 Do not extrapolate from documentation without compiling the intended pattern.
 
-## CI runner requirements
+## Base Hyrx runner requirements
 
-The HyrxMQ CI runner image must include the Pixi executable as a pre-provisioned
-system tool. Workflows must not download or install Pixi during each job.
+The base Hyrx Linux runner is the common host capability layer for Hyrx
+projects. It must support native compilation and linking for both Mojo and
+Rust. Rust is a base-image dependency, not a toolchain that individual jobs
+should download or install.
+
+For Ubuntu/Debian images, provision the native build dependencies during image
+construction or controlled host maintenance:
+
+```sh
+sudo apt-get update
+sudo apt-get install --yes --no-install-recommends \
+  build-essential clang lld pkg-config cmake git python3 curl ca-certificates
+```
+
+Install Rust through the official `rustup` toolchain manager for the runner
+service account. The base image must expose the following commands through
+that account's non-interactive `PATH`:
+
+- `rustc`
+- `cargo`
+- `rustfmt`
+- `cargo-clippy`
+
+Use a repository's `rust-toolchain.toml` when present. Otherwise provision the
+stable Rust channel and keep the selected version consistent across the Hyrx
+runner fleet. Include the `rustfmt` and `clippy` components.
+
+The native packages provide:
+
+- `clang` and `ld.lld` for LLVM/native compilation and linking;
+- `cc` and standard development headers for Rust build scripts and native
+  dependencies;
+- `pkg-config` and `cmake` for crates that discover or build native
+  libraries;
+- Git and Python 3 for source and build tooling.
+
+The runner service account must be able to execute these tools without
+interactive shell initialisation. Validate the environment as that account:
+
+```sh
+command -v rustc cargo rustfmt cargo-clippy clang ld.lld cc pkg-config cmake
+rustc --version
+cargo --version
+rustfmt --version
+cargo clippy --version
+clang --version
+ld.lld --version
+cc --version
+```
+
+The HyrxMQ CI runner image must also include the Pixi executable as a
+pre-provisioned system tool. Workflows must not download or install Pixi during
+each job.
 
 - **Pixi version:** `0.84.1` (must match the version pinned by
   `.github/workflows/hyrx-ci.yml`).
@@ -82,3 +133,6 @@ The workflow remains responsible for installing the repository's locked
 project environment from `pixi.lock`. Pre-provisioning Pixi removes the
 repeated executable download; it does not replace dependency resolution,
 lockfile validation, or project-environment caching.
+
+Rust and native build tools are provisioned by the base runner image. Pixi
+remains responsible for the repository's locked Mojo/project environment.
