@@ -71,3 +71,12 @@ Fuzz and adversarially test:
 - authentication failures
 
 A malformed client must not crash the process or corrupt broker state.
+
+
+## Authenticated AMQP message identity
+
+The broker's SASL PLAIN authentication establishes the connection identity. HyrxMQ retains the authenticated authcid in service-owned per-connection state and exposes it through \`AMQPService.authenticated_username(conn_id)\`. That accessor is the authoritative source for the identity of a live AMQP connection; it is empty before successful authentication and after connection teardown.
+
+AMQP \`BasicProperties.user_id\` is publisher-supplied content, not proof of identity. When the property is present, HyrxMQ validates it against the SASL-authenticated username for that same connection before the publish can reach the Router. A malformed value or mismatch is rejected with \`ACCESS_REFUSED\`; the original property bytes remain unchanged for valid messages. Generic AMQP publishers may omit \`user_id\`.
+
+Downstream consumers must use only the broker-validated \`user_id\` or trusted server-side dispatch metadata derived from the connection's authenticated identity. Hyrx++ must map that authenticated subject to a configured Principal through its authority/policy layer. It must never accept a caller-supplied \`PrincipalId\`, message-body identity, or unchecked AMQP property as the authenticated subject. If an application-level control message requires an identity, that requirement belongs at the control-protocol boundary; it must not be imposed on generic AMQP publishing.
