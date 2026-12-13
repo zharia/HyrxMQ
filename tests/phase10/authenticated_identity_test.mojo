@@ -19,7 +19,9 @@ def test_user_id_only() raises:
     props.append(UInt8(ord("b")))
     props.append(UInt8(ord("o")))
     props.append(UInt8(ord("b")))
-    var value = decode_user_id_property(UInt16(0x0010), props)
+    var malformed = False
+    var value = decode_user_id_property(UInt16(0x0010), props, malformed)
+    check(not malformed, "valid user_id property is well formed")
     check(value.__bool__(), "user_id property is present")
     check(value.value() == "bob", "user_id is decoded exactly")
 
@@ -57,7 +59,9 @@ def test_user_id_after_preceding_properties() raises:
 
 def test_absent_user_id_is_compatible() raises:
     var props = List[UInt8]()
-    var value = decode_user_id_property(UInt16(0), props)
+    var malformed = False
+    var value = decode_user_id_property(UInt16(0), props, malformed)
+    check(not malformed, "absent user_id is not malformed")
     check(not value.__bool__(), "missing user_id remains valid and absent")
 
 
@@ -67,12 +71,10 @@ def test_malformed_user_id_fails_closed() raises:
     props.append(4)
     props.append(UInt8(ord("b")))
     props.append(UInt8(ord("o")))
-    var raised = False
-    try:
-        var value = decode_user_id_property(UInt16(0x0010), props)
-    except:
-        raised = True
-    check(raised, "truncated user_id is rejected")
+    var malformed = False
+    var value = decode_user_id_property(UInt16(0x0010), props, malformed)
+    check(malformed, "truncated user_id is rejected")
+    check(not value.__bool__(), "malformed user_id is never accepted")
 
 
 def test_connection_identity_lifecycle() raises:
