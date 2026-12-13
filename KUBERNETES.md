@@ -120,13 +120,13 @@ kubectl -n hyrxmq create secret generic hyrxmq-credentials \
   names. For example:
 
 ```bash
-kubectl -n hyrxmq create secret generic hyrxmq-wss-tls \\
-  --from-file=HYRXMQ_WSS_TLS_CERT_PEM=fullchain.pem \\
+kubectl -n hyrxmq create secret generic hyrxmq-wss-tls \
+  --from-file=HYRXMQ_WSS_TLS_CERT_PEM=fullchain.pem \
   --from-file=HYRXMQ_WSS_TLS_KEY_PEM=privkey.pem
 ```
 
-  Then add `hyrxmq-wss-tls` as an `envFrom.secretRef` in the Deployment and
-  set `HYRXMQ_WSS_TLS_MODE=injected` plus `HYRXMQ_WSS_LISTEN` in the ConfigMap.
+  The Deployment already imports this Secret as an optional `envFrom.secretRef`.
+  Set `HYRXMQ_WSS_TLS_MODE=injected` plus `HYRXMQ_WSS_LISTEN` in the ConfigMap.
 - To rotate, update the secret and restart: `kubectl -n hyrxmq rollout restart deployment/hyrxmq`.
 - For GitOps, manage the secret with SealedSecrets / SOPS / an external secret
   operator rather than plaintext YAML.
