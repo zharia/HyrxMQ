@@ -221,6 +221,9 @@ struct HyrxMQConfig:
     # as storage_path above).
     var wss_tls_path: String
     var wss_tls_key_path: String
+    # Injected cert model: raw PEM text, held only in memory.
+    var wss_tls_cert_pem: String
+    var wss_tls_key_pem: String
     # Browser origin allowlist (0023): the recorded extension point.
     var wss_origin_allowlist: List[String]
     # T3 (admin HTTP): port, default 0 = OFF.
@@ -263,6 +266,8 @@ struct HyrxMQConfig:
         self.wss_tls_mode = "none"
         self.wss_tls_path = ""
         self.wss_tls_key_path = ""
+        self.wss_tls_cert_pem = ""
+        self.wss_tls_key_pem = ""
         self.wss_origin_allowlist = List[String]()
         self.admin_http_port = 0
         self.max_message_size = 134217728
@@ -297,6 +302,8 @@ struct HyrxMQConfig:
         self.wss_tls_mode = existing.wss_tls_mode
         self.wss_tls_path = existing.wss_tls_path.copy()
         self.wss_tls_key_path = existing.wss_tls_key_path.copy()
+        self.wss_tls_cert_pem = existing.wss_tls_cert_pem.copy()
+        self.wss_tls_key_pem = existing.wss_tls_key_pem.copy()
         self.wss_origin_allowlist = existing.wss_origin_allowlist.copy()
         self.admin_http_port = existing.admin_http_port
         self.max_message_size = existing.max_message_size
@@ -335,6 +342,8 @@ struct HyrxMQConfig:
         c.wss_tls_mode = self.wss_tls_mode.copy()
         c.wss_tls_path = self.wss_tls_path.copy()
         c.wss_tls_key_path = self.wss_tls_key_path.copy()
+        c.wss_tls_cert_pem = self.wss_tls_cert_pem.copy()
+        c.wss_tls_key_pem = self.wss_tls_key_pem.copy()
         c.wss_origin_allowlist = self.wss_origin_allowlist.copy()
         c.admin_http_port = self.admin_http_port
         c.max_message_size = self.max_message_size
@@ -420,6 +429,10 @@ struct HyrxMQConfig:
             self.wss_tls_path = _require_text(key, value)
         elif key == "wss_tls_key_path":
             self.wss_tls_key_path = _require_text(key, value)
+        elif key == "wss_tls_cert_pem":
+            self.wss_tls_cert_pem = _require_text(key, value)
+        elif key == "wss_tls_key_pem":
+            self.wss_tls_key_pem = _require_text(key, value)
         elif key == "wss_origin_allowlist":
             # Comma-separated list; empty entries are skipped. The broker
             # tier stays allow-all by default: a configured list only
@@ -670,6 +683,15 @@ struct HyrxMQConfig:
                 raise "config: wss_tls_mode='path' requires a non-empty wss_tls_path (the cert chain PEM)"
             if len(self.wss_tls_key_path.strip().bytes()) == 0:
                 raise "config: wss_tls_mode='path' requires a non-empty wss_tls_key_path"
+            if len(self.wss_tls_cert_pem.bytes()) != 0 or len(self.wss_tls_key_pem.bytes()) != 0:
+                raise "config: injected WSS PEM values must be empty when wss_tls_mode='path'"
+        elif self.wss_tls_mode == "injected":
+            if len(self.wss_tls_cert_pem.strip().bytes()) == 0:
+                raise "config: wss_tls_mode='injected' requires wss_tls_cert_pem"
+            if len(self.wss_tls_key_pem.strip().bytes()) == 0:
+                raise "config: wss_tls_mode='injected' requires wss_tls_key_pem"
+            if len(self.wss_tls_path.bytes()) != 0 or len(self.wss_tls_key_path.bytes()) != 0:
+                raise "config: path-based WSS values must be empty when wss_tls_mode='injected'"
         else:
-            if len(self.wss_tls_path.strip().bytes()) != 0 or len(self.wss_tls_key_path.strip().bytes()) != 0:
-                raise "config: wss_tls_path / wss_tls_key_path must be empty in the '" + self.wss_tls_mode + "' wss_tls_mode"
+            if len(self.wss_tls_path.bytes()) != 0 or len(self.wss_tls_key_path.bytes()) != 0 or len(self.wss_tls_cert_pem.bytes()) != 0 or len(self.wss_tls_key_pem.bytes()) != 0:
+                raise "config: WSS certificate values must be empty when wss_tls_mode='none'"
