@@ -67,11 +67,14 @@ def test_malformed_user_id_fails_closed() raises:
     props.append(UInt8(ord("b")))
     props.append(UInt8(ord("o")))
     var raised = False
+    var message = String()
     try:
         var value = decode_user_id_property(UInt16(0x0010), props)
-    except:
+    except e:
         raised = True
+        message = String(e)
     check(raised, "truncated user_id is rejected")
+    check(message.contains("truncated AMQP user-id value"), "malformed property reports the expected error")
 
 
 def test_connection_identity_lifecycle() raises:
