@@ -62,3 +62,23 @@ for:
 - synchronization primitives actually selected.
 
 Do not extrapolate from documentation without compiling the intended pattern.
+
+## CI runner requirements
+
+The HyrxMQ CI runner image must include the Pixi executable as a pre-provisioned
+system tool. Workflows must not download or install Pixi during each job.
+
+- **Pixi version:** `0.84.1` (must match the version pinned by
+  `.github/workflows/hyrx-ci.yml`).
+- **Executable:** `pixi`, available to the runner service account through
+  its non-interactive `PATH`.
+- **Scope:** install Pixi in the runner image or another durable, image-managed
+  location; do not rely on a per-job home-directory bootstrap.
+- **Acceptance:** `command -v pixi` must resolve the executable and
+  `pixi --version` must report `0.84.1` when run as the runner service
+  account.
+
+The workflow remains responsible for installing the repository's locked
+project environment from `pixi.lock`. Pre-provisioning Pixi removes the
+repeated executable download; it does not replace dependency resolution,
+lockfile validation, or project-environment caching.
