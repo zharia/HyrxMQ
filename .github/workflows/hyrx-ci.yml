@@ -310,6 +310,9 @@ jobs:
       - name: Validate JavaScript wrapper syntax
         run: node --check src/hyrx_wasm/js/hyrx.js
 
+      - name: Exercise the actual WASM and JavaScript API
+        run: node src/hyrx_wasm/tests/wasm_smoke.mjs
+
       - name: Report generated module
         run: |
           test -s src/hyrx_wasm/dist/hyrx.wasm
