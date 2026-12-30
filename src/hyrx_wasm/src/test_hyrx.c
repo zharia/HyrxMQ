@@ -107,7 +107,7 @@ static void test_queue(void) {
     ASSERT(hyrx_queue_depth(q) == 2);
 
     uint64_t tag1 = hyrx_queue_dequeue(q);
-    ASSERT(tag1 == 0); // first delivery
+    ASSERT(tag1 == 1); // zero is reserved for no delivery
     ASSERT(hyrx_queue_depth(q) == 1);
 
     uint32_t len;
@@ -119,11 +119,56 @@ static void test_queue(void) {
     ASSERT(hyrx_queue_depth(q) == 1);
 
     uint64_t tag2 = hyrx_queue_dequeue(q);
-    ASSERT(tag2 == 1);
+    ASSERT(tag2 == 2);
     ASSERT(hyrx_queue_reject(q, tag2));
     ASSERT(hyrx_queue_depth(q) == 1); // requeued to inbox, outbox empty
 
     hyrx_queue_destroy(q);
+    PASS();
+}
+
+static void test_engine_consumer_lifecycle(void) {
+    TEST("engine: prefetch/ownership/cancel requeue");
+    hyrx_engine_t *e = hyrx_engine_create();
+    ASSERT(e != NULL);
+    ASSERT(hyrx_engine_declare_queue(e, "lifecycle"));
+
+    uint64_t first = hyrx_engine_consume(e, "lifecycle");
+    ASSERT(first != 0);
+    e->consumers[0].prefetch = 1;
+
+    hyrx_message_t *m1 = hyrx_message_create("key", (const uint8_t *)"one", 3);
+    hyrx_message_t *m2 = hyrx_message_create("key", (const uint8_t *)"two", 3);
+    ASSERT(m1 != NULL && m2 != NULL);
+    ASSERT(hyrx_engine_publish_to_queue(e, m1, "lifecycle") == 1);
+    ASSERT(hyrx_engine_publish_to_queue(e, m2, "lifecycle") == 1);
+
+    uint64_t tag1 = hyrx_engine_next_message(e, first);
+    ASSERT(tag1 == 1);
+    ASSERT(hyrx_engine_next_message(e, first) == 0); // prefetch is enforced
+
+    uint64_t second = hyrx_engine_consume(e, "lifecycle");
+    ASSERT(second != 0 && second != first);
+    uint64_t tag2 = hyrx_engine_next_message(e, second);
+    ASSERT(tag2 == 2);
+    ASSERT(!hyrx_engine_acknowledge(e, second, tag1)); // cannot ack another consumer's delivery
+    ASSERT(!hyrx_engine_acknowledge(e, first, tag2));
+
+    ASSERT(hyrx_engine_unregister_consumer(e, first));
+    ASSERT(!hyrx_engine_acknowledge(e, first, tag1));
+
+    // Cancelling the first consumer requeues its message for the remaining consumer.
+    uint64_t tag3 = hyrx_engine_next_message(e, second);
+    ASSERT(tag3 == 3);
+    uint32_t len = 0;
+    const uint8_t *payload = hyrx_engine_read_payload(e, second, tag3, &len);
+    ASSERT(payload != NULL && len == 3);
+    ASSERT(memcmp(payload, "one", 3) == 0);
+    ASSERT(hyrx_engine_acknowledge(e, second, tag2));
+    ASSERT(hyrx_engine_acknowledge(e, second, tag3));
+
+    ASSERT(!hyrx_engine_unregister_consumer(e, first));
+    hyrx_engine_destroy(e);
     PASS();
 }
 
@@ -187,7 +232,7 @@ static void test_engine(void) {
     ASSERT(cid > 0);
 
     uint64_t tag = hyrx_engine_next_message(e, cid);
-    ASSERT(tag == 0); // first delivery tag
+    ASSERT(tag == 1); // first delivery tag
 
     uint32_t len;
     const uint8_t *payload = hyrx_engine_read_payload(e, cid, tag, &len);
@@ -228,6 +273,7 @@ int main(void) {
     test_queue();
     test_exchange();
     test_engine();
+    test_engine_consumer_lifecycle();
 
     printf("\n========================\n");
     printf("Results: %d passed, %d failed\n", tests_passed, tests_failed);
