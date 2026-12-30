@@ -8,18 +8,19 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 This package is undergoing a correctness and memory-safety stabilisation pass. Do not treat the current API as fully qualified for production use until the stabilisation exit criteria in [the engineering programme](../../docs/engineering/HYRXWASM_CHRONOS_AQUARIUM_COMPATIBILITY_PLAN.md) have passed.
 
-The current implementation has known limitations under remediation:
+The initial stabilisation tranche has addressed the allocator, delivery-tag, consumer-cancellation, prefetch, payload-read, publish-ownership and queue-deletion defects identified in the source audit. Native regression tests and an actual WASM/JavaScript runtime smoke test have been added. **Their CI run is still pending; these fixes are not yet marked verified.**
 
-- WASM allocation uses a monotonic allocator; `free` does not reclaim memory.
-- Delivery tag zero is overloaded as both a valid first tag and the no-message sentinel.
-- Consumer cancellation does not yet reclaim that consumer's outstanding deliveries.
-- The prefetch field is not yet enforced.
-- The JavaScript payload read path has a fixed 64 KiB buffer and cannot report truncation distinctly.
+The remaining known limitations are:
+
+- The embedded C/WASM API currently supports direct, fanout and topic exchanges. Headers exchanges are deliberately rejected until their header-argument routing semantics are implemented.
 - The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact, and its declarations must not be assumed to be implemented by the C export ABI.
-- The embedded C/WASM API currently supports direct, fanout and topic exchanges. Headers exchanges are not implemented and are rejected rather than silently routed as fanout.
-- The current implementation is not yet qualified for repeated long-lived browser sessions.
+- The JavaScript wrapper does not yet expose the full Hyrx message metadata/header contract.
+- Queue capacity is limited to 65,536 messages; payloads are limited to 16 MiB; the engine supports up to 256 queues, 256 exchanges and 1,024 consumers. Fan-out matching is bounded to 64 destination queues.
+- Consumer prefetch is currently fixed at 256; there is not yet a public per-consumer prefetch setting.
+- The allocator is single-threaded and the package is not yet qualified for long-lived production browser sessions.
+- There is no remote networking in HyrxWASM. It does not connect to AMQP, WebSocket or TCP endpoints.
 
-These are tracked defects, not intended API guarantees.
+The package remains under stabilisation. Production qualification requires the native tests, WASM build and runtime smoke test to pass in CI, followed by the remaining API/contract work and repeated-session testing.
 
 ## Build and native tests
 
@@ -62,7 +63,7 @@ if (deliveryTag !== 0) {
 engine.shutdown();
 ```
 
-The example illustrates the current wrapper shape, not a production-qualified contract. In particular, the zero delivery-tag ambiguity is a known defect and makes the conditional above unsuitable for reliable first-message handling until the stabilisation work changes the contract.
+Delivery tags start at one; zero is reserved to indicate that no message is available. The example demonstrates the embedded API only, not remote broker connectivity.
 
 ## Scope boundary
 
