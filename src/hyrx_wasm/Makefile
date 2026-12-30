@@ -17,7 +17,7 @@ SRC_DIR := src
 BUILD_DIR := build
 DIST_DIR := dist
 
-.PHONY: native test serve clean wasm
+.PHONY: native test test-wasm serve clean wasm
 
 native: $(BUILD_DIR)/hyrx_test
 
@@ -34,6 +34,9 @@ $(DIST_DIR)/hyrx.wasm: $(SRC_DIR)/hyrx_wasm.c $(SRC_DIR)/engine.h $(SRC_DIR)/que
 
 test: native
 	$(BUILD_DIR)/hyrx_test
+
+test-wasm: wasm
+	node tests/wasm_smoke.mjs
 
 serve: wasm
 	@echo "Serving at http://localhost:8080"
