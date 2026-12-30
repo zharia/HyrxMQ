@@ -20,16 +20,14 @@ typedef struct {
     char name[128];
     uint32_t capacity;
 
-    // Inbox: new messages appended here.
-    hyrx_message_t *inbox[HYRX_QUEUE_MAX_MESSAGES];
+    // Arrays are sized to the configured capacity rather than the global maximum.
+    hyrx_message_t **inbox;
     uint32_t inbox_count;
 
-    // Outbox: messages dequeued from here (FIFO).
-    hyrx_message_t *outbox[HYRX_QUEUE_MAX_MESSAGES];
+    hyrx_message_t **outbox;
     uint32_t outbox_count;
 
-    // Unacked: messages awaiting acknowledgement.
-    hyrx_unacked_entry_t unacked[HYRX_QUEUE_MAX_MESSAGES];
+    hyrx_unacked_entry_t *unacked;
     uint32_t unacked_count;
 
     uint64_t next_delivery_tag;
@@ -37,11 +35,24 @@ typedef struct {
 
 /// Create a queue.
 static inline hyrx_queue_t *hyrx_queue_create(const char *name, uint32_t capacity) {
+    if (!name || strlen(name) >= sizeof(((hyrx_queue_t *)0)->name)) return NULL;
+    uint32_t actual_capacity = capacity > 0 ? capacity : 1024;
+    if (actual_capacity > HYRX_QUEUE_MAX_MESSAGES) return NULL;
+
     hyrx_queue_t *q = (hyrx_queue_t *)calloc(1, sizeof(hyrx_queue_t));
     if (!q) return NULL;
     strncpy(q->name, name, sizeof(q->name) - 1);
-    q->capacity = capacity > 0 ? capacity : 1024;
-    if (q->capacity > HYRX_QUEUE_MAX_MESSAGES) { free(q); return NULL; }
+    q->capacity = actual_capacity;
+    q->inbox = (hyrx_message_t **)calloc(actual_capacity, sizeof(hyrx_message_t *));
+    q->outbox = (hyrx_message_t **)calloc(actual_capacity, sizeof(hyrx_message_t *));
+    q->unacked = (hyrx_unacked_entry_t *)calloc(actual_capacity, sizeof(hyrx_unacked_entry_t));
+    if (!q->inbox || !q->outbox || !q->unacked) {
+        free(q->inbox);
+        free(q->outbox);
+        free(q->unacked);
+        free(q);
+        return NULL;
+    }
     q->next_delivery_tag = 1; // Zero is reserved to mean no delivery.
     return q;
 }
@@ -52,6 +63,9 @@ static inline void hyrx_queue_destroy(hyrx_queue_t *q) {
     for (uint32_t i = 0; i < q->inbox_count; i++) hyrx_message_destroy(q->inbox[i]);
     for (uint32_t i = 0; i < q->outbox_count; i++) hyrx_message_destroy(q->outbox[i]);
     for (uint32_t i = 0; i < q->unacked_count; i++) hyrx_message_destroy(q->unacked[i].msg);
+    free(q->inbox);
+    free(q->outbox);
+    free(q->unacked);
     free(q);
 }
 
