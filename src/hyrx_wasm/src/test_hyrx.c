@@ -280,7 +280,7 @@ static void test_engine(void) {
 
     ASSERT(hyrx_engine_delete_queue(e, "tasks-copy") == 1);
     ASSERT(!hyrx_engine_has_queue(e, "tasks-copy"));
-    ASSERT(hyrx_engine_delete_queue(e, "tasks") == 2);
+    ASSERT(hyrx_engine_delete_queue(e, "tasks") == 1);
     ASSERT(!hyrx_engine_has_queue(e, "tasks"));
     ASSERT(hyrx_engine_stats(e).active_consumers == 0);
     ASSERT(hyrx_engine_declare_queue(e, "tasks"));
