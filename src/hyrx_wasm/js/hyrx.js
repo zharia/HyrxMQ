@@ -181,7 +181,7 @@ export class HyrxEngine {
   readPayload(consumerId, deliveryTag) {
     const exp = this._exports();
     const size = exp.hyrx_payload_size(BigInt(consumerId), BigInt(deliveryTag));
-    if (size === 0xffffffff) throw new Error('Invalid or unavailable delivery');
+    if (size < 0) throw new Error('Invalid or unavailable delivery');
     if (size === 0) return new Uint8Array(0);
 
     const bufPtr = this._allocate(size);
