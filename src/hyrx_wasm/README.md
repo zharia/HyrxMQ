@@ -44,7 +44,7 @@ Basic embedded usage:
 import { HyrxEngine } from "hyrx-wasm";
 
 const engine = new HyrxEngine();
-await engine.init(1024, new URL("./hyrx.wasm", import.meta.url));
+await engine.init(1024, new URL("../dist/hyrx.wasm", import.meta.url));
 
 engine.declareQueue("events");
 engine.publishToQueue("events.created", new TextEncoder().encode("payload"), "events");
