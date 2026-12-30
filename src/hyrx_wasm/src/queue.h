@@ -13,6 +13,7 @@
 typedef struct {
     hyrx_message_t *msg;
     uint64_t delivery_tag;
+    uint64_t consumer_id;
 } hyrx_unacked_entry_t;
 
 typedef struct {
@@ -40,6 +41,8 @@ static inline hyrx_queue_t *hyrx_queue_create(const char *name, uint32_t capacit
     if (!q) return NULL;
     strncpy(q->name, name, sizeof(q->name) - 1);
     q->capacity = capacity > 0 ? capacity : 1024;
+    if (q->capacity > HYRX_QUEUE_MAX_MESSAGES) { free(q); return NULL; }
+    q->next_delivery_tag = 1; // Zero is reserved to mean no delivery.
     return q;
 }
 
@@ -72,7 +75,7 @@ static inline int hyrx_queue_enqueue(hyrx_queue_t *q, hyrx_message_t *msg) {
 }
 
 /// Dequeue next message (move to unacked). Returns delivery tag, or 0 if empty.
-static inline uint64_t hyrx_queue_dequeue(hyrx_queue_t *q) {
+static inline uint64_t hyrx_queue_dequeue_for_consumer(hyrx_queue_t *q, uint64_t consumer_id) {
     if (!q) return 0;
     if (q->outbox_count == 0) hyrx_queue_transfer(q);
     if (q->outbox_count == 0) return 0;
@@ -83,9 +86,15 @@ static inline uint64_t hyrx_queue_dequeue(hyrx_queue_t *q) {
 
     q->unacked[q->unacked_count].msg = msg;
     q->unacked[q->unacked_count].delivery_tag = tag;
+    q->unacked[q->unacked_count].consumer_id = consumer_id;
     q->unacked_count++;
 
     return tag;
+}
+
+/// Dequeue without an engine consumer identity (for direct queue use/tests).
+static inline uint64_t hyrx_queue_dequeue(hyrx_queue_t *q) {
+    return hyrx_queue_dequeue_for_consumer(q, 0);
 }
 
 /// Find unacked index by delivery tag. Returns -1 if not found.
@@ -106,9 +115,9 @@ static inline const uint8_t *hyrx_queue_read_payload(
 }
 
 /// Acknowledge a delivery. Returns 1 if found.
-static inline int hyrx_queue_acknowledge(hyrx_queue_t *q, uint64_t delivery_tag) {
+static inline int hyrx_queue_acknowledge_for_consumer(hyrx_queue_t *q, uint64_t delivery_tag, uint64_t consumer_id) {
     int idx = hyrx_queue_find_unacked(q, delivery_tag);
-    if (idx < 0) return 0;
+    if (idx < 0 || q->unacked[idx].consumer_id != consumer_id) return 0;
     hyrx_message_destroy(q->unacked[idx].msg);
     // Shift remaining entries.
     for (uint32_t i = (uint32_t)idx; i < q->unacked_count - 1; i++) {
@@ -119,9 +128,9 @@ static inline int hyrx_queue_acknowledge(hyrx_queue_t *q, uint64_t delivery_tag)
 }
 
 /// Reject a delivery (requeue). Returns 1 if found.
-static inline int hyrx_queue_reject(hyrx_queue_t *q, uint64_t delivery_tag) {
+static inline int hyrx_queue_reject_for_consumer(hyrx_queue_t *q, uint64_t delivery_tag, uint64_t consumer_id) {
     int idx = hyrx_queue_find_unacked(q, delivery_tag);
-    if (idx < 0) return 0;
+    if (idx < 0 || q->unacked[idx].consumer_id != consumer_id) return 0;
     hyrx_message_t *msg = q->unacked[idx].msg;
     // Shift unacked.
     for (uint32_t i = (uint32_t)idx; i < q->unacked_count - 1; i++) {
@@ -131,6 +140,37 @@ static inline int hyrx_queue_reject(hyrx_queue_t *q, uint64_t delivery_tag) {
     // Requeue to inbox.
     q->inbox[q->inbox_count++] = msg;
     return 1;
+}
+
+/// Acknowledge a direct-queue delivery (consumer identity zero).
+static inline int hyrx_queue_acknowledge(hyrx_queue_t *q, uint64_t delivery_tag) {
+    return hyrx_queue_acknowledge_for_consumer(q, delivery_tag, 0);
+}
+
+/// Reject a direct-queue delivery (consumer identity zero).
+static inline int hyrx_queue_reject(hyrx_queue_t *q, uint64_t delivery_tag) {
+    return hyrx_queue_reject_for_consumer(q, delivery_tag, 0);
+}
+
+/// Requeue every outstanding delivery owned by a consumer.
+/// Reverse traversal preserves the original FIFO order when messages are
+/// subsequently transferred from the inbox stack to the outbox.
+static inline uint32_t hyrx_queue_requeue_consumer(hyrx_queue_t *q, uint64_t consumer_id) {
+    if (!q || consumer_id == 0) return 0;
+    uint32_t requeued = 0;
+    uint32_t i = q->unacked_count;
+    while (i > 0) {
+        --i;
+        if (q->unacked[i].consumer_id != consumer_id) continue;
+        hyrx_message_t *msg = q->unacked[i].msg;
+        for (uint32_t j = i; j < q->unacked_count - 1; j++) {
+            q->unacked[j] = q->unacked[j + 1];
+        }
+        q->unacked_count--;
+        q->inbox[q->inbox_count++] = msg;
+        requeued++;
+    }
+    return requeued;
 }
 
 /// Ready depth (inbox + outbox).
