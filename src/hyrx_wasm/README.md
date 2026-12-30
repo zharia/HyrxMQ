@@ -15,7 +15,8 @@ The current implementation has known limitations under remediation:
 - Consumer cancellation does not yet reclaim that consumer's outstanding deliveries.
 - The prefetch field is not yet enforced.
 - The JavaScript payload read path has a fixed 64 KiB buffer and cannot report truncation distinctly.
-- The WIT file is not currently used to generate the raw WASM artifact. Its declarations must not be assumed to be implemented by the C export ABI.
+- The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact, and its declarations must not be assumed to be implemented by the C export ABI.
+- The embedded C/WASM API currently supports direct, fanout and topic exchanges. Headers exchanges are not implemented and are rejected rather than silently routed as fanout.
 - The current implementation is not yet qualified for repeated long-lived browser sessions.
 
 These are tracked defects, not intended API guarantees.
