@@ -5,7 +5,7 @@
 ///   const engine = new HyrxEngine();
 ///   await engine.init();
 ///   engine.declareQueue('my-queue');
-///   engine.publish('hello', 'my-queue', '', 'amq.direct');
+///   engine.publishToQueue('hello', 'hello', 'my-queue');
 ///   const consumer = engine.consume('my-queue');
 ///   const tag = engine.nextMessage(consumer);
 ///   if (tag) {
@@ -60,9 +60,9 @@ export class HyrxEngine {
   }
 
   /// Declare an exchange.
-  /// type: 'direct' | 'fanout' | 'topic' | 'headers'
+  /// type: 'direct' | 'fanout' | 'topic'
   declareExchange(name, type = 'direct') {
-    const types = { direct: 0, fanout: 1, topic: 2, headers: 3 };
+    const types = { direct: 0, fanout: 1, topic: 2 };
     if (!Object.prototype.hasOwnProperty.call(types, type)) {
       throw new TypeError(`Unsupported exchange type: ${type}`);
     }
