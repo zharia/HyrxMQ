@@ -50,6 +50,20 @@ static inline hyrx_message_t *hyrx_message_create(
     return msg;
 }
 
+/// Clone the complete message envelope and payload for independent routing.
+static inline hyrx_message_t *hyrx_message_clone(const hyrx_message_t *source) {
+    if (!source || !source->payload) return NULL;
+    hyrx_message_t *copy = hyrx_message_create(
+        source->routing_key, source->payload->data, source->payload->size
+    );
+    if (!copy) return NULL;
+    copy->header_count = source->header_count;
+    memcpy(copy->headers, source->headers, sizeof(source->headers));
+    copy->message_id = source->message_id;
+    copy->delivery_count = 0;
+    return copy;
+}
+
 /// Destroy a message.
 static inline void hyrx_message_destroy(hyrx_message_t *msg) {
     if (!msg) return;
