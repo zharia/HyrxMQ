@@ -1,5 +1,9 @@
-/// Hyrx WASM Component Interface
-/// Exposes the core Hyrx messaging engine as a WASM component.
+/// Hyrx WASM Component Model interface proposal.
+/// IMPORTANT: this WIT file is currently a design specification only. The
+/// Makefile builds a raw WASM module from hyrx_wasm.c and does not compile this
+/// world or provide its resource exports. Do not treat these declarations as
+/// an implemented or supported ABI until a component adapter is generated,
+/// linked and qualified.
 ///
 /// Mirrors the Mojo HyrxEngine API (src/hyrx/embedded/api.mojo)
 /// adapted for WebAssembly Component Model.
