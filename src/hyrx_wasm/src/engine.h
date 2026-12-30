@@ -52,6 +52,8 @@ typedef struct {
     uint32_t default_queue_capacity;
 } hyrx_engine_t;
 
+static inline void hyrx_engine_destroy(hyrx_engine_t *e);
+
 // ---- Lookup helpers (declared first, defined after struct) ----
 
 static inline int hyrx_engine_find_exchange(const hyrx_engine_t *e, const char *name) {
@@ -78,26 +80,33 @@ static inline int hyrx_engine_find_consumer(const hyrx_engine_t *e, uint64_t con
 // ---- Topology ----
 
 static inline int hyrx_engine_declare_exchange(hyrx_engine_t *e, const char *name, hyrx_exchange_type_t type) {
-    if (!e || e->exchange_count >= HYRX_ENGINE_MAX_EXCHANGES) return 0;
+    if (!e || !name || e->exchange_count >= HYRX_ENGINE_MAX_EXCHANGES) return 0;
+    if (type < HYRX_EXCHANGE_DIRECT || type > HYRX_EXCHANGE_HEADERS) return 0;
     if (hyrx_engine_find_exchange(e, name) >= 0) return 0;
-    e->exchanges[e->exchange_count++] = hyrx_exchange_create(name, type);
+    hyrx_exchange_t *exchange = hyrx_exchange_create(name, type);
+    if (!exchange) return 0;
+    e->exchanges[e->exchange_count++] = exchange;
     return 1;
 }
 
 static inline int hyrx_engine_declare_queue(hyrx_engine_t *e, const char *name) {
-    if (!e || e->queue_count >= HYRX_ENGINE_MAX_QUEUES) return 0;
+    if (!e || !name || e->queue_count >= HYRX_ENGINE_MAX_QUEUES) return 0;
     if (hyrx_engine_find_queue(e, name) >= 0) return 0;
-    e->queues[e->queue_count++] = hyrx_queue_create(name, e->default_queue_capacity);
+    hyrx_queue_t *queue = hyrx_queue_create(name, e->default_queue_capacity);
+    if (!queue) return 0;
+    e->queues[e->queue_count++] = queue;
     return 1;
 }
 
 static inline int hyrx_engine_bind_queue(hyrx_engine_t *e, const char *queue_name, const char *exchange_name, const char *routing_key) {
+    if (!e || !queue_name || !exchange_name || !routing_key) return 0;
     int ex_idx = hyrx_engine_find_exchange(e, exchange_name);
-    if (ex_idx < 0) return 0;
+    if (ex_idx < 0 || hyrx_engine_find_queue(e, queue_name) < 0) return 0;
     return hyrx_exchange_add_binding(e->exchanges[ex_idx], queue_name, routing_key);
 }
 
 static inline int hyrx_engine_unbind_queue(hyrx_engine_t *e, const char *queue_name, const char *exchange_name, const char *routing_key) {
+    if (!e || !queue_name || !exchange_name || !routing_key) return 0;
     int ex_idx = hyrx_engine_find_exchange(e, exchange_name);
     if (ex_idx < 0) return 0;
     return hyrx_exchange_remove_binding(e->exchanges[ex_idx], queue_name, routing_key);
@@ -137,18 +146,21 @@ static inline int hyrx_engine_has_exchange(const hyrx_engine_t *e, const char *n
 // ---- Lifecycle ----
 
 static inline hyrx_engine_t *hyrx_engine_create_with_capacity(uint32_t queue_capacity) {
+    if (queue_capacity > HYRX_QUEUE_MAX_MESSAGES) return NULL;
     hyrx_engine_t *e = (hyrx_engine_t *)calloc(1, sizeof(hyrx_engine_t));
     if (!e) return NULL;
-    e->default_queue_capacity = queue_capacity;
+    e->default_queue_capacity = queue_capacity > 0 ? queue_capacity : 1024;
     e->next_consumer_id = 1;
     e->pool = hyrx_pool_create(4096, 64);
-
-    hyrx_engine_declare_exchange(e, "", HYRX_EXCHANGE_DIRECT);
-    hyrx_engine_declare_exchange(e, "amq.direct", HYRX_EXCHANGE_DIRECT);
-    hyrx_engine_declare_exchange(e, "amq.fanout", HYRX_EXCHANGE_FANOUT);
-    hyrx_engine_declare_exchange(e, "amq.topic", HYRX_EXCHANGE_TOPIC);
-    hyrx_engine_declare_exchange(e, "amq.headers", HYRX_EXCHANGE_HEADERS);
-
+    if (!e->pool ||
+        !hyrx_engine_declare_exchange(e, "", HYRX_EXCHANGE_DIRECT) ||
+        !hyrx_engine_declare_exchange(e, "amq.direct", HYRX_EXCHANGE_DIRECT) ||
+        !hyrx_engine_declare_exchange(e, "amq.fanout", HYRX_EXCHANGE_FANOUT) ||
+        !hyrx_engine_declare_exchange(e, "amq.topic", HYRX_EXCHANGE_TOPIC) ||
+        !hyrx_engine_declare_exchange(e, "amq.headers", HYRX_EXCHANGE_HEADERS)) {
+        hyrx_engine_destroy(e);
+        return NULL;
+    }
     return e;
 }
 
@@ -223,9 +235,9 @@ static inline uint64_t hyrx_engine_next_message(hyrx_engine_t *e, uint64_t consu
     int q_idx = hyrx_engine_find_queue(e, e->consumers[c_idx].queue_name);
     if (q_idx < 0) return 0;
 
-    uint64_t tag = hyrx_queue_dequeue(e->queues[q_idx]);
-    // Tag 0 is valid (first delivery). Check unacked count to confirm success.
-    if (e->queues[q_idx]->unacked_count > 0 && e->queues[q_idx]->unacked[e->queues[q_idx]->unacked_count - 1].delivery_tag == tag) {
+    if (e->consumers[c_idx].outstanding >= e->consumers[c_idx].prefetch) return 0;
+    uint64_t tag = hyrx_queue_dequeue_for_consumer(e->queues[q_idx], consumer_id);
+    if (tag != 0) {
         e->messages_delivered++;
         e->consumers[c_idx].outstanding++;
     }
@@ -247,7 +259,7 @@ static inline int hyrx_engine_acknowledge(hyrx_engine_t *e, uint64_t consumer_id
     if (c_idx < 0) return 0;
     int q_idx = hyrx_engine_find_queue(e, e->consumers[c_idx].queue_name);
     if (q_idx < 0) return 0;
-    int result = hyrx_queue_acknowledge(e->queues[q_idx], delivery_tag);
+    int result = hyrx_queue_acknowledge_for_consumer(e->queues[q_idx], delivery_tag, consumer_id);
     if (result) {
         e->messages_acknowledged++;
         if (e->consumers[c_idx].outstanding > 0) e->consumers[c_idx].outstanding--;
@@ -260,7 +272,7 @@ static inline int hyrx_engine_reject(hyrx_engine_t *e, uint64_t consumer_id, uin
     if (c_idx < 0) return 0;
     int q_idx = hyrx_engine_find_queue(e, e->consumers[c_idx].queue_name);
     if (q_idx < 0) return 0;
-    int result = hyrx_queue_reject(e->queues[q_idx], delivery_tag);
+    int result = hyrx_queue_reject_for_consumer(e->queues[q_idx], delivery_tag, consumer_id);
     if (result) {
         e->messages_rejected++;
         if (e->consumers[c_idx].outstanding > 0) e->consumers[c_idx].outstanding--;
@@ -269,8 +281,11 @@ static inline int hyrx_engine_reject(hyrx_engine_t *e, uint64_t consumer_id, uin
 }
 
 static inline int hyrx_engine_unregister_consumer(hyrx_engine_t *e, uint64_t consumer_id) {
+    if (!e) return 0;
     int c_idx = hyrx_engine_find_consumer(e, consumer_id);
     if (c_idx < 0) return 0;
+    int q_idx = hyrx_engine_find_queue(e, e->consumers[c_idx].queue_name);
+    if (q_idx >= 0) hyrx_queue_requeue_consumer(e->queues[q_idx], consumer_id);
     for (uint32_t i = (uint32_t)c_idx; i < e->consumer_count - 1; i++) {
         e->consumers[i] = e->consumers[i + 1];
     }
