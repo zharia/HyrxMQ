@@ -1,7 +1,7 @@
 /// Hyrx WASM — runtime support.
 ///
 /// Native builds use the host C runtime. WASM builds use a bounded-by-linear-
-—memory allocator with free-list reuse and WebAssembly memory growth. The
+/// memory allocator with free-list reuse and WebAssembly memory growth. The
 /// allocator is single-threaded, matching the current WASM engine contract.
 
 #ifndef HYRX_RUNTIME_H
