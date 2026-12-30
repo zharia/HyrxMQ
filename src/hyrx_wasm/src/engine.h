@@ -84,7 +84,7 @@ static inline int hyrx_engine_find_consumer(const hyrx_engine_t *e, uint64_t con
 
 static inline int hyrx_engine_declare_exchange(hyrx_engine_t *e, const char *name, hyrx_exchange_type_t type) {
     if (!e || !name || e->exchange_count >= HYRX_ENGINE_MAX_EXCHANGES) return 0;
-    if (type < HYRX_EXCHANGE_DIRECT || type > HYRX_EXCHANGE_HEADERS) return 0;
+    if (type < HYRX_EXCHANGE_DIRECT || type > HYRX_EXCHANGE_TOPIC) return 0;
     if (hyrx_engine_find_exchange(e, name) >= 0) return 0;
     hyrx_exchange_t *exchange = hyrx_exchange_create(name, type);
     if (!exchange) return 0;
@@ -193,8 +193,7 @@ static inline hyrx_engine_t *hyrx_engine_create_with_capacity(uint32_t queue_cap
         !hyrx_engine_declare_exchange(e, "", HYRX_EXCHANGE_DIRECT) ||
         !hyrx_engine_declare_exchange(e, "amq.direct", HYRX_EXCHANGE_DIRECT) ||
         !hyrx_engine_declare_exchange(e, "amq.fanout", HYRX_EXCHANGE_FANOUT) ||
-        !hyrx_engine_declare_exchange(e, "amq.topic", HYRX_EXCHANGE_TOPIC) ||
-        !hyrx_engine_declare_exchange(e, "amq.headers", HYRX_EXCHANGE_HEADERS)) {
+        !hyrx_engine_declare_exchange(e, "amq.topic", HYRX_EXCHANGE_TOPIC)) {
         hyrx_engine_destroy(e);
         return NULL;
     }
