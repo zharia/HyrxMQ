@@ -89,8 +89,7 @@ uint32_t hyrx_publish(const char *routing_key, const uint8_t *payload, uint32_t 
     hyrx_message_t *msg = hyrx_message_create(routing_key, payload, payload_len);
     if (!msg) return 0;
     uint32_t result = hyrx_engine_publish(g_engine, msg, exchange_name);
-    // If publish didn't consume the message (no routes), free it.
-    if (result == 0) hyrx_message_destroy(msg);
+    hyrx_message_destroy(msg);
     return result;
 }
 
@@ -100,7 +99,7 @@ uint32_t hyrx_publish_to_queue(const char *routing_key, const uint8_t *payload, 
     hyrx_message_t *msg = hyrx_message_create(routing_key, payload, payload_len);
     if (!msg) return 0;
     uint32_t result = hyrx_engine_publish_to_queue(g_engine, msg, queue_name);
-    if (result == 0) hyrx_message_destroy(msg);
+    hyrx_message_destroy(msg);
     return result;
 }
 
