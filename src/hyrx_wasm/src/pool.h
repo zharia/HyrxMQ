@@ -36,15 +36,16 @@ static inline hyrx_pool_t *hyrx_pool_create(uint32_t max_class_bytes, uint32_t m
     if (!pool) return NULL;
 
     pool->max_pooled = max_pooled;
-    uint32_t cap = 128; // min class
+    uint32_t cap = 128; // minimum class
     uint32_t idx = 0;
-    while (cap < max_class_bytes && idx < HYRX_POOL_MAX_CLASSES) {
+    while (cap < max_class_bytes && idx < HYRX_POOL_MAX_CLASSES - 1) {
         pool->class_bytes[idx] = cap;
         pool->free_count[idx] = 0;
-        cap *= 2;
         idx++;
+        if (cap > 0x7fffffffu) { cap = max_class_bytes; break; }
+        cap *= 2;
     }
-    pool->class_bytes[idx] = cap;
+    pool->class_bytes[idx] = cap < max_class_bytes ? max_class_bytes : cap;
     pool->free_count[idx] = 0;
     pool->num_classes = idx + 1;
     return pool;
@@ -105,7 +106,7 @@ static inline void hyrx_pool_release(hyrx_pool_t *pool, hyrx_buffer_t *buf) {
     }
     uint32_t c = (uint32_t)buf->pool_class;
     hyrx_buffer_clear(buf);
-    pool->in_use--;
+    if (pool->in_use > 0) pool->in_use--;
     if (pool->free_count[c] < 256) {
         pool->free_list[c][pool->free_count[c]++] = buf;
     } else {
