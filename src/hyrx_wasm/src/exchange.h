@@ -33,6 +33,7 @@ typedef struct {
 
 /// Create an exchange.
 static inline hyrx_exchange_t *hyrx_exchange_create(const char *name, hyrx_exchange_type_t type) {
+    if (!name || strlen(name) >= HYRX_EXCHANGE_MAX_NAME) return NULL;
     hyrx_exchange_t *ex = (hyrx_exchange_t *)calloc(1, sizeof(hyrx_exchange_t));
     if (!ex) return NULL;
     strncpy(ex->name, name, HYRX_EXCHANGE_MAX_NAME - 1);
@@ -47,7 +48,10 @@ static inline void hyrx_exchange_destroy(hyrx_exchange_t *ex) {
 
 /// Add a binding. Returns 1 if added, 0 if duplicate.
 static inline int hyrx_exchange_add_binding(hyrx_exchange_t *ex, const char *queue_name, const char *routing_key) {
-    if (!ex || ex->binding_count >= HYRX_EXCHANGE_MAX_BINDINGS) return 0;
+    if (!ex || !queue_name || !routing_key ||
+        strlen(queue_name) >= sizeof(ex->bindings[0].queue_name) ||
+        strlen(routing_key) >= sizeof(ex->bindings[0].routing_key) ||
+        ex->binding_count >= HYRX_EXCHANGE_MAX_BINDINGS) return 0;
     // Check for duplicate.
     for (uint32_t i = 0; i < ex->binding_count; i++) {
         if (strcmp(ex->bindings[i].queue_name, queue_name) == 0 &&
@@ -168,12 +172,8 @@ static inline uint32_t hyrx_exchange_match(
             break;
 
         case HYRX_EXCHANGE_HEADERS:
-            // Headers matching needs message headers — simplified: return all bindings.
-            for (uint32_t i = 0; i < ex->binding_count && count < max_results; i++) {
-                if (!hyrx_already_present(results, count, ex->bindings[i].queue_name)) {
-                    strncpy(results[count++], ex->bindings[i].queue_name, 127);
-                }
-            }
+            // Header-argument bindings are not yet represented by this C ABI.
+            // Never misroute these messages as fanout.
             break;
     }
     return count;
