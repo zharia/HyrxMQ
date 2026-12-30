@@ -282,3 +282,35 @@ jobs:
           }
           python scripts/heartbeat_silent_peer.py 127.0.0.1 5674
           docker logs hyrxmq-heartbeat-ci
+
+  hyrx-wasm-stabilisation:
+    name: HyrxWASM native and module build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install WebAssembly build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+
+      - name: Run HyrxWASM native regression suite
+        run: make -C src/hyrx_wasm test
+
+      - name: Build raw HyrxWASM module
+        run: make -C src/hyrx_wasm wasm
+
+      - name: Check JavaScript wrapper syntax
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate JavaScript wrapper syntax
+        run: node --check src/hyrx_wasm/js/hyrx.js
+
+      - name: Report generated module
+        run: |
+          test -s src/hyrx_wasm/dist/hyrx.wasm
+          ls -lh src/hyrx_wasm/dist/hyrx.wasm
