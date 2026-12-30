@@ -24,8 +24,7 @@
     "wasm",
     "webassembly",
     "messaging",
-    "broker",
-    "amqp"
+    "broker"
   ],
   "license": "Apache-2.0"
 }
