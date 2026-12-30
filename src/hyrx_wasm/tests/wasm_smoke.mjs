@@ -50,7 +50,15 @@ assert.equal(redeliveredTag, 5);
 assert.equal(Buffer.from(engine.readPayload(replacement, redeliveredTag)).toString(), 'again');
 assert.equal(engine.acknowledge(replacement, redeliveredTag), 1);
 
-// Repeated allocate/free and delivery cycles should reuse linear memory.
+// Warm the allocator, then prove repeated temporary allocations are reused.
+for (let i = 0; i < 100; i++) {
+  assert.equal(engine.publishToQueue('warm', largePayload.subarray(0, 1024), 'smoke'), 1);
+  const tag = engine.nextMessage(replacement);
+  assert.ok(tag > 0);
+  assert.equal(engine.readPayload(replacement, tag).byteLength, 1024);
+  assert.equal(engine.acknowledge(replacement, tag), 1);
+}
+const memoryAfterWarmup = engine._exports().memory.buffer.byteLength;
 for (let i = 0; i < 10000; i++) {
   assert.equal(engine.publishToQueue('loop', largePayload.subarray(0, 1024), 'smoke'), 1);
   const tag = engine.nextMessage(replacement);
@@ -59,6 +67,7 @@ for (let i = 0; i < 10000; i++) {
   assert.equal(engine.acknowledge(replacement, tag), 1);
 }
 const stableMemoryBytes = engine._exports().memory.buffer.byteLength;
+assert.equal(stableMemoryBytes, memoryAfterWarmup, 'linear memory grew after allocator warm-up');
 assert.equal(engine.listQueues().includes('smoke'), true);
 assert.equal(engine.stats().queues, 1);
 
