@@ -11,6 +11,8 @@ Use cross-simulation organism migration as a demanding, concrete browser/WASM wo
 
 The target is **AMQP 0-9-1 only**. Extend existing implementation where justified; do not expand into another protocol or claim complete AMQP conformance without a separate qualification programme.
 
+**Important topology distinction:** the existing HyrxWASM JavaScript wrapper exposes an embedded in-memory queue API; that alone does not provide a network connection between browser tabs or devices. HyrxMQ's WSS transport is a broker-side listener. M0 must determine whether the cleanest supported topology is (a) a browser AMQP 0-9-1 client connecting directly to the HyrxMQ WSS endpoint while HyrxWASM remains the local embedded/test engine, or (b) adding a narrowly scoped AMQP 0-9-1-over-WSS client/transport capability to HyrxWASM. Do not assume either topology is already implemented. Prefer reuse of an existing standards-compatible browser AMQP client for the first interoperability proof; add HyrxWASM networking only if it materially advances the HyrxWASM test objective and can be done without duplicating protocol implementations.
+
 ## Scope boundaries
 
 ### In scope
