@@ -158,6 +158,10 @@ Canonical engineering state: `CHANGELOG.md`, `RELEASE_NOTES.md` and
 
 ## Roadmap
 
+
+
+A bounded browser/WASM consumer integration is tracked separately in [HyrxWASM Chronos Aquarium AMQP 0-9-1 compatibility plan](docs/engineering/HYRXWASM_CHRONOS_AQUARIUM_COMPATIBILITY_PLAN.md). This is a test-case integration, not a simulation-specific extension to Hyrx Core.
+
 The v0.0.5 engineering backlog is tracked in
 [`program-increments/v0.0.5/ROADMAP.md`](program-increments/v0.0.5/ROADMAP.md).
 The dependency-ordered path to the first production release is defined in
