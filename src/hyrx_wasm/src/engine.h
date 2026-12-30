@@ -57,6 +57,7 @@ static inline void hyrx_engine_destroy(hyrx_engine_t *e);
 // ---- Lookup helpers (declared first, defined after struct) ----
 
 static inline int hyrx_engine_find_exchange(const hyrx_engine_t *e, const char *name) {
+    if (!e || !name) return -1;
     for (uint32_t i = 0; i < e->exchange_count; i++) {
         if (strcmp(e->exchanges[i]->name, name) == 0) return (int)i;
     }
@@ -64,6 +65,7 @@ static inline int hyrx_engine_find_exchange(const hyrx_engine_t *e, const char *
 }
 
 static inline int hyrx_engine_find_queue(const hyrx_engine_t *e, const char *name) {
+    if (!e || !name) return -1;
     for (uint32_t i = 0; i < e->queue_count; i++) {
         if (strcmp(e->queues[i]->name, name) == 0) return (int)i;
     }
@@ -71,6 +73,7 @@ static inline int hyrx_engine_find_queue(const hyrx_engine_t *e, const char *nam
 }
 
 static inline int hyrx_engine_find_consumer(const hyrx_engine_t *e, uint64_t consumer_id) {
+    if (!e || consumer_id == 0) return -1;
     for (uint32_t i = 0; i < e->consumer_count; i++) {
         if (e->consumers[i].id == consumer_id) return (int)i;
     }
@@ -113,18 +116,51 @@ static inline int hyrx_engine_unbind_queue(hyrx_engine_t *e, const char *queue_n
 }
 
 static inline int hyrx_engine_delete_queue(hyrx_engine_t *e, const char *name) {
+    if (!e || !name) return -1;
     int idx = hyrx_engine_find_queue(e, name);
     if (idx < 0) return -1;
     uint32_t total = hyrx_queue_total(e->queues[idx]);
+
+    // Remove every binding to the deleted queue.
+    for (uint32_t ex = 0; ex < e->exchange_count; ex++) {
+        hyrx_exchange_t *exchange = e->exchanges[ex];
+        uint32_t binding = 0;
+        while (binding < exchange->binding_count) {
+            if (strcmp(exchange->bindings[binding].queue_name, name) == 0) {
+                char routing_key[128];
+                strncpy(routing_key, exchange->bindings[binding].routing_key, sizeof(routing_key) - 1);
+                routing_key[sizeof(routing_key) - 1] = 0;
+                hyrx_exchange_remove_binding(exchange, name, routing_key);
+            } else {
+                binding++;
+            }
+        }
+    }
+
+    // Consumers attached to a deleted queue cease to exist with it.
+    uint32_t consumer = 0;
+    while (consumer < e->consumer_count) {
+        if (strcmp(e->consumers[consumer].queue_name, name) == 0) {
+            for (uint32_t j = consumer; j < e->consumer_count - 1; j++) {
+                e->consumers[j] = e->consumers[j + 1];
+            }
+            e->consumer_count--;
+        } else {
+            consumer++;
+        }
+    }
+
     hyrx_queue_destroy(e->queues[idx]);
     for (uint32_t i = (uint32_t)idx; i < e->queue_count - 1; i++) {
         e->queues[i] = e->queues[i + 1];
     }
     e->queue_count--;
+    e->queues[e->queue_count] = NULL;
     return (int)total;
 }
 
 static inline int hyrx_engine_delete_exchange(hyrx_engine_t *e, const char *name) {
+    if (!e || !name) return -1;
     int idx = hyrx_engine_find_exchange(e, name);
     if (idx < 0) return -1;
     hyrx_exchange_destroy(e->exchanges[idx]);
@@ -132,6 +168,7 @@ static inline int hyrx_engine_delete_exchange(hyrx_engine_t *e, const char *name
         e->exchanges[i] = e->exchanges[i + 1];
     }
     e->exchange_count--;
+    e->exchanges[e->exchange_count] = NULL;
     return 0;
 }
 
