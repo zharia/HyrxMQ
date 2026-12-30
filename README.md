@@ -160,7 +160,7 @@ Canonical engineering state: `CHANGELOG.md`, `RELEASE_NOTES.md` and
 
 
 
-A bounded browser/WASM consumer integration is tracked separately in [HyrxWASM Chronos Aquarium AMQP 0-9-1 compatibility plan](docs/engineering/HYRXWASM_CHRONOS_AQUARIUM_COMPATIBILITY_PLAN.md). This is a test-case integration, not a simulation-specific extension to Hyrx Core.
+HyrxWASM is the embedded in-memory engine binding, not a network client. Its current defects and stabilisation gate are tracked in the [HyrxWASM compatibility and stabilisation programme](docs/engineering/HYRXWASM_CHRONOS_AQUARIUM_COMPATIBILITY_PLAN.md); the [package guide](src/hyrx_wasm/README.md) records its build, usage and current limitations. Remote browser integration is explicitly deferred until HyrxWASM passes that gate.
 
 The v0.0.5 engineering backlog is tracked in
 [`program-increments/v0.0.5/ROADMAP.md`](program-increments/v0.0.5/ROADMAP.md).
@@ -272,6 +272,7 @@ bash benchmarks/perf/three_broker/run_three_broker.sh
 ├── docs/               # design, engineering gates, semantic invariants
 │   └── engineering/    # CURRENT_STATE, GATE_01..06, final assessments
 ├── src/hyrx/           # Hyrx core, transports, AMQP adapter
+├── src/hyrx_wasm/      # embedded C/WASM engine and JavaScript binding
 ├── src/hyrxmq/         # broker product (config, listener, service, status)
 ├── src/hyrxmq_web/     # web dashboard + embedded broker
 ├── tests/phase0..10/    # phase test suites
