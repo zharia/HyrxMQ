@@ -36,6 +36,31 @@ The following are confirmed by source inspection and are implementation defects 
 
 The list is an initial source audit, not permission to patch each symptom independently. The implementation must be tested at the C engine, WASM ABI and JavaScript package layers, with shared behavioural expectations.
 
+### Implementation progress — active stabilisation tranche
+
+The first implementation tranche has been committed to `main`. This is progress evidence, **not a qualification result**; the current CI run must complete before any of these changes are marked verified.
+
+Implemented in source:
+
+- Delivery tags now start at one; zero is the no-delivery sentinel.
+- Queue deliveries carry consumer ownership. ACK/reject validate the owning consumer, cancellation requeues that consumer's outstanding deliveries, and prefetch is enforced.
+- Fan-out creates independent copies of the complete message envelope, including headers. The C engine no longer has ambiguous caller/queue ownership for publish operations.
+- Queue arrays are allocated to configured capacity; capacities above the physical maximum are rejected. Queue construction cleans up partial allocation failures.
+- Queue deletion removes its exchange bindings and consumers, preventing stale bindings from reactivating when a queue name is reused.
+- Empty payload buffers are valid. Message creation validates payload size and routing-key length. The JavaScript payload read path obtains the exact length rather than using a fixed 64 KiB buffer.
+- The WASM allocator now maintains a reusable free list and can grow linear memory. Explicit `hyrx_alloc`/`hyrx_free` exports are used by the JS wrapper.
+- Queue/exchange name listing reports required buffer capacity, allowing the wrapper to retry rather than silently truncate.
+- JS initialisation, shutdown, input encoding and temporary allocation cleanup have been hardened.
+- The raw C/WASM ABI is the current operative interface. The WIT file is explicitly labelled a Component Model proposal, not an implemented component. Headers exchanges are rejected until their message-header binding semantics are implemented; the embedded API currently exposes direct, fanout and topic exchanges only.
+
+Qualification work added:
+
+- Native regression coverage for delivery ownership, prefetch, cancellation/requeue, empty payloads, fan-out envelope fidelity, queue deletion and unsupported headers exchanges.
+- A Node-based smoke test that builds and exercises the actual WASM module, including a 96 KiB payload and 10,000 repeated allocate/deliver/read/ack cycles. It asserts that linear memory does not grow after warm-up.
+- A dedicated CI job for native tests, WASM compilation, JS syntax validation and the actual WASM/JS smoke test.
+
+**Verification state:** the CI workflow has been triggered but its latest run has remained queued/pending. No native test, WASM build or runtime smoke result is claimed as passing until the job reports a completed conclusion.
+
 ### Stabilisation milestones
 
 - **HW-S0 — Baseline and contract:** identify the actual shipped artifact, compiler/runtime assumptions, exported symbols, WIT status, package entry points and existing test coverage. Capture reproducible baseline build/test results.
