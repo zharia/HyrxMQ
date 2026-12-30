@@ -178,43 +178,43 @@ static inline void hyrx_engine_destroy(hyrx_engine_t *e) {
 
 // ---- Messaging ----
 
-static inline uint32_t hyrx_engine_publish(hyrx_engine_t *e, hyrx_message_t *msg, const char *exchange_name) {
-    if (!e || !msg) return 0;
+static inline uint32_t hyrx_engine_publish(hyrx_engine_t *e, const hyrx_message_t *msg, const char *exchange_name) {
+    if (!e || !msg || !exchange_name) return 0;
     int ex_idx = hyrx_engine_find_exchange(e, exchange_name);
     if (ex_idx < 0) return 0;
 
     char matched[HYRX_EXCHANGE_MAX_RESULTS][128];
-    uint32_t matched_count = hyrx_exchange_match(e->exchanges[ex_idx], msg->routing_key, matched, HYRX_EXCHANGE_MAX_RESULTS);
+    uint32_t matched_count = hyrx_exchange_match(
+        e->exchanges[ex_idx], msg->routing_key, matched, HYRX_EXCHANGE_MAX_RESULTS
+    );
 
     uint32_t routed = 0;
     for (uint32_t i = 0; i < matched_count; i++) {
         int q_idx = hyrx_engine_find_queue(e, matched[i]);
-        if (q_idx >= 0) {
-            hyrx_message_t *to_send = msg;
-            if (i < matched_count - 1) {
-                uint32_t plen = msg->payload ? msg->payload->size : 0;
-                to_send = hyrx_message_create(msg->routing_key, msg->payload ? msg->payload->data : NULL, plen);
-            }
-            if (hyrx_queue_enqueue(e->queues[q_idx], to_send)) {
-                routed++;
-            } else if (to_send != msg) {
-                hyrx_message_destroy(to_send);
-            }
-        }
+        if (q_idx < 0) continue;
+        hyrx_message_t *copy = hyrx_message_clone(msg);
+        if (!copy) continue;
+        if (hyrx_queue_enqueue(e->queues[q_idx], copy)) routed++;
+        else hyrx_message_destroy(copy);
     }
     if (routed > 0) e->messages_published++;
     return routed;
 }
 
-static inline uint32_t hyrx_engine_publish_to_queue(hyrx_engine_t *e, hyrx_message_t *msg, const char *queue_name) {
-    if (!e || !msg) return 0;
+static inline uint32_t hyrx_engine_publish_to_queue(
+    hyrx_engine_t *e, const hyrx_message_t *msg, const char *queue_name
+) {
+    if (!e || !msg || !queue_name) return 0;
     int q_idx = hyrx_engine_find_queue(e, queue_name);
     if (q_idx < 0) return 0;
-    if (hyrx_queue_enqueue(e->queues[q_idx], msg)) {
-        e->messages_published++;
-        return 1;
+    hyrx_message_t *copy = hyrx_message_clone(msg);
+    if (!copy) return 0;
+    if (!hyrx_queue_enqueue(e->queues[q_idx], copy)) {
+        hyrx_message_destroy(copy);
+        return 0;
     }
-    return 0;
+    e->messages_published++;
+    return 1;
 }
 
 static inline uint64_t hyrx_engine_consume(hyrx_engine_t *e, const char *queue_name) {
