@@ -278,6 +278,20 @@ static void test_engine(void) {
     ASSERT(strcmp(hyrx_message_get_header(e->queues[0]->inbox[0], "trace"), "fanout-copy") == 0);
     ASSERT(strcmp(hyrx_message_get_header(e->queues[1]->inbox[0], "trace"), "fanout-copy") == 0);
 
+    ASSERT(hyrx_engine_delete_queue(e, "tasks-copy") == 1);
+    ASSERT(!hyrx_engine_has_queue(e, "tasks-copy"));
+    ASSERT(hyrx_engine_delete_queue(e, "tasks") == 2);
+    ASSERT(!hyrx_engine_has_queue(e, "tasks"));
+    ASSERT(hyrx_engine_stats(e).active_consumers == 0);
+    ASSERT(hyrx_engine_declare_queue(e, "tasks"));
+
+    // Deleting a queue also removes its bindings; recreating the same name
+    // must not silently reactivate stale bindings.
+    hyrx_message_t *msg3 = hyrx_message_create("task.recreated", (uint8_t*)"payload3", 8);
+    ASSERT(msg3 != NULL);
+    ASSERT(hyrx_engine_publish(e, msg3, "my-ex2") == 0);
+    hyrx_message_destroy(msg3);
+
     hyrx_engine_destroy(e);
     PASS();
 }
