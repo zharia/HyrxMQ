@@ -185,30 +185,42 @@ uint32_t hyrx_get_queue_depth(const char *name) {
 /// List queue names. Writes up to max_names null-terminated strings into out_buf.
 /// Returns count written. Each name is separated by '\0', double '\0' = end.
 uint32_t hyrx_list_queues(char *out_buf, uint32_t buf_len) {
-    if (!g_engine || buf_len == 0) return 0;
+    if (!g_engine) return 0;
+    uint32_t required = 1; // final NUL terminator
+    for (uint32_t i = 0; i < g_engine->queue_count; i++) {
+        required += (uint32_t)strlen(g_engine->queues[i]->name) + 1;
+    }
+    if (!out_buf || buf_len < required) return required;
+
     uint32_t pos = 0;
-    for (uint32_t i = 0; i < g_engine->queue_count && pos < buf_len - 1; i++) {
-        uint32_t nlen = strlen(g_engine->queues[i]->name);
-        if (pos + nlen + 1 >= buf_len) break;
+    for (uint32_t i = 0; i < g_engine->queue_count; i++) {
+        uint32_t nlen = (uint32_t)strlen(g_engine->queues[i]->name);
         memcpy(out_buf + pos, g_engine->queues[i]->name, nlen);
         pos += nlen;
-        out_buf[pos++] = '\0';
+        out_buf[pos++] = '\\0';
     }
-    if (pos < buf_len) out_buf[pos] = '\0'; // double-null terminator
+    out_buf[pos] = '\\0';
     return pos;
 }
 
 /// List exchange names.
 uint32_t hyrx_list_exchanges(char *out_buf, uint32_t buf_len) {
-    if (!g_engine || buf_len == 0) return 0;
+    if (!g_engine) return 0;
+    uint32_t required = 1; // final NUL terminator
+    for (uint32_t i = 0; i < g_engine->exchange_count; i++) {
+        required += (uint32_t)strlen(g_engine->exchanges[i]->name) + 1;
+    }
+    if (!out_buf || buf_len < required) return required;
+
     uint32_t pos = 0;
-    for (uint32_t i = 0; i < g_engine->exchange_count && pos < buf_len - 1; i++) {
-        uint32_t nlen = strlen(g_engine->exchanges[i]->name);
-        if (pos + nlen + 1 >= buf_len) break;
+    for (uint32_t i = 0; i < g_engine->exchange_count; i++) {
+        uint32_t nlen = (uint32_t)strlen(g_engine->exchanges[i]->name);
         memcpy(out_buf + pos, g_engine->exchanges[i]->name, nlen);
         pos += nlen;
-        out_buf[pos++] = '\0';
+        out_buf[pos++] = '\\0';
     }
-    if (pos < buf_len) out_buf[pos] = '\0';
+    out_buf[pos] = '\\0';
     return pos;
+}
+
 }
