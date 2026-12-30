@@ -229,6 +229,8 @@ static void test_engine(void) {
     // Default exchanges should exist.
     ASSERT(hyrx_engine_has_exchange(e, ""));
     ASSERT(hyrx_engine_has_exchange(e, "amq.direct"));
+    ASSERT(!hyrx_engine_has_exchange(e, "amq.headers"));
+    ASSERT(!hyrx_engine_declare_exchange(e, "unsupported-headers", HYRX_EXCHANGE_HEADERS));
 
     // Declare topology.
     ASSERT(hyrx_engine_declare_queue(e, "tasks"));
