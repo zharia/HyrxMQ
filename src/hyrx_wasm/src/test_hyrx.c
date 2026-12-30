@@ -20,6 +20,11 @@ static int tests_failed = 0;
 
 static void test_buffer(void) {
     TEST("buffer: create/read/append/clear");
+    hyrx_buffer_t *empty = hyrx_buffer_create(0);
+    ASSERT(empty != NULL);
+    ASSERT(hyrx_buffer_capacity(empty) == 0);
+    hyrx_buffer_destroy(empty);
+
     hyrx_buffer_t *buf = hyrx_buffer_create(64);
     ASSERT(buf != NULL);
     ASSERT(hyrx_buffer_size(buf) == 0);
@@ -91,6 +96,12 @@ static void test_message(void) {
     ASSERT(hyrx_message_get_header(msg, "missing") == NULL);
 
     hyrx_message_destroy(msg);
+
+    hyrx_message_t *empty = hyrx_message_create("empty", NULL, 0);
+    ASSERT(empty != NULL);
+    payload = hyrx_message_payload(empty, &len);
+    ASSERT(payload != NULL && len == 0);
+    hyrx_message_destroy(empty);
     PASS();
 }
 
@@ -142,6 +153,8 @@ static void test_engine_consumer_lifecycle(void) {
     ASSERT(m1 != NULL && m2 != NULL);
     ASSERT(hyrx_engine_publish_to_queue(e, m1, "lifecycle") == 1);
     ASSERT(hyrx_engine_publish_to_queue(e, m2, "lifecycle") == 1);
+    hyrx_message_destroy(m1);
+    hyrx_message_destroy(m2);
 
     uint64_t tag1 = hyrx_engine_next_message(e, first);
     ASSERT(tag1 == 1);
@@ -226,6 +239,7 @@ static void test_engine(void) {
     hyrx_message_t *msg = hyrx_message_create("task.build", (uint8_t*)"payload1", 8);
     uint32_t routed = hyrx_engine_publish(e, msg, "my-ex");
     ASSERT(routed == 1);
+    hyrx_message_destroy(msg);
 
     // Consume.
     uint64_t cid = hyrx_engine_consume(e, "tasks");
@@ -256,8 +270,13 @@ static void test_engine(void) {
     hyrx_engine_bind_queue(e, "tasks-copy", "my-ex2", "task.#");
 
     hyrx_message_t *msg2 = hyrx_message_create("task.deploy", (uint8_t*)"payload2", 8);
+    ASSERT(msg2 != NULL);
+    ASSERT(hyrx_message_set_header(msg2, "trace", "fanout-copy") == 0);
     routed = hyrx_engine_publish(e, msg2, "my-ex2");
     ASSERT(routed == 2);
+    hyrx_message_destroy(msg2);
+    ASSERT(strcmp(hyrx_message_get_header(e->queues[0]->inbox[0], "trace"), "fanout-copy") == 0);
+    ASSERT(strcmp(hyrx_message_get_header(e->queues[1]->inbox[0], "trace"), "fanout-copy") == 0);
 
     hyrx_engine_destroy(e);
     PASS();
