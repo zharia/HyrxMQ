@@ -11,7 +11,7 @@ Use cross-simulation organism migration as a demanding, concrete browser/WASM wo
 
 The target is **AMQP 0-9-1 only**. Extend existing implementation where justified; do not expand into another protocol or claim complete AMQP conformance without a separate qualification programme.
 
-**Important topology distinction:** the existing HyrxWASM JavaScript wrapper exposes an embedded in-memory queue API; that alone does not provide a network connection between browser tabs or devices. HyrxMQ's WSS transport is a broker-side listener. M0 must determine whether the cleanest supported topology is (a) a browser AMQP 0-9-1 client connecting directly to the HyrxMQ WSS endpoint while HyrxWASM remains the local embedded/test engine, or (b) adding a narrowly scoped AMQP 0-9-1-over-WSS client/transport capability to HyrxWASM. Do not assume either topology is already implemented. Prefer reuse of an existing standards-compatible browser AMQP client for the first interoperability proof; add HyrxWASM networking only if it materially advances the HyrxWASM test objective and can be done without duplicating protocol implementations.
+**Important topology distinction:** the existing HyrxWASM JavaScript wrapper exposes an embedded in-memory queue API; that alone does not provide a network connection between browser tabs or devices. HyrxMQ's WSS transport is a broker-side listener. Hyrx also contains example client implementations for its supported transports. Those in-repository examples are the first reference implementation for this work: M0 must inventory them, identify their transport abstractions and protocol responsibilities, and determine which patterns can be reused for the browser/WSS path. Do not begin by introducing an unrelated client architecture. M0 must then determine whether the cleanest supported topology is (a) a browser AMQP 0-9-1 client connecting directly to the HyrxMQ WSS endpoint while HyrxWASM remains the local embedded/test engine, or (b) adding a narrowly scoped AMQP 0-9-1-over-WSS client/transport capability to HyrxWASM. The examples are evidence of existing client patterns, not proof that a browser AMQP 0-9-1 client or WSS interoperability is already implemented. Only use an external standards-compatible browser client as a supplementary interoperability fixture if the in-repository examples do not already cover the required browser path.
 
 ## Scope boundaries
 
@@ -50,9 +50,9 @@ The target is **AMQP 0-9-1 only**. Extend existing implementation where justifie
 
 ### HCA-M0 — WASM and AMQP capability audit
 
-- **HCA-M0.1:** inventory source modules, exports, build artefacts, wrapper methods, memory ownership and existing tests.
+- **HCA-M0.1:** inventory source modules, exports, build artefacts, wrapper methods, memory ownership, existing tests, and every in-repository example client for each supported transport. Record the example's language/runtime, transport, protocol layer, connection lifecycle and reusable code.
 - **HCA-M0.2:** map required AMQP 0-9-1 operations/properties to existing HyrxMQ code and identify true gaps.
-- **HCA-M0.3:** prove browser execution topology: in-memory single instance, explicitly bridged local contexts, and remote broker path.
+- **HCA-M0.3:** prove browser execution topology: in-memory single instance, explicitly bridged local contexts, and remote broker path. Compare the browser/WSS requirements against the existing transport example clients and identify the closest reusable implementation.
 - **Exit:** source-linked capability matrix and bounded implementation backlog. No code rewrite.
 
 ### HCA-M1 — Safe, explicit WASM messaging API
@@ -64,7 +64,7 @@ The target is **AMQP 0-9-1 only**. Extend existing implementation where justifie
 
 ### HCA-M2 — AMQP 0-9-1 over WSS browser path
 
-The transport stack is fixed for this test case: browser native WebSocket → WSS/TLS → AMQP 0-9-1 byte stream → HyrxMQ protocol/broker. The WebSocket handshake must negotiate the `amqp` subprotocol and the documented WSS endpoint; the AMQP protocol remains responsible for connection/channel setup, heartbeats, frames, methods, content and delivery semantics. Hyrx's current WSS transport source documents `/ws` and `Sec-WebSocket-Protocol: amqp`; this is source evidence, not yet proof of a working browser end-to-end path. A browser AMQP 0-9-1 client such as [@cloudamqp/amqp-client](https://github.com/cloudamqp/amqp-client.js) is a candidate interoperability fixture, not an automatic production dependency.
+The transport stack is fixed for this test case: browser native WebSocket → WSS/TLS → AMQP 0-9-1 byte stream → HyrxMQ protocol/broker. Implement and test this by extending or adapting Hyrx's existing example-client patterns wherever possible; the examples are the baseline for connection setup, transport lifecycle and client-side protocol usage. The WebSocket handshake must negotiate the `amqp` subprotocol and the documented WSS endpoint; the AMQP protocol remains responsible for connection/channel setup, heartbeats, frames, methods, content and delivery semantics. Hyrx's current WSS transport source documents `/ws` and `Sec-WebSocket-Protocol: amqp`; this is source evidence, not yet proof of a working browser end-to-end path. An independent browser AMQP 0-9-1 client may be used as a supplementary interoperability fixture if needed, not as an automatic production dependency or a substitute for understanding and reusing Hyrx's own examples.
 
 The existing WSS source documents an allow-all origin policy by default. For any exposed deployment, configure a strict origin allowlist, TLS certificates, authentication and least-privilege vhost/queue permissions. Do not place long-lived broker credentials in the GitHub Pages application bundle.
 
