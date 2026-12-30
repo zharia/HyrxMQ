@@ -9,6 +9,7 @@
 
 #define HYRX_MAX_HEADERS 16
 #define HYRX_MAX_ROUTING_KEY 256
+#define HYRX_MAX_PAYLOAD_BYTES (16u * 1024u * 1024u)
 
 typedef struct {
     char key[128];
@@ -30,13 +31,19 @@ static inline hyrx_message_t *hyrx_message_create(
     const uint8_t *payload_data,
     uint32_t payload_len
 ) {
+    if (!routing_key || strlen(routing_key) >= HYRX_MAX_ROUTING_KEY) return NULL;
+    if (payload_len > HYRX_MAX_PAYLOAD_BYTES || (payload_len > 0 && !payload_data)) return NULL;
+
     hyrx_message_t *msg = (hyrx_message_t *)calloc(1, sizeof(hyrx_message_t));
     if (!msg) return NULL;
 
     strncpy(msg->routing_key, routing_key, HYRX_MAX_ROUTING_KEY - 1);
     msg->payload = hyrx_buffer_create(payload_len);
-    if (msg->payload && payload_data && payload_len > 0) {
-        hyrx_buffer_fill(msg->payload, payload_data, payload_len);
+    if (!msg->payload) { free(msg); return NULL; }
+    if (payload_len > 0 && hyrx_buffer_fill(msg->payload, payload_data, payload_len) != payload_len) {
+        hyrx_buffer_destroy(msg->payload);
+        free(msg);
+        return NULL;
     }
     msg->header_count = 0;
     msg->delivery_count = 0;
@@ -69,7 +76,9 @@ static inline uint32_t hyrx_message_payload_size(const hyrx_message_t *msg) {
 
 /// Set a header. Returns 0 on success.
 static inline int hyrx_message_set_header(hyrx_message_t *msg, const char *key, const char *value) {
-    if (!msg || msg->header_count >= HYRX_MAX_HEADERS) return -1;
+    if (!msg || !key || !value || msg->header_count >= HYRX_MAX_HEADERS) return -1;
+    if (strlen(key) >= sizeof(msg->headers[0].key) ||
+        strlen(value) >= sizeof(msg->headers[0].value)) return -1;
     hyrx_header_t *h = &msg->headers[msg->header_count++];
     strncpy(h->key, key, sizeof(h->key) - 1);
     strncpy(h->value, value, sizeof(h->value) - 1);
