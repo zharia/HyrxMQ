@@ -19,7 +19,7 @@ typedef struct {
 static inline hyrx_buffer_t *hyrx_buffer_create(uint32_t capacity) {
     hyrx_buffer_t *buf = (hyrx_buffer_t *)malloc(sizeof(hyrx_buffer_t));
     if (!buf) return NULL;
-    buf->data = (uint8_t *)calloc(capacity, 1);
+    buf->data = (uint8_t *)calloc(capacity ? capacity : 1u, 1);
     if (!buf->data) { free(buf); return NULL; }
     buf->size = 0;
     buf->capacity = capacity;
