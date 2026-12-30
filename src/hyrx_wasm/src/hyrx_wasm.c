@@ -12,6 +12,17 @@ static hyrx_engine_t *g_engine = NULL;
 
 // ---- WASM Exported Functions ----
 
+// Explicit allocator exports used by the JavaScript host. The allocator
+// grows linear memory when necessary and reuses freed blocks.
+void *hyrx_alloc(uint32_t size) {
+    return malloc((size_t)size);
+}
+
+void hyrx_free(void *ptr) {
+    free(ptr);
+}
+
+
 /// Initialize the engine. Returns 1 on success.
 int hyrx_init(uint32_t queue_capacity) {
     if (g_engine) hyrx_engine_destroy(g_engine);
@@ -103,6 +114,15 @@ uint64_t hyrx_consume(const char *queue_name) {
 uint64_t hyrx_next_message(uint64_t consumer_id) {
     if (!g_engine) return 0;
     return hyrx_engine_next_message(g_engine, consumer_id);
+}
+
+/// Return payload size, or UINT32_MAX when the delivery is invalid.
+/// A size of zero is a valid empty message.
+uint32_t hyrx_payload_size(uint64_t consumer_id, uint64_t delivery_tag) {
+    if (!g_engine) return 0xffffffffu;
+    uint32_t payload_len = 0;
+    const uint8_t *data = hyrx_engine_read_payload(g_engine, consumer_id, delivery_tag, &payload_len);
+    return data ? payload_len : 0xffffffffu;
 }
 
 /// Read payload. Returns byte count written to out_buf, or 0.
