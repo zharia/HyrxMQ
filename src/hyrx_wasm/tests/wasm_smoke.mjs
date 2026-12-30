@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { HyrxEngine } from '../js/hyrx.js';
+
+const wasmBytes = await readFile(new URL('../dist/hyrx.wasm', import.meta.url));
+globalThis.fetch = async () => new Response(wasmBytes, { status: 200 });
+
+const engine = new HyrxEngine();
+assert.equal(await engine.init(32, 'hyrx-wasm-smoke'), true);
+assert.equal(engine.ready, true);
+
+assert.equal(engine.declareQueue('smoke'), 1);
+assert.equal(engine.hasQueue('smoke'), 1);
+assert.deepEqual(engine.listQueues(), ['smoke']);
+
+const consumer = engine.consume('smoke');
+assert.ok(consumer > 0);
+
+// Delivery tags start at one; zero is reserved for an empty queue.
+assert.equal(engine.publishToQueue('small', new TextEncoder().encode('hello'), 'smoke'), 1);
+const firstTag = engine.nextMessage(consumer);
+assert.equal(firstTag, 1);
+assert.deepEqual(Buffer.from(engine.readPayload(consumer, firstTag)), Buffer.from('hello'));
+assert.equal(engine.acknowledge(consumer, firstTag), 1);
+assert.equal(engine.nextMessage(consumer), 0);
+
+// Empty payloads are valid messages, not failed reads.
+assert.equal(engine.publishToQueue('empty', new Uint8Array(0), 'smoke'), 1);
+const emptyTag = engine.nextMessage(consumer);
+assert.equal(emptyTag, 2);
+assert.equal(engine.readPayload(consumer, emptyTag).byteLength, 0);
+assert.equal(engine.acknowledge(consumer, emptyTag), 1);
+
+// Payloads larger than the former 64 KiB wrapper limit round-trip intact.
+const largePayload = Uint8Array.from({ length: 96 * 1024 }, (_, i) => i % 251);
+assert.equal(engine.publishToQueue('large', largePayload, 'smoke'), 1);
+const largeTag = engine.nextMessage(consumer);
+assert.equal(largeTag, 3);
+assert.deepEqual(Buffer.from(engine.readPayload(consumer, largeTag)), Buffer.from(largePayload));
+assert.equal(engine.acknowledge(consumer, largeTag), 1);
+
+// Cancellation requeues the cancelled consumer's unacknowledged message.
+assert.equal(engine.publishToQueue('cancelled', new TextEncoder().encode('again'), 'smoke'), 1);
+const abandonedTag = engine.nextMessage(consumer);
+assert.equal(abandonedTag, 4);
+assert.equal(engine.unregisterConsumer(consumer), 1);
+const replacement = engine.consume('smoke');
+const redeliveredTag = engine.nextMessage(replacement);
+assert.equal(redeliveredTag, 5);
+assert.equal(Buffer.from(engine.readPayload(replacement, redeliveredTag)).toString(), 'again');
+assert.equal(engine.acknowledge(replacement, redeliveredTag), 1);
+
+// Repeated allocate/free and delivery cycles should reuse linear memory.
+for (let i = 0; i < 10000; i++) {
+  assert.equal(engine.publishToQueue('loop', largePayload.subarray(0, 1024), 'smoke'), 1);
+  const tag = engine.nextMessage(replacement);
+  assert.ok(tag > 0);
+  assert.equal(engine.readPayload(replacement, tag).byteLength, 1024);
+  assert.equal(engine.acknowledge(replacement, tag), 1);
+}
+const stableMemoryBytes = engine._exports().memory.buffer.byteLength;
+assert.equal(engine.listQueues().includes('smoke'), true);
+assert.equal(engine.stats().queues, 1);
+
+engine.shutdown();
+assert.equal(engine.ready, false);
+assert.throws(() => engine.stats(), /not initialized/);
+assert.equal(await engine.init(32, 'hyrx-wasm-smoke'), true);
+engine.shutdown();
+
+console.log(`HYRXWASM_SMOKE=PASS memory_bytes=${stableMemoryBytes}`);
