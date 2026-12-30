@@ -13,6 +13,32 @@ The target is **AMQP 0-9-1 only**. Extend existing implementation where justifie
 
 **Important topology distinction:** the existing HyrxWASM JavaScript wrapper exposes an embedded in-memory queue API; that alone does not provide a network connection between browser tabs or devices. HyrxMQ's WSS transport is a broker-side listener. Hyrx also contains example client implementations for its supported transports. Those in-repository examples are the first reference implementation for this work: M0 must inventory them, identify their transport abstractions and protocol responsibilities, and determine which patterns can be reused for the browser/WSS path. Do not begin by introducing an unrelated client architecture. M0 must then determine whether the cleanest supported topology is (a) a browser AMQP 0-9-1 client connecting directly to the HyrxMQ WSS endpoint while HyrxWASM remains the local embedded/test engine, or (b) adding a narrowly scoped AMQP 0-9-1-over-WSS client/transport capability to HyrxWASM. The examples are evidence of existing client patterns, not proof that a browser AMQP 0-9-1 client or WSS interoperability is already implemented. Only use an external standards-compatible browser client as a supplementary interoperability fixture if the in-repository examples do not already cover the required browser path.
 
+## HyrxWASM and client-example audit findings (source inspection)
+
+The repository source distinguishes three things that must not be conflated:
+
+1. **HyrxWASM is an embedded engine binding, not a network client library.** `src/hyrx_wasm/src/hyrx_wasm.c` exports operations against one process-local `g_engine`; `src/hyrx_wasm/js/hyrx.js` instantiates the WASM module and calls those exports directly. The WIT world exports engine, queue, exchange, message, buffer and pool resources. These interfaces contain no socket, WebSocket, AMQP connection, broker URL, authentication or remote transport operations. Separate WASM instances therefore do not communicate through this API.
+2. **Hyrx has an in-repository AMQP client/transport example, but it is a benchmark fixture rather than a reusable production client library.** `benchmarks/interfaces/go/amqp.go` is explicitly a minimal raw AMQP 0-9-1 client implementing the benchmark's subset. `benchmarks/interfaces/go/transport.go` supplies a byte-stream `Transport` seam with TCP and WebSocket implementations. Its WebSocket dialer uses `/ws` and negotiates the required `amqp` subprotocol; its TLS switch selects `wss://`. This is the closest in-repository reference for the proposed browser carrier, but it is Go-specific and not directly importable by browser JavaScript.
+3. **The language interoperability clients are independent AMQP client libraries, not HyrxWASM transports.** The repository includes Node.js `amqplib`, Java `com.rabbitmq:amqp-client`, Go `amqp091-go`, and Python/Pika examples or probes. The checked-in Node, Java and Go interop gates connect using ordinary AMQP TCP URLs. The Python inter-agent example uses Pika against the live broker. These demonstrate broker interoperability over their configured connection paths; they do not establish browser/WSS support.
+
+### Client and transport reference matrix
+
+| Reference | Client/runtime | Transport evidenced in source | What it proves | Limitation for Chronos Aquarium |
+|---|---|---|---|---|
+| `benchmarks/interfaces/go/transport.go` + `amqp.go` | In-repo Go raw AMQP 0-9-1 benchmark client | TCP; WebSocket; WSS selectable | A single AMQP client can use a byte-stream transport seam; WS upgrade requests `amqp` | Benchmark subset, not production library; Go networking stack, not browser JS |
+| `scripts/interop/node_interop.js` | Node `amqplib` | AMQP over TCP | Independent Node client interoperability | Not a browser runtime or WSS proof |
+| `scripts/interop/JavaInterop.java` | Java RabbitMQ AMQP client | AMQP over TCP | Independent Java client interoperability | Not a browser runtime or WSS proof |
+| `scripts/interop/go_interop/main.go` | Go `amqp091-go` | AMQP over TCP | Independent Go client interoperability | Not a browser runtime or WSS proof |
+| `tools/inter_agent_com/examples/ping_pong.py` | Python AgentBus/Pika | AMQP broker connection (configured by AgentBus) | Application-level request/reply and messaging example | Not a browser client; not evidence of WSS |
+| `scripts/interop/wss_tls_probe.py` | Python socket/TLS probe | WSS handshake | TLS and RFC 6455 upgrade, including `amqp` subprotocol | Does not perform AMQP connection negotiation or message exchange |
+| `src/hyrx_wasm/js/hyrx.js` + `src/hyrx_wasm/wit/world.wit` | Browser JavaScript + WASM | In-memory engine calls only | Embedded queue/exchange/consumer operations in one WASM instance | No remote client or cross-tab/device transport |
+
+**WSS qualification is not complete.** `benchmarks/interfaces/REPORT.md` explicitly records the WSS tier as BLOCKED: the shipped listener could not serve the tested request/response path, and the benchmark-only WS launcher timed out because the server-side WebSocket read waited for a full frame quota. The WSS TLS probe proves only TLS plus the WebSocket upgrade. Consequently, the presence of a Go WSS-capable example client is not evidence that HyrxMQ currently supports a successful end-to-end AMQP 0-9-1 browser session over WSS.
+
+### Consequence for the implementation decision
+
+Do not add networking to HyrxWASM merely because it is the WASM package. Keep its embedded engine API distinct. For the first remote-browser proof, use the existing Go transport/client fixture as the protocol/transport reference, but qualify and fix the broker-side WSS path first. Then choose the smallest browser-compatible AMQP 0-9-1 client route: prefer a maintained browser client for the actual browser interoperability gate; only add a HyrxWASM-specific remote adapter if a concrete integration requirement justifies it. Any browser client must be treated as a client of HyrxMQ, not as a way to share the WASM instance's in-memory queues.
+
 ## Scope boundaries
 
 ### In scope
@@ -50,9 +76,9 @@ The target is **AMQP 0-9-1 only**. Extend existing implementation where justifie
 
 ### HCA-M0 — WASM and AMQP capability audit
 
-- **HCA-M0.1:** inventory source modules, exports, build artefacts, wrapper methods, memory ownership, existing tests, and every in-repository example client for each supported transport. Record the example's language/runtime, transport, protocol layer, connection lifecycle and reusable code.
+- **HCA-M0.1:** inventory source modules, exports, build artefacts, wrapper methods, memory ownership, existing tests, and every in-repository example client for each supported transport. Record the example's language/runtime, transport, protocol layer, connection lifecycle and reusable code. The source-inspection findings and client/transport matrix above are the current baseline; verify remaining transport/example coverage during execution.
 - **HCA-M0.2:** map required AMQP 0-9-1 operations/properties to existing HyrxMQ code and identify true gaps.
-- **HCA-M0.3:** prove browser execution topology: in-memory single instance, explicitly bridged local contexts, and remote broker path. Compare the browser/WSS requirements against the existing transport example clients and identify the closest reusable implementation.
+- **HCA-M0.3:** prove browser execution topology: in-memory single instance, explicitly bridged local contexts, and remote broker path. Compare the browser/WSS requirements against the existing transport example clients and identify the closest reusable implementation. Treat the existing WSS benchmark result as BLOCKED and the TLS/upgrade probe as handshake-only evidence until a full AMQP exchange succeeds.
 - **Exit:** source-linked capability matrix and bounded implementation backlog. No code rewrite.
 
 ### HCA-M1 — Safe, explicit WASM messaging API
@@ -64,7 +90,7 @@ The target is **AMQP 0-9-1 only**. Extend existing implementation where justifie
 
 ### HCA-M2 — AMQP 0-9-1 over WSS browser path
 
-The transport stack is fixed for this test case: browser native WebSocket → WSS/TLS → AMQP 0-9-1 byte stream → HyrxMQ protocol/broker. Implement and test this by extending or adapting Hyrx's existing example-client patterns wherever possible; the examples are the baseline for connection setup, transport lifecycle and client-side protocol usage. The WebSocket handshake must negotiate the `amqp` subprotocol and the documented WSS endpoint; the AMQP protocol remains responsible for connection/channel setup, heartbeats, frames, methods, content and delivery semantics. Hyrx's current WSS transport source documents `/ws` and `Sec-WebSocket-Protocol: amqp`; this is source evidence, not yet proof of a working browser end-to-end path. An independent browser AMQP 0-9-1 client may be used as a supplementary interoperability fixture if needed, not as an automatic production dependency or a substitute for understanding and reusing Hyrx's own examples.
+The transport stack is fixed for this test case: browser native WebSocket → WSS/TLS → AMQP 0-9-1 byte stream → HyrxMQ protocol/broker. Use Hyrx's existing Go benchmark client and transport seam as the protocol/transport reference, while recognising that it is not a browser library. Do not port the Go client wholesale or create a second production AMQP implementation without a demonstrated need. The browser client must complete a real AMQP session against the HyrxMQ WSS endpoint. The WebSocket handshake must negotiate the `amqp` subprotocol and the documented WSS endpoint; the AMQP protocol remains responsible for connection/channel setup, heartbeats, frames, methods, content and delivery semantics. Hyrx's current WSS transport source documents `/ws` and `Sec-WebSocket-Protocol: amqp`; this is source evidence, not yet proof of a working browser end-to-end path. An independent browser AMQP 0-9-1 client may be used as a supplementary interoperability fixture if needed, not as an automatic production dependency or a substitute for understanding and reusing Hyrx's own examples.
 
 The existing WSS source documents an allow-all origin policy by default. For any exposed deployment, configure a strict origin allowlist, TLS certificates, authentication and least-privilege vhost/queue permissions. Do not place long-lived broker credentials in the GitHub Pages application bundle.
 
