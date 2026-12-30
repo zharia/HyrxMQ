@@ -21,14 +21,32 @@ export class HyrxEngine {
 
   /// Load the WASM module and initialize the engine.
   async init(queueCapacity = 1024, wasmUrl = 'hyrx.wasm') {
-    const response = await fetch(wasmUrl);
-    const bytes = await response.arrayBuffer();
-    const { instance } = await WebAssembly.instantiate(bytes, {
-      env: { memory: new WebAssembly.Memory({ initial: 256 }) },
-    });
-    this._instance = instance;
-    this._ready = !!instance.exports.hyrx_init(queueCapacity);
-    return this._ready;
+    if (!Number.isInteger(queueCapacity) || queueCapacity < 0 || queueCapacity > 65536) {
+      throw new RangeError('queueCapacity must be an integer between 0 and 65536');
+    }
+    if (this._instance) this.shutdown();
+    this._ready = false;
+
+    try {
+      const response = await fetch(wasmUrl);
+      if (!response.ok) throw new Error(`Unable to load HyrxWASM (${response.status})`);
+      const bytes = await response.arrayBuffer();
+      const memory = new WebAssembly.Memory({ initial: 256 });
+      const { instance } = await WebAssembly.instantiate(bytes, { env: { memory } });
+      if (typeof instance.exports.hyrx_init !== 'function') {
+        throw new Error('HyrxWASM artifact is missing hyrx_init');
+      }
+      if (!instance.exports.hyrx_init(queueCapacity)) {
+        throw new Error('HyrxWASM engine initialisation failed');
+      }
+      this._instance = instance;
+      this._ready = true;
+      return true;
+    } catch (error) {
+      this._instance = null;
+      this._ready = false;
+      throw error;
+    }
   }
 
   /// Check if engine is initialized.
@@ -37,7 +55,7 @@ export class HyrxEngine {
   }
 
   _exports() {
-    if (!this._instance) throw new Error('HyrxEngine not initialized');
+    if (!this._instance || !this._ready) throw new Error('HyrxEngine not initialized');
     return this._instance.exports;
   }
 
@@ -45,7 +63,10 @@ export class HyrxEngine {
   /// type: 'direct' | 'fanout' | 'topic' | 'headers'
   declareExchange(name, type = 'direct') {
     const types = { direct: 0, fanout: 1, topic: 2, headers: 3 };
-    const t = types[type] ?? 0;
+    if (!Object.prototype.hasOwnProperty.call(types, type)) {
+      throw new TypeError(`Unsupported exchange type: ${type}`);
+    }
+    const t = types[type];
     return this._writeString(name, (ptr) => {
       return this._exports().hyrx_declare_exchange(ptr, t);
     });
@@ -104,52 +125,43 @@ export class HyrxEngine {
   /// Returns routed queue count.
   publish(routingKey, payload, exchangeName) {
     const exp = this._exports();
-    const mem = exp.memory;
-    const rkBytes = new TextEncoder().encode(routingKey);
-    const exBytes = new TextEncoder().encode(exchangeName);
-    const payloadBytes = typeof payload === 'string'
-      ? new TextEncoder().encode(payload)
-      : new Uint8Array(payload);
-
-    // Allocate: routing_key + exchange_name + payload
+    const rkBytes = this._encodeString(routingKey, 'routingKey');
+    const exBytes = this._encodeString(exchangeName, 'exchangeName');
+    const payloadBytes = this._encodePayload(payload);
     const total = rkBytes.length + 1 + exBytes.length + 1 + payloadBytes.length;
-    const ptr = exp.malloc(total);
-    const view = new Uint8Array(mem.buffer);
-
-    let off = ptr;
-    view.set(rkBytes, off); off += rkBytes.length; view[off++] = 0;
-    view.set(exBytes, off); off += exBytes.length; view[off++] = 0;
-    const payloadStart = off;
-    view.set(payloadBytes, off);
-
-    const result = exp.hyrx_publish(ptr, payloadStart, payloadBytes.length, ptr + rkBytes.length + 1);
-    exp.free(ptr);
-    return result;
+    const ptr = this._allocate(total);
+    try {
+      const view = new Uint8Array(exp.memory.buffer);
+      let off = ptr;
+      view.set(rkBytes, off); off += rkBytes.length; view[off++] = 0;
+      view.set(exBytes, off); off += exBytes.length; view[off++] = 0;
+      const payloadStart = off;
+      view.set(payloadBytes, off);
+      return exp.hyrx_publish(ptr, payloadStart, payloadBytes.length, ptr + rkBytes.length + 1);
+    } finally {
+      exp.hyrx_free(ptr);
+    }
   }
 
   /// Publish directly to a queue (default exchange).
   publishToQueue(routingKey, payload, queueName) {
     const exp = this._exports();
-    const mem = exp.memory;
-    const rkBytes = new TextEncoder().encode(routingKey);
-    const qnBytes = new TextEncoder().encode(queueName);
-    const payloadBytes = typeof payload === 'string'
-      ? new TextEncoder().encode(payload)
-      : new Uint8Array(payload);
-
+    const rkBytes = this._encodeString(routingKey, 'routingKey');
+    const qnBytes = this._encodeString(queueName, 'queueName');
+    const payloadBytes = this._encodePayload(payload);
     const total = rkBytes.length + 1 + qnBytes.length + 1 + payloadBytes.length;
-    const ptr = exp.malloc(total);
-    const view = new Uint8Array(mem.buffer);
-
-    let off = ptr;
-    view.set(rkBytes, off); off += rkBytes.length; view[off++] = 0;
-    view.set(qnBytes, off); off += qnBytes.length; view[off++] = 0;
-    const payloadStart = off;
-    view.set(payloadBytes, off);
-
-    const result = exp.hyrx_publish_to_queue(ptr, payloadStart, payloadBytes.length, ptr + rkBytes.length + 1);
-    exp.free(ptr);
-    return result;
+    const ptr = this._allocate(total);
+    try {
+      const view = new Uint8Array(exp.memory.buffer);
+      let off = ptr;
+      view.set(rkBytes, off); off += rkBytes.length; view[off++] = 0;
+      view.set(qnBytes, off); off += qnBytes.length; view[off++] = 0;
+      const payloadStart = off;
+      view.set(payloadBytes, off);
+      return exp.hyrx_publish_to_queue(ptr, payloadStart, payloadBytes.length, ptr + rkBytes.length + 1);
+    } finally {
+      exp.hyrx_free(ptr);
+    }
   }
 
   /// Register a consumer. Returns consumer id.
@@ -168,20 +180,20 @@ export class HyrxEngine {
   /// Read payload of a delivered message. Returns Uint8Array.
   readPayload(consumerId, deliveryTag) {
     const exp = this._exports();
-    const mem = exp.memory;
-    // Allocate a temp buffer (64KB max).
-    const bufSize = 65536;
-    const bufPtr = exp.malloc(bufSize);
-    const len = exp.hyrx_read_payload(
-      BigInt(consumerId), BigInt(deliveryTag), bufPtr, bufSize
-    );
-    if (len === 0) {
-      exp.free(bufPtr);
-      return new Uint8Array(0);
+    const size = exp.hyrx_payload_size(BigInt(consumerId), BigInt(deliveryTag));
+    if (size === 0xffffffff) throw new Error('Invalid or unavailable delivery');
+    if (size === 0) return new Uint8Array(0);
+
+    const bufPtr = this._allocate(size);
+    try {
+      const len = exp.hyrx_read_payload(
+        BigInt(consumerId), BigInt(deliveryTag), bufPtr, size
+      );
+      if (len !== size) throw new Error(`Incomplete payload read: expected ${size}, received ${len}`);
+      return new Uint8Array(exp.memory.buffer.slice(bufPtr, bufPtr + len));
+    } finally {
+      exp.hyrx_free(bufPtr);
     }
-    const data = new Uint8Array(mem.buffer.slice(bufPtr, bufPtr + len));
-    exp.free(bufPtr);
-    return data;
   }
 
   /// Acknowledge a delivery.
@@ -210,19 +222,21 @@ export class HyrxEngine {
     // Use stack-allocated output via a small WASM call.
     // We'll read from the stats function output.
     // For simplicity, use the WASM memory directly.
-    const ptr = exp.malloc(64);
-    exp.hyrx_stats(ptr, ptr + 8, ptr + 16, ptr + 24, ptr + 32, ptr + 40);
-    const view = new DataView(mem.buffer);
-    const stats = {
-      published: Number(view.getBigUint64(ptr, true)),
-      delivered: Number(view.getBigUint64(ptr + 8, true)),
-      acknowledged: Number(view.getBigUint64(ptr + 16, true)),
-      rejected: Number(view.getBigUint64(ptr + 24, true)),
-      queues: view.getUint32(ptr + 32, true),
-      consumers: view.getUint32(ptr + 40, true),
-    };
-    exp.free(ptr);
-    return stats;
+    const ptr = this._allocate(64);
+    try {
+      exp.hyrx_stats(ptr, ptr + 8, ptr + 16, ptr + 24, ptr + 32, ptr + 40);
+      const view = new DataView(exp.memory.buffer);
+      return {
+        published: Number(view.getBigUint64(ptr, true)),
+        delivered: Number(view.getBigUint64(ptr + 8, true)),
+        acknowledged: Number(view.getBigUint64(ptr + 16, true)),
+        rejected: Number(view.getBigUint64(ptr + 24, true)),
+        queues: view.getUint32(ptr + 32, true),
+        consumers: view.getUint32(ptr + 40, true),
+      };
+    } finally {
+      exp.hyrx_free(ptr);
+    }
   }
 
   /// Get queue depth.
@@ -245,57 +259,101 @@ export class HyrxEngine {
   /// Shutdown the engine.
   shutdown() {
     if (this._instance) {
-      this._exports().hyrx_shutdown();
-      this._ready = false;
+      if (this._ready) this._instance.exports.hyrx_shutdown();
+      this._instance = null;
     }
+    this._ready = false;
   }
 
   // ---- Internal helpers ----
 
+  _encodeString(value, label) {
+    if (typeof value !== 'string' || value.includes('\0')) {
+      throw new TypeError(`${label} must be a string without NUL characters`);
+    }
+    const bytes = new TextEncoder().encode(value);
+    if (bytes.length > 255) throw new RangeError(`${label} exceeds 255 UTF-8 bytes`);
+    return bytes;
+  }
+
+  _encodePayload(payload) {
+    if (typeof payload === 'string') return new TextEncoder().encode(payload);
+    if (payload instanceof ArrayBuffer) return new Uint8Array(payload);
+    if (ArrayBuffer.isView(payload)) {
+      return new Uint8Array(payload.buffer, payload.byteOffset, payload.byteLength);
+    }
+    throw new TypeError('payload must be a string, ArrayBuffer, or typed-array view');
+  }
+
+  _allocate(size) {
+    const exp = this._exports();
+    const ptr = exp.hyrx_alloc(size);
+    if (!ptr) throw new RangeError('HyrxWASM linear memory allocation failed');
+    return ptr;
+  }
+
   _allocString(str) {
     const exp = this._exports();
-    const bytes = new TextEncoder().encode(str + '\0');
-    const ptr = exp.malloc(bytes.length);
+    const bytes = this._encodeString(str, 'string');
+    const ptr = this._allocate(bytes.length + 1);
     new Uint8Array(exp.memory.buffer).set(bytes, ptr);
-    return { ptr, len: bytes.length };
+    new Uint8Array(exp.memory.buffer)[ptr + bytes.length] = 0;
+    return { ptr, len: bytes.length + 1 };
   }
 
   _writeString(str, fn) {
+    const exp = this._exports();
     const { ptr } = this._allocString(str);
-    const result = fn(ptr);
-    this._exports().free(ptr);
-    return typeof result === 'bigint' ? Number(result) : result;
+    try {
+      const result = fn(ptr);
+      return typeof result === 'bigint' ? Number(result) : result;
+    } finally {
+      exp.hyrx_free(ptr);
+    }
   }
 
   _writeStrings(strs, fn) {
     const exp = this._exports();
-    const allocs = strs.map((s) => this._allocString(s));
-    const result = fn(allocs.map((a) => a.ptr));
-    allocs.forEach((a) => exp.free(a.ptr));
-    return typeof result === 'bigint' ? Number(result) : result;
+    const allocs = [];
+    try {
+      for (const str of strs) allocs.push(this._allocString(str));
+      const result = fn(allocs.map((a) => a.ptr));
+      return typeof result === 'bigint' ? Number(result) : result;
+    } finally {
+      for (const alloc of allocs) exp.hyrx_free(alloc.ptr);
+    }
   }
 
   _listNames(funcName) {
     const exp = this._exports();
-    const mem = exp.memory;
-    const bufSize = 4096;
-    const bufPtr = exp.malloc(bufSize);
-    const len = exp[funcName](bufPtr, bufSize);
-    if (len === 0) { exp.free(bufPtr); return []; }
-
-    const view = new Uint8Array(mem.buffer, bufPtr, len);
-    const names = [];
-    let start = 0;
-    for (let i = 0; i < view.length; i++) {
-      if (view[i] === 0) {
-        if (i > start) {
-          names.push(new TextDecoder().decode(view.slice(start, i)));
+    let bufSize = 128;
+    while (bufSize <= 1024 * 1024) {
+      const bufPtr = this._allocate(bufSize);
+      let len;
+      let bytes;
+      try {
+        len = exp[funcName](bufPtr, bufSize);
+        if (len > bufSize) {
+          bufSize = len;
+          continue;
         }
-        start = i + 1;
+        if (len === 0) return [];
+        bytes = new Uint8Array(exp.memory.buffer.slice(bufPtr, bufPtr + len));
+      } finally {
+        exp.hyrx_free(bufPtr);
       }
+
+      const names = [];
+      let start = 0;
+      for (let i = 0; i < bytes.length; i++) {
+        if (bytes[i] === 0) {
+          if (i > start) names.push(new TextDecoder().decode(bytes.slice(start, i)));
+          start = i + 1;
+        }
+      }
+      return names;
     }
-    exp.free(bufPtr);
-    return names;
+    throw new RangeError('HyrxWASM name listing exceeds the 1 MiB limit');
   }
 }
 
