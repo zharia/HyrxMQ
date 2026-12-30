@@ -2,8 +2,8 @@
 
 **Consumer programme:** [PI-CA-001 — Deterministic Cross-Simulation Organism Migration](https://github.com/zharia/UEWS_experiments_hyperdimensional_boids/blob/main/docs/PROGRAM_INCREMENT_CA001.md)  
 **Repository:** HyrxMQ  
-**Status:** Planned; no implementation is implied  
-**Scope:** HyrxWASM and the minimum HyrxMQ AMQP 0-9-1 browser-facing capabilities required by the Chronos Aquarium federation test case.
+**Status:** HyrxWASM stabilisation is now the active prerequisite; network integration is deferred  
+**Scope:** First stabilise and qualify the existing embedded HyrxWASM engine and its public interfaces. Only after that gate passes may the separate AMQP 0-9-1 browser/network work for Chronos Aquarium begin.
 
 ## Objective
 
@@ -12,6 +12,41 @@ Use cross-simulation organism migration as a demanding, concrete browser/WASM wo
 The target is **AMQP 0-9-1 only**. Extend existing implementation where justified; do not expand into another protocol or claim complete AMQP conformance without a separate qualification programme.
 
 **Important topology distinction:** the existing HyrxWASM JavaScript wrapper exposes an embedded in-memory queue API; that alone does not provide a network connection between browser tabs or devices. HyrxMQ's WSS transport is a broker-side listener. Hyrx also contains example client implementations for its supported transports. Those in-repository examples are the first reference implementation for this work: M0 must inventory them, identify their transport abstractions and protocol responsibilities, and determine which patterns can be reused for the browser/WSS path. Do not begin by introducing an unrelated client architecture. M0 must then determine whether the cleanest supported topology is (a) a browser AMQP 0-9-1 client connecting directly to the HyrxMQ WSS endpoint while HyrxWASM remains the local embedded/test engine, or (b) adding a narrowly scoped AMQP 0-9-1-over-WSS client/transport capability to HyrxWASM. The examples are evidence of existing client patterns, not proof that a browser AMQP 0-9-1 client or WSS interoperability is already implemented. Only use an external standards-compatible browser client as a supplementary interoperability fixture if the in-repository examples do not already cover the required browser path.
+
+## Priority reset — stabilise HyrxWASM first
+
+The immediate work is **HyrxWASM itself**, not remote transport, WebSocket, AMQP client work or Chronos Aquarium integration. HyrxWASM must first become a coherent, memory-safe, correctly behaving embedded messaging component with an accurate public contract and repeatable tests. No networking is to be added during this prerequisite.
+
+### Source-audit defects requiring resolution
+
+The following are confirmed by source inspection and are implementation defects or contract mismatches, not merely future enhancements:
+
+| Area | Current source condition | Required correction |
+|---|---|---|
+| WASM allocation | `freestanding.h` uses a monotonic bump allocator and makes `free()` a no-op, while the JS wrapper allocates temporary strings, payloads and output buffers on every operation | Establish a bounded, reclaiming allocator or another explicit memory strategy; prove growth/exhaustion behaviour and repeated lifecycle stability |
+| Delivery tags | Queue delivery tags begin at zero; zero is also the no-delivery sentinel used by the C API and JS wrapper | Make absence unambiguous and keep the public JS API ergonomic |
+| Consumer cancellation | `hyrx_engine_unregister_consumer` removes only the consumer record; outstanding deliveries remain unowned in the queue | Track delivery ownership and requeue that consumer's unacknowledged messages on cancellation |
+| Prefetch | Consumer prefetch is initialised but not enforced by `hyrx_engine_next_message` | Enforce bounded outstanding deliveries and test the limit |
+| Payload reads | JS wrapper reads into a fixed 64 KiB buffer; the C return value cannot distinguish a valid empty body from failure and silently truncates larger bodies | Provide a length-aware, status-bearing read contract and test empty, boundary and oversized payloads |
+| Allocation failures | Engine topology creation can increment counts even if queue/exchange allocation fails; pool/default resource creation is not comprehensively checked | Make construction transactional and propagate allocation failures without leaving invalid entries |
+| Queue bounds | Queue storage arrays have fixed 65,536-entry bounds, while configured queue capacity is not clamped to those bounds | Enforce validated capacities and ensure all enqueue/requeue paths remain within allocated storage |
+| Message ownership | Multi-route publish has ambiguous ownership when some routes succeed and another fails; fanout copies omit message headers/IDs | Define ownership on every publish outcome and preserve the complete message envelope in routed copies |
+| WIT/ABI | `world.wit` advertises resource operations and methods (including bulk ack/nack and headers) that are not implemented by the raw C export layer; current Makefile does not generate a component from WIT | Choose and document one authoritative public ABI, then make generated artifacts, WIT and JS bindings agree; do not claim Component Model support until actually built and tested |
+| JS lifecycle | Failed fetch/instantiation and shutdown/reinitialisation leave ambiguous wrapper state; helper allocations are not protected by `finally` | Define idempotent init/shutdown, consistent error behaviour and exception-safe temporary allocation handling |
+
+The list is an initial source audit, not permission to patch each symptom independently. The implementation must be tested at the C engine, WASM ABI and JavaScript package layers, with shared behavioural expectations.
+
+### Stabilisation milestones
+
+- **HW-S0 — Baseline and contract:** identify the actual shipped artifact, compiler/runtime assumptions, exported symbols, WIT status, package entry points and existing test coverage. Capture reproducible baseline build/test results.
+- **HW-S1 — Engine correctness:** fix delivery identity/sentinel semantics, per-consumer delivery ownership, cancellation/requeue, prefetch, routing-copy fidelity, publish ownership and allocation-failure handling.
+- **HW-S2 — Memory and bounds:** replace or constrain the monotonic WASM allocation model; bound queue/payload/topology sizes; handle memory growth/exhaustion; prove repeated create/use/destroy cycles.
+- **HW-S3 — Stable C/WASM ABI:** define status/result conventions, payload length handling, empty-body semantics, integer widths, pointer validation and lifecycle guarantees.
+- **HW-S4 — JavaScript package:** make all wrapper methods conform to the ABI, validate inputs, handle errors and lifecycle safely, avoid silent truncation, and test browser-compatible loading.
+- **HW-S5 — WIT and build truth:** either generate and qualify a real Component Model artifact from WIT, or explicitly label WIT as a non-operative interface specification and align it with the supported raw WASM ABI. No false equivalence.
+- **HW-S6 — Qualification and documentation:** add native, WASM-runtime and JS tests to automated CI; document installation, build, supported API, limits, ownership and examples; publish a verified capability matrix.
+
+**Stabilisation exit gate:** all public operations have specified outcomes; the native and WASM implementations pass equivalent behavioural tests; memory use remains bounded under repeated operations; cancellation does not strand deliveries; payloads round-trip without truncation; package loading and shutdown are repeatable; WIT/ABI claims match the actual artifact; CI runs the package tests. HCA-M1 and all network/browser AMQP work remain blocked until this gate is met.
 
 ## HyrxWASM and client-example audit findings (source inspection)
 
