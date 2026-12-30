@@ -182,8 +182,8 @@ uint32_t hyrx_get_queue_depth(const char *name) {
     return hyrx_queue_depth(g_engine->queues[idx]);
 }
 
-/// List queue names. Writes up to max_names null-terminated strings into out_buf.
-/// Returns count written. Each name is separated by '\0', double '\0' = end.
+/// List queue names. Returns the required buffer size when out_buf is too small;
+/// otherwise writes NUL-separated names plus a final NUL and returns bytes written.
 uint32_t hyrx_list_queues(char *out_buf, uint32_t buf_len) {
     if (!g_engine) return 0;
     uint32_t required = 1; // final NUL terminator
@@ -197,9 +197,9 @@ uint32_t hyrx_list_queues(char *out_buf, uint32_t buf_len) {
         uint32_t nlen = (uint32_t)strlen(g_engine->queues[i]->name);
         memcpy(out_buf + pos, g_engine->queues[i]->name, nlen);
         pos += nlen;
-        out_buf[pos++] = '\\0';
+        out_buf[pos++] = '\0';
     }
-    out_buf[pos] = '\\0';
+    out_buf[pos] = '\0';
     return pos;
 }
 
@@ -217,10 +217,8 @@ uint32_t hyrx_list_exchanges(char *out_buf, uint32_t buf_len) {
         uint32_t nlen = (uint32_t)strlen(g_engine->exchanges[i]->name);
         memcpy(out_buf + pos, g_engine->exchanges[i]->name, nlen);
         pos += nlen;
-        out_buf[pos++] = '\\0';
+        out_buf[pos++] = '\0';
     }
-    out_buf[pos] = '\\0';
+    out_buf[pos] = '\0';
     return pos;
-}
-
 }
