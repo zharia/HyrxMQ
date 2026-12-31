@@ -397,3 +397,21 @@ The HyrxWASM job in [run 53019469529](https://github.com/zharia/HyrxMQ/actions/r
 - The 250,000-cycle soak passed again (1,700.6 ms; exact 250,000 publish/delivery/ACK deltas; 1,703,936-byte stable linear memory); bounded 16 MiB exhaustion/recovery also passed.
 
 The full-repository workflow's broker-image and Core/router jobs were still in progress when this HyrxWASM job evidence was recorded. The final workflow conclusion remains to be checked before recording an all-jobs pass.
+
+
+### Full-repository confirmation — topology and lifecycle batch
+
+Full-repository CI [run 53019469529](https://github.com/zharia/HyrxMQ/actions/runs/53019469529) completed successfully on source commit `f051509de4bf3cd8850bc8d431dd35cbe69cb4d3`. All three jobs passed: HyrxWASM, production broker image and Core/router regression. The HyrxWASM job therefore confirms the queue deletion/recreation fuzz operation, exchange binding reconstruction, failed first-load recovery and repeated shutdown/reinitialisation tests, in addition to the 50,000-run campaigns and 250,000-cycle soak. The README was synchronised to this evidence in commit `543f7a36ec2e0d81b528fca2f042c6703ea307ea`.
+
+### Revised remaining gates
+
+The following are still open; they are not to be treated as completed merely because the current fuzz and soak campaigns are green:
+
+1. Build an independent stateful reference model that compares expected per-queue message order, ownership, delivery attempts and settlement outcomes against generated engine operation sequences. The current harness checks structural invariants but does not independently predict every operation's expected result.
+2. Add targeted fuzz/property tests for raw ABI metadata/header-blob decoding and JavaScript UTF-8/BigInt boundary handling. The JS facade already has deterministic boundary tests; the raw ABI still needs malformed encoded metadata coverage.
+3. Broaden lifecycle fault injection to runtime instantiation and resource failures beyond failed HTTP fetch, malformed module bytes and recovery. Include failed replacement while preserving a live engine, repeated shutdown/reinit and cleanup evidence under the supported Node/WASM runtime.
+4. Prove longer-run allocator behaviour with mixed-size churn and fragmentation/free-list snapshots, not only the existing 50,000/250,000 message cycles and bounded exhaustion/reuse.
+5. Assemble the release evidence bundle: invariant-to-test traceability, exact commit, compiler/libFuzzer/ASan/UBSan versions, Node/WASM runtime version, fixed seeds, CI URLs and corpus artifact IDs.
+6. Review and explicitly document the remaining unsupported concurrency model, raw ABI trust boundary, header-exchange semantics and lack of remote networking before any release claim.
+
+The latest full CI pass is evidence of these exact campaigns and revisions. It does not establish production qualification or an absolute absence of crashes.
