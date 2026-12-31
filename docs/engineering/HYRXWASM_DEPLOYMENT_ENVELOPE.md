@@ -1,7 +1,7 @@
 # HyrxWASM Deployment Envelope
 
 **Status:** technical limits documented; deployment-specific session and memory budgets remain undecided.  
-**Current CI evidence:** [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/53036653624) for the complete native/WASM/fuzz/soak suite; browser engine results are in [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md).
+**Current CI evidence:** full-repository run [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/53038129209), all four jobs passed; browser engine results are in [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md).
 
 ## Established component contract
 
@@ -27,7 +27,7 @@ The JavaScript facade is the supported application boundary. Raw C/WASM exports 
 | Memory recovery | Bounded 16 MiB exhaustion/recovery passes | Recovery after allocation pressure is tested within the same live instance; it does not imply recovery after instance destruction |
 | Browser | Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 pass | Headless Linux, Playwright-managed desktop builds only |
 
-The latest recorded 250,000-cycle soak completed in 1,747.1 ms with a stable reported linear-memory metric of 1,900,544 bytes after warm-up. The bounded-memory exhaustion/recovery test passed at 15,990,784 bytes after 14 allocations and 7 reuse operations. These figures describe the CI workload and allocator instrumentation; they are not a universal per-instance memory guarantee.
+The latest recorded 250,000-cycle soak completed in 1,773.0 ms with a stable reported linear-memory metric of 1,900,544 bytes after warm-up. The bounded-memory exhaustion/recovery test passed at 15,990,784 bytes after 14 allocations and 7 reuse operations. These figures describe the CI workload and allocator instrumentation; they are not a universal per-instance memory guarantee.
 
 ## Deployment decisions still required
 
@@ -56,3 +56,6 @@ Do not invent these values or derive them from the 16 MiB payload limit. In part
 ## Explicit current disposition
 
 The component-level finite limits and current desktop browser compatibility are tested. A production deployment envelope is **not yet signed off** because the maximum session duration, memory budget, instance count and minimum browser versions have not been supplied or selected. This is a product/runtime decision, not a missing engine guarantee that can be responsibly guessed.
+
+
+The latest full-repository CI run [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/53038129209) passed the broker image, HyrxWASM, browser compatibility and Build/Router jobs. The HyrxWASM job includes both FSM-01 (1,555 traces) and FSM-02 (16,105 traces); the browser job passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2.
