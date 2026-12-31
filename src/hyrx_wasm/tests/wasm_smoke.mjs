@@ -187,44 +187,48 @@ for (let i = 0; i < allocatorBlocks.length; i += 2) {
 }
 for (const block of allocatorBlocks) wasmExports.hyrx_free(block.ptr);
 
-// Seeded mixed-size allocator churn. Live regions carry guard patterns and
-// allocations are checked for overlap throughout the campaign.
-let churnState = 0x6d2b79f5;
-const nextChurn = () => {
-  churnState ^= churnState << 13;
-  churnState ^= churnState >>> 17;
-  churnState ^= churnState << 5;
-  return churnState >>> 0;
-};
-const churnSlots = Array.from({ length: 128 }, () => null);
-for (let operation = 0; operation < 8192; operation++) {
-  const slot = nextChurn() % churnSlots.length;
-  const existing = churnSlots[slot];
-  if (existing) {
-    const view = new Uint8Array(wasmExports.memory.buffer, existing.ptr, existing.size);
-    assert.ok(view.every(byte => byte === existing.marker), `allocator churn corruption at operation ${operation}`);
-    wasmExports.hyrx_free(existing.ptr);
-    churnSlots[slot] = null;
-    continue;
-  }
-  const size = 1 + (nextChurn() % 2048);
-  const ptr = wasmExports.hyrx_alloc(size);
-  assert.ok(ptr > 0, `allocator churn allocation failed at operation ${operation}`);
-  for (const other of churnSlots) {
-    if (other) {
-      assert.ok(ptr + size <= other.ptr || other.ptr + other.size <= ptr,
-        `allocator returned overlapping live regions at operation ${operation}`);
+// Multi-seed mixed-size allocator churn. Each seed executes 8,192 allocation/free
+// operations; live regions carry guard patterns and allocations are checked for overlap.
+for (const allocatorSeed of [0x6d2b79f5, 0x243f6a88, 0xb7e15162, 0x9e3779b9]) {
+  let churnState = allocatorSeed;
+  const nextChurn = () => {
+    churnState ^= churnState << 13;
+    churnState ^= churnState >>> 17;
+    churnState ^= churnState << 5;
+    return churnState >>> 0;
+  };
+  const churnSlots = Array.from({ length: 128 }, () => null);
+  for (let operation = 0; operation < 8192; operation++) {
+    const slot = nextChurn() % churnSlots.length;
+    const existing = churnSlots[slot];
+    if (existing) {
+      const view = new Uint8Array(wasmExports.memory.buffer, existing.ptr, existing.size);
+      assert.ok(view.every(byte => byte === existing.marker),
+        `allocator churn corruption at seed ${allocatorSeed} operation ${operation}`);
+      wasmExports.hyrx_free(existing.ptr);
+      churnSlots[slot] = null;
+      continue;
     }
+    const size = 1 + (nextChurn() % 2048);
+    const ptr = wasmExports.hyrx_alloc(size);
+    assert.ok(ptr > 0, `allocator churn allocation failed at seed ${allocatorSeed} operation ${operation}`);
+    for (const other of churnSlots) {
+      if (other) {
+        assert.ok(ptr + size <= other.ptr || other.ptr + other.size <= ptr,
+          `allocator returned overlapping live regions at seed ${allocatorSeed} operation ${operation}`);
+      }
+    }
+    const marker = nextChurn() & 0xff;
+    new Uint8Array(wasmExports.memory.buffer, ptr, size).fill(marker);
+    churnSlots[slot] = { ptr, size, marker };
   }
-  const marker = nextChurn() & 0xff;
-  new Uint8Array(wasmExports.memory.buffer, ptr, size).fill(marker);
-  churnSlots[slot] = { ptr, size, marker };
-}
-for (const block of churnSlots) {
-  if (!block) continue;
-  const view = new Uint8Array(wasmExports.memory.buffer, block.ptr, block.size);
-  assert.ok(view.every(byte => byte === block.marker), 'allocator churn final guard check failed');
-  wasmExports.hyrx_free(block.ptr);
+  for (const block of churnSlots) {
+    if (!block) continue;
+    const view = new Uint8Array(wasmExports.memory.buffer, block.ptr, block.size);
+    assert.ok(view.every(byte => byte === block.marker),
+      `allocator churn final guard check failed for seed ${allocatorSeed}`);
+    wasmExports.hyrx_free(block.ptr);
+  }
 }
 
 // Reject an unrepresentable allocation size, then prove the allocator remains usable.
