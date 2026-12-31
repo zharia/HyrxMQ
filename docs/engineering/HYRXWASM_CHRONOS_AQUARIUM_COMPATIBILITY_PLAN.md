@@ -643,3 +643,8 @@ Once the new runtime tests pass, the remaining qualification sequence is:
 
 
 The first CI execution of this tranche reached the actual-WASM smoke and found an assertion error in the test's expected exchange-list length: the ABI's exchange listing intentionally omits the unnamed default exchange. The engine had correctly rejected the 257th total exchange; the test expected 256 visible names rather than 255. The assertion now accounts for the unnamed default while still checking the over-limit error and final named exchange. This was a test expectation correction, not an engine change. The corrected test is pending its next CI execution.
+
+
+### HyrxWASM maximum-boundary test correction (31 December 2026)
+
+CI run [53031405412](https://github.com/zharia/HyrxMQ/actions/runs/53031405412) failed in the actual-WASM smoke at the final capacity-count assertion. The engine correctly has 256 exchange slots including its unnamed default exchange, while `listExchanges()` intentionally returns only 255 named exchanges. The smoke assertion is corrected to reflect the public listing contract. This is a test-fixture correction, not a change to engine capacity. Maximum-boundary qualification remains pending a green CI run; the exact 16 MiB round-trip and subsequent soak/memory steps were skipped after smoke failed.
