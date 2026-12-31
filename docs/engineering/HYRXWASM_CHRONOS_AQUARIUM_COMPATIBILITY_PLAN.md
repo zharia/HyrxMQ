@@ -245,25 +245,27 @@ The deterministic 4,096-operation reference-model test, interleaved-consumer can
 
 Full-repository CI run [53003683097](https://github.com/zharia/HyrxMQ/actions/runs/53003683097) completed successfully on commit `75d4bd1279aa1edbaeb0ffbec12b5e8459a50e55`; all three jobs passed. The HyrxWASM job passed 12 native tests and 12 ASan/UBSan tests, raw WASM compilation, JS syntax and actual WASM/JS runtime smoke. Its evidence includes a 256-block allocator fragmentation/reuse campaign with live-block guard verification, invalid/interior/out-of-range/double-free rejection, exact topology exhaustion for queues/exchanges/consumers/bindings, and 128 C-ABI init/shutdown cycles. The broker image and Core/router regression jobs also passed.
 
-A subsequent source batch is committed and awaits CI. It expands the reference model to eight retained deterministic seeds (4,096 operations per seed; 32,768 operations total), adds 40,000 seeded topic-matcher differential cases against an independent recursive oracle, increases the actual WASM publish/read/ack soak from 10,000 to 50,000 cycles while asserting stable linear memory after warm-up, and tests that a failed WASM module instantiation does not destroy the active engine.
+The next source batch passed the HyrxWASM job in [run 53013276123](https://github.com/zharia/HyrxMQ/actions/runs/53013276123): 13 native tests, 13 ASan/UBSan tests, eight deterministic reference-model seeds (32,768 operations total), 40,000 topic-matcher differential cases against an independent recursive oracle, a 50,000-cycle actual-WASM publish/read/ack soak with stable post-warm-up linear memory, and failed-module replacement preserving the active engine. The full workflow was cancelled when subsequent work was pushed, so its broker-image and Core/router jobs are not claimed as passed.
+
+A further batch adds a dedicated 16 MiB-limited WASM build and actual runtime exhaustion test. CI run [53013943223](https://github.com/zharia/HyrxMQ/actions/runs/53013943223) passed the HyrxWASM job, including the new memory-exhaustion test: the allocator returned a defined failure after 14 one-megabyte allocations, then successfully reused released space (7 half-megabyte reuse allocations); memory remained within the 16 MiB module ceiling. The other two jobs in this full workflow were still running when this evidence was recorded.
 
 ### Qualification matrix
 
 | Invariant / failure class | Evidence in completed CI | Remaining gap |
 |---|---|---|
-| Publish/deliver/ACK/reject/requeue accounting | 4,096-operation reference model; multi-consumer cancellation | Eight-seed extended model batch awaiting CI |
-| Topic wildcard correctness | Deterministic direct/topic examples and adversarial repeated-# case | 40,000-case differential oracle batch awaiting CI |
-| Allocator integrity | 256-block fragmentation/reuse, guard checks, invalid/interior/out-of-range/double-free rejection; ASan/UBSan | Explicit allocator exhaustion, coalescing invariants and host memory-limit failure |
+| Publish/deliver/ACK/reject/requeue accounting | Eight-seed reference model, 32,768 operations; multi-consumer cancellation | More operation distributions and longer soak with invariant checks |
+| Topic wildcard correctness | 40,000 seeded differential cases against an independent recursive oracle | Expand mutation corpus and retain minimized regressions for any discovered mismatch |
+| Allocator integrity | 256-block fragmentation/reuse, guard checks, invalid/interior/out-of-range/double-free rejection; adjacent-block coalescing; 16 MiB-limited actual-WASM exhaustion and recovery; ASan/UBSan | Broader allocation-failure injection during partial engine/topology construction; long-duration allocator soak |
 | Topology bounds | Queue/exchange/consumer/binding maximums and fail-closed overflow | Fault-injection of individual allocation failures during partial topology construction |
-| Lifecycle | 128 C-ABI init/shutdown cycles; failed HTTP fetch preserves active engine | Invalid-module instantiation test awaiting CI; broader JS/WASM lifecycle fault injection remains |
-| Sustained runtime | 10,000-cycle WASM smoke with stable post-warm-up linear memory | 50,000-cycle batch awaiting CI; longer scheduled soak still required |
+| Lifecycle | 128 C-ABI init/shutdown cycles; failed HTTP fetch and invalid-module instantiation preserve active engine | Broader JS/WASM lifecycle fault injection under host/runtime failures remains |
+| Sustained runtime | 50,000-cycle WASM smoke with stable post-warm-up linear memory | Longer scheduled soak and resource trend monitoring still required |
 | Compiler/sanitizer hygiene | No HyrxWASM C warnings identified in the latest job log; ASan/UBSan clean | Continue reviewing findings; unrelated Mojo deprecation/unused-value warnings remain in broader repository builds |
 
 ### Remaining gates
 
-- Confirm the new eight-seed model, 40,000-case topic differential campaign, 50,000-cycle WASM soak and failed-module replacement tests in CI; preserve all seeds in source.
-- Explicit WASM allocator exhaustion and deterministic allocation-failure injection, with defined error outcomes and recovery checks.
-- Exercise allocator free-list coalescing and prove non-overlapping live allocation ranges under mixed-size churn.
+- Broaden the deterministic model with additional operation distributions and state-machine transitions; preserve seeds and add minimized regression cases for every discovered mismatch.
+- Add deterministic allocation-failure injection during partial queue/exchange/consumer construction and verify transactional rollback, stable counters and subsequent recovery.
+- Prove allocator non-overlap across larger mixed-size churn and monitor free-list fragmentation/coalescing over a longer soak.
 - Inject allocation failures during partial queue/exchange/consumer/topology construction and assert no count/pointer inconsistency remains.
 - Broaden JS/WASM lifecycle fault injection to malformed module, instantiation failure, shutdown during failed init, repeated recovery and resource cleanup.
 - Longer scheduled soak with message-integrity, queue-accounting and memory-growth assertions beyond 50,000 operations.
