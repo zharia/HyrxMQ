@@ -499,7 +499,7 @@ The next tranche is green in full-repository CI [run 53023543483](https://github
 
 ## Qualification update — dynamic topology model and release-boundary decisions (31 December 2026)
 
-### Implemented in source; CI result pending
+### CI result — passed in full-repository run 53026183944
 
 Added `src/hyrx_wasm/tests/topology_model_fuzz.c`, an independent four-queue topology/routing oracle. Unlike the existing two-queue delivery oracle, this campaign isolates routing and topology semantics and evaluates topic matching independently of the production matcher. It covers:
 
@@ -510,7 +510,7 @@ Added `src/hyrx_wasm/tests/topology_model_fuzz.c`, an independent four-queue top
 - Capacity checks and all-or-nothing fanout when one or more matched destinations are full.
 - Per-operation comparison of queue depths and the complete engine binding set against the independent model.
 
-The Makefile exposes `test-fuzz-topology-model`; Hyrx fast CI runs 50,000 seeded ASan/UBSan executions and retains its corpus as a sixth fuzz artifact directory. The introducing source commit is `f4fe548d64f3dffd3482da3cd3ed946961cc865a`; the final corrected campaign and CI result must be recorded after the workflow completes. Do not count the campaign as passed merely because it is configured.
+The Makefile exposes `test-fuzz-topology-model`; Hyrx fast CI runs 50,000 seeded ASan/UBSan executions and retains its corpus. The campaign passed with 659 coverage counters, 3,438 feature edges and 341 corpus entries / 10,822 bytes. The corrected source was qualified in full-repository CI run [53026183944](https://github.com/zharia/HyrxMQ/actions/runs/53026183944), commit `2b937bbbb344de73c54c556968a403886c71a3fa`. All six campaigns passed.
 
 ### Raw ABI trust-boundary review
 
@@ -536,10 +536,10 @@ The current evidence remains four deterministic allocator seeds (32,768 mixed-si
 
 ### Updated exit gates
 
-1. **CI evidence:** complete the new six-campaign CI run, inspect all job logs and retain the topology-model corpus. Record actual campaign counters and feature edges from the log.
-2. **Model extension:** if the new campaign reveals mismatches, fix the engine or oracle and preserve minimized regressions; otherwise record the observed result and retain the independent model.
-3. **Deployment envelope:** define the expected browser-session lifetime, memory ceiling and restart policy before deciding whether production-duration allocator telemetry is required.
-4. **Release review:** reconcile the invariant-to-evidence matrix against the new topology campaign, the raw ABI trust boundary and the ABI 1.x single-threaded contract. Production financial-workload sign-off remains separate from software test qualification and must not be inferred from a green CI run.
+1. **CI evidence — complete:** all six 50,000-run campaigns passed; the full-repository run passed all three jobs; six corpora are retained in artifact 18355640740. The topology campaign's observed coverage and corpus metrics are recorded above.
+2. **Independent topology model — complete for this envelope:** the four-queue model and both minimized oracle reproducers are committed; no unresolved mismatch remains in the completed campaign.
+3. **Deployment envelope — conditional:** define expected browser-session lifetime, memory ceiling and restart policy before deciding whether production-duration allocator telemetry is required.
+4. **Release review — remaining:** reconcile the invariant-to-evidence matrix against the complete test suite, raw ABI trust boundary and ABI 1.x single-threaded contract. Production financial-workload sign-off remains separate from software test qualification and must not be inferred from a green CI run.
 
 
 The first CI attempt (run 53025046806) stopped before compiling HyrxWASM because the newly inserted Makefile recipes contained literal backslash-t characters instead of tab indentation. The job log confirmed GNU Make's `missing separator` at line 77; this was a build-file formatting defect, not a model finding or engine failure. The recipe indentation has been corrected in the follow-up commit, and the corrected CI result remains pending.
@@ -549,3 +549,33 @@ The first completed topology-oracle run (CI run 53025408725) passed the existing
 The retained regression seed is the UTF-8-safe equivalent operation sequence `00 25 29 29` (`ACUpKQ==`): its first byte has the same `action % 8 == 0` bind operation as the original minimized input, and the remaining bytes select the same queue/fanout binding. This avoids storing an invalid UTF-8 byte in a text-oriented Git blob while preserving the reproducing operation.
 
 A second topology-oracle failure (CI run 53025860727) was likewise an oracle mismatch, not an engine defect. The fuzzer found that the direct-routing model compared a binding against `direct_keys[]` while the test publisher supplied a key from the separate topic-routing set. The model now publishes direct messages with the direct-key vocabulary it predicts. The minimized two-operation reproducer is retained as a second portable corpus seed (`AAABAQUDAAE=`).
+
+## Final qualification update — six seeded campaigns passed (31 December 2026)
+
+Full-repository CI run [53026183944](https://github.com/zharia/HyrxMQ/actions/runs/53026183944) passed all three jobs on source commit `2b937bbbb344de73c54c556968a403886c71a3fa`.
+
+### Evidence recorded from the completed run
+
+| Campaign | Executions | Coverage counters | Feature edges |
+|---|---:|---:|---:|
+| Topic matcher | 50,000 | 76 | 358 |
+| Engine state | 50,000 | 1,038 | 4,968 |
+| Independent single-queue reference model | 50,000 | 731 | 3,256 |
+| Independent multi-queue routing/delivery model | 50,000 | 829 | 3,862 |
+| Independent dynamic topology/routing model | 50,000 | 659 | 3,438 |
+| Raw ABI metadata | 50,000 | 655 | 1,057 |
+
+Total: **300,000 seeded fuzz executions**. All six campaigns passed under ASan/UBSan. The topology model retained 341 corpus entries / 10,822 bytes; all six campaign corpora are retained in [artifact 18355640740](https://github.com/zharia/HyrxMQ/actions/runs/53026183944/artifacts/18355640740), with 30-day retention.
+
+The actual-WASM 50,000-cycle smoke passed in 227.9 ms with 1,638,400 bytes of linear memory. The 250,000-cycle soak passed in 1,059.2 ms with the exact operation/accounting assertions and the same 1,638,400-byte linear-memory footprint. Bounded 16 MiB exhaustion/recovery passed (14 one-MiB allocations, seven reuse allocations; final linear memory 15,990,784 bytes). Native regression, ASan/UBSan, raw WASM build, JS syntax, WASM/JS smoke and all three full-repository CI jobs passed.
+
+### Status of prior gates
+
+- **Independent multi-queue direct/fanout delivery oracle:** passed in the earlier qualification tranche.
+- **Independent four-queue dynamic topology/routing oracle:** now passed; the earlier failures were minimized and diagnosed as test-oracle defects, corrected, and preserved as corpus seeds. No engine defect remained.
+- **Raw ABI trust-boundary review:** completed and documented by pointer class. The raw C ABI remains trusted-host-only; the JS facade is the supported application boundary.
+- **Concurrency contract:** decided for ABI 1.x: single-threaded, per-instance, no overlapping calls or shared-memory concurrency.
+- **Allocator duration:** existing four-seed churn, guard/overlap checks, bounded exhaustion/recovery and 250,000-cycle operational soak passed. A longer deployment-duration soak/free-list telemetry remains conditional on a concrete browser-session lifetime and memory budget.
+- **Release sign-off:** remains the final engineering gate. Review the invariant-to-evidence matrix and exact supported envelope; do not convert test qualification into a claim of formal verification, crash-free operation, financial compliance or production suitability without the corresponding application and operational controls.
+
+No persistence, replication, remote transport, cross-instance delivery, idempotency/deduplication or external ledger commit semantics were added to the HyrxWASM acceptance scope.
