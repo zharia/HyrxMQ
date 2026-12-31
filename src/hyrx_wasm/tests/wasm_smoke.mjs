@@ -116,7 +116,7 @@ assert.equal(engine.readMetadata(prefetchConsumer, prefetchRedelivery).deliveryC
 assert.equal(engine.acknowledge(prefetchConsumer, prefetchRedelivery), 1);
 assert.equal(engine.unregisterConsumer(prefetchConsumer), 1);
 
-// Invalid pointers and duplicate frees must fail closed in the custom allocator.
+// Invalid pointers, duplicate frees, fragmentation and reuse must fail safely.
 const wasmExports = engine._exports();
 wasmExports.hyrx_free(1);
 wasmExports.hyrx_free(0);
@@ -125,6 +125,35 @@ assert.ok(allocation > 0);
 assert.equal(allocation % 8, 0);
 wasmExports.hyrx_free(allocation);
 wasmExports.hyrx_free(allocation);
+wasmExports.hyrx_free(allocation + 8); // interior pointer
+wasmExports.hyrx_free(0xffffffff);    // outside managed heap
+
+// Deterministic fragmentation/reuse campaign with guards in every live block.
+const allocatorBlocks = [];
+for (let i = 0; i < 256; i++) {
+  const size = 17 + ((i * 73) % 509);
+  const ptr = wasmExports.hyrx_alloc(size);
+  assert.ok(ptr > 0, `allocator failed at block ${i}`);
+  assert.equal(ptr % 8, 0);
+  new Uint8Array(wasmExports.memory.buffer, ptr, size).fill((i * 29) & 0xff);
+  allocatorBlocks.push({ ptr, size, marker: (i * 29) & 0xff });
+}
+for (let i = 1; i < allocatorBlocks.length; i += 2) {
+  wasmExports.hyrx_free(allocatorBlocks[i].ptr);
+}
+for (let i = 0; i < 128; i++) {
+  const size = 9 + ((i * 31) % 127);
+  const ptr = wasmExports.hyrx_alloc(size);
+  assert.ok(ptr > 0, `allocator reuse failed at slot ${i}`);
+  new Uint8Array(wasmExports.memory.buffer, ptr, size).fill(0xa5);
+  wasmExports.hyrx_free(ptr);
+}
+for (let i = 0; i < allocatorBlocks.length; i += 2) {
+  const block = allocatorBlocks[i];
+  const view = new Uint8Array(wasmExports.memory.buffer, block.ptr, block.size);
+  assert.ok(view.every(byte => byte === block.marker), `live block ${i} was corrupted`);
+}
+for (const block of allocatorBlocks) wasmExports.hyrx_free(block.ptr);
 
 // Empty payloads are valid messages, not failed reads.
 assert.equal(engine.publishToQueue('empty', new Uint8Array(0), 'smoke'), 1);
