@@ -258,7 +258,7 @@ A further batch adds a dedicated 16 MiB-limited WASM build and actual runtime ex
 | Allocator integrity | 256-block fragmentation/reuse, guard checks, invalid/interior/out-of-range/double-free rejection; adjacent-block coalescing; 16 MiB-limited actual-WASM exhaustion and recovery; ASan/UBSan | Broader allocation-failure injection during partial engine/topology construction; long-duration allocator soak |
 | Topology bounds | Queue/exchange/consumer/binding maximums and fail-closed overflow | Fault-injection of individual allocation failures during partial topology construction |
 | Lifecycle | 128 C-ABI init/shutdown cycles; failed HTTP fetch and invalid-module instantiation preserve active engine | Broader JS/WASM lifecycle fault injection under host/runtime failures remains |
-| Sustained runtime | 50,000-cycle WASM smoke with stable post-warm-up linear memory | Longer scheduled soak and resource trend monitoring still required |
+| Sustained runtime | 50,000-cycle WASM smoke with stable post-warm-up linear memory | Weekly/manual 250,000-cycle soak added; first execution and longer resource-trend evidence pending |
 | Compiler/sanitizer hygiene | No HyrxWASM C warnings identified in the latest job log; ASan/UBSan clean | Continue reviewing findings; unrelated Mojo deprecation/unused-value warnings remain in broader repository builds |
 
 ### Remaining gates
@@ -268,7 +268,7 @@ A further batch adds a dedicated 16 MiB-limited WASM build and actual runtime ex
 - Prove allocator non-overlap across larger mixed-size churn and monitor free-list fragmentation/coalescing over a longer soak.
 - Inject allocation failures during partial queue/exchange/consumer/topology construction and assert no count/pointer inconsistency remains.
 - Broaden JS/WASM lifecycle fault injection to malformed module, instantiation failure, shutdown during failed init, repeated recovery and resource cleanup.
-- Longer scheduled soak with message-integrity, queue-accounting and memory-growth assertions beyond 50,000 operations.
+- A weekly/manual 250,000-cycle actual-WASM soak has now been added to `.github/workflows/hyrx-qualification.yml`; its first scheduled/manual execution is pending. Extend the soak to include periodic invariant snapshots and longer duration once baseline runtime and resource use are measured.
 - Retain a release evidence bundle mapping each invariant and failure mode to a named test, fixed seed, exact commit, toolchain/runtime and CI result.
 
 A finite test suite cannot prove that crashes are impossible. The release claim must therefore be precise: no unexpected crash/trap or invariant violation was observed within the documented test envelope. Never state absolute “crash-free” or financial-sector compliance without evidence supporting that exact claim.
