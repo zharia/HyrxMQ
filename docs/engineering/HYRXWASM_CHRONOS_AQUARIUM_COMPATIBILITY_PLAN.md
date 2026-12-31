@@ -685,3 +685,8 @@ FSM-02 now enumerates 16,105 bounded two-consumer traces (depth four) and checks
 ### Full qualification update — 31 December 2026
 
 Full-repository CI [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/53038129209) passed all four jobs, including the Playwright browser matrix and both bounded delivery models (1,555 single-consumer traces and 16,105 two-consumer traces). The Chronos Aquarium integration gate remains closed pending FSM-03 topology exploration, FSM-04 allocation-failure exploration, residual per-export negative/error partitions and deployment-specific session/memory/browser-version decisions. The current status and evidence are maintained in the failure, ABI, state-model, browser and deployment-envelope records.
+
+
+### Bounded topology model passed — 31 December 2026
+
+FSM-03 passed in full CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/53038797163): 2,801 traces up to depth four over queue/exchange declaration, binding, unbinding, publish and deletion. This is a bounded one-queue/one-exchange model; seeded fuzz remains the evidence for larger dynamic topology. FSM-01, FSM-02 and FSM-03 are now passing. FSM-04 deterministic allocation-failure state exploration and the remaining per-export negative/error partitions remain open.
