@@ -339,12 +339,33 @@ assert.equal(wasmExports.hyrx_get_queue_depth(rawQueue), 0,
   'null non-empty payload was accepted');
 for (const ptr of [rawQueue, rawRouting, rawPayload, malformedHeaders]) wasmExports.hyrx_free(ptr);
 
+// ABI-03: consumer registration and delivery inspection/settlement boundaries.
+assert.equal(wasmExports.hyrx_consume(0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 2);
+withRawStrings(['abi-consumer-missing'], missing => {
+  assert.equal(wasmExports.hyrx_consume(missing), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 3);
+  assert.equal(wasmExports.hyrx_consume_with_prefetch(missing, 0), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 2);
+});
+withRawStrings(['abi-boundary'], queue => {
+  assert.equal(wasmExports.hyrx_consume_with_prefetch(queue, 0), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 2);
+  assert.equal(wasmExports.hyrx_consume_with_prefetch(queue, 65537), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 10);
+});
+assert.equal(wasmExports.hyrx_next_message(0n), 0);
+assert.equal(wasmExports.hyrx_last_error(), 3);
+
 const abiConsumer = engine.consume('abi-boundary', 1);
 assert.ok(abiConsumer > 0);
 assert.equal(engine.publishToQueue('abi-boundary.key', new Uint8Array([0x42, 0x43]),
   'abi-boundary', { messageId: 79n, headers: { 'content-type': 'application/octet-stream' } }), 1);
 const abiTag = engine.nextMessage(abiConsumer);
 assert.ok(abiTag > 0);
+assert.equal(wasmExports.hyrx_payload_size(BigInt(abiConsumer), BigInt(abiTag)), 2);
+assert.equal(wasmExports.hyrx_delivery_message_id(BigInt(abiConsumer), BigInt(abiTag)), 79n);
+assert.equal(wasmExports.hyrx_delivery_count(BigInt(abiConsumer), BigInt(abiTag)), 1);
 const tooSmallPayload = wasmExports.hyrx_alloc(1);
 assert.ok(tooSmallPayload > 0);
 assert.equal(wasmExports.hyrx_read_payload(BigInt(abiConsumer), BigInt(abiTag), tooSmallPayload, 1), 0);
@@ -353,13 +374,36 @@ assert.deepEqual(Array.from(engine.readPayload(abiConsumer, abiTag)), [0x42, 0x4
   'undersized payload read consumed or corrupted the delivery');
 const headerBytesRequired = wasmExports.hyrx_delivery_headers_size(BigInt(abiConsumer), BigInt(abiTag));
 assert.ok(headerBytesRequired > 1);
+const exactHeaderBuffer = wasmExports.hyrx_alloc(headerBytesRequired);
+assert.ok(exactHeaderBuffer > 0);
+assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), BigInt(abiTag),
+  exactHeaderBuffer, headerBytesRequired), headerBytesRequired);
+assert.equal(engine.getLastError().name, 'NONE');
+assert.equal(Buffer.from(wasmExports.memory.buffer, exactHeaderBuffer, headerBytesRequired).toString('utf8'),
+  'content-type\\0application/octet-stream\\0');
+wasmExports.hyrx_free(exactHeaderBuffer);
+new Uint8Array(wasmExports.memory.buffer, tooSmallPayload, 1)[0] = 0xa5;
 assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), BigInt(abiTag), tooSmallPayload, 1),
   headerBytesRequired);
 assert.equal(engine.getLastError().name, 'BUFFER_TOO_SMALL');
 assert.equal(engine.readMetadata(abiConsumer, abiTag).headers.get('content-type'),
   'application/octet-stream', 'undersized header read corrupted metadata');
 wasmExports.hyrx_free(tooSmallPayload);
+assert.equal(wasmExports.hyrx_next_message(BigInt(abiConsumer)), 0);
+assert.equal(wasmExports.hyrx_last_error(), 12); // PREFETCH_LIMIT while delivery is outstanding
 assert.equal(engine.acknowledge(abiConsumer, abiTag), 1);
+assert.equal(wasmExports.hyrx_payload_size(BigInt(abiConsumer), BigInt(abiTag)), 0xffffffff);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_delivery_message_id(BigInt(abiConsumer), BigInt(abiTag)), 0n);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_delivery_count(BigInt(abiConsumer), BigInt(abiTag)), 0);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_delivery_headers_size(BigInt(abiConsumer), BigInt(abiTag)), 0xffffffff);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), BigInt(abiTag), 0, 0), 0xffffffff);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_next_message(BigInt(abiConsumer)), 0);
+assert.equal(wasmExports.hyrx_last_error(), 11); // NO_MESSAGE after settlement
 assert.equal(wasmExports.hyrx_acknowledge(BigInt(abiConsumer), BigInt(abiTag)), 0);
 assert.equal(engine.getLastError().name, 'INVALID_DELIVERY');
 assert.equal(wasmExports.hyrx_reject(BigInt(abiConsumer), BigInt(abiTag)), 0);
