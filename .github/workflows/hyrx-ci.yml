@@ -306,6 +306,20 @@ jobs:
       - name: Run seeded coverage-guided topic matcher fuzz campaign
         run: make -C src/hyrx_wasm test-fuzz
 
+      - name: Run seeded coverage-guided engine-state fuzz campaign
+        run: make -C src/hyrx_wasm test-fuzz-engine
+
+      - name: Retain fuzz corpora and minimized crash regressions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyrxwasm-fuzz-corpora-${{ github.run_id }}
+          path: |
+            src/hyrx_wasm/build/fuzz-corpus-topic/
+            src/hyrx_wasm/build/fuzz-corpus-engine/
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Build raw HyrxWASM module
         run: make -C src/hyrx_wasm wasm
 
