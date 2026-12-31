@@ -652,7 +652,7 @@ for (let traceIndex = 0; traceIndex < multiTraces.length; traceIndex++) {
   const trace = multiTraces[traceIndex];
   for (const action of trace) {
     if (action === 'P') {
-      const occupied = model.ready.length + model.consumers.filter(Boolean).length;
+      const occupied = model.ready.length + model.consumers.filter(consumer => consumer?.inFlight).length;
       const message = { id: model.nextMessageId, deliveryCount: 0 };
       const result = multiEngine.publishToQueue('multi.route', Uint8Array.of(message.id),
         'multi-model', { messageId: BigInt(message.id) });
