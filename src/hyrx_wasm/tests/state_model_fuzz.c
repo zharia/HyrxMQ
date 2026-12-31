@@ -175,6 +175,17 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
                         model_message_t message = model.ready[0];
                         remove_ready(&model, 0);
                         message.deliveries++;
+                        const hyrx_message_t *actual_message =
+                            hyrx_engine_get_delivery(engine, consumer->id, expected_tag);
+                        uint32_t actual_length = 0;
+                        const uint8_t *actual_payload = hyrx_engine_read_payload(
+                            engine, consumer->id, expected_tag, &actual_length);
+                        uint64_t actual_id = 0;
+                        if (!actual_message || !actual_payload || actual_length != sizeof(actual_id)) __builtin_trap();
+                        memcpy(&actual_id, actual_payload, sizeof(actual_id));
+                        if (actual_id != message.id ||
+                            actual_message->message_id != message.id ||
+                            actual_message->delivery_count != message.deliveries) __builtin_trap();
                         model.unacked[model.unacked_count++] =
                             (model_delivery_t){expected_tag, consumer->id, message};
                         consumer->outstanding++;
