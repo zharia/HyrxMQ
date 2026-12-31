@@ -8,13 +8,19 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 This package is undergoing a correctness and memory-safety stabilisation pass. Do not treat the current API as fully qualified for production use until the stabilisation exit criteria in [the engineering programme](../../docs/engineering/HYRXWASM_CHRONOS_AQUARIUM_COMPATIBILITY_PLAN.md) have passed.
 
-**Verified CI baseline (2026-12-31):** run [52997139424](https://github.com/zharia/HyrxMQ/actions/runs/52997139424) passed all three jobs. The HyrxWASM job passed 8 native tests, ASan/UBSan, raw WASM compilation, JavaScript syntax validation and the actual WASM/JS smoke test. The smoke completed 10,000 repeated publish/read/ack cycles with linear memory stable at 1,638,400 bytes after warm-up. Broker-image tests passed production credential rejection, authenticated AMQP, persistent-volume restart recovery and heartbeat expiry. Core/router passed its TLS/mTLS, WSS handshake, WAL/checkpoint crash-boundary and protocol regressions. The current ABI 1.2 prefetch, delivery-count and counter-saturation tranche is implemented and awaits CI qualification. Passing CI is evidence for the exercised tests, not proof of long-lived production or financial-grade reliability.
+**Verified CI (2026-12-31):** [run 52998678686](https://github.com/zharia/HyrxMQ/actions/runs/52998678686), on commit `3a9fae25c77f62ce2b347000517d7cacf2f1766b`, completed with all three jobs successful.
+
+- **HyrxWASM:** 9 native tests passed; AddressSanitizer and UndefinedBehaviorSanitizer suite passed; raw WASM module compiled; JavaScript syntax and actual WASM/JS runtime smoke passed. The smoke exercises metadata round-trips, malformed input rejection, consumer ownership, configurable prefetch, delivery-attempt counts, allocator reuse and 10,000 repeated publish/read/ack cycles. Linear memory remained stable at 1,638,400 bytes after warm-up.
+- **Production broker image:** image build, credential rejection, authenticated AMQP, persistent-volume publication, container replacement/recovery and silent-peer heartbeat expiry passed.
+- **Core/router:** all 39 steps passed, including TLS/mTLS, WSS handshake, WAL recovery, checkpoint crash boundaries, storage failure containment and protocol regressions.
+
+This establishes the specific CI scenarios above, not long-lived production readiness, financial-sector compliance or durability for the embedded WASM instance.
 
 The remaining known limitations are:
 
 - The embedded C/WASM API currently supports direct, fanout and topic exchanges. Headers exchanges are deliberately rejected until their header-argument routing semantics are implemented.
 - The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact. The operative raw ABI is declared in `src/hyrx_wasm/src/hyrx_wasm.h` and reports ABI version 1.2 at runtime. It includes a per-instance last-error register.
-- The JavaScript wrapper exposes an intentionally limited metadata contract: caller-supplied 64-bit message IDs and up to 16 UTF-8 string headers. It does not expose full AMQP properties or typed field tables.
+- The JavaScript wrapper exposes an intentionally limited metadata contract: caller-supplied 64-bit message IDs and up to 16 UTF-8 string headers. It does not expose full AMQP properties or typed field tables. Message IDs and headers are opaque metadata; HyrxWASM does not enforce uniqueness, idempotency or deduplication.
 - Fan-out is now all-or-nothing for the bounded destination set; the 64-destination ceiling fails closed instead of silently truncating. Topic wildcard matching is bounded by the protocol field sizes. These routing changes passed CI run 52990627615.
 - Consumer ownership is enforced for payload reads as well as ACK/reject; a consumer cannot inspect another consumer's unacknowledged delivery by guessing its tag.
 - The JavaScript facade accepts safe integer Numbers or BigInts for 64-bit consumer/delivery identifiers and preserves BigInt results above the safe Number range. It rejects unsafe Number inputs and refuses implicit precision loss.
@@ -24,7 +30,7 @@ The remaining known limitations are:
 - The allocator is single-threaded. It checks heap address bounds before freeing, rejects invalid/double frees, and uses 64-bit intermediate arithmetic for WASM page-growth calculations. Long-lived production browser sessions remain unqualified.
 - There is no remote networking in HyrxWASM. It does not connect to AMQP, WebSocket or TCP endpoints.
 
-The package remains under stabilisation. The ABI 1.2 backpressure and delivery-count changes require CI qualification, followed by fuzzing, long-duration soak tests and repeated-session qualification.
+The ABI 1.2 backpressure and delivery-count changes are CI-qualified by run 52998678686. Stabilisation is not complete: remaining qualification includes deterministic fuzz/property testing, allocator and memory-exhaustion campaigns, longer soak runs, maximum-topology resource tests and repeated init/shutdown testing under failure.
 
 ## Build and native tests
 
@@ -60,7 +66,7 @@ const metadata = engine.readMetadata(consumerId, tag);
 // metadata.messageId is a BigInt; metadata.headers is a Map<string, string>.
 ```
 
-Message IDs are caller-supplied unsigned 64-bit values. Header keys and values are UTF-8 strings; at most 16 headers are supported, with 127-byte key and 255-byte value limits. `readMetadata` returns the message ID as a BigInt, a saturating `deliveryCount`, and headers as a Map. Consumer IDs and delivery tags are returned as Numbers while safely representable, and as BigInts above JavaScript's safe-integer range; either representation may be passed back to the API.
+Message IDs are caller-supplied unsigned 64-bit values. Header keys and values are UTF-8 strings; at most 16 headers are supported, with 127-byte key and 255-byte value limits. `readMetadata` returns the message ID as a BigInt, a saturating `deliveryCount`, and headers as a Map. The ID is application-supplied and is not checked for uniqueness; an `idempotency-key` header is just a header. Duplicate publishes and re-deliveries are possible, so business-level idempotency must be enforced by the consumer at its durable transaction boundary. Consumer IDs and delivery tags are returned as Numbers while safely representable, and as BigInts above JavaScript's safe-integer range; either representation may be passed back to the API.
 
 This is a limited embedded message envelope, not the complete AMQP 0-9-1 properties or typed field-table model. Header exchanges, arbitrary typed headers, content encoding semantics and full AMQP message-property parity remain unsupported.
 ## Consumer flow control
@@ -71,7 +77,7 @@ This is a limited embedded message envelope, not the complete AMQP 0-9-1 propert
 const consumerId = engine.consume('payments', 1);
 ```
 
-Prefetch must be an integer from 1 to 65,536. When a consumer reaches its outstanding-delivery limit, `nextMessage()` returns zero and `getLastError()` reports `PREFETCH_LIMIT`; after a delivery is acknowledged or rejected, another may be received. `readMetadata()` includes `deliveryCount`: the first delivery is one and subsequent redeliveries increment it. The counter saturates at `2^32 - 1` rather than wrapping.
+Prefetch must be an integer from 1 to 65,536. When a consumer reaches its outstanding-delivery limit, `nextMessage()` returns zero and `getLastError()` reports `PREFETCH_LIMIT`; after a delivery is acknowledged or rejected, another may be received. `readMetadata()` includes `deliveryCount`: the first delivery is one and subsequent redeliveries increment it. The counter saturates at `2^32 - 1` rather than wrapping. The four aggregate message statistics saturate at `2^64 - 1` rather than wrapping.
 
 ## JavaScript API
 
@@ -105,9 +111,15 @@ Delivery tags start at one; zero is reserved to indicate that no message is avai
 
 The raw ABI retains its compatibility return values and adds a per-instance status register. Inspect `engine.getLastError()` after a failed operation; `engine.clearLastError()` explicitly clears a previous result. Status codes distinguish empty queue from missing consumer, invalid delivery, prefetch limit, capacity exhaustion, allocation failure and other contract failures.
 
+## Raw ABI trust boundary
+
+The raw C/WASM ABI is a host-call interface, not a memory-safe input parser for hostile callers. Functions taking C strings require valid, in-bounds pointers to NUL-terminated strings; functions taking buffers require pointers and lengths that describe valid ranges in the module's linear memory. Do not pass arbitrary external pointer values to these exports. The allocator validates its managed-heap range and rejects ordinary invalid/double frees, but this does not turn every raw pointer-taking export into a hardened hostile-pointer boundary.
+
+The JavaScript facade is the supported application-facing interface: it validates strings, NUL characters, byte limits, uint64 values, payload lengths and header encodings before crossing the ABI. Keep raw exports behind that trusted wrapper unless the host independently validates every pointer and length. The last-error register is per WASM instance and the engine is single-threaded; it is not an atomic or thread-local concurrent error channel.
+
 ## Financial-message suitability
 
-**Not qualified for financial production use.** HyrxWASM is a volatile, single-instance, in-memory component. It has no durable journal, fsync boundary, replication, crash recovery, authenticated remote transport, transaction coordinator, tamper-evident audit log, encryption-at-rest facility or exactly-once processing guarantee. Destroying the WASM instance, browser tab or hosting process loses queued and unacknowledged messages. An ACK only changes in-memory delivery state; it is not a durable commit.
+**Not qualified for financial production use.** HyrxWASM is a volatile, single-instance, in-memory component. It has no durable journal, fsync boundary, replication, crash recovery, authenticated remote transport, transaction coordinator, tamper-evident audit log, encryption-at-rest facility or exactly-once processing guarantee. Destroying the WASM instance, browser tab or hosting process loses queued and unacknowledged messages. An ACK only changes in-memory delivery state; it is not a durable commit. A `messageId` or `idempotency-key` header does not provide deduplication, uniqueness enforcement or atomic coupling to a ledger/database transaction.
 
 Do not use HyrxWASM as the sole carrier or system of record for payment instructions, settlement messages, balances, ledger postings or other financially consequential events. It may be used for ephemeral local staging or computation only where loss is explicitly acceptable and the authoritative durable message is safely committed elsewhere.
 

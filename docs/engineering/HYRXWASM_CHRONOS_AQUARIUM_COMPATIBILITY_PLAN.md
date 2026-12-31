@@ -60,25 +60,25 @@ Qualification work added:
 - A Node-based smoke test that builds and exercises the actual WASM module, including a 96 KiB payload and 10,000 repeated allocate/deliver/read/ack cycles. It asserts that linear memory does not grow after warm-up.
 - A dedicated CI job for native tests, WASM compilation, JS syntax validation and the actual WASM/JS smoke test.
 
-**Verification state (2026-12-31):** CI run [52997139424](https://github.com/zharia/HyrxMQ/actions/runs/52997139424) completed with overall success on commit `6a17eda2652e5de305bc75377ffc9fbeda5ca8ec`. The HyrxWASM job passed 8 native tests, AddressSanitizer/UndefinedBehaviorSanitizer, raw WASM compilation, JS syntax and runtime smoke; the Docker job passed authenticated AMQP and persistent-volume restart recovery; Core/router passed all persistence, TLS/WSS and protocol checks. The subsequent ABI 1.2 prefetch/redelivery/counter-saturation tranche is the current qualification target.
+**Verification state (2026-12-31):** full CI run [52998678686](https://github.com/zharia/HyrxMQ/actions/runs/52998678686) completed successfully on commit `3a9fae25c77f62ce2b347000517d7cacf2f1766b`. All three jobs passed. The HyrxWASM job passed 9 native tests, AddressSanitizer/UndefinedBehaviorSanitizer, raw WASM compilation, JavaScript syntax and actual runtime smoke. The smoke includes metadata, malformed UTF-8/NUL handling, ownership isolation, allocator invalid/double-free rejection, per-consumer prefetch, redelivery count and 10,000 repeated 1 KiB publish/read/ack cycles; linear memory remained at 1,638,400 bytes after warm-up. The Docker job passed production credential rejection, authenticated AMQP, persistent-volume restart recovery and heartbeat expiry. Core/router passed all 39 steps, including persistence crash boundaries, TLS/mTLS, WSS handshake and protocol regressions. This is evidence for those CI scenarios, not a financial-grade certification, extended soak or end-to-end browser/WSS AMQP session.
 
-**Follow-up hardening (2026-12-31):** the JS facade now validates unsigned 64-bit identifiers without lossy Number coercion, rejects payloads above 16 MiB before allocating WASM memory, and has boundary regression tests. A second ownership audit found that payload reads did not enforce consumer ownership even though ACK/reject did; `hyrx_queue_read_payload_for_consumer` now enforces the same ownership boundary, with native and WASM tests covering cross-consumer reads and settlement. The workspace version was corrected from `0.1.0-dev` to Pixi/Conda-compatible `0.1.0.dev0`. The follow-up identifier/ownership changes are included in successful CI run [52981892291](https://github.com/zharia/HyrxMQ/actions/runs/52981892291). The subsequent topic-matching/fan-out hardening in commit [6174681](https://github.com/zharia/HyrxMQ/commit/6174681cbc083db7e16ec72aba7b762d9b875ff7) is awaiting its own CI result.
-
-
-
-**Routing safety tranche (2026-12-31):** topic matching now uses bounded dynamic programming, avoiding exponential wildcard backtracking; exchange matching returns an explicit overflow sentinel rather than silently truncating the destination set; fan-out validates and allocates every destination copy before enqueue, with rollback protection. The 64-destination ceiling is deliberately fail-closed. Null-pointer guards were added at public buffer/message/queue/engine boundaries. The CI run for commit `6174681cbc083db7e16ec72aba7b762d9b875ff7` is pending, so this tranche is implemented but not yet verified.
+**Follow-up hardening (2026-12-31):** the JS facade validates unsigned 64-bit identifiers without lossy Number coercion, rejects payloads above 16 MiB before allocating WASM memory, and preserves BigInt results. Delivery reads, ACK and reject enforce consumer ownership; cancellation requeues a consumer's outstanding messages. The workspace version was corrected from `0.1.0-dev` to Pixi/Conda-compatible `0.1.0.dev0`. These changes are covered by the successful CI baseline and subsequent full run 52998678686.
 
 
 
-**Versioned C ABI and native-test integration (2026-12-31):** added `src/hyrx_wasm/src/hyrx_wasm.h` as the authoritative exported function declaration, with ABI version `1.0`. The JavaScript loader rejects incompatible artifacts before initialising the engine. The native test target now compiles `hyrx_wasm.c` as a separate translation unit and links it against the same public header. Run 52994287546 exposed the missing link step; the revised Makefile corrects this rather than including a C implementation file inside another C file. The implementation tree has been reconciled with the last verified revision so the metadata C exports, hardened allocator, consumer ownership logic and atomic routing code remain present.
+**Routing safety tranche (2026-12-31):** topic matching uses bounded dynamic programming, avoiding exponential wildcard backtracking; destination-set overflow fails closed rather than silently truncating; and fan-out validates and allocates all destination copies before enqueue, with defensive rollback. The 64-destination ceiling is explicit. This tranche is verified by full CI run 52998678686.
 
 
 
-**ABI error and native sanitiser tranche (2026-12-31):** the raw ABI is bumped to 1.2 and exposes a per-instance last-error register while retaining prior return values. Status codes distinguish uninitialised engine, invalid argument, missing/duplicate resource, capacity/allocation failure, unroutable publish, invalid delivery, unsupported feature, input limit, empty queue, prefetch limit, short output buffer and identifier exhaustion. Engine reinitialisation now constructs a replacement before swapping it into service, so an invalid capacity or allocation failure cannot destroy the existing engine. Payload reads reject insufficient output capacity without partially copying a message. The native suite gains ASan/UBSan execution in CI. This tranche is implemented; the new CI run is the qualification gate.
+**Versioned C ABI and native-test integration (2026-12-31):** `src/hyrx_wasm/src/hyrx_wasm.h` is the authoritative raw export declaration and the current ABI is version 1.2. The JavaScript loader rejects incompatible artifacts before initialising the engine. The native test target compiles `hyrx_wasm.c` as a separate translation unit and links it against the public header. The complete export layer, metadata functions, allocator hardening, consumer ownership and atomic routing implementation pass the current full CI run.
 
 
 
-**Consumer prefetch and delivery-attempt tranche (2026-12-31):** added `hyrx_consume_with_prefetch` and the compatible JavaScript `consume(queueName, prefetch=256)` overload. Valid prefetch is 1..65,536; the existing default is unchanged. Reaching the outstanding limit reports `PREFETCH_LIMIT`, not `NO_MESSAGE`. Delivery metadata now exposes `deliveryCount`, starting at one and saturating at `UINT32_MAX`. Published, delivered, acknowledged and rejected counters saturate at `UINT64_MAX` instead of wrapping. Native and real-WASM tests cover prefetch validation, in-flight backpressure, ACK/reject release, redelivery count and counter saturation. This tranche is implemented and awaits CI.
+**ABI error and native sanitiser tranche (2026-12-31):** ABI 1.1 introduced a per-instance last-error register while preserving compatibility return values. Codes distinguish uninitialised engine, invalid argument, missing/duplicate resource, capacity/allocation failure, unroutable publish, invalid delivery, unsupported feature, input limit, empty queue, prefetch limit, short output buffer and identifier exhaustion. Reinitialisation constructs a replacement before swapping it into service, and insufficient payload buffers fail without partial copies. ASan/UBSan is part of CI. This tranche is verified by run 52998678686.
+
+
+
+**Consumer prefetch and delivery-attempt tranche (2026-12-31):** added `hyrx_consume_with_prefetch` and the compatible JavaScript `consume(queueName, prefetch=256)` overload. Valid prefetch is 1..65,536; the existing default is unchanged. Reaching the outstanding limit reports `PREFETCH_LIMIT`, not `NO_MESSAGE`. Delivery metadata exposes `deliveryCount`, starting at one and saturating at `UINT32_MAX`. Published, delivered, acknowledged and rejected counters saturate at `UINT64_MAX`. Native and actual-WASM tests cover invalid bounds, in-flight backpressure, ACK/reject release, redelivery count and counter saturation. This tranche is verified by full CI run 52998678686.
 
 ### Stabilisation milestones
 
@@ -92,6 +92,23 @@ Qualification work added:
 
 **Stabilisation exit gate:** all public operations have specified outcomes; the native and WASM implementations pass equivalent behavioural tests; memory use remains bounded under repeated operations; cancellation does not strand deliveries; payloads round-trip without truncation; package loading and shutdown are repeatable; WIT/ABI claims match the actual artifact; CI runs the package tests. HCA-M1 and all network/browser AMQP work remain blocked until this gate is met.
 
+## ABI 1.2 qualification matrix
+
+| Capability | Status | Evidence / boundary |
+|---|---|---|
+| Raw ABI version and JS compatibility check | **Verified** | ABI 1.2; incompatible artifacts rejected by loader |
+| Native C engine and export layer | **Verified in CI** | 9 native tests; actual export layer linked into the native test binary |
+| Native memory diagnostics | **Verified in CI** | AddressSanitizer and UndefinedBehaviorSanitizer test target |
+| Raw WASM build and JS syntax | **Verified in CI** | Dedicated HyrxWASM job |
+| WASM/JS runtime semantics | **Verified within test envelope** | Metadata, binary payload, ownership, allocator, prefetch and redelivery smoke tests |
+| Allocation stability | **Verified within smoke envelope** | 10,000 repeated 1 KiB publish/read/ack cycles; memory stable at 1,638,400 bytes after warm-up |
+| Queue/exchange routing | **Verified within bounded limits** | Direct/fanout/topic; atomic fan-out; 64-destination fail-closed bound; bounded topic matcher |
+| Consumer flow control | **Verified within bounded limits** | Default prefetch 256; override 1..65,536; delivery count saturates |
+| Full AMQP message properties / headers exchange | **Not implemented** | Only message ID and bounded UTF-8 string headers; no typed field tables or header-exchange semantics |
+| Fuzz/property testing and extended soak | **Not yet qualified** | Current CI includes deterministic tests and a 10,000-cycle smoke, not broad fuzz campaigns or long-duration soak |
+| Hostile raw-pointer input | **Not a supported threat model** | Raw ABI requires valid pointers/lengths; prefer the JS facade |
+| Browser AMQP 0-9-1 over WSS | **Not proven** | WSS TLS/upgrade checks are handshake-level, not an end-to-end browser AMQP exchange |
+| Durable financial message transport | **Not suitable** | Embedded state is volatile; use a separately qualified durable broker and transactional application patterns |
 ## HyrxWASM and client-example audit findings (source inspection)
 
 The repository source distinguishes three things that must not be conflated:
@@ -220,6 +237,16 @@ A future financial deployment must be qualified end-to-end around the durable br
 - Fault injection, sustained load/soak, process and host failure tests, recovery-point/recovery-time objectives and independent security review.
 
 The successful HyrxMQ CI run is useful engineering evidence, not a claim of financial-sector compliance or suitability. Financial business rules and ledger truth remain outside Hyrx's generic messaging engine.
+
+
+
+## Raw C ABI trust boundary and idempotency semantics
+
+The raw C ABI is designed for calls from a trusted host wrapper. String parameters must be valid, in-bounds, NUL-terminated strings in the module's linear memory. Buffer pointer/length pairs must describe in-bounds memory. The exported functions are not a general hostile-pointer validation layer. The allocator validates its own managed allocation range and rejects ordinary invalid/double frees, but callers must not pass arbitrary pointer values. The supported JavaScript facade validates application strings, numeric values, payload lengths and metadata before crossing the ABI.
+
+Application-supplied `messageId`, correlation IDs and `idempotency-key` header values are carried as opaque metadata. HyrxWASM does not guarantee uniqueness, persist an ID registry, suppress duplicate publishes, perform deduplication or atomically commit a message with a business database. Requeue and consumer cancellation can cause redelivery; duplicate application publishes remain possible. Consumers processing consequential events must implement idempotency at the durable transaction boundary (for example, an inbox/unique-key record in the same transaction as the business update). Broker ACK is not an atomic commit with an external ledger.
+
+The per-instance last-error register and engine are single-threaded. The status register is not thread-local or an independent result channel for concurrent/reentrant callers. This component must not be represented as thread-safe until an explicit concurrency model and tests exist.
 
 ## HyrxWASM implementation gate
 
