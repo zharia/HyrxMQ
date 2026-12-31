@@ -255,6 +255,73 @@ assert.equal(wasmExports.hyrx_last_error(), 2);
 const rawQueue = rawCString('abi-boundary');
 const rawRouting = rawCString('abi-boundary.key');
 const rawPayload = rawBytes(new Uint8Array([0x42, 0x43]));
+
+// ABI-02: exercise both legacy and metadata-aware publish exports directly.
+withRawStrings(['abi-publish-queue', 'abi-publish-direct', 'abi.publish.route'], (queue, exchange, route) => {
+  assert.equal(wasmExports.hyrx_declare_queue(queue), 1);
+  assert.equal(wasmExports.hyrx_declare_exchange(exchange, 0), 1);
+  assert.equal(wasmExports.hyrx_bind_queue(queue, exchange, route), 1);
+  const payload = rawBytes(new Uint8Array([0x41, 0x42, 0x43]));
+  const headers = rawBytes(new Uint8Array([
+    0x63, 0x6f, 0x6e, 0x74, 0x65, 0x6e, 0x74, 0x2d, 0x74, 0x79, 0x70, 0x65, 0,
+    0x61, 0x70, 0x70, 0x6c, 0x69, 0x63, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2f, 0x6f, 0x63, 0x74, 0x65, 0x74, 0x2d, 0x73, 0x74, 0x72, 0x65, 0x61, 0x6d, 0
+  ]));
+  try {
+    assert.equal(wasmExports.hyrx_publish(route, payload, 3, exchange), 1);
+    assert.equal(wasmExports.hyrx_publish_with_metadata(route, payload, 3, exchange,
+      0x123456789abcdef0n, headers, 50), 1);
+    assert.equal(wasmExports.hyrx_publish_to_queue(route, payload, 3, queue), 1);
+    assert.equal(wasmExports.hyrx_publish_to_queue_with_metadata(route, payload, 3, queue,
+      0xfedcba9876543210n, headers, 50), 1);
+    assert.equal(wasmExports.hyrx_get_queue_depth(queue), 4);
+
+    for (const [routing, payloadPointer, payloadLength, exchangePointer] of [
+      [0, payload, 3, exchange],
+      [route, 0, 3, exchange],
+      [route, payload, 3, 0]
+    ]) {
+      assert.equal(wasmExports.hyrx_publish(routing, payloadPointer, payloadLength, exchangePointer), 0);
+      assert.equal(wasmExports.hyrx_last_error(), 2);
+      assert.equal(wasmExports.hyrx_get_queue_depth(queue), 4,
+        'invalid exchange publish changed destination depth');
+    }
+    for (const [routing, payloadPointer, payloadLength, queuePointer] of [
+      [0, payload, 3, queue],
+      [route, 0, 3, queue],
+      [route, payload, 3, 0]
+    ]) {
+      assert.equal(wasmExports.hyrx_publish_to_queue(routing, payloadPointer, payloadLength, queuePointer), 0);
+      assert.equal(wasmExports.hyrx_last_error(), 2);
+      assert.equal(wasmExports.hyrx_get_queue_depth(queue), 4,
+        'invalid direct publish changed destination depth');
+    }
+    assert.equal(wasmExports.hyrx_publish(route, payload, 0x01000001, exchange), 0);
+    assert.equal(wasmExports.hyrx_last_error(), 10); // LIMIT_EXCEEDED
+    assert.equal(wasmExports.hyrx_get_queue_depth(queue), 4);
+  } finally {
+    wasmExports.hyrx_free(payload);
+    wasmExports.hyrx_free(headers);
+  }
+});
+const publishConsumer = engine.consume('abi-publish-queue', 1);
+assert.ok(publishConsumer > 0);
+const publishExpectations = [
+  { messageId: 0n, headers: 0 },
+  { messageId: 0x123456789abcdef0n, headers: 1 },
+  { messageId: 0n, headers: 0 },
+  { messageId: 0xfedcba9876543210n, headers: 1 }
+];
+for (const expected of publishExpectations) {
+  const tag = engine.nextMessage(publishConsumer);
+  assert.ok(tag > 0);
+  assert.deepEqual(Array.from(engine.readPayload(publishConsumer, tag)), [0x41, 0x42, 0x43]);
+  const metadata = engine.readMetadata(publishConsumer, tag);
+  assert.equal(metadata.messageId, expected.messageId);
+  assert.equal(metadata.headers.size, expected.headers);
+  assert.equal(engine.acknowledge(publishConsumer, tag), 1);
+}
+assert.equal(engine.unregisterConsumer(publishConsumer), 1);
+
 const malformedHeaders = rawBytes(new Uint8Array([0x6b, 0x00, 0x76])); // missing value terminator
 assert.equal(wasmExports.hyrx_declare_queue(rawQueue), 1);
 assert.equal(wasmExports.hyrx_publish_to_queue_with_metadata(
