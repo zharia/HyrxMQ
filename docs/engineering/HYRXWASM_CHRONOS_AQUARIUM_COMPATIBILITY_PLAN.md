@@ -243,18 +243,31 @@ The qualification programme must establish, with reproducible evidence, that Hyr
 
 The deterministic 4,096-operation reference-model test, interleaved-consumer cancellation, native ASan/UBSan, actual WASM/JS smoke, metadata/payload checks and 10,000-cycle allocation/delivery loop passed CI run 53001223394. That establishes only the tested envelope.
 
-CI run [53003140844](https://github.com/zharia/HyrxMQ/actions/runs/53003140844) passed the HyrxWASM job with 11 native tests and 11 ASan/UBSan tests, WASM compilation, JS validation and actual runtime smoke. The 256-block allocator fragmentation/reuse campaign verified live-block contents after churn and invalid/interior/out-of-range/double frees; the two GCC header-copy truncation warnings were removed. The production broker image job also passed. The Core/router job was still in progress when this update was written, so the full workflow must not yet be represented as green.
+Full-repository CI run [53003683097](https://github.com/zharia/HyrxMQ/actions/runs/53003683097) completed successfully on commit `75d4bd1279aa1edbaeb0ffbec12b5e8459a50e55`; all three jobs passed. The HyrxWASM job passed 12 native tests and 12 ASan/UBSan tests, raw WASM compilation, JS syntax and actual WASM/JS runtime smoke. Its evidence includes a 256-block allocator fragmentation/reuse campaign with live-block guard verification, invalid/interior/out-of-range/double-free rejection, exact topology exhaustion for queues/exchanges/consumers/bindings, and 128 C-ABI init/shutdown cycles. The broker image and Core/router regression jobs also passed.
 
-A new native test batch now exercises exact topology ceilings and fail-closed behaviour for 256 queues, 256 exchanges (including the four defaults), 1,024 consumers and 1,024 bindings, followed by 128 C-ABI init/shutdown cycles that assert no stale topology survives shutdown. This new batch is committed but its CI result is pending.
+A subsequent source batch is committed and awaits CI. It expands the reference model to eight retained deterministic seeds (4,096 operations per seed; 32,768 operations total), adds 40,000 seeded topic-matcher differential cases against an independent recursive oracle, increases the actual WASM publish/read/ack soak from 10,000 to 50,000 cycles while asserting stable linear memory after warm-up, and tests that a failed WASM module instantiation does not destroy the active engine.
 
-Remaining gates:
-- Seeded property/fuzz campaigns with retained seeds and minimized regression cases.
-- Allocator stress across varied allocation sizes, fragmentation patterns, coalescing, controlled exhaustion and repeated reuse; the current 256-block churn test covers fragmentation/reuse but not yet full heap exhaustion or coalescing proof.
-- Controlled queue, consumer, exchange and binding exhaustion is now covered by a pending native test batch; raw WASM allocator exhaustion and defined error reporting under host memory limits remain outstanding.
-- 128 repeated C-ABI engine init/shutdown cycles are newly covered in a pending native batch; actual JavaScript loader/module lifecycle fault injection and failed-load recovery campaigns remain outstanding.
-- Longer soak tests with message-integrity, queue-accounting and memory-growth assertions, beyond the current 10,000-cycle smoke.
-- A published test matrix mapping each invariant and failure mode to a named test and exact CI result.
-- Review of every compiler warning and sanitizer finding; no unexplained warnings or suppressions in qualification builds.
+### Qualification matrix
+
+| Invariant / failure class | Evidence in completed CI | Remaining gap |
+|---|---|---|
+| Publish/deliver/ACK/reject/requeue accounting | 4,096-operation reference model; multi-consumer cancellation | Eight-seed extended model batch awaiting CI |
+| Topic wildcard correctness | Deterministic direct/topic examples and adversarial repeated-# case | 40,000-case differential oracle batch awaiting CI |
+| Allocator integrity | 256-block fragmentation/reuse, guard checks, invalid/interior/out-of-range/double-free rejection; ASan/UBSan | Explicit allocator exhaustion, coalescing invariants and host memory-limit failure |
+| Topology bounds | Queue/exchange/consumer/binding maximums and fail-closed overflow | Fault-injection of individual allocation failures during partial topology construction |
+| Lifecycle | 128 C-ABI init/shutdown cycles; failed HTTP fetch preserves active engine | Invalid-module instantiation test awaiting CI; broader JS/WASM lifecycle fault injection remains |
+| Sustained runtime | 10,000-cycle WASM smoke with stable post-warm-up linear memory | 50,000-cycle batch awaiting CI; longer scheduled soak still required |
+| Compiler/sanitizer hygiene | No HyrxWASM C warnings identified in the latest job log; ASan/UBSan clean | Continue reviewing findings; unrelated Mojo deprecation/unused-value warnings remain in broader repository builds |
+
+### Remaining gates
+
+- Confirm the new eight-seed model, 40,000-case topic differential campaign, 50,000-cycle WASM soak and failed-module replacement tests in CI; preserve all seeds in source.
+- Explicit WASM allocator exhaustion and deterministic allocation-failure injection, with defined error outcomes and recovery checks.
+- Exercise allocator free-list coalescing and prove non-overlapping live allocation ranges under mixed-size churn.
+- Inject allocation failures during partial queue/exchange/consumer/topology construction and assert no count/pointer inconsistency remains.
+- Broaden JS/WASM lifecycle fault injection to malformed module, instantiation failure, shutdown during failed init, repeated recovery and resource cleanup.
+- Longer scheduled soak with message-integrity, queue-accounting and memory-growth assertions beyond 50,000 operations.
+- Retain a release evidence bundle mapping each invariant and failure mode to a named test, fixed seed, exact commit, toolchain/runtime and CI result.
 
 A finite test suite cannot prove that crashes are impossible. The release claim must therefore be precise: no unexpected crash/trap or invariant violation was observed within the documented test envelope. Never state absolute “crash-free” or financial-sector compliance without evidence supporting that exact claim.
 
