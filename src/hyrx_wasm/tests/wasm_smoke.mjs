@@ -613,6 +613,151 @@ for (let traceIndex = 0; traceIndex < modelTraces.length; traceIndex++) {
   }
 }
 modelEngine.shutdown();
+
+// FSM-02: two-consumer bounded exhaustive exploration. Each consumer has
+// prefetch one; the shared queue has capacity two. The action alphabet includes
+// registration, delivery, both settlement operations and cancellation for each
+// consumer. Every trace is replayed from a fresh engine state.
+const multiActions = ['P', 'C1', 'C2', 'N1', 'N2', 'A1', 'A2', 'R1', 'R2', 'X1', 'X2'];
+const multiTraces = [[]];
+const extendMultiTraces = (prefix, remaining) => {
+  if (remaining === 0) return;
+  for (const action of multiActions) {
+    const trace = [...prefix, action];
+    multiTraces.push(trace);
+    extendMultiTraces(trace, remaining - 1);
+  }
+};
+extendMultiTraces([], 4);
+assert.equal(multiTraces.length, 16105);
+const multiEngine = new HyrxEngine();
+assert.equal(await multiEngine.init(2, 'hyrx-wasm-two-consumer-model'), true);
+const multiExports = multiEngine._exports();
+for (let traceIndex = 0; traceIndex < multiTraces.length; traceIndex++) {
+  if (traceIndex > 0) {
+    multiExports.hyrx_shutdown();
+    assert.equal(multiExports.hyrx_init(2), 1);
+  }
+  assert.equal(multiEngine.declareQueue('multi-model'), 1);
+  const model = {
+    ready: [],
+    consumers: [null, null],
+    nextMessageId: 1,
+    nextDeliveryTag: 1,
+    published: 0,
+    delivered: 0,
+    acknowledged: 0,
+    rejected: 0
+  };
+  const trace = multiTraces[traceIndex];
+  for (const action of trace) {
+    if (action === 'P') {
+      const occupied = model.ready.length + model.consumers.filter(Boolean).length;
+      const message = { id: model.nextMessageId, deliveryCount: 0 };
+      const result = multiEngine.publishToQueue('multi.route', Uint8Array.of(message.id),
+        'multi-model', { messageId: BigInt(message.id) });
+      if (occupied < 2) {
+        assert.equal(result, 1);
+        model.ready.push(message);
+        model.nextMessageId++;
+        model.published++;
+      } else {
+        assert.equal(result, 0);
+        assert.equal(multiEngine.getLastError().name, 'CAPACITY_EXCEEDED');
+      }
+    } else if (action === 'C1' || action === 'C2') {
+      const index = action === 'C1' ? 0 : 1;
+      if (!model.consumers[index]) {
+        const id = multiEngine.consume('multi-model', 1);
+        assert.ok(id > 0);
+        model.consumers[index] = { id, inFlight: null };
+      }
+    } else if (action === 'N1' || action === 'N2') {
+      const index = action === 'N1' ? 0 : 1;
+      const consumer = model.consumers[index];
+      if (consumer) {
+        const tag = multiEngine.nextMessage(consumer.id);
+        if (consumer.inFlight) {
+          assert.equal(tag, 0);
+          assert.equal(multiEngine.getLastError().name, 'PREFETCH_LIMIT');
+        } else if (model.ready.length > 0) {
+          const message = model.ready.shift();
+          assert.equal(tag, model.nextDeliveryTag);
+          model.nextDeliveryTag++;
+          message.deliveryCount++;
+          consumer.inFlight = { message, tag };
+          model.delivered++;
+          assert.deepEqual(Array.from(multiEngine.readPayload(consumer.id, tag)), [message.id]);
+          const metadata = multiEngine.readMetadata(consumer.id, tag);
+          assert.equal(metadata.messageId, BigInt(message.id));
+          assert.equal(metadata.deliveryCount, message.deliveryCount);
+        } else {
+          assert.equal(tag, 0);
+          assert.equal(multiEngine.getLastError().name, 'NO_MESSAGE');
+        }
+      }
+    } else if (/^[AR][12]$/.test(action)) {
+      const index = action.endsWith('1') ? 0 : 1;
+      const consumer = model.consumers[index];
+      const other = model.consumers[1 - index];
+      if (consumer) {
+        const reject = action[0] === 'R';
+        if (consumer.inFlight) {
+          const tag = consumer.inFlight.tag;
+          assert.equal(reject
+            ? multiEngine.reject(consumer.id, tag)
+            : multiEngine.acknowledge(consumer.id, tag), 1);
+          if (reject) {
+            model.ready.push(consumer.inFlight.message);
+            model.rejected++;
+          } else {
+            model.acknowledged++;
+          }
+          consumer.inFlight = null;
+        } else {
+          const foreignTag = other?.inFlight?.tag ?? 0;
+          assert.equal(reject
+            ? multiEngine.reject(consumer.id, foreignTag)
+            : multiEngine.acknowledge(consumer.id, foreignTag), 0);
+          assert.equal(multiEngine.getLastError().name, 'INVALID_DELIVERY');
+        }
+      }
+    } else if (action === 'X1' || action === 'X2') {
+      const index = action === 'X1' ? 0 : 1;
+      const consumer = model.consumers[index];
+      if (consumer) {
+        assert.equal(multiEngine.unregisterConsumer(consumer.id), 1);
+        if (consumer.inFlight) model.ready.push(consumer.inFlight.message);
+        model.consumers[index] = null;
+      }
+    }
+
+    const actualStats = multiEngine.stats();
+    const activeConsumers = model.consumers.filter(Boolean);
+    assert.equal(actualStats.published, model.published,
+      `two-consumer published mismatch after ${action} in ${trace.join('')}`);
+    assert.equal(actualStats.delivered, model.delivered,
+      `two-consumer delivered mismatch after ${action} in ${trace.join('')}`);
+    assert.equal(actualStats.acknowledged, model.acknowledged,
+      `two-consumer ACK mismatch after ${action} in ${trace.join('')}`);
+    assert.equal(actualStats.rejected, model.rejected,
+      `two-consumer reject mismatch after ${action} in ${trace.join('')}`);
+    assert.equal(actualStats.queues, 1);
+    assert.equal(actualStats.consumers, activeConsumers.length);
+    assert.equal(multiEngine.getQueueDepth('multi-model'), model.ready.length);
+    for (let index = 0; index < 2; index++) {
+      const consumer = model.consumers[index];
+      const other = model.consumers[1 - index];
+      if (consumer?.inFlight && other) {
+        const foreignTag = consumer.inFlight.tag;
+        assert.equal(multiEngine.acknowledge(other.id, foreignTag), 0,
+          'consumer settled another consumer\'s delivery');
+        assert.equal(multiEngine.getLastError().name, 'INVALID_DELIVERY');
+      }
+    }
+  }
+}
+multiEngine.shutdown();
 wasmExports.hyrx_free(1);
 wasmExports.hyrx_free(0);
 const allocation = wasmExports.hyrx_alloc(96);
