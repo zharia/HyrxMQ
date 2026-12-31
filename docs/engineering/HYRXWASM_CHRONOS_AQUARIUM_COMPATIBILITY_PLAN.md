@@ -342,3 +342,15 @@ The HyrxWASM job in [fast-CI run 53017837681](https://github.com/zharia/HyrxMQ/a
 - The same job also passed the 50,000-cycle actual-WASM smoke (linear memory 1,703,936 bytes after warm-up) and 16 MiB bounded-memory exhaustion/recovery (14 one-MiB allocations, seven reuse allocations, final memory 15,990,784 bytes).
 
 At the time of this entry, the HyrxWASM job was green but the other two full-repository jobs (broker image and Core/router regression) were still running. Therefore this is a successful HyrxWASM qualification batch, **not yet a complete full-repository CI pass**. The new campaign is an invariant-driven stress harness, not a complete independent oracle for all possible message-ordering outcomes.
+
+
+## Progress update — extended WASM soak and accounting invariants (31 December 2026)
+
+After the engine-state fuzz batch passed, the soak programme was strengthened rather than merely increasing the loop count:
+
+- `wasm_smoke.mjs` now snapshots aggregate statistics immediately before and after the soak and asserts exact deltas: published, delivered and acknowledged must each increase by precisely the configured cycle count; rejected, queue count and consumer count must remain unchanged.
+- The test records elapsed runtime and reports the final published/delivered/acknowledged/rejected counters alongside linear-memory size. This makes the 250,000-cycle run useful as an accounting and resource-trend observation, not just an allocation loop.
+- The fast CI workflow now executes both the normal 50,000-cycle smoke and a 250,000-cycle actual-WASM extended soak on every qualifying push, followed by the bounded-memory exhaustion/recovery test. The weekly/manual qualification workflow retains its independent 250,000-cycle soak.
+- Test change commit: `a7ff33b975218f73ad56a7d27ca255725d453f5a`. CI workflow commit: `5bf0fde30c73ba2dc6209b2b7bd45eea1dfe38bb`.
+
+**Verification pending:** fast-CI run [53018527447](https://github.com/zharia/HyrxMQ/actions/runs/53018527447) was queued at the time of this update. The preceding full-repository run [53017837681](https://github.com/zharia/HyrxMQ/actions/runs/53017837681) completed successfully across all three jobs, validating the engine-state fuzzer and retained corpus upload, but predates these new soak assertions and the per-push 250,000-cycle step. No 250,000-cycle success is claimed until run 53018527447 completes and its logs are inspected.
