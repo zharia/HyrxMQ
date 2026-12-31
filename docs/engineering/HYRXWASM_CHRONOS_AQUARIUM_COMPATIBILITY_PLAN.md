@@ -663,3 +663,8 @@ Full-repository CI [53032013895](https://github.com/zharia/HyrxMQ/actions/runs/5
 ### Raw ABI batches passed — 31 December 2026
 
 The HyrxWASM prerequisite has advanced: ABI-01 through ABI-04 targeted raw-export test batches passed in full CI [53035648013](https://github.com/zharia/HyrxMQ/actions/runs/53035648013). The run also passed the native and sanitizer suites, six seeded fuzz campaigns (300,000 executions), actual WASM/JS smoke, maximum topology, exact 16 MiB payload round-trip, 250,000-cycle soak and bounded-memory exhaustion/recovery. The raw ABI matrix and failure record now document the direct evidence and remaining partitions. Chronos Aquarium integration remains gated on exhaustive state-space qualification, the residual per-export negative/allocation-failure cases, browser support selection and deployment session/memory envelope.
+
+
+### Bounded state-model qualification — first tranche passed
+
+The first bounded exhaustive delivery-state model passed in full CI [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/53036653624): 1,555 traces up to depth four, with an independent reference model checking queue depth, payload/message identity, delivery count, capacity, settlement, cancellation and accounting. This closes the initial single-queue/single-consumer tranche only. Two-consumer, topology and allocation-failure state exploration remain open as FSM-02 through FSM-04. See [HYRXWASM_EXHAUSTIVE_STATE_MODEL.md](HYRXWASM_EXHAUSTIVE_STATE_MODEL.md).
