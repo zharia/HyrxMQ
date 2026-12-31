@@ -3,7 +3,7 @@
 **ABI:** 1.2 (`HYRX_WASM_ABI_VERSION = 0x00010002`)  
 **Source of truth:** `src/hyrx_wasm/src/hyrx_wasm.h` and `src/hyrx_wasm/src/hyrx_wasm.c`  
 **Inventory:** 35 public function declarations. `hyrx_alloc` is included despite its pointer return type.  
-**Status:** inventory complete; execution coverage is partial. A row marked *targeted* means the listed path has evidence, not that the function's complete argument/error matrix has passed.
+**Status:** inventory complete; execution coverage is partial. Maximum topology and maximum payload tranche passed full CI run [53032013895](https://github.com/zharia/HyrxMQ/actions/runs/53032013895). A row marked *targeted* means the listed path has evidence, not that the function's complete argument/error matrix has passed.
 
 ## Return and error conventions
 
@@ -21,8 +21,8 @@
 | 1 | `hyrx_abi_version` | No arguments; ABI constant | Exact ABI version | **Targeted:** actual WASM smoke checks 1.2 | Add ABI-version assertion to a generated export-surface test |
 | 2 | `hyrx_last_error` | No arguments; after success and each failure class | Current numeric error register | **Partial:** JS facade observes mapped errors throughout smoke | Raw numeric-code checks for every distinct error |
 | 3 | `hyrx_clear_error` | No arguments; clear nonzero and already-clear states | Void; next read is NONE | **Targeted:** facade clear path | Raw ABI clear/read pair and idempotence |
-| 4 | `hyrx_alloc` | Zero, ordinary, alignment, overflow, exhaustion, reuse | Pointer or NULL; allocation failure status | **Targeted:** alignment, overflow, churn, exhaustion/recovery | Zero-size contract; exact heap boundary and raw status assertions |
-| 5 | `hyrx_free` | NULL, valid, duplicate, interior, outside-heap pointer | Void; invalid frees must not corrupt allocator | **Targeted:** all listed invalid-free classes and guard checks | Raw error-register semantics; adversarial pointer corpus |
+| 4 | `hyrx_alloc` | Zero, ordinary, alignment, overflow, exhaustion, reuse | Pointer or NULL; allocation failure status | **Targeted:** alignment, overflow, churn, exhaustion/recovery | Explicit zero-size return and raw ALLOCATION_FAILED register assertion |
+| 5 | `hyrx_free` | NULL, valid, duplicate, interior, outside-heap pointer | Void; invalid frees are silently ignored by the WASM allocator; no error-register update is defined | **Targeted:** all listed invalid-free classes and guard checks | Strengthen allocator no-op proof with before/after free-list reuse and heap guards; arbitrary out-of-bounds pointers remain outside the trusted-host contract |
 | 6 | `hyrx_init` | Zero/max/over-max capacity; repeated init; allocation failure | 1 or 0 with INVALID_ARGUMENT/ALLOCATION_FAILED | **Targeted:** invalid replacement preserves live engine; lifecycle tests | Exact zero/max accepted capacities and injected create failure at raw ABI |
 | 7 | `hyrx_shutdown` | Initialized, uninitialized, repeated | Void; engine absent afterwards | **Targeted:** repeated shutdown/reinit | Raw ABI status and post-shutdown call matrix |
 | 8 | `hyrx_declare_exchange` | NULL/name; supported types 0–2; unsupported headers type 3; invalid type; duplicate; capacity | 1 or 0; INVALID_ARGUMENT, UNSUPPORTED, ALREADY_EXISTS, CAPACITY_EXCEEDED, ALLOCATION_FAILED | **Partial:** duplicate and capacity tested; built-ins counted | Direct raw tests for each type, NULL, unsupported and allocation failure |
@@ -52,7 +52,7 @@
 | 32 | `hyrx_stats` | Each output pointer NULL; all valid; uninitialised; counter saturation | Void; writes six fields or zeroes on uninitialised engine; INVALID_ARGUMENT/NOT_INITIALIZED | **Targeted:** NULL-pointer rejection and facade statistics | Six independently NULL pointer cases; sentinel/no-write and uninitialised outputs |
 | 33 | `hyrx_get_queue_depth` | NULL; existing/missing queue; before init/after shutdown | Depth or 0; INVALID_ARGUMENT/NOT_FOUND/NOT_INITIALIZED | **Targeted:** depth checks after malformed publish and capacity route | Direct raw NULL/missing/lifecycle assertions |
 | 34 | `hyrx_list_queues` | NULL/short/exact/oversized output; empty and maximum topology; uninitialised | Required bytes on short buffer; bytes written on success | **Targeted:** size query and exact retry | NULL vs short semantics, exact/oversized and output terminators |
-| 35 | `hyrx_list_exchanges` | NULL/short/exact/oversized output; built-ins/default exchange; maximum topology; uninitialised | Required bytes on short buffer; bytes written on success | **Partial:** maximum topology assertion uses named count (default exchange is unnamed) | Direct buffer-size and terminator tests; document visible-vs-total count |
+| 35 | `hyrx_list_exchanges` | NULL/short/exact/oversized output; built-ins/default exchange; maximum topology; uninitialised | Required bytes on short buffer; bytes written on success | **Partial:** raw ABI enumerates all exchange slots including the empty-name default; JS `listExchanges()` filters the empty name, so 256 slots yield 255 visible names | Direct buffer-size and terminator tests; verify raw empty-name entry and JS filtering |
 
 ## Qualification method
 
@@ -74,3 +74,8 @@ For every export, the executable test must:
 5. Generate or assert the export inventory against the header/build output so an added export cannot silently escape this matrix.
 
 The matrix is a test plan and evidence index, not a claim that all 35 exports have been exhaustively qualified. The maximum-capacity and exact 16 MiB round-trip tranche is separately pending green CI. Browser and long-duration deployment qualification remain gated on an explicitly selected support matrix, session lifetime and memory budget.
+
+
+## Passed maximum-boundary tranche
+
+Full CI run [53032013895](https://github.com/zharia/HyrxMQ/actions/runs/53032013895) passed the 256-queue, 256-total-exchange, 1,024-binding, 1,024-consumer and exact 16 MiB payload round-trip assertions. The 256 exchange slots include the unnamed default exchange. The raw ABI list contains that empty-name entry; the JavaScript facade filters it, which is why the public JS list contains 255 named exchanges.
