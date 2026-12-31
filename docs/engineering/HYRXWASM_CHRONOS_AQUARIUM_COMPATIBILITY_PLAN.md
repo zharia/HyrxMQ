@@ -680,3 +680,8 @@ The remaining browser qualification is minimum-version and target-device selecti
 ### Extended exhaustive model and browser matrix — in progress
 
 FSM-02 now enumerates 16,105 bounded two-consumer traces (depth four) and checks cross-consumer ownership, shared capacity, FIFO, settlement and cancellation redelivery. Its CI result is pending [run 53037985759](https://github.com/zharia/HyrxMQ/actions/runs/53037985759). The Playwright Chromium/Firefox/WebKit job has passed once [run 53037491607](https://github.com/zharia/HyrxMQ/actions/runs/53037491607), but the overall workflow was cancelled in an unrelated repository regression job; current CI repeats the browser job. Chronos integration remains gated on passing FSM-02, FSM-03 topology exploration, FSM-04 failure transitions, residual ABI negative-path tests, and a justified deployment/session memory envelope.
+
+
+### Full qualification update — 31 December 2026
+
+Full-repository CI [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/53038129209) passed all four jobs, including the Playwright browser matrix and both bounded delivery models (1,555 single-consumer traces and 16,105 two-consumer traces). The Chronos Aquarium integration gate remains closed pending FSM-03 topology exploration, FSM-04 allocation-failure exploration, residual per-export negative/error partitions and deployment-specific session/memory/browser-version decisions. The current status and evidence are maintained in the failure, ABI, state-model, browser and deployment-envelope records.
