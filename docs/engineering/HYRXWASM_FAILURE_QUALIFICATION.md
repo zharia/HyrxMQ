@@ -3,8 +3,8 @@
 **Repository:** `zharia/HyrxMQ`  
 **Component:** `src/hyrx_wasm`  
 **Status date:** 31 December 2026  
-**Latest passing qualification commit:** `b562aa9bec9288c1d5404728fcf17eafbd75a66a` (baseline; maximum-capacity tranche is not yet green).  
-**Latest attempted full-repository CI:** [run 53031405412](https://github.com/zharia/HyrxMQ/actions/runs/53031405412) — HyrxWASM job failed in actual-WASM smoke; other repository jobs were still running at the last captured status.
+**Latest passing qualification source commit:** `367ee498328dce4e49edd742897432a6240ceb6e`.  
+**Latest full-repository CI:** [run 53032013895](https://github.com/zharia/HyrxMQ/actions/runs/53032013895) — all three jobs passed.
 
 ## ABI inventory
 
@@ -16,7 +16,7 @@ This record distinguishes executed tests from untested or unsupported scenarios.
 
 HyrxWASM is an in-memory, single-instance, single-threaded WASM engine. The raw C ABI is a trusted-host interface; the JavaScript facade is the supported application boundary. It is not an AMQP network client. Persistence, replication, cross-instance messaging, shared-memory concurrency and recovery after instance destruction are not promised by this component.
 
-## Latest qualification evidence
+## Previous passing baseline evidence
 
 The full CI run passed:
 
@@ -111,3 +111,12 @@ The corrected run 53031405412 exposed a second occurrence of the same fixture as
 The maximum-boundary test correction is committed at `367ee498328dce4e49edd742897432a6240ceb6e`. It changes the visible exchange-list expectation from 256 to 255 because the unnamed default exchange occupies one of the 256 engine slots but is not listed. The exact 16 MiB payload round-trip remains part of the same test tranche. CI run [53031779127](https://github.com/zharia/HyrxMQ/actions/runs/53031779127) is the current validation run; until it completes successfully, neither maximum topology nor the exact maximum payload is counted as passed.
 
 The 35-export ABI matrix is now present. Its next implementation work is divided into ABI-01 through ABI-04 batches. It deliberately marks direct raw ABI coverage as partial where tests currently exercise only the JS facade or a related wrapper path. Small-state exhaustive state exploration, browser compatibility and deployment-duration soak remain outstanding. Browser versions, session lifetime and memory budget are explicit decisions to obtain rather than assumptions to invent.
+
+
+## Maximum-boundary tranche — passed
+
+Full-repository CI [53032013895](https://github.com/zharia/HyrxMQ/actions/runs/53032013895) passed all three jobs, including the corrected HyrxWASM qualification job. The actual-WASM smoke passed all 50,000 cycles in 329.5 ms; the 250,000-cycle soak passed in 1,531.8 ms. Both reported stable linear memory of 1,638,400 bytes after warm-up. The bounded 16 MiB module exhaustion/recovery test passed after 14 allocations with 7 reuse operations and reached 15,990,784 bytes. The exact maximum-topology checks and exact 16 MiB message round-trip also passed.
+
+Fuzz corpus artifact: [18356468338](https://github.com/zharia/HyrxMQ/actions/runs/53032013895/artifacts/18356468338) (30-day retention). The HyrxWASM job used Ubuntu Clang 21.1.8 and Node.js 22.24.0. The production broker image and Build/Router regression jobs also passed in the same run.
+
+This closes the maximum-topology and maximum-payload test gap. It does not close the per-export ABI matrix, bounded exhaustive state model, browser compatibility matrix or deployment-duration envelope. The ABI matrix remains the source of truth for per-export coverage and is intentionally explicit about partial evidence.
