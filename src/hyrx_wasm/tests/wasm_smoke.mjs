@@ -13,8 +13,8 @@ assert.equal(engine.getLastError().name, 'NONE');
 
 // A failed replacement artifact must not destroy the currently working instance.
 const workingFetch = globalThis.fetch;
-globalThis.fetch = async () => new Response(new Uint8Array([0, 1, 2, 3]), { status: 200 });
-await assert.rejects(engine.init(32, 'invalid-wasm'), /Unsupported HyrxWASM ABI version/);
+globalThis.fetch = async () => new Response('temporarily unavailable', { status: 503 });
+await assert.rejects(engine.init(32, 'unavailable-wasm'), /Unable to load HyrxWASM \(503\)/);
 assert.equal(engine.ready, true);
 globalThis.fetch = workingFetch;
 
