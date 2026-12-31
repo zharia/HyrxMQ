@@ -236,7 +236,7 @@ static inline char *strtok(char *str, const char *delim) {
 #ifdef HYRX_TEST_ALLOCATOR
 // Native-test-only deterministic allocation failure injection. Production
 // native and WASM builds do not define this macro and retain libc allocation.
-static long _hyrx_test_allocations_before_failure = -1;
+extern long _hyrx_test_allocations_before_failure;
 
 static inline void hyrx_test_allocator_fail_after(long successful_allocations) {
     _hyrx_test_allocations_before_failure = successful_allocations;

@@ -8,6 +8,11 @@
 #include <assert.h>
 #include <string.h>
 
+#ifdef HYRX_TEST_ALLOCATOR
+// Shared with hyrx_wasm.c so raw ABI allocations participate in failure injection.
+long _hyrx_test_allocations_before_failure = -1;
+#endif
+
 static int tests_passed = 0;
 static int tests_failed = 0;
 
@@ -614,6 +619,106 @@ static void test_wasm_export_contract(void) {
     PASS();
 }
 
+static void test_wasm_abi_allocation_failure(void) {
+    TEST("wasm ABI: allocation failure rollback and recovery");
+
+    hyrx_shutdown();
+    ASSERT(hyrx_init(4) == 1);
+    ASSERT(hyrx_declare_queue("abi-alloc-preserved") == 1);
+
+    // The allocator hook is shared across translation units: fail every
+    // allocation position while replacing a live engine through the raw ABI.
+    for (long fail_after = 0; fail_after < 6; fail_after++) {
+        hyrx_test_allocator_fail_after(fail_after);
+        int result = hyrx_init(4);
+        hyrx_test_allocator_reset();
+        ASSERT(result == 0);
+        ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_ALLOCATION_FAILED);
+        ASSERT(hyrx_has_queue("abi-alloc-preserved") == 1);
+        ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NONE);
+    }
+
+    // Exercise every allocation in raw queue creation and prove failed
+    // declarations neither count nor become discoverable.
+    for (long fail_after = 0; fail_after < 4; fail_after++) {
+        hyrx_test_allocator_fail_after(fail_after);
+        int result = hyrx_declare_queue("abi-alloc-queue");
+        hyrx_test_allocator_reset();
+        ASSERT(result == 0);
+        ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_ALLOCATION_FAILED);
+        ASSERT(hyrx_has_queue("abi-alloc-queue") == 0);
+        ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NONE);
+    }
+    ASSERT(hyrx_declare_queue("abi-alloc-queue") == 1);
+
+    // Exchange allocation failure must leave the exchange table unchanged.
+    hyrx_test_allocator_fail_after(0);
+    int exchange_result = hyrx_declare_exchange("abi-alloc-exchange", HYRX_EXCHANGE_DIRECT);
+    hyrx_test_allocator_reset();
+    ASSERT(exchange_result == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_ALLOCATION_FAILED);
+    ASSERT(hyrx_has_exchange("abi-alloc-exchange") == 0);
+
+    // The raw allocator export must expose the failure through the same error
+    // register used by the engine ABI.
+    hyrx_test_allocator_fail_after(0);
+    void *failed_allocation = hyrx_alloc(64);
+    hyrx_test_allocator_reset();
+    ASSERT(failed_allocation == NULL);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_ALLOCATION_FAILED);
+
+    const uint8_t payload[] = {0x41, 0x42, 0x43};
+    const uint8_t headers[] = {'k', 0, 'v', 0};
+    ASSERT(hyrx_declare_exchange("abi-alloc-direct", HYRX_EXCHANGE_DIRECT) == 1);
+    ASSERT(hyrx_bind_queue("abi-alloc-queue", "abi-alloc-direct", "alloc.route") == 1);
+    uint64_t published_before = 0, delivered = 0, acknowledged = 0, rejected = 0;
+    uint32_t queues = 0, consumers = 0;
+    hyrx_stats(&published_before, &delivered, &acknowledged, &rejected, &queues, &consumers);
+
+    // Message construction and queue cloning each allocate a message, buffer
+    // record and payload region. Fail each of the six raw-ABI allocation sites.
+    for (long fail_after = 0; fail_after < 6; fail_after++) {
+        hyrx_test_allocator_fail_after(fail_after);
+        uint32_t result = hyrx_publish_to_queue_with_metadata(
+            "alloc.route", payload, sizeof(payload), "abi-alloc-queue",
+            0x123456789abcdef0ULL, headers, sizeof(headers)
+        );
+        hyrx_test_allocator_reset();
+        ASSERT(result == 0);
+        ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_ALLOCATION_FAILED);
+        ASSERT(hyrx_get_queue_depth("abi-alloc-queue") == 0);
+        uint64_t published_after = 0;
+        hyrx_stats(&published_after, &delivered, &acknowledged, &rejected, &queues, &consumers);
+        ASSERT(published_after == published_before);
+    }
+
+    // Repeat through exchange routing; failed cloning must not enqueue a
+    // partial routed message or increment publication accounting.
+    for (long fail_after = 0; fail_after < 6; fail_after++) {
+        hyrx_test_allocator_fail_after(fail_after);
+        uint32_t result = hyrx_publish_with_metadata(
+            "alloc.route", payload, sizeof(payload), "abi-alloc-direct",
+            0x123456789abcdef0ULL, headers, sizeof(headers)
+        );
+        hyrx_test_allocator_reset();
+        ASSERT(result == 0);
+        ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_ALLOCATION_FAILED);
+        ASSERT(hyrx_get_queue_depth("abi-alloc-queue") == 0);
+        uint64_t published_after = 0;
+        hyrx_stats(&published_after, &delivered, &acknowledged, &rejected, &queues, &consumers);
+        ASSERT(published_after == published_before);
+    }
+
+    ASSERT(hyrx_publish_to_queue_with_metadata(
+        "alloc.route", payload, sizeof(payload), "abi-alloc-queue",
+        0x123456789abcdef0ULL, headers, sizeof(headers)
+    ) == 1);
+    ASSERT(hyrx_get_queue_depth("abi-alloc-queue") == 1);
+    hyrx_shutdown();
+    hyrx_test_allocator_reset();
+    PASS();
+}
+
 static void test_engine_counter_saturation(void) {
     TEST("engine counters and delivery count saturate rather than wrap");
     hyrx_engine_t *e = hyrx_engine_create_with_capacity(4);
@@ -992,6 +1097,7 @@ int main(void) {
     test_interleaved_consumer_cancellation();
     test_engine_deterministic_state_machine();
     test_wasm_export_contract();
+    test_wasm_abi_allocation_failure();
     test_resource_limits_and_lifecycle();
     test_allocation_failure_rollback();
 
