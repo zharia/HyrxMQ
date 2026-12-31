@@ -63,7 +63,7 @@ The independent reference model checks shared capacity, FIFO delivery, message i
 
 ### FSM-03 — bounded topology and routing
 
-**Status: outstanding.** Add two queues, one direct exchange and a small fixed binding-key domain. Enumerate bind, unbind, publish, delete and redeclare transitions. Verify that routing, queue capacity, deletion and consumer cancellation preserve the same accounting and ownership invariants.
+**Status: passed in full CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/53038797163).** The implementation enumerates 2,801 traces up to depth four over seven operations: declare queue, declare direct exchange, bind, unbind, publish, delete queue and delete exchange. The finite domain has one queue, one exchange, one routing key and capacity two. It checks duplicate/missing declarations, binding ownership, unroutable publish, capacity rejection, deletion cleanup, redeclaration, queue depth and statistics after every operation. This is a one-queue/one-exchange topology model; multi-queue and dynamic topology remain covered by seeded fuzz, not yet by exhaustive topology enumeration.
 
 ### FSM-04 — failure transitions
 
@@ -80,3 +80,8 @@ A Playwright browser smoke harness now exercises the same ABI 1.2 message path i
 ## Latest full CI result
 
 Full-repository CI [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/53038129209) passed all four jobs: broker image, HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, and Build/Router regression. The browser job passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. The HyrxWASM job passed the 1,555-trace FSM-01 model and 16,105-trace FSM-02 model.
+
+
+## FSM-03 passing evidence
+
+Full-repository CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/53038797163) passed all four jobs, including FSM-01 (1,555 traces), FSM-02 (16,105 traces) and FSM-03 (2,801 traces). The same run passed native and sanitizer suites, six seeded fuzz campaigns (300,000 executions), actual WASM/JS smoke, browser compatibility, maximum topology, exact 16 MiB payload round-trip, 250,000-cycle soak and bounded-memory exhaustion/recovery. Fuzz corpus artifact: [18360108348](https://github.com/zharia/HyrxMQ/actions/runs/53038797163/artifacts/18360108348).
