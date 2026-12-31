@@ -208,7 +208,7 @@ export class HyrxEngine {
   /// Reject a delivery (requeue).
   reject(consumerId, deliveryTag) {
     return this._exports().hyrx_reject(
-      BigInt(consumerId), BigInt(deliveryTag)
+      this._toUint64(consumerId, 'consumerId'), this._toUint64(deliveryTag, 'deliveryTag')
     );
   }
 
