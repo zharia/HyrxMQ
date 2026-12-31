@@ -78,6 +78,7 @@ static inline const char *hyrx_message_routing_key(const hyrx_message_t *msg) {
 
 /// Get payload bytes.
 static inline const uint8_t *hyrx_message_payload(const hyrx_message_t *msg, uint32_t *out_len) {
+    if (!out_len) return NULL;
     if (!msg || !msg->payload) { *out_len = 0; return NULL; }
     *out_len = msg->payload->size;
     return msg->payload->data;
@@ -101,7 +102,7 @@ static inline int hyrx_message_set_header(hyrx_message_t *msg, const char *key, 
 
 /// Get a header value. Returns NULL if not found.
 static inline const char *hyrx_message_get_header(const hyrx_message_t *msg, const char *key) {
-    if (!msg) return NULL;
+    if (!msg || !key) return NULL;
     for (uint32_t i = 0; i < msg->header_count; i++) {
         if (strcmp(msg->headers[i].key, key) == 0) {
             return msg->headers[i].value;

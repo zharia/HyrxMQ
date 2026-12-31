@@ -223,18 +223,45 @@ static inline uint32_t hyrx_engine_publish(hyrx_engine_t *e, const hyrx_message_
     uint32_t matched_count = hyrx_exchange_match(
         e->exchanges[ex_idx], msg->routing_key, matched, HYRX_EXCHANGE_MAX_RESULTS
     );
+    if (matched_count == 0 || matched_count == 0xffffffffu) return 0;
 
-    uint32_t routed = 0;
+    // Prepare every destination before mutating any queue. This gives publish
+    // all-or-nothing semantics for capacity and allocation failures.
+    hyrx_queue_t *destinations[HYRX_EXCHANGE_MAX_RESULTS];
+    hyrx_message_t *copies[HYRX_EXCHANGE_MAX_RESULTS];
     for (uint32_t i = 0; i < matched_count; i++) {
         int q_idx = hyrx_engine_find_queue(e, matched[i]);
-        if (q_idx < 0) continue;
-        hyrx_message_t *copy = hyrx_message_clone(msg);
-        if (!copy) continue;
-        if (hyrx_queue_enqueue(e->queues[q_idx], copy)) routed++;
-        else hyrx_message_destroy(copy);
+        if (q_idx < 0) goto rollback;
+        destinations[i] = e->queues[q_idx];
+        if (hyrx_queue_total(destinations[i]) >= destinations[i]->capacity) goto rollback;
+        copies[i] = hyrx_message_clone(msg);
+        if (!copies[i]) goto rollback;
     }
-    if (routed > 0) e->messages_published++;
-    return routed;
+
+    for (uint32_t i = 0; i < matched_count; i++) {
+        if (!hyrx_queue_enqueue(destinations[i], copies[i])) {
+            // No concurrent mutation is permitted. This defensive rollback
+            // also protects callers if queue invariants change in future.
+            for (uint32_t j = 0; j < i; j++) {
+                destinations[j]->inbox_count--;
+                hyrx_message_destroy(destinations[j]->inbox[destinations[j]->inbox_count]);
+                destinations[j]->inbox[destinations[j]->inbox_count] = NULL;
+            }
+            for (uint32_t j = i; j < matched_count; j++) {
+                if (copies[j]) hyrx_message_destroy(copies[j]);
+            }
+            return 0;
+        }
+        copies[i] = NULL; // queue owns this copy
+    }
+    e->messages_published++;
+    return matched_count;
+
+rollback:
+    for (uint32_t i = 0; i < matched_count; i++) {
+        if (copies[i]) hyrx_message_destroy(copies[i]);
+    }
+    return 0;
 }
 
 static inline uint32_t hyrx_engine_publish_to_queue(
@@ -283,6 +310,7 @@ static inline uint64_t hyrx_engine_next_message(hyrx_engine_t *e, uint64_t consu
 static inline const uint8_t *hyrx_engine_read_payload(
     const hyrx_engine_t *e, uint64_t consumer_id, uint64_t delivery_tag, uint32_t *out_len
 ) {
+    if (!out_len) return NULL;
     int c_idx = hyrx_engine_find_consumer(e, consumer_id);
     if (c_idx < 0) { *out_len = 0; return NULL; }
     int q_idx = hyrx_engine_find_queue(e, e->consumers[c_idx].queue_name);

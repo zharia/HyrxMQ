@@ -242,6 +242,12 @@ static void test_exchange(void) {
     ASSERT(n == 1); // matches only "#"
     ASSERT(strcmp(results[0], "q-all") == 0);
 
+    // Adversarial repeated '#' patterns must be evaluated with bounded work.
+    n = hyrx_exchange_match(topic, "a.b.c.d.e.f.g.h", results, 64);
+    (void)n;
+    ASSERT(hyrx_topic_match("a.b.c.d.e.f.g.h", "#.#.#.#.#.#.#.#"));
+    ASSERT(!hyrx_topic_match("a.b.c.d.e.f.g.h", "a.#.z"));
+
     hyrx_exchange_destroy(ex);
     hyrx_exchange_destroy(topic);
     PASS();
@@ -320,6 +326,48 @@ static void test_engine(void) {
     ASSERT(hyrx_engine_publish(e, msg3, "my-ex2") == 0);
     hyrx_message_destroy(msg3);
 
+    hyrx_engine_destroy(e);
+
+    // Fan-out is atomic: a full destination must not receive only a subset.
+    e = hyrx_engine_create_with_capacity(1);
+    ASSERT(e != NULL);
+    ASSERT(hyrx_engine_declare_queue(e, "full"));
+    ASSERT(hyrx_engine_declare_queue(e, "available"));
+    ASSERT(hyrx_engine_declare_exchange(e, "atomic-fanout", HYRX_EXCHANGE_FANOUT));
+    ASSERT(hyrx_engine_bind_queue(e, "full", "atomic-fanout", ""));
+    ASSERT(hyrx_engine_bind_queue(e, "available", "atomic-fanout", ""));
+    hyrx_message_t *fill = hyrx_message_create("fill", (const uint8_t *)"x", 1);
+    ASSERT(fill != NULL);
+    ASSERT(hyrx_engine_publish_to_queue(e, fill, "full") == 1);
+    hyrx_message_destroy(fill);
+    hyrx_message_t *fanout = hyrx_message_create("fanout", (const uint8_t *)"y", 1);
+    ASSERT(fanout != NULL);
+    ASSERT(hyrx_engine_publish(e, fanout, "atomic-fanout") == 0);
+    ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "full")]) == 1);
+    ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "available")]) == 0);
+    hyrx_message_destroy(fanout);
+    hyrx_engine_destroy(e);
+
+    // The 64-destination routing limit is explicit and fails closed.
+    e = hyrx_engine_create_with_capacity(1);
+    ASSERT(e != NULL);
+    ASSERT(hyrx_engine_declare_exchange(e, "wide", HYRX_EXCHANGE_FANOUT));
+    for (uint32_t i = 0; i < HYRX_EXCHANGE_MAX_RESULTS + 1u; i++) {
+        char name[16];
+        snprintf(name, sizeof(name), "wide-%u", i);
+        ASSERT(hyrx_engine_declare_queue(e, name));
+        ASSERT(hyrx_engine_bind_queue(e, name, "wide", ""));
+    }
+    fanout = hyrx_message_create("wide", (const uint8_t *)"z", 1);
+    ASSERT(fanout != NULL);
+    ASSERT(hyrx_engine_publish(e, fanout, "wide") == 0);
+    for (uint32_t i = 0; i < HYRX_EXCHANGE_MAX_RESULTS + 1u; i++) {
+        char name[16];
+        snprintf(name, sizeof(name), "wide-%u", i);
+        int idx = hyrx_engine_find_queue(e, name);
+        ASSERT(idx >= 0 && hyrx_queue_total(e->queues[idx]) == 0);
+    }
+    hyrx_message_destroy(fanout);
     hyrx_engine_destroy(e);
     PASS();
 }

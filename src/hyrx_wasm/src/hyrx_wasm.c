@@ -126,7 +126,7 @@ uint32_t hyrx_payload_size(uint64_t consumer_id, uint64_t delivery_tag) {
 
 /// Read payload. Returns byte count written to out_buf, or 0.
 uint32_t hyrx_read_payload(uint64_t consumer_id, uint64_t delivery_tag, uint8_t *out_buf, uint32_t buf_len) {
-    if (!g_engine) return 0;
+    if (!g_engine || (!out_buf && buf_len > 0)) return 0;
     uint32_t payload_len = 0;
     const uint8_t *data = hyrx_engine_read_payload(g_engine, consumer_id, delivery_tag, &payload_len);
     if (!data || payload_len == 0) return 0;
@@ -159,6 +159,7 @@ void hyrx_stats(
     uint64_t *acknowledged, uint64_t *rejected,
     uint32_t *queues, uint32_t *consumers
 ) {
+    if (!published || !delivered || !acknowledged || !rejected || !queues || !consumers) return;
     if (!g_engine) {
         *published = *delivered = *acknowledged = *rejected = 0;
         *queues = *consumers = 0;

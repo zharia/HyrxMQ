@@ -70,11 +70,12 @@ static inline void hyrx_queue_destroy(hyrx_queue_t *q) {
 }
 
 static inline uint32_t hyrx_queue_total(const hyrx_queue_t *q) {
-    return q->inbox_count + q->outbox_count + q->unacked_count;
+    return q ? q->inbox_count + q->outbox_count + q->unacked_count : 0;
 }
 
 /// Reverse inbox into outbox (FIFO transfer).
 static inline void hyrx_queue_transfer(hyrx_queue_t *q) {
+    if (!q) return;
     while (q->inbox_count > 0) {
         q->outbox[q->outbox_count++] = q->inbox[--q->inbox_count];
     }
@@ -113,6 +114,7 @@ static inline uint64_t hyrx_queue_dequeue(hyrx_queue_t *q) {
 
 /// Find unacked index by delivery tag. Returns -1 if not found.
 static inline int hyrx_queue_find_unacked(const hyrx_queue_t *q, uint64_t tag) {
+    if (!q) return -1;
     for (uint32_t i = 0; i < q->unacked_count; i++) {
         if (q->unacked[i].delivery_tag == tag) return (int)i;
     }
@@ -123,6 +125,7 @@ static inline int hyrx_queue_find_unacked(const hyrx_queue_t *q, uint64_t tag) {
 static inline const uint8_t *hyrx_queue_read_payload(
     const hyrx_queue_t *q, uint64_t delivery_tag, uint32_t *out_len
 ) {
+    if (!out_len) return NULL;
     int idx = hyrx_queue_find_unacked(q, delivery_tag);
     if (idx < 0) { *out_len = 0; return NULL; }
     return hyrx_message_payload(q->unacked[idx].msg, out_len);
@@ -132,6 +135,7 @@ static inline const uint8_t *hyrx_queue_read_payload(
 static inline const uint8_t *hyrx_queue_read_payload_for_consumer(
     const hyrx_queue_t *q, uint64_t delivery_tag, uint64_t consumer_id, uint32_t *out_len
 ) {
+    if (!out_len) return NULL;
     int idx = hyrx_queue_find_unacked(q, delivery_tag);
     if (idx < 0 || q->unacked[idx].consumer_id != consumer_id) {
         *out_len = 0;

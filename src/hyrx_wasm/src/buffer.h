@@ -71,6 +71,7 @@ static inline void hyrx_buffer_clear(hyrx_buffer_t *buf) {
 /// Copy contents into a newly allocated byte array. Caller frees.
 /// *out_len receives the byte count.
 static inline uint8_t *hyrx_buffer_to_bytes(const hyrx_buffer_t *buf, uint32_t *out_len) {
+    if (!out_len) return NULL;
     if (!buf || buf->size == 0) { *out_len = 0; return NULL; }
     uint8_t *copy = (uint8_t *)malloc(buf->size);
     if (!copy) { *out_len = 0; return NULL; }

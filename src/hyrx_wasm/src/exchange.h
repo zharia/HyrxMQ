@@ -89,46 +89,72 @@ static inline int hyrx_already_present(char results[][128], uint32_t count, cons
     return 0;
 }
 
-/// Match words for topic pattern (* = one word, # = zero or more).
-static inline int hyrx_topic_match_words(
-    const char *key_parts[], uint32_t key_len, uint32_t ki,
-    const char *pat_parts[], uint32_t pat_len, uint32_t pi
-) {
-    if (pi == pat_len) return ki == key_len;
-    const char *word = pat_parts[pi];
-    if (strcmp(word, "#") == 0) {
-        for (uint32_t n = ki; n <= key_len; n++) {
-            if (hyrx_topic_match_words(key_parts, key_len, n, pat_parts, pat_len, pi + 1))
-                return 1;
-        }
-        return 0;
+/// Split a dotted routing key into non-empty words. Empty segments are
+/// collapsed, matching the legacy tokenizer's behaviour. Returns max+1 on overflow.
+#define HYRX_TOPIC_MAX_WORDS 128
+static inline uint32_t hyrx_topic_split(char *buffer, const char *parts[], uint32_t max_parts) {
+    uint32_t count = 0;
+    char *cursor = buffer;
+    while (*cursor) {
+        while (*cursor == '.') cursor++;
+        if (!*cursor) break;
+        if (count >= max_parts) return max_parts + 1u;
+        parts[count++] = cursor;
+        while (*cursor && *cursor != '.') cursor++;
+        if (*cursor == '.') *cursor++ = 0;
     }
-    if (ki == key_len) return 0;
-    if (strcmp(word, "*") == 0) {
-        return hyrx_topic_match_words(key_parts, key_len, ki + 1, pat_parts, pat_len, pi + 1);
-    }
-    if (strcmp(word, key_parts[ki]) != 0) return 0;
-    return hyrx_topic_match_words(key_parts, key_len, ki + 1, pat_parts, pat_len, pi + 1);
+    return count;
 }
 
-/// Split routing key by "." and match against pattern.
+/// Bounded O(key_words × pattern_words) AMQP topic matching.
+/// Dynamic programming avoids the exponential backtracking of repeated '#'
+/// wildcards and bounds both stack use and runtime by the protocol field size.
 static inline int hyrx_topic_match(const char *routing_key, const char *pattern) {
-    // Simple split: max 32 parts.
-    const char *key_parts[32];
-    uint32_t key_len = 0;
-    char key_buf[512];
-    strncpy(key_buf, routing_key, sizeof(key_buf) - 1);
-    char *tok = strtok(key_buf, ".");
-    while (tok && key_len < 32) { key_parts[key_len++] = tok; tok = strtok(NULL, "."); }
+    if (!routing_key || !pattern) return 0;
+    if (strlen(routing_key) >= 256u || strlen(pattern) >= 128u) return 0;
 
-    const char *pat_parts[32];
-    uint32_t pat_len = 0;
-    char pat_buf[512];
-    strncpy(pat_buf, pattern, sizeof(pat_buf) - 1);
-    tok = strtok(pat_buf, ".");
-    while (tok && pat_len < 32) { pat_parts[pat_len++] = tok; tok = strtok(NULL, "."); }
+    char key_buf[256];
+    char pattern_buf[128];
+    strncpy(key_buf, routing_key, sizeof(key_buf) - 1u);
+    key_buf[sizeof(key_buf) - 1u] = 0;
+    strncpy(pattern_buf, pattern, sizeof(pattern_buf) - 1u);
+    pattern_buf[sizeof(pattern_buf) - 1u] = 0;
 
-    return hyrx_topic_match_words(key_parts, key_len, 0, pat_parts, pat_len, 0);
+    const char *key_parts[HYRX_TOPIC_MAX_WORDS];
+    const char *pattern_parts[HYRX_TOPIC_MAX_WORDS];
+    uint32_t key_len = hyrx_topic_split(key_buf, key_parts, HYRX_TOPIC_MAX_WORDS);
+    uint32_t pattern_len = hyrx_topic_split(pattern_buf, pattern_parts, HYRX_TOPIC_MAX_WORDS);
+    if (key_len > HYRX_TOPIC_MAX_WORDS || pattern_len > HYRX_TOPIC_MAX_WORDS) return 0;
+
+    uint8_t dp[HYRX_TOPIC_MAX_WORDS + 1u][HYRX_TOPIC_MAX_WORDS + 1u];
+    memset(dp, 0, sizeof(dp));
+    dp[0][0] = 1;
+
+    for (uint32_t pi = 0; pi < pattern_len; pi++) {
+        const char *word = pattern_parts[pi];
+        for (uint32_t ki = 0; ki <= key_len; ki++) {
+            if (!dp[pi][ki]) continue;
+            if (strcmp(word, "#") == 0) {
+                dp[pi + 1u][ki] = 1;             // '#' consumes zero words
+                if (ki < key_len) dp[pi][ki + 1u] = 1; // or one more word
+            } else if (ki < key_len &&
+                       (strcmp(word, "*") == 0 || strcmp(word, key_parts[ki]) == 0)) {
+                dp[pi + 1u][ki + 1u] = 1;
+            }
+        }
+    }
+    return dp[pattern_len][key_len] != 0;
+}
+
+static inline int hyrx_exchange_add_result(
+    char results[][128], uint32_t *count, uint32_t max_results, const char *queue_name
+) {
+    if (hyrx_already_present(results, *count, queue_name)) return 1;
+    if (*count >= max_results) return 0;
+    strncpy(results[*count], queue_name, 127);
+    results[*count][127] = 0;
+    (*count)++;
+    return 1;
 }
 
 /// Match routing key to bound queues. Returns count of matched queues.
@@ -139,42 +165,35 @@ static inline uint32_t hyrx_exchange_match(
     char results[][128],
     uint32_t max_results
 ) {
+    if (!ex || !routing_key || !results || max_results == 0) return 0;
+
     uint32_t count = 0;
-    if (!ex || count >= max_results) return 0;
-
-    switch (ex->type) {
-        case HYRX_EXCHANGE_DIRECT:
-            for (uint32_t i = 0; i < ex->binding_count && count < max_results; i++) {
-                if (strcmp(ex->bindings[i].routing_key, routing_key) == 0) {
-                    if (!hyrx_already_present(results, count, ex->bindings[i].queue_name)) {
-                        strncpy(results[count++], ex->bindings[i].queue_name, 127);
-                    }
-                }
-            }
-            break;
-
-        case HYRX_EXCHANGE_FANOUT:
-            for (uint32_t i = 0; i < ex->binding_count && count < max_results; i++) {
-                if (!hyrx_already_present(results, count, ex->bindings[i].queue_name)) {
-                    strncpy(results[count++], ex->bindings[i].queue_name, 127);
-                }
-            }
-            break;
-
-        case HYRX_EXCHANGE_TOPIC:
-            for (uint32_t i = 0; i < ex->binding_count && count < max_results; i++) {
-                if (hyrx_topic_match(routing_key, ex->bindings[i].routing_key)) {
-                    if (!hyrx_already_present(results, count, ex->bindings[i].queue_name)) {
-                        strncpy(results[count++], ex->bindings[i].queue_name, 127);
-                    }
-                }
-            }
-            break;
-
-        case HYRX_EXCHANGE_HEADERS:
-            // Header-argument bindings are not yet represented by this C ABI.
-            // Never misroute these messages as fanout.
-            break;
+    for (uint32_t i = 0; i < ex->binding_count; i++) {
+        int matched = 0;
+        switch (ex->type) {
+            case HYRX_EXCHANGE_DIRECT:
+                matched = strcmp(ex->bindings[i].routing_key, routing_key) == 0;
+                break;
+            case HYRX_EXCHANGE_FANOUT:
+                matched = 1;
+                break;
+            case HYRX_EXCHANGE_TOPIC:
+                matched = hyrx_topic_match(routing_key, ex->bindings[i].routing_key);
+                break;
+            case HYRX_EXCHANGE_HEADERS:
+                // Header-argument bindings are not represented by this ABI.
+                matched = 0;
+                break;
+            default:
+                return 0;
+        }
+        if (matched && !hyrx_exchange_add_result(
+            results, &count, max_results, ex->bindings[i].queue_name
+        )) {
+            // Explicit overflow sentinel. Callers must fail the publish
+            // rather than silently route to only the first max_results queues.
+            return 0xffffffffu;
+        }
     }
     return count;
 }
