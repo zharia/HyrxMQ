@@ -254,7 +254,7 @@ static inline uint32_t hyrx_engine_publish_to_queue(
 }
 
 static inline uint64_t hyrx_engine_consume(hyrx_engine_t *e, const char *queue_name) {
-    if (!e || e->consumer_count >= HYRX_ENGINE_MAX_CONSUMERS) return 0;
+    if (!e || e->consumer_count >= HYRX_ENGINE_MAX_CONSUMERS || e->next_consumer_id == 0) return 0;
     if (hyrx_engine_find_queue(e, queue_name) < 0) return 0;
 
     hyrx_consumer_t *c = &e->consumers[e->consumer_count++];
