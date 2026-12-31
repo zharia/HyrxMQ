@@ -163,7 +163,7 @@ const rawBytes = (bytes) => {
   new Uint8Array(wasmExports.memory.buffer, ptr, bytes.byteLength).set(bytes);
   return ptr;
 };
-const rawCString = (value) => rawBytes(new TextEncoder().encode(value + '\\0'));
+const rawCString = (value) => rawBytes(new TextEncoder().encode(value + '\0'));
 const rawQueue = rawCString('abi-boundary');
 const rawRouting = rawCString('abi-boundary.key');
 const rawPayload = rawBytes(new Uint8Array([0x42, 0x43]));
