@@ -436,8 +436,8 @@ for (let i = 0; i < statPointers.length; i++) {
 }
 wasmExports.hyrx_stats(...statPointers);
 assert.equal(wasmExports.hyrx_last_error(), 0);
-const statsView = new DataView(wasmExports.memory.buffer);
 const facadeStats = engine.stats();
+const statsView = new DataView(wasmExports.memory.buffer);
 assert.equal(statsView.getBigUint64(statPointers[0], true), BigInt(facadeStats.published));
 assert.equal(statsView.getBigUint64(statPointers[1], true), BigInt(facadeStats.delivered));
 assert.equal(statsView.getBigUint64(statPointers[2], true), BigInt(facadeStats.acknowledged));
