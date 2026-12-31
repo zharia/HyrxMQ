@@ -20,7 +20,7 @@ DIST_DIR := dist
 
 SANITIZER_BIN := $(BUILD_DIR)/hyrx_test_sanitize
 
-.PHONY: native test test-wasm test-sanitize serve clean wasm
+.PHONY: native test test-wasm test-sanitize test-wasm-exhaustion serve clean wasm
 
 native: $(BUILD_DIR)/hyrx_test
 
@@ -47,6 +47,13 @@ test-sanitize: $(SANITIZER_BIN)
 
 test-wasm: wasm
 	node tests/wasm_smoke.mjs
+
+$(DIST_DIR)/hyrx-limited.wasm: $(SRC_DIR)/hyrx_wasm.c $(SRC_DIR)/hyrx_wasm.h $(SRC_DIR)/engine.h $(SRC_DIR)/queue.h $(SRC_DIR)/exchange.h $(SRC_DIR)/message.h $(SRC_DIR)/buffer.h $(SRC_DIR)/pool.h $(SRC_DIR)/freestanding.h
+	@mkdir -p $(DIST_DIR)
+	$(WASM_CC) $(WASM_CFLAGS) -Wl,--max-memory=16777216 $(SRC_DIR)/hyrx_wasm.c -o $@
+
+test-wasm-exhaustion: $(DIST_DIR)/hyrx-limited.wasm
+	node tests/wasm_exhaustion.mjs
 
 serve: wasm
 	@echo "Serving at http://localhost:8080"
