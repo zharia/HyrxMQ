@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HyrxWASM browser compatibility smoke</title>
+</head>
+<body>
+  <main>
+    <h1>HyrxWASM browser smoke</h1>
+    <output id="status">ready</output>
+  </main>
+  <script type="module">
+    import { HyrxEngine } from '../js/hyrx.js';
+
+    window.runHyrxBrowserSmoke = async () => {
+      const engine = new HyrxEngine();
+      const result = {
+        abiVersion: null,
+        payload: null,
+        messageId: null,
+        deliveryCount: null,
+        acknowledged: null,
+        queues: null,
+        consumers: null
+      };
+      try {
+        await engine.init(8, '../dist/hyrx.wasm');
+        result.abiVersion = engine._exports().hyrx_abi_version();
+        if (result.abiVersion !== 0x00010002) throw new Error('Unexpected ABI version');
+        if (engine.declareQueue('browser-smoke') !== 1) throw new Error('Queue declaration failed');
+
+        const payload = new Uint8Array([0x42, 0x52, 0x4f, 0x57, 0x53, 0x45, 0x52]);
+        const messageId = 0xfedcba9876543210n;
+        if (engine.publishToQueue('browser-smoke.route', payload, 'browser-smoke', {
+          messageId,
+          headers: { 'content-type': 'application/octet-stream', 'x-runtime': 'browser' }
+        }) !== 1) throw new Error('Publish failed');
+
+        const consumer = engine.consume('browser-smoke', 1);
+        if (!consumer) throw new Error('Consumer registration failed');
+        const tag = engine.nextMessage(consumer);
+        if (!tag) throw new Error('Delivery failed');
+
+        const received = engine.readPayload(consumer, tag);
+        result.payload = Array.from(received);
+        const metadata = engine.readMetadata(consumer, tag);
+        result.messageId = metadata.messageId.toString();
+        result.deliveryCount = metadata.deliveryCount;
+        if (metadata.headers.get('x-runtime') !== 'browser') throw new Error('Header round-trip failed');
+        if (metadata.messageId !== messageId) throw new Error('Unsigned uint64 message ID was corrupted');
+        if (received.length !== payload.length || received.some((value, i) => value !== payload[i])) {
+          throw new Error('Payload round-trip failed');
+        }
+
+        if (engine.acknowledge(consumer, tag) !== 1) throw new Error('ACK failed');
+        if (engine.unregisterConsumer(consumer) !== 1) throw new Error('Consumer unregister failed');
+        const stats = engine.stats();
+        result.acknowledged = stats.acknowledged;
+        result.queues = stats.queues;
+        result.consumers = stats.consumers;
+        if (stats.acknowledged !== 1 || stats.queues !== 1 || stats.consumers !== 0) {
+          throw new Error('Statistics invariant failed');
+        }
+        document.querySelector('#status').textContent = 'pass';
+        return result;
+      } finally {
+        engine.shutdown();
+      }
+    };
+  </script>
+</body>
+</html>
