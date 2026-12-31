@@ -20,7 +20,7 @@ DIST_DIR := dist
 
 SANITIZER_BIN := $(BUILD_DIR)/hyrx_test_sanitize
 
-.PHONY: native test test-wasm test-sanitize test-wasm-exhaustion serve clean wasm
+.PHONY: native test test-wasm test-sanitize test-fuzz test-wasm-exhaustion serve clean wasm
 
 native: $(BUILD_DIR)/hyrx_test
 
@@ -44,6 +44,13 @@ test: native
 
 test-sanitize: $(SANITIZER_BIN)
 	ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 $(SANITIZER_BIN)
+
+$(BUILD_DIR)/topic_match_fuzz: tests/topic_match_fuzz.c $(SRC_DIR)/exchange.h $(SRC_DIR)/freestanding.h
+	@mkdir -p $(BUILD_DIR)
+	$(WASM_CC) -O1 -g -Isrc -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer tests/topic_match_fuzz.c -o $@
+
+test-fuzz: $(BUILD_DIR)/topic_match_fuzz
+	$(BUILD_DIR)/topic_match_fuzz -runs=50000 -max_len=32 -timeout=5 -rss_limit_mb=512 -seed=20261231
 
 test-wasm: wasm
 	node tests/wasm_smoke.mjs
