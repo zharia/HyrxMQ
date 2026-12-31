@@ -668,3 +668,10 @@ The HyrxWASM prerequisite has advanced: ABI-01 through ABI-04 targeted raw-expor
 ### Bounded state-model qualification — first tranche passed
 
 The first bounded exhaustive delivery-state model passed in full CI [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/53036653624): 1,555 traces up to depth four, with an independent reference model checking queue depth, payload/message identity, delivery count, capacity, settlement, cancellation and accounting. This closes the initial single-queue/single-consumer tranche only. Two-consumer, topology and allocation-failure state exploration remain open as FSM-02 through FSM-04. See [HYRXWASM_EXHAUSTIVE_STATE_MODEL.md](HYRXWASM_EXHAUSTIVE_STATE_MODEL.md).
+
+
+### Browser compatibility and deployment envelope
+
+A dedicated Playwright job now passes on Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 in [run 53037491607](https://github.com/zharia/HyrxMQ/actions/runs/53037491607). The HyrxWASM and browser jobs passed, but the unrelated Router job was cancelled during cleanup; do not treat this run as full-repository green. The last complete all-jobs pass is [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/53036653624).
+
+The remaining browser qualification is minimum-version and target-device selection. The deployment envelope is now explicit about the product decisions required before sign-off: maximum session duration, memory budget, concurrent instance count, queue/consumer targets, browser support policy and worker/tab ownership. See [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md) and [HYRXWASM_DEPLOYMENT_ENVELOPE.md](HYRXWASM_DEPLOYMENT_ENVELOPE.md).
