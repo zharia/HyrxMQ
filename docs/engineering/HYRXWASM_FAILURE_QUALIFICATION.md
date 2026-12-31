@@ -1,0 +1,83 @@
+# HyrxWASM Failure Qualification Record
+
+**Repository:** `zharia/HyrxMQ`  
+**Component:** `src/hyrx_wasm`  
+**Status date:** 31 December 2026  
+**Latest passing qualification commit:** `b562aa9bec9288c1d5404728fcf17eafbd75a66a`  
+**Latest full-repository CI:** [run 53029285010](https://github.com/zharia/HyrxMQ/actions/runs/53029285010) — all three jobs passed.
+
+## Purpose and qualification boundary
+
+This record distinguishes executed tests from untested or unsupported scenarios. A failure test is accepted only when it verifies the returned status **and** the relevant state/accounting invariants afterwards.
+
+HyrxWASM is an in-memory, single-instance, single-threaded WASM engine. The raw C ABI is a trusted-host interface; the JavaScript facade is the supported application boundary. It is not an AMQP network client. Persistence, replication, cross-instance messaging, shared-memory concurrency and recovery after instance destruction are not promised by this component.
+
+## Latest qualification evidence
+
+The full CI run passed:
+
+- Native regression suite.
+- AddressSanitizer and UndefinedBehaviorSanitizer suite.
+- Six seeded coverage-guided campaigns, 50,000 executions each (300,000 total): topic matcher, engine state, independent single-queue FIFO model, independent multi-queue routing model, independent dynamic topology/routing model and raw ABI metadata.
+- Raw WASM build and JavaScript syntax validation on Node.js 22.24.0.
+- Actual WASM/JavaScript smoke, including the new raw ABI boundary assertions below.
+- 250,000-cycle actual-WASM soak with message/accounting invariants and stable linear memory after allocator warm-up.
+- Bounded 16 MiB WASM memory exhaustion and recovery.
+- Production broker image and Build/Router regression jobs.
+
+Fuzz corpora: [artifact 18355937492](https://github.com/zharia/HyrxMQ/actions/runs/53029285010/artifacts/18355937492), retained for 30 days.
+
+## Newly tested raw ABI failure cases
+
+| Case | Expected result | State-integrity assertion |
+|---|---|---|
+| Reinitialise with queue capacity 65,537 | Reject with `INVALID_ARGUMENT` | Existing engine and existing queue remain available |
+| Metadata blob missing its final value NUL | Reject with `INVALID_ARGUMENT` | Destination queue depth remains zero |
+| Null payload pointer with non-zero payload length | Reject with `INVALID_ARGUMENT` | Destination queue depth remains zero |
+| Payload output buffer too small | Return zero with `BUFFER_TOO_SMALL` | Delivery remains readable through a correctly sized retry |
+| Header output buffer too small | Return required byte count with `BUFFER_TOO_SMALL` | Metadata remains readable and unchanged |
+| ACK after successful ACK | Reject with `INVALID_DELIVERY` | No second settlement is applied |
+| Reject after successful ACK | Reject with `INVALID_DELIVERY` | No requeue occurs |
+| Unregister the same consumer twice | Second call returns `NOT_FOUND` | Consumer accounting remains consistent |
+| Null statistics output pointers | Reject with `INVALID_ARGUMENT` | No memory write is attempted |
+| Queue-list size query / short-buffer path | Return required size with `BUFFER_TOO_SMALL` | Correctly sized retry returns the list |
+
+The first run exposed two test-fixture issues: a raw string helper initially emitted the two characters backslash and zero rather than a NUL byte, and the soak's final queue count did not include the new test queue. Both were corrected. The final CI run above passed the complete suite.
+
+## Existing tested coverage
+
+| Area | Evidence |
+|---|---|
+| Allocator misuse | Invalid, duplicate, interior and out-of-range frees; fragmentation, coalescing, reuse, guard bytes and overlap checks |
+| Allocation failure | Construction and publication allocation injection; rollback and subsequent successful operations |
+| Metadata | Malformed UTF-8, truncated encodings, duplicate/empty/oversized headers, blob limits and exact accepted-input round trips |
+| Routing/topology | Direct, topic and fanout; bind/unbind; deletion/recreation; deduplicated destinations; atomic capacity failure |
+| Delivery | FIFO, ownership, prefetch, ACK, reject/requeue, redelivery, cancellation and queue accounting |
+| Lifecycle | Failed fetch, malformed module, injected instantiate failure, failed replacement, repeated shutdown/reinitialisation and recovery |
+| Runtime memory | 50,000-cycle smoke, 250,000-cycle soak, stable post-warm-up linear memory, bounded 16 MiB exhaustion/recovery |
+
+## Outstanding work and explicit exclusions
+
+| Area | Status | Required next evidence |
+|---|---|---|
+| Exhaustive ABI matrix | Partial | Enumerate every exported function and its valid/invalid argument classes, return sentinel, error code and state invariants. Current tests are targeted, not exhaustive. |
+| Small-state exhaustive model | Outstanding | Enumerate bounded delivery, settlement, cancellation, deletion and recreation states; compare against independent models. |
+| Maximum topology | Outstanding | Test 256 queues, 256 exchanges and 1,024 consumers, including the first rejected over-limit operation and unchanged state. The current dynamic topology model has four queues. |
+| Maximum payload | Partial | Wrapper accepts 16 MiB and rejects 16 MiB + 1; the exact 16 MiB payload has not yet been round-tripped end to end. |
+| Browser compatibility | Outstanding | Current actual-WASM evidence is Node.js 22.24.0. Qualify the supported Chromium, Firefox and WebKit versions before claiming cross-browser compatibility. |
+| Host/browser termination | Contract boundary | Instance destruction loses in-memory state. Test application recreation semantics separately; no message recovery after tab/process death is promised. |
+| Long-duration soak | Conditional | Multi-hour/multi-day soak and free-list telemetry depend on an agreed session lifetime and memory budget. Current 250,000-cycle soak is not a multi-day soak. |
+| Host interruption/re-entrancy | Unsupported/not applicable | Current API has no asynchronous callback surface; calls are synchronous and non-overlapping. Revisit only if the host contract changes. |
+| Concurrency | Unsupported | Shared-memory WASM, overlapping calls and cross-instance synchronisation are outside ABI 1.x. |
+| Transport/application integration | Separate layer | HyrxWASM is not an AMQP/WebSocket/TCP client. Test the eventual client and application integration separately. External ledger transaction atomicity and business idempotency belong to the application. |
+
+## Release gates
+
+1. Complete the per-export ABI matrix and small-state exhaustive model.
+2. Exercise exact maximum payload and maximum topology limits.
+3. Select and run the supported browser/runtime matrix.
+4. Define deployment session lifetime and memory budget; run the corresponding extended soak.
+5. Reconcile every public invariant with test evidence and record exclusions.
+6. Review application-level idempotency, transaction boundaries and operational controls before any financial-message deployment decision.
+
+**Disposition:** the latest qualification tranche passes, but failure qualification remains open. Do not claim exhaustive coverage, formal verification, crash-free operation, financial-sector certification or production financial-message readiness.

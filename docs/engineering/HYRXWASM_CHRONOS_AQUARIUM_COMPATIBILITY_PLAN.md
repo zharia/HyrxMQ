@@ -584,3 +584,36 @@ The actual-WASM 50,000-cycle smoke passed in 227.9 ms with 1,638,400 bytes of li
 - **Release sign-off:** remains the final engineering gate. Review the invariant-to-evidence matrix and exact supported envelope; do not convert test qualification into a claim of formal verification, crash-free operation, financial compliance or production suitability without the corresponding application and operational controls.
 
 No persistence, replication, remote transport, cross-instance delivery, idempotency/deduplication or external ledger commit semantics were added to the HyrxWASM acceptance scope.
+
+
+## Failure qualification tranche — raw ABI boundary tests (31 December 2026)
+
+The HyrxWASM actual-WASM smoke suite now exercises additional raw ABI failure paths and verifies that failed operations do not mutate or consume valid state:
+
+- An over-limit `hyrx_init(65537)` request is rejected with `INVALID_ARGUMENT`, while the existing live engine and its queue remain intact.
+- Malformed metadata with a missing value terminator and a non-empty payload with a null pointer are rejected; the destination queue depth remains zero.
+- A payload read into an undersized buffer returns `BUFFER_TOO_SMALL`; the delivery remains readable through a subsequent correctly sized read.
+- An undersized metadata output buffer returns the required size and `BUFFER_TOO_SMALL`; the delivery headers remain intact and readable afterwards.
+- Repeated ACK/reject after successful settlement return `INVALID_DELIVERY`; repeated consumer removal returns `NOT_FOUND`.
+- Null statistics output pointers return `INVALID_ARGUMENT`; queue-list sizing reports the required capacity and succeeds with a correctly sized buffer.
+
+The first CI attempt identified two test-harness defects, not engine defects: the initial raw string helper encoded a literal backslash-zero rather than a NUL terminator, and the soak's final queue-count assertion did not include the newly created ABI-boundary queue. Both were corrected. The final test suite passed in full-repository [CI run 53029285010](https://github.com/zharia/HyrxMQ/actions/runs/53029285010), commit `b562aa9bec9288c1d5404728fcf17eafbd75a66a`. All three jobs passed. The HyrxWASM job passed native regression, ASan/UBSan, all six 50,000-execution fuzz campaigns, actual WASM/JS smoke (including the new boundary assertions), the 250,000-cycle soak and bounded-memory exhaustion/recovery. Fuzz corpora are retained in [artifact 18355937492](https://github.com/zharia/HyrxMQ/actions/runs/53029285010/artifacts/18355937492).
+
+### Remaining failure-qualification work
+
+| Work package | Current disposition | Remaining acceptance work |
+|---|---|---|
+| Raw ABI argument validation | Targeted invalid pointer/length combinations, malformed metadata, undersized outputs and stale identifiers now tested. Raw ABI remains trusted-host-only. | Build a per-export argument/return/error matrix for every exported function. Do not fuzz arbitrary hostile pointers: that is outside the raw ABI contract. |
+| State-machine coverage | Six seeded campaigns and independent FIFO, multi-queue and dynamic-topology models passed. | Add bounded exhaustive enumeration of small delivery/settlement/cancellation/topology states, with minimized counterexamples retained. |
+| Capacity boundaries | Payload wrapper limit, queue capacity failure, allocator exhaustion and bounded-memory recovery are covered. | Exercise exact 16 MiB payload round-trip; saturate the supported 256-queue, 256-exchange and 1,024-consumer limits and verify fail-closed behaviour and state integrity. |
+| Lifecycle | Failed fetch, malformed module, injected instantiation failure, failed replacement, repeated shutdown/reinitialisation and recovery are tested. | Specify and test host-level destruction/recreation semantics where a harness can observe them. Abrupt tab/browser process death destroys the in-memory instance; messages are not recoverable and persistence is not promised. |
+| Long-duration operation | Four-seed allocator churn, 50,000-cycle smoke, 250,000-cycle soak, memory stability after warm-up and 16 MiB exhaustion/recovery passed. | Deployment-duration soak and free-list telemetry remain conditional on a defined browser-session lifetime and memory budget. |
+| Runtime compatibility | Node.js 22.24.0 actual-WASM/JS path passes. | Run the supported browser matrix (Chromium, Firefox and WebKit where targeted) before claiming browser-engine compatibility. |
+| Host interruption and concurrency | ABI 1.x is single-threaded and per-instance; overlapping calls/shared-memory WASM are unsupported. No callback/re-entrant host API is part of the present interface. | Keep these as explicit exclusions unless the contract changes; any future concurrency support requires a new design and qualification tranche. |
+| Transport/application integration | HyrxWASM is an embedded in-memory engine, not an AMQP/WebSocket/TCP client. | Qualify integration at the separate transport/client and application boundary when that client is selected. External transaction atomicity and business idempotency remain application responsibilities. |
+
+### Release disposition
+
+**Failure qualification is improved, not closed.** The new raw ABI tests passed, but they are not an exhaustive per-export proof. The topology oracle remains bounded to four queues; exact maximum topology and 16 MiB payload round-trip tests remain outstanding. Browser-engine compatibility and deployment-duration soak also remain open.
+
+Do not label HyrxWASM production-ready for financial messaging solely on the strength of these tests. The release decision still requires the supported deployment envelope, completed invariant-to-evidence review, application-level transaction/idempotency design and explicit operational controls. Persistence, replication and remote transport are not added to the component's acceptance scope.

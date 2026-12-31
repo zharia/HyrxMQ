@@ -48,6 +48,12 @@ The evidence is scenario-specific and finite. It supports the tested behaviour a
 - Consumer prefetch defaults to 256 and is configurable from 1 to 65,536. Delivery attempt counts saturate at the unsigned 32-bit maximum rather than wrapping.
 - The allocator is single-threaded, reclaims freed blocks and grows linear memory as required within the configured module maximum. Long-lived production browser sessions remain subject to the remaining soak and sign-off gates.
 
+## Failure qualification status
+
+The raw ABI boundary tranche now includes state-preservation tests for invalid reinitialisation, malformed metadata, null non-empty payloads, undersized read buffers, repeated settlement, duplicate consumer removal, invalid statistics pointers and output-buffer sizing. These execute in the actual WASM/JavaScript smoke test. The qualification matrix, evidence and remaining gaps are maintained in [the HyrxWASM failure qualification record](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md).
+
+Latest full-repository qualification CI: [run 53029285010](https://github.com/zharia/HyrxMQ/actions/runs/53029285010), source commit `b562aa9bec9288c1d5404728fcf17eafbd75a66a`. All three jobs passed, including the expanded actual-WASM smoke, 250,000-cycle soak and bounded-memory exhaustion/recovery. The result does not imply exhaustive coverage of every exported function or production financial-message readiness.
+
 ## Build and native tests
 
 From the repository root:
