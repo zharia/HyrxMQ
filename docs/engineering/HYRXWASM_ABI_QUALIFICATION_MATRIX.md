@@ -110,3 +110,8 @@ This closes only the first bounded delivery-state tranche. FSM-02 (two consumers
 The first browser qualification passed on the Playwright 1.66.1 managed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 builds in browser job [53037491607](https://github.com/zharia/HyrxMQ/actions/runs/53037491607). It exercises actual browser WASM loading, metadata/high-bit uint64, payload/header round-trip, ACK and stats. The run's HyrxWASM and browser jobs passed; its unrelated Router job was cancelled during cleanup, so it is not a full-repository green run. The last complete all-jobs pass remains [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/53036653624).
 
 Browser support is currently qualified only for these pinned Playwright-managed desktop engines. Minimum versions, branded Safari/Chrome/Edge, mobile browsers, CSP/offline and worker lifecycle remain open. Deployment-specific session duration, per-instance memory budget, concurrent instance count and queue/consumer targets are not inferred from CI measurements. See [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md) and [HYRXWASM_DEPLOYMENT_ENVELOPE.md](HYRXWASM_DEPLOYMENT_ENVELOPE.md).
+
+
+## State-model evidence update
+
+FSM-01, FSM-02 and FSM-03 all pass in full CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/53038797163): 1,555 single-consumer traces, 16,105 two-consumer traces and 2,801 bounded queue/exchange topology traces. FSM-04 allocation-failure state exploration remains outstanding. See [HYRXWASM_EXHAUSTIVE_STATE_MODEL.md](HYRXWASM_EXHAUSTIVE_STATE_MODEL.md).
