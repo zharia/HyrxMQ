@@ -439,7 +439,8 @@ for (let i = 0; i < 252; i++) {
 assert.equal(withCapacityStrings(['capacity-exchange-overflow'],
   ptr => capacityAbi.hyrx_declare_exchange(ptr, 0)), 0);
 assert.equal(capacityEngine.getLastError().name, 'CAPACITY_EXCEEDED');
-assert.equal(capacityEngine.listExchanges().length, 256);
+assert.equal(capacityEngine.listExchanges().length, 255,
+  'listExchanges intentionally omits the unnamed default exchange; the other 255 are visible');
 assert.equal(capacityEngine.hasExchange('capacity-exchange-251'), 1);
 
 // One exchange reaches its full 1,024-binding limit; the next binding must

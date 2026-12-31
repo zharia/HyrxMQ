@@ -94,3 +94,6 @@ The next test batch now exercises the configured maxima in the actual WASM/JavaS
 - An exact 16 MiB payload is published, delivered, read back and compared byte-for-byte before acknowledgement. This closes the prior gap between wrapper acceptance and actual maximum-size message round-trip.
 
 These checks are committed but are not counted as passed until the corresponding full CI run completes successfully. If the runtime or memory budget makes the exact maximum payload infeasible, the failure must be diagnosed and the supported envelope explicitly revised rather than weakening the assertion silently.
+
+
+The first CI execution of this tranche reached the actual-WASM smoke and found an assertion error in the test's expected exchange-list length: the ABI's exchange listing intentionally omits the unnamed default exchange. The engine had correctly rejected the 257th total exchange; the test expected 256 visible names rather than 255. The assertion now accounts for the unnamed default while still checking the over-limit error and final named exchange. This was a test expectation correction, not an engine change. The corrected test is pending its next CI execution.

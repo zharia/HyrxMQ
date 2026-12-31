@@ -640,3 +640,6 @@ Once the new runtime tests pass, the remaining qualification sequence is:
 3. Browser/runtime matrix: select explicit supported browser versions and run the same actual-WASM smoke in Chromium, Firefox and WebKit.
 4. Deployment envelope and extended soak: agree session lifetime and memory budget before choosing multi-hour/multi-day duration; capture memory high-water, allocator reuse and fragmentation indicators.
 5. Final invariant-to-evidence review and release disposition.
+
+
+The first CI execution of this tranche reached the actual-WASM smoke and found an assertion error in the test's expected exchange-list length: the ABI's exchange listing intentionally omits the unnamed default exchange. The engine had correctly rejected the 257th total exchange; the test expected 256 visible names rather than 255. The assertion now accounts for the unnamed default while still checking the over-limit error and final named exchange. This was a test expectation correction, not an engine change. The corrected test is pending its next CI execution.
