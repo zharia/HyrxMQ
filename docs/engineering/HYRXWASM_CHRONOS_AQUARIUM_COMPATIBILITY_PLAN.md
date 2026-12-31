@@ -59,7 +59,7 @@ Qualification work added:
 - A Node-based smoke test that builds and exercises the actual WASM module, including a 96 KiB payload and 10,000 repeated allocate/deliver/read/ack cycles. It asserts that linear memory does not grow after warm-up.
 - A dedicated CI job for native tests, WASM compilation, JS syntax validation and the actual WASM/JS smoke test.
 
-**Verification state:** the CI workflow has been triggered but its latest run has remained queued/pending. No native test, WASM build or runtime smoke result is claimed as passing until the job reports a completed conclusion.
+**Verification state (2026-12-30):** CI run [52829613419](https://github.com/zharia/HyrxMQ/actions/runs/52829613419) completed. The `HyrxWASM native and module build` job passed: native regression suite 7/7, raw WASM build, JS syntax check and actual WASM/JS smoke test all passed. The smoke test completed 10,000 repeated 1 KiB publish/read/ack cycles and reported `memory_bytes=1638400` after warm-up. The `Build and Router regression` job also passed. The overall workflow is red only because the separate `Build persistent broker image` job failed before compilation: `pixi install` rejected workspace version `0.1.0-dev` (`'-' is not allowed in versions`). The workspace version has been corrected to the Conda-compatible development form `0.1.0.dev0`; the image build and its skipped persistence tests still require a rerun. The WASM test evidence is valid for the tested revision, but production qualification remains open.
 
 ### Stabilisation milestones
 
