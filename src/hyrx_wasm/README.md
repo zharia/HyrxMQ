@@ -56,7 +56,7 @@ Latest full-repository qualification CI: [run 53029285010](https://github.com/zh
 
 ## Maximum-boundary qualification in progress
 
-The actual-WASM smoke now includes exact maximum topology (256 queues, 256 exchanges, 1,024 bindings on one exchange and 1,024 consumers), first-over-limit rejection with state-preservation checks, and a byte-for-byte 16 MiB payload round-trip. These tests are committed; their status remains pending until CI passes. See [the failure qualification record](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md).
+The actual-WASM smoke now includes exact maximum topology (256 queues, 256 exchanges, 1,024 bindings on one exchange and 1,024 consumers), first-over-limit rejection with state-preservation checks, and a byte-for-byte 16 MiB payload round-trip. These tests are committed; their status remains pending until CI passes. CI run [53031405412](https://github.com/zharia/HyrxMQ/actions/runs/53031405412) exposed a remaining assertion that expected 256 visible exchanges; the listing excludes the unnamed default exchange, so the expected visible count is 255. The test is corrected, but the capacity and exact-maximum-payload tranche remains unqualified until the next full CI run passes. See [the failure qualification record](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md).
 
 ## Build and native tests
 
