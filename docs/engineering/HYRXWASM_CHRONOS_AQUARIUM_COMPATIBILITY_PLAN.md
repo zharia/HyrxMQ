@@ -247,7 +247,11 @@ Full-repository CI run [53003683097](https://github.com/zharia/HyrxMQ/actions/ru
 
 The next source batch passed the HyrxWASM job in [run 53013276123](https://github.com/zharia/HyrxMQ/actions/runs/53013276123): 13 native tests, 13 ASan/UBSan tests, eight deterministic reference-model seeds (32,768 operations total), 40,000 topic-matcher differential cases against an independent recursive oracle, a 50,000-cycle actual-WASM publish/read/ack soak with stable post-warm-up linear memory, and failed-module replacement preserving the active engine. The full workflow was cancelled when subsequent work was pushed, so its broker-image and Core/router jobs are not claimed as passed.
 
-A further batch adds a dedicated 16 MiB-limited WASM build and actual runtime exhaustion test. CI run [53013943223](https://github.com/zharia/HyrxMQ/actions/runs/53013943223) passed the HyrxWASM job, including the new memory-exhaustion test: the allocator returned a defined failure after 14 one-megabyte allocations, then successfully reused released space (7 half-megabyte reuse allocations); memory remained within the 16 MiB module ceiling. The other two jobs in this full workflow were still running when this evidence was recorded.
+A dedicated 16 MiB-limited WASM build and actual runtime exhaustion test passed in HyrxWASM job [53013943223](https://github.com/zharia/HyrxMQ/actions/runs/53013943223): the allocator returned a defined failure after 14 one-megabyte allocations, then reused released space (7 half-megabyte reuse allocations); memory remained within the 16 MiB module ceiling. This job's broader workflow was cancelled by a subsequent push, so the other jobs were not claimed as passed.
+
+A native-only deterministic allocator-failure hook (`HYRX_TEST_ALLOCATOR`) and rollback test now exercise every allocation position in engine construction, every allocation position in queue construction (record, inbox, outbox, unacked array), and exchange construction. The test asserts failed constructors leave counts and lookup state unchanged, and that later valid construction succeeds. The HyrxWASM job in [run 53014673761](https://github.com/zharia/HyrxMQ/actions/runs/53014673761) passed 14 native tests and 14 ASan/UBSan tests, the 50,000-cycle runtime smoke, the bounded-memory exhaustion/recovery test and WASM compilation. Its broker-image and Core/router jobs were still running when this evidence was recorded.
+
+The weekly/manual qualification workflow now includes a 250,000-cycle actual-WASM soak using the same runtime smoke with a parameterised operation count. Its first execution is pending; the regular fast-CI smoke remains 50,000 cycles.
 
 ### Qualification matrix
 
@@ -256,7 +260,7 @@ A further batch adds a dedicated 16 MiB-limited WASM build and actual runtime ex
 | Publish/deliver/ACK/reject/requeue accounting | Eight-seed reference model, 32,768 operations; multi-consumer cancellation | More operation distributions and longer soak with invariant checks |
 | Topic wildcard correctness | 40,000 seeded differential cases against an independent recursive oracle | Expand mutation corpus and retain minimized regressions for any discovered mismatch |
 | Allocator integrity | 256-block fragmentation/reuse, guard checks, invalid/interior/out-of-range/double-free rejection; adjacent-block coalescing; 16 MiB-limited actual-WASM exhaustion and recovery; ASan/UBSan | Broader allocation-failure injection during partial engine/topology construction; long-duration allocator soak |
-| Topology bounds | Queue/exchange/consumer/binding maximums and fail-closed overflow | Fault-injection of individual allocation failures during partial topology construction |
+| Topology bounds | Queue/exchange/consumer/binding maximums and fail-closed overflow; deterministic allocation-failure injection at every engine, queue and exchange construction allocation; rollback and subsequent recovery | Additional allocation-failure points in message copy/publish fan-out and consumer delivery paths |
 | Lifecycle | 128 C-ABI init/shutdown cycles; failed HTTP fetch and invalid-module instantiation preserve active engine | Broader JS/WASM lifecycle fault injection under host/runtime failures remains |
 | Sustained runtime | 50,000-cycle WASM smoke with stable post-warm-up linear memory | Weekly/manual 250,000-cycle soak added; first execution and longer resource-trend evidence pending |
 | Compiler/sanitizer hygiene | No HyrxWASM C warnings identified in the latest job log; ASan/UBSan clean | Continue reviewing findings; unrelated Mojo deprecation/unused-value warnings remain in broader repository builds |
@@ -264,7 +268,7 @@ A further batch adds a dedicated 16 MiB-limited WASM build and actual runtime ex
 ### Remaining gates
 
 - Broaden the deterministic model with additional operation distributions and state-machine transitions; preserve seeds and add minimized regression cases for every discovered mismatch.
-- Add deterministic allocation-failure injection during partial queue/exchange/consumer construction and verify transactional rollback, stable counters and subsequent recovery.
+- Extend deterministic allocation-failure injection to message copy/publish fan-out and consumer delivery paths; verify transactional rollback, stable counters, ownership and subsequent recovery.
 - Prove allocator non-overlap across larger mixed-size churn and monitor free-list fragmentation/coalescing over a longer soak.
 - Inject allocation failures during partial queue/exchange/consumer/topology construction and assert no count/pointer inconsistency remains.
 - Broaden JS/WASM lifecycle fault injection to malformed module, instantiation failure, shutdown during failed init, repeated recovery and resource cleanup.
