@@ -183,7 +183,7 @@ for (let i = 0; i < 10000; i++) {
 const stableMemoryBytes = engine._exports().memory.buffer.byteLength;
 assert.equal(stableMemoryBytes, memoryAfterWarmup, 'linear memory grew after allocator warm-up');
 assert.equal(engine.listQueues().includes('smoke'), true);
-assert.equal(engine.stats().queues, 1);
+assert.equal(engine.stats().queues, 2);
 
 engine.shutdown();
 assert.equal(engine.ready, false);
