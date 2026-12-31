@@ -8,9 +8,9 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 This package is undergoing a correctness and memory-safety stabilisation pass. Do not treat the current API as fully qualified for production use until the stabilisation exit criteria in [the engineering programme](../../docs/engineering/HYRXWASM_CHRONOS_AQUARIUM_COMPATIBILITY_PLAN.md) have passed.
 
-**Verified CI (2026-12-31):** [run 52998678686](https://github.com/zharia/HyrxMQ/actions/runs/52998678686), on commit `3a9fae25c77f62ce2b347000517d7cacf2f1766b`, completed with all three jobs successful.
+**Latest verified CI (2026-12-31):** [run 53001223394](https://github.com/zharia/HyrxMQ/actions/runs/53001223394), on commit `dab49cf293fb09a941a3ce3f6e2b61df165c194a`, completed with all three jobs successful. This supersedes the earlier baseline below.
 
-- **HyrxWASM:** 9 native tests passed; AddressSanitizer and UndefinedBehaviorSanitizer suite passed; raw WASM module compiled; JavaScript syntax and actual WASM/JS runtime smoke passed. The smoke exercises metadata round-trips, malformed input rejection, consumer ownership, configurable prefetch, delivery-attempt counts, allocator reuse and 10,000 repeated publish/read/ack cycles. Linear memory remained stable at 1,638,400 bytes after warm-up.
+- **HyrxWASM:** native suite and public C export tests passed; AddressSanitizer and UndefinedBehaviorSanitizer suite passed; raw WASM module compiled; JavaScript syntax and actual WASM/JS runtime smoke passed. The native suite now includes a deterministic 4,096-operation reference-model test and interleaved two-consumer cancellation coverage. The runtime smoke exercises metadata round-trips, malformed input rejection, consumer ownership, configurable prefetch, delivery-attempt counts, allocator reuse and 10,000 repeated publish/read/ack cycles. Linear memory remained stable at 1,638,400 bytes after warm-up.
 - **Production broker image:** image build, credential rejection, authenticated AMQP, persistent-volume publication, container replacement/recovery and silent-peer heartbeat expiry passed.
 - **Core/router:** all 39 steps passed, including TLS/mTLS, WSS handshake, WAL recovery, checkpoint crash boundaries, storage failure containment and protocol regressions.
 
@@ -30,7 +30,7 @@ The remaining known limitations are:
 - The allocator is single-threaded. It checks heap address bounds before freeing, rejects invalid/double frees, and uses 64-bit intermediate arithmetic for WASM page-growth calculations. Long-lived production browser sessions remain unqualified.
 - There is no remote networking in HyrxWASM. It does not connect to AMQP, WebSocket or TCP endpoints.
 
-The ABI 1.2 backpressure and delivery-count changes are CI-qualified by run 52998678686. Stabilisation is not complete: remaining qualification includes deterministic fuzz/property testing, allocator and memory-exhaustion campaigns, longer soak runs, maximum-topology resource tests and repeated init/shutdown testing under failure.
+The ABI 1.2 backpressure and delivery-count changes, deterministic 4,096-operation reference-model test and interleaved cancellation coverage are CI-qualified by run 53001223394. Stabilisation is not complete: remaining qualification includes seeded fuzz/property campaigns beyond the fixed model trace, allocator and memory-exhaustion campaigns, longer soak runs, maximum-topology resource tests and repeated init/shutdown testing under failure.
 
 ## Build and native tests
 
