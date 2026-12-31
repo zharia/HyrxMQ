@@ -330,3 +330,15 @@ The next assurance batch has been implemented on `main`:
 5. Produce the release evidence bundle: invariant-to-test traceability, exact source revision, compiler and sanitizer versions, Node/WASM runtime version, fixed seeds, CI run URLs and retained corpus artifact identifiers.
 
 The component remains **not fully qualified for production financial messaging** until these gates are closed and reviewed. This statement concerns the current evidence boundary, not the intentional in-memory architecture: persistence, replication, durable commit, cross-instance transport and disaster recovery remain outside HyrxWASM's reliability acceptance scope.
+
+
+### Verification result for the engine-state fuzz batch
+
+The HyrxWASM job in [fast-CI run 53017837681](https://github.com/zharia/HyrxMQ/actions/runs/53017837681) completed successfully for the new batch:
+
+- Topic matcher fuzz: 50,000 runs.
+- Engine-state fuzz: 50,000 runs; libFuzzer reported 943 coverage counters, 4,697 feature edges, a 314-entry corpus (10,842 bytes), and approximately 103 MiB peak RSS in the final campaign log. No invariant trap, crash, ASan finding or UBSan finding was reported.
+- The corpus artifact was successfully uploaded: [hyrxwasm-fuzz-corpora-53017837681](https://github.com/zharia/HyrxMQ/actions/runs/53017837681/artifacts/18352030636), artifact ID `18352030636`, 90,208 bytes, 30-day retention.
+- The same job also passed the 50,000-cycle actual-WASM smoke (linear memory 1,703,936 bytes after warm-up) and 16 MiB bounded-memory exhaustion/recovery (14 one-MiB allocations, seven reuse allocations, final memory 15,990,784 bytes).
+
+At the time of this entry, the HyrxWASM job was green but the other two full-repository jobs (broker image and Core/router regression) were still running. Therefore this is a successful HyrxWASM qualification batch, **not yet a complete full-repository CI pass**. The new campaign is an invariant-driven stress harness, not a complete independent oracle for all possible message-ordering outcomes.
