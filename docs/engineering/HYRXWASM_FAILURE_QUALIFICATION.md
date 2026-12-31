@@ -138,3 +138,10 @@ Run 53035648013 also passed all six seeded fuzz campaigns (300,000 executions), 
 The first bounded delivery-state model passed as part of full CI [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/53036653624). It exhaustively enumerates 1,555 action traces up to depth four for one queue (capacity two), one prefetch-one consumer and six operations: publish, register, next, ACK, reject and cancel. An independent model checks payload/message identity, FIFO order, redelivery count, queue depth, capacity, settlement, cancellation and accounting after every transition.
 
 The model's scope and explicit limitations are recorded in [HYRXWASM_EXHAUSTIVE_STATE_MODEL.md](HYRXWASM_EXHAUSTIVE_STATE_MODEL.md). This is bounded exhaustive evidence, not a proof. Two-consumer exploration, bounded topology exploration and deterministic allocation-failure transitions remain open (FSM-02 through FSM-04).
+
+
+## Browser compatibility and deployment envelope update
+
+The new browser job passed on Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 (Playwright 1.66.1) in [run 53037491607](https://github.com/zharia/HyrxMQ/actions/runs/53037491607). The HyrxWASM job and browser job passed; the build-image job passed; the separate Router regression job was cancelled during cleanup. Therefore this run is **not** recorded as full-repository green. The last complete three-job pass is [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/53036653624).
+
+Browser qualification currently covers pinned Playwright-managed desktop engines only. Minimum supported versions, branded Safari/Chrome/Edge, mobile browsers and deployment-specific CSP/worker behavior remain open. The deployment envelope now explicitly records the required external decisions: maximum session duration, per-instance memory budget, concurrent instance count, queue/consumer targets, browser minimum-version policy and worker/tab ownership. See [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md) and [HYRXWASM_DEPLOYMENT_ENVELOPE.md](HYRXWASM_DEPLOYMENT_ENVELOPE.md).
