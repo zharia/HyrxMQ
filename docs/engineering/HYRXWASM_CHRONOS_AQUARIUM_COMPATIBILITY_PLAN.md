@@ -704,3 +704,14 @@ Chronos Aquarium network integration remains deferred. Remaining gates are resid
 ### Raw ABI pointer-position batch passed — 31 December 2026
 
 Full-repository CI [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414) passed all four jobs. The actual-WASM smoke now includes ABI-05 pointer-position cases: NULL in every bind/unbind string position; NULL delete/lookup names; NULL prefetch queue name; invalid consumer identities for unregister/ACK/reject; NULL route, payload, destination and non-empty header pointer for both metadata publish families; and NULL payload/header output buffers with valid deliveries. Exact error codes and queue-depth preservation are asserted. The remaining per-export lifecycle and error-precedence partitions are tracked in [HYRXWASM_ABI_QUALIFICATION_MATRIX.md](HYRXWASM_ABI_QUALIFICATION_MATRIX.md).
+
+
+## Current qualification update — full CI 53042317583 passed
+
+Full-repository CI [53042317583](https://github.com/zharia/HyrxMQ/actions/runs/53042317583) completed successfully on commit `770263538d243a898519c70a67e1ef742834e134`; all four jobs passed: Build/Router regression, HyrxWASM native/module build, Chromium/Firefox/WebKit compatibility and persistent broker image.
+
+The two-queue topology model enumerates 16,105 depth-four traces across queue binding/unbinding, shared-exchange publication, queue deletion/redeclaration and exchange deletion/redeclaration. It checks the independent oracle after each operation, including per-queue depth, topology, publication accounting, error outcomes and atomic capacity rejection. The same tranche asserts that all 35 public header-declared ABI functions are present in the compiled WASM export surface.
+
+The current actual-WASM smoke passed 50,000 cycles in 244.2 ms and the 250,000-cycle soak in 1,190.5 ms; linear memory remained at 1,900,544 bytes after warm-up. Bounded exhaustion/recovery passed at 15,990,784 bytes after 14 allocations and 7 reuse operations. Six seeded fuzz campaigns completed 50,000 executions each; corpus artifact [18361832715](https://github.com/zharia/HyrxMQ/actions/runs/53042317583/artifacts/18361832715). Browser compatibility passed the pinned Playwright builds Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2.
+
+**The current qualification is materially stronger, but the HyrxWASM release gate is not yet open.** Remaining gates are residual per-export argument/error/lifecycle partitions, broader FSM-04 allocation-failure sequence exploration, a defined deployment session/memory/browser envelope, and final invariant-to-evidence/release review. The raw ABI remains trusted-host-only; ABI 1.x remains single-threaded and per-instance. Browser compatibility evidence does not establish a network AMQP/WSS client or Chronos Aquarium integration. Do not begin that separate network integration until the stabilisation exit criteria and deployment gate are explicitly signed off.
