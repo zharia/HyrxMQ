@@ -367,3 +367,8 @@ The HyrxWASM job in [run 53018527447](https://github.com/zharia/HyrxMQ/actions/r
 - Bounded-memory exhaustion remained contained: 14 one-MiB allocations, seven successful reuse allocations, final linear memory 15,990,784 bytes.
 
 At this point the HyrxWASM job was green, while the broker-image and Core/router jobs in run 53018527447 were still executing. Their result is deliberately not represented as green until GitHub reports completion.
+
+
+### Full-repository confirmation and published status
+
+Full-repository CI [run 53018527447](https://github.com/zharia/HyrxMQ/actions/runs/53018527447) completed successfully on `5bf0fde30c73ba2dc6209b2b7bd45eea1dfe38bb). All three jobs passed: HyrxWASM, production broker image, and Core/router regression. This confirms the 250,000-cycle soak assertions and the two fuzz campaigns within the same full-repository run. The README has been updated to make this the current completed CI reference and to distinguish the completed gates from the outstanding qualification work (documentation commit `efc4696de92890d1823ab5604458dfb37eb2aa73`).
