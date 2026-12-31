@@ -262,17 +262,18 @@ withRawStrings(['abi-publish-queue', 'abi-publish-direct', 'abi.publish.route'],
   assert.equal(wasmExports.hyrx_declare_exchange(exchange, 0), 1);
   assert.equal(wasmExports.hyrx_bind_queue(queue, exchange, route), 1);
   const payload = rawBytes(new Uint8Array([0x41, 0x42, 0x43]));
-  const headers = rawBytes(new Uint8Array([
+  const headerBlob = new Uint8Array([
     0x63, 0x6f, 0x6e, 0x74, 0x65, 0x6e, 0x74, 0x2d, 0x74, 0x79, 0x70, 0x65, 0,
     0x61, 0x70, 0x70, 0x6c, 0x69, 0x63, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2f, 0x6f, 0x63, 0x74, 0x65, 0x74, 0x2d, 0x73, 0x74, 0x72, 0x65, 0x61, 0x6d, 0
-  ]));
+  ]);
+  const headers = rawBytes(headerBlob);
   try {
     assert.equal(wasmExports.hyrx_publish(route, payload, 3, exchange), 1);
     assert.equal(wasmExports.hyrx_publish_with_metadata(route, payload, 3, exchange,
-      0x123456789abcdef0n, headers, 50), 1);
+      0x123456789abcdef0n, headers, headerBlob.byteLength), 1);
     assert.equal(wasmExports.hyrx_publish_to_queue(route, payload, 3, queue), 1);
     assert.equal(wasmExports.hyrx_publish_to_queue_with_metadata(route, payload, 3, queue,
-      0xfedcba9876543210n, headers, 50), 1);
+      0xfedcba9876543210n, headers, headerBlob.byteLength), 1);
     assert.equal(wasmExports.hyrx_get_queue_depth(queue), 4);
 
     for (const [routing, payloadPointer, payloadLength, exchangePointer] of [
