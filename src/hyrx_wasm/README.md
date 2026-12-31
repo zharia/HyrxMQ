@@ -8,7 +8,7 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 HyrxWASM has passed the current stabilisation qualification tranche, including deterministic regression, native sanitizers, six seeded coverage-guided fuzz campaigns, actual-WASM lifecycle tests, allocator churn, bounded-memory exhaustion/recovery and an extended runtime soak. This is strong test evidence for the defined in-memory operating envelope; it is not a claim of formal verification, universal correctness, crash-free operation or financial-sector certification.
 
-**Source qualification CI:** [run 53026183944](https://github.com/zharia/HyrxMQ/actions/runs/53026183944), source commit `2b937bbbb344de73c54c556968a403886c71a3fa`. All three jobs passed: HyrxWASM native/module qualification, production broker image and Core/router regression. The subsequent documentation-refresh CI, [run 53026902370](https://github.com/zharia/HyrxMQ/actions/runs/53026902370), also passed all three jobs.
+**Latest full-repository qualification CI:** [run 53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936), source commit `f69ff69287bc811f1c43e54ab9e13c219357ba12`. All four jobs passed: HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, production broker image and Build/Router regression.
 
 ### Qualification evidence
 
@@ -54,9 +54,9 @@ The raw ABI boundary tranche now includes state-preservation tests for invalid r
 
 Latest full-repository qualification CI: [run 53029285010](https://github.com/zharia/HyrxMQ/actions/runs/53029285010), source commit `b562aa9bec9288c1d5404728fcf17eafbd75a66a`. All three jobs passed, including the expanded actual-WASM smoke, 250,000-cycle soak and bounded-memory exhaustion/recovery. The result does not imply exhaustive coverage of every exported function or production financial-message readiness.
 
-## Maximum-boundary qualification in progress
+## Maximum-boundary qualification passed
 
-The actual-WASM smoke now includes exact maximum topology (256 queues, 256 exchanges, 1,024 bindings on one exchange and 1,024 consumers), first-over-limit rejection with state-preservation checks, and a byte-for-byte 16 MiB payload round-trip. These tests are committed; their status remains pending until CI passes. CI run [53031405412](https://github.com/zharia/HyrxMQ/actions/runs/53031405412) exposed a remaining assertion that expected 256 visible exchanges; the listing excludes the unnamed default exchange, so the expected visible count is 255. The test is corrected, but the capacity and exact-maximum-payload tranche remains unqualified until the next full CI run passes. See [the failure qualification record](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md).
+The actual-WASM smoke verifies exact maximum topology (256 queues, 256 total exchanges, 1,024 bindings on one exchange and 1,024 consumers), first-over-limit rejection with state-preservation checks, and a byte-for-byte 16 MiB payload round-trip. This tranche passed full CI [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936). The engine's 256 exchange slots include the unnamed default exchange, while the JS listing exposes 255 named exchanges. See [the failure qualification record](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md).
 
 ## Build and native tests
 
@@ -234,7 +234,7 @@ A real browser smoke job now passes on Playwright-managed Chromium 161.0.8219.4,
 The deployment envelope is documented, including tested limits and decisions that remain application-specific: maximum session duration, per-instance memory budget, concurrent instances, queue/consumer targets and minimum browser versions. These values are intentionally not guessed; see [HYRXWASM_DEPLOYMENT_ENVELOPE.md](../../docs/engineering/HYRXWASM_DEPLOYMENT_ENVELOPE.md).
 
 
-FSM-02 extends the bounded exhaustive model to two consumers (16,105 traces, depth four), including cross-consumer settlement rejection and cancellation redelivery. Its result is pending CI run [53037985759](https://github.com/zharia/HyrxMQ/actions/runs/53037985759); do not treat the implementation commit as a passing qualification result.
+FSM-02 passed in full CI [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/53038129209): 16,105 traces across two consumers, including cross-consumer settlement rejection and cancellation redelivery.
 
 The Playwright browser smoke harness covers Chromium, Firefox and WebKit. Its dedicated job passed in run [53037491607](https://github.com/zharia/HyrxMQ/actions/runs/53037491607), although the overall workflow was cancelled in an unrelated regression job; repeat evidence is being collected in the current run.
 
@@ -247,3 +247,10 @@ Full-repository CI [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/5
 ### Bounded topology model
 
 FSM-03 now passes: 2,801 traces up to depth four covering queue/exchange declaration, binding, unbinding, publish, queue deletion and exchange deletion. It checks routing, capacity, cleanup and accounting against an independent model. Together with FSM-01 and FSM-02, the first three bounded state-model increments pass in full CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/53038797163). FSM-04 allocation-failure exploration and residual per-export failure partitions remain open.
+
+
+### Two-queue topology and allocation-failure qualification
+
+FSM-03B passes in full CI [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936): 16,105 traces up to depth four over two queues, one direct exchange, binding/unbinding, shared publish, capacity failure, queue deletion/redeclaration and exchange deletion/redeclaration. The test checks per-queue depth and atomic routing failure when either destination is full.
+
+Raw ABI allocation-failure injection also passes: each allocation position is failed for engine replacement, queue creation, exchange creation, the allocator export, and both direct-queue and exchange-routed metadata publish. Failure preserves the existing engine and all observable queue/publication state; subsequent successful operations prove recovery. The same run checks all 35 header-declared ABI exports are present in the built WASM module. Full qualification details and remaining per-export argument partitions are in the engineering matrices.

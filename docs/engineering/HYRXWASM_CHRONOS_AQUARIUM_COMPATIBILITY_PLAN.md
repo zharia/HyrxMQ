@@ -8,7 +8,7 @@
 
 ## Document status and precedence
 
-This plan is a chronological engineering record. Earlier milestone and progress sections preserve the outstanding gates as they stood at the time of each update; their historical references to pending work or remaining tasks are not the current status. The authoritative current qualification state is the **Final qualification update — six seeded campaigns passed** at the end of this document. It supersedes earlier snapshots. Source qualification CI run [53026183944](https://github.com/zharia/HyrxMQ/actions/runs/53026183944), commit `2b937bbbb344de73c54c556968a403886c71a3fa`, passed all three jobs; the subsequent documentation-refresh CI run [53026902370](https://github.com/zharia/HyrxMQ/actions/runs/53026902370) also passed all three jobs. Current remaining work is limited to deployment-envelope definition (if a longer allocator soak is required) and final release sign-off against the invariant-to-evidence matrix.
+This plan is a chronological engineering record. Earlier milestone and progress sections preserve the outstanding gates as they stood at the time of each update; their historical references to pending work or remaining tasks are not the current status. The authoritative current qualification state is the **Latest qualification update — FSM-03B and ABI allocation sweeps passed** at the end of this document. It supersedes earlier snapshots. Full-repository CI [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936), source commit `f69ff69287bc811f1c43e54ab9e13c219357ba12`, passed all four jobs. Remaining work is residual per-export argument/error partitions, larger exhaustive topology/failure state spaces, browser support-policy decisions and deployment-specific session/memory sign-off.
 
 ## Objective
 
@@ -690,3 +690,12 @@ Full-repository CI [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/5
 ### Bounded topology model passed — 31 December 2026
 
 FSM-03 passed in full CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/53038797163): 2,801 traces up to depth four over queue/exchange declaration, binding, unbinding, publish and deletion. This is a bounded one-queue/one-exchange model; seeded fuzz remains the evidence for larger dynamic topology. FSM-01, FSM-02 and FSM-03 are now passing. FSM-04 deterministic allocation-failure state exploration and the remaining per-export negative/error partitions remain open.
+
+
+### Latest qualification update — FSM-03B and ABI allocation sweeps passed
+
+Full-repository CI [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936) passed all four jobs. In addition to the earlier 1,555-trace single-consumer, 16,105-trace two-consumer and 2,801-trace single-queue topology models, the actual-WASM smoke now passes a 16,105-trace two-queue fan-out topology model. The same source batch adds a generated 35-export declaration-to-WASM-surface assertion and deterministic raw ABI allocation-failure sweeps across engine replacement, queue/exchange creation, allocator, direct-queue publish and exchange-routed publish.
+
+The native and sanitizer suites passed (15 tests each), as did six seeded fuzz campaigns (300,000 executions), actual WASM/JS smoke, maximum topology, exact 16 MiB payload, 250,000-cycle soak (1,219.1 ms; 1,900,544 bytes stable post-warm-up linear memory), bounded-memory exhaustion/recovery (15,990,784 bytes; 14 allocations; 7 reuse operations), and the Playwright Chromium 161.0.8219.4 / Firefox 162.0.1 / WebKit 27.2 matrix. Fuzz corpus artifact: [18359968800](https://github.com/zharia/HyrxMQ/actions/runs/53040123936/artifacts/18359968800).
+
+Chronos Aquarium network integration remains deferred. Remaining gates are residual raw-ABI NULL/missing/lifecycle/error partitions; exhaustive models beyond two queues, one direct exchange and one routing key; broader allocation-failure action sequences; minimum browser-version and device selection; and a deployment envelope based on explicit application choices for session duration, memory budget, concurrent instances and worker/tab ownership. HyrxWASM remains in-memory and single-threaded; these tests do not establish persistence, replication, shared-memory concurrency or recovery after instance destruction.

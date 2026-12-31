@@ -1,9 +1,8 @@
 # HyrxWASM Bounded Exhaustive State Model
 
-**Status:** FSM-01 passed; FSM-02 implemented and awaiting CI.  
-**FSM-01 evidence:** full-repository CI [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/53036653624).  
-**FSM-02 candidate:** commit `0cdb761bb67c566dbf3c074c4a9c10f1f55e428b`; CI run [53037985759](https://github.com/zharia/HyrxMQ/actions/runs/53037985759) is in progress.  
-**Implementation:** `src/hyrx_wasm/tests/wasm_smoke.mjs`, sections “Bounded exhaustive delivery-state exploration” and “FSM-02: two-consumer bounded exhaustive exploration”.
+**Status:** FSM-01, FSM-02, FSM-03 and FSM-03B passed; selected FSM-04 allocation-site sweeps passed.  
+**Latest full-repository evidence:** CI [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936) — all four jobs passed.  
+**Implementation:** `src/hyrx_wasm/tests/wasm_smoke.mjs` (bounded state models and ABI export-surface check) and `src/hyrx_wasm/src/test_hyrx.c` (raw ABI allocation-failure injection).
 
 ## Model boundary
 
@@ -45,8 +44,8 @@ Full-repository CI [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/5
 This is bounded exhaustive testing, not a proof of correctness or an unbounded state-space exploration. It does not yet enumerate:
 
 - More than two simultaneously registered consumers or prefetch values above one.
-- Multiple queues, exchanges, binding/unbinding, deletion/redeclaration and routing-topology transitions in the same exhaustive state model.
-- Identifier wrap/exhaustion, counter saturation or allocation failure at every transition.
+- More than two queues, multiple exchanges, multiple routing keys, topic/fanout combinations and multi-exchange topology transitions in one exhaustive state model. FSM-03 covers one queue; FSM-03B covers two queues on one direct exchange and one key.
+- Identifier wrap/exhaustion and counter saturation inside these state traces. Separate native tests cover identifier/counter boundaries; selected raw ABI allocation-bearing operations now sweep each known allocation position, but not every internal allocation path or operation sequence.
 - Concurrent operations. ABI 1.x remains single-threaded and per-instance.
 
 Existing seeded fuzz campaigns independently exercise multi-queue routing and dynamic topology; they do not replace the missing exhaustive topology model.
@@ -65,21 +64,25 @@ The independent reference model checks shared capacity, FIFO delivery, message i
 
 **Status: passed in full CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/53038797163).** The implementation enumerates 2,801 traces up to depth four over seven operations: declare queue, declare direct exchange, bind, unbind, publish, delete queue and delete exchange. The finite domain has one queue, one exchange, one routing key and capacity two. It checks duplicate/missing declarations, binding ownership, unroutable publish, capacity rejection, deletion cleanup, redeclaration, queue depth and statistics after every operation. This is a one-queue/one-exchange topology model; multi-queue and dynamic topology remain covered by seeded fuzz, not yet by exhaustive topology enumeration.
 
-### FSM-04 — failure transitions
+### FSM-03B — two-queue fan-out topology
 
-**Status: outstanding.** Introduce deterministic allocation-failure injection at the model boundary, then enumerate rollback and state-preservation outcomes. Keep identifier exhaustion and counter saturation as separate bounded partitions so they cannot be mistaken for ordinary allocation failure.
+**Status: passed in full CI [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936).** Enumerates 16,105 traces up to depth four over 11 operations: bind/unbind each of two queues, publish to a shared direct exchange, delete/redeclare each queue, and delete/redeclare the exchange. Both queues have capacity two. The reference model checks per-queue depth, shared publication accounting, binding cleanup, route counts, unroutable and capacity errors, and atomic failure when either destination is full. This is two queues/one direct exchange/one routing key; larger topology and other exchange types remain unenumerated.
+
+### FSM-04 — allocation-failure transitions
+
+**Status: selected raw-ABI allocation-site sweeps passed; full state-sequence exploration remains open.** Native test allocator injection is now shared across the test and ABI translation units. Tests fail each of six engine-construction allocation positions through `hyrx_init`, each of four queue-construction positions, exchange creation, raw `hyrx_alloc`, and all six allocation positions in both metadata direct-queue and exchange-routed publishing. Every failure checks the raw error code, engine/topology preservation, queue depth and publication accounting; subsequent successful operations prove recovery. Full CI [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936) passed the native and sanitizer suites. Existing native tests separately cover fan-out clone rollback, identifier exhaustion and counter saturation. The remaining FSM-04 work is broader state-sequence coverage for allocation failure in every internal path; do not call this formal or exhaustive proof.
 
 The state bound for each increment must be measured and reported before increasing trace depth. Do not silently replace exhaustive enumeration with random sampling.
 
 
 ## Browser runtime compatibility — implementation and evidence
 
-A Playwright browser smoke harness now exercises the same ABI 1.2 message path in Chromium, Firefox and WebKit, including WebAssembly availability, BigInt message IDs, payload, delivery count, ACK and final queue/consumer statistics. The browser job passed in workflow run [53037491607](https://github.com/zharia/HyrxMQ/actions/runs/53037491607); that overall run was subsequently cancelled while unrelated repository regression work was still running, so the browser job result is evidence only for that job. A later full CI run is repeating the qualification. Exact browser versions are printed by the harness; they are CI image versions, not a blanket statement about every deployed browser release.
+A Playwright browser smoke harness exercises the ABI 1.2 message path in Chromium, Firefox and WebKit, including WebAssembly availability, BigInt message IDs, payload, delivery count, ACK and final queue/consumer statistics. The browser job passed as part of full CI [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936). Exact browser versions are pinned Playwright-managed CI builds, not a blanket statement about every deployed browser release.
 
 
 ## Latest full CI result
 
-Full-repository CI [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/53038129209) passed all four jobs: broker image, HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, and Build/Router regression. The browser job passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. The HyrxWASM job passed the 1,555-trace FSM-01 model and 16,105-trace FSM-02 model.
+Full-repository CI [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936) passed all four jobs: broker image, HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, and Build/Router regression. The HyrxWASM job passed FSM-01 (1,555 traces), FSM-02 (16,105 traces), FSM-03 (2,801 traces), and FSM-03B (16,105 traces), plus the raw ABI allocation-failure tests and 35-export surface assertion. The browser job passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2.
 
 
 ## FSM-03 passing evidence

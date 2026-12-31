@@ -1,7 +1,7 @@
 # HyrxWASM Deployment Envelope
 
 **Status:** technical limits documented; deployment-specific session and memory budgets remain undecided.  
-**Current CI evidence:** full-repository run [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/53038129209), all four jobs passed; browser engine results are in [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md).
+**Current CI evidence:** full-repository run [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936), all four jobs passed; browser engine results are in [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md).
 
 ## Established component contract
 
@@ -58,4 +58,4 @@ Do not invent these values or derive them from the 16 MiB payload limit. In part
 The component-level finite limits and current desktop browser compatibility are tested. A production deployment envelope is **not yet signed off** because the maximum session duration, memory budget, instance count and minimum browser versions have not been supplied or selected. This is a product/runtime decision, not a missing engine guarantee that can be responsibly guessed.
 
 
-The latest full-repository CI run [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/53038129209) passed the broker image, HyrxWASM, browser compatibility and Build/Router jobs. The HyrxWASM job includes both FSM-01 (1,555 traces) and FSM-02 (16,105 traces); the browser job passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2.
+The latest full-repository CI run [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936) passed the broker image, HyrxWASM, browser compatibility and Build/Router jobs. The HyrxWASM job includes FSM-01 (1,555), FSM-02 (16,105), FSM-03 (2,801) and FSM-03B (16,105) traces, plus raw ABI allocation-failure sweeps and the 35-export surface assertion. The 250,000-cycle soak completed in 1,219.1 ms with 1,900,544 bytes stable post-warm-up linear memory; bounded exhaustion/recovery passed at 15,990,784 bytes after 14 allocations and 7 reuse operations. The browser job passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2.

@@ -3,8 +3,8 @@
 **Repository:** `zharia/HyrxMQ`  
 **Component:** `src/hyrx_wasm`  
 **Status date:** 31 December 2026  
-**Latest passing qualification source commit:** `0cdb761bb67c566dbf3c074c4a9c10f1f55e428b`.  
-**Latest full-repository CI:** [run 53038129209](https://github.com/zharia/HyrxMQ/actions/runs/53038129209) — all four jobs passed.
+**Latest passing qualification source commit:** `f69ff69287bc811f1c43e54ab9e13c219357ba12`.  
+**Latest full-repository CI:** [run 53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936) — all four jobs passed.
 
 ## ABI inventory
 
@@ -168,3 +168,14 @@ Remaining qualification work is FSM-03 bounded topology exploration, FSM-04 dete
 Full-repository CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/53038797163) passed the third bounded state model: 2,801 traces up to depth four across queue declaration, direct exchange declaration, bind, unbind, publish, queue deletion and exchange deletion. The model checks duplicate/missing operations, unroutable results, queue capacity, binding cleanup on deletion/redeclaration, queue depth and accounting. The finite model is one queue, one exchange and one routing key; existing seeded fuzz campaigns continue to cover multi-queue and dynamic topology.
 
 FSM-01, FSM-02 and FSM-03 now pass. FSM-04 deterministic allocation-failure state exploration remains outstanding, alongside residual per-export negative/error partitions, browser minimum-version selection and deployment-specific session/memory decisions. CI run 53038797163 passed all four jobs; fuzz corpus artifact [18360108348](https://github.com/zharia/HyrxMQ/actions/runs/53038797163/artifacts/18360108348).
+
+
+## Current qualification disposition — 31 December 2026
+
+Full CI [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936) passed all four jobs. The HyrxWASM job passed the 15-test native suite and its ASan/UBSan counterpart, six seeded fuzz campaigns (300,000 executions), actual-WASM smoke, maximum topology and exact 16 MiB payload, FSM-01 (1,555 traces), FSM-02 (16,105 traces), FSM-03 (2,801 traces), FSM-03B (16,105 traces), raw ABI allocation-site failure sweeps, the 35-export surface check, 250,000-cycle soak and bounded-memory exhaustion/recovery. The browser job passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2.
+
+The 250,000-cycle soak completed in 1,219.1 ms with stable post-warm-up linear memory of 1,900,544 bytes. Bounded-memory exhaustion/recovery passed at 15,990,784 bytes after 14 allocations and 7 reuse operations. Fuzz corpus artifact: [18359968800](https://github.com/zharia/HyrxMQ/actions/runs/53040123936/artifacts/18359968800).
+
+The raw ABI allocation-failure batch sweeps engine replacement (six allocation positions), queue creation (four), exchange creation, `hyrx_alloc`, and all six allocations in direct-queue and exchange-routed metadata publication. Failed operations preserve the live engine, topology, queue depth and published accounting; successful retries pass. This is deterministic allocation-site coverage, not a formal proof or exhaustive exploration of every internal operation sequence.
+
+Remaining work is narrower but material: residual per-export NULL/missing/lifecycle-precedence/error-code partitions; more than two queues, multiple exchanges and routing-key/exchange-type combinations in exhaustive topology exploration; broader allocation-failure state sequences; minimum browser-version and target-device policy; and deployment-specific session duration, memory, concurrency and worker/tab ownership decisions. The component remains in-memory and single-threaded; no persistence, replication or post-destruction recovery is promised.
