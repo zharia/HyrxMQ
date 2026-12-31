@@ -415,3 +415,16 @@ The following are still open; they are not to be treated as completed merely bec
 6. Review and explicitly document the remaining unsupported concurrency model, raw ABI trust boundary, header-exchange semantics and lack of remote networking before any release claim.
 
 The latest full CI pass is evidence of these exact campaigns and revisions. It does not establish production qualification or an absolute absence of crashes.
+
+## Progress update — independent queue reference-model fuzzing (31 December 2026)
+
+The next outstanding assurance gate is now being implemented as a separate differential campaign rather than relying solely on structural invariant checks:
+
+- Added `src/hyrx_wasm/tests/state_model_fuzz.c`. It maintains an independent bounded FIFO/reference state for a queue, up to four consumers, per-consumer prefetch, message IDs, delivery tags, delivery counts, outstanding deliveries and aggregate counters.
+- Generated operations include publish at and beyond capacity, consumer creation, prefetch-limited delivery, ACK, reject/requeue, cross-consumer settlement attempts, consumer cancellation, payload/metadata reads and invalid/stale identifiers.
+- After every operation, the harness compares engine counters, consumer ownership/outstanding counts, unacked delivery tags, message identity and delivery counts against the independent model. At delivery time it compares the actual payload/message ID with the expected head of the model FIFO. This supplies an oracle for FIFO order and settlement, rather than only checking structural consistency.
+- Added `make -C src/hyrx_wasm test-fuzz-model`: 50,000 seeded libFuzzer runs under ASan/UBSan, with a bounded input, timeout and RSS ceiling. Its evolving corpus is retained as a separate CI artifact directory.
+- CI now runs topic, engine-state and independent reference-model fuzz campaigns and uploads all three corpora, including minimized crash regressions.
+- Commits: harness `79461266cee7deab7134b3a9acfa791d56a17e24`, Makefile target `73df5776187b930325bd8b2fa74fd28d8fd3ce26`, CI/artifact integration `a80a4104175cf86f6d96d86b6e64c982b63259b8`, delivery identity assertion `263906c154bda6d65bca100b1359ad07ead1123c`.
+
+**Verification pending:** the final commit has triggered a new fast-CI run. No passing result is claimed for this new model fuzzer until the independent campaign completes and its logs/artifact are inspected. The previously completed run [53019469529](https://github.com/zharia/HyrxMQ/actions/runs/53019469529) remains the green baseline for the topology/lifecycle batch.
