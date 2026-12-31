@@ -648,3 +648,8 @@ The first CI execution of this tranche reached the actual-WASM smoke and found a
 ### HyrxWASM maximum-boundary test correction (31 December 2026)
 
 CI run [53031405412](https://github.com/zharia/HyrxMQ/actions/runs/53031405412) failed in the actual-WASM smoke at the final capacity-count assertion. The engine correctly has 256 exchange slots including its unnamed default exchange, while `listExchanges()` intentionally returns only 255 named exchanges. The smoke assertion is corrected to reflect the public listing contract. This is a test-fixture correction, not a change to engine capacity. Maximum-boundary qualification remains pending a green CI run; the exact 16 MiB round-trip and subsequent soak/memory steps were skipped after smoke failed.
+
+
+## Current qualification update — 31 December 2026
+
+The previous status summary above is historical and is superseded for the current HyrxWASM prerequisite by the [failure qualification record](HYRXWASM_FAILURE_QUALIFICATION.md) and [35-export ABI qualification matrix](HYRXWASM_ABI_QUALIFICATION_MATRIX.md). The ABI matrix now inventories all 35 public exports and defines four implementation batches. The exact maximum topology and 16 MiB payload tests are implemented; CI run [53031779127](https://github.com/zharia/HyrxMQ/actions/runs/53031779127) is the current validation run. The exchange-list test assertion was corrected to distinguish 256 total exchange slots from 255 named entries (the default exchange is unnamed). Do not advance the Chronos Aquarium network integration gate until the HyrxWASM qualification record shows a passing current CI run and the remaining ABI/model/runtime gates have been dispositioned.
