@@ -8,7 +8,7 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 HyrxWASM has passed the current stabilisation qualification tranche, including deterministic regression, native sanitizers, six seeded coverage-guided fuzz campaigns, actual-WASM lifecycle tests, allocator churn, bounded-memory exhaustion/recovery and an extended runtime soak. This is strong test evidence for the defined in-memory operating envelope; it is not a claim of formal verification, universal correctness, crash-free operation or financial-sector certification.
 
-**Latest completed full-repository CI:** [run 53026183944](https://github.com/zharia/HyrxMQ/actions/runs/53026183944), source commit `2b937bbbb344de73c54c556968a403886c71a3fa`. All three jobs passed: HyrxWASM native/module qualification, production broker image and Core/router regression.
+**Source qualification CI:** [run 53026183944](https://github.com/zharia/HyrxMQ/actions/runs/53026183944), source commit `2b937bbbb344de73c54c556968a403886c71a3fa`. All three jobs passed: HyrxWASM native/module qualification, production broker image and Core/router regression. The subsequent documentation-refresh CI, [run 53026902370](https://github.com/zharia/HyrxMQ/actions/runs/53026902370), also passed all three jobs.
 
 ### Qualification evidence
 
