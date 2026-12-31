@@ -191,25 +191,25 @@ const abiTag = engine.nextMessage(abiConsumer);
 assert.ok(abiTag > 0);
 const tooSmallPayload = wasmExports.hyrx_alloc(1);
 assert.ok(tooSmallPayload > 0);
-assert.equal(wasmExports.hyrx_read_payload(abiConsumer, abiTag, tooSmallPayload, 1), 0);
+assert.equal(wasmExports.hyrx_read_payload(BigInt(abiConsumer), BigInt(abiTag), tooSmallPayload, 1), 0);
 assert.equal(engine.getLastError().name, 'BUFFER_TOO_SMALL');
 assert.deepEqual(Array.from(engine.readPayload(abiConsumer, abiTag)), [0x42, 0x43],
   'undersized payload read consumed or corrupted the delivery');
-const headerBytesRequired = wasmExports.hyrx_delivery_headers_size(abiConsumer, abiTag);
+const headerBytesRequired = wasmExports.hyrx_delivery_headers_size(BigInt(abiConsumer), BigInt(abiTag));
 assert.ok(headerBytesRequired > 1);
-assert.equal(wasmExports.hyrx_read_delivery_headers(abiConsumer, abiTag, tooSmallPayload, 1),
+assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), BigInt(abiTag), tooSmallPayload, 1),
   headerBytesRequired);
 assert.equal(engine.getLastError().name, 'BUFFER_TOO_SMALL');
 assert.equal(engine.readMetadata(abiConsumer, abiTag).headers.get('content-type'),
   'application/octet-stream', 'undersized header read corrupted metadata');
 wasmExports.hyrx_free(tooSmallPayload);
 assert.equal(engine.acknowledge(abiConsumer, abiTag), 1);
-assert.equal(wasmExports.hyrx_acknowledge(abiConsumer, abiTag), 0);
+assert.equal(wasmExports.hyrx_acknowledge(BigInt(abiConsumer), BigInt(abiTag)), 0);
 assert.equal(engine.getLastError().name, 'INVALID_DELIVERY');
-assert.equal(wasmExports.hyrx_reject(abiConsumer, abiTag), 0);
+assert.equal(wasmExports.hyrx_reject(BigInt(abiConsumer), BigInt(abiTag)), 0);
 assert.equal(engine.getLastError().name, 'INVALID_DELIVERY');
 assert.equal(engine.unregisterConsumer(abiConsumer), 1);
-assert.equal(wasmExports.hyrx_unregister_consumer(abiConsumer), 0);
+assert.equal(wasmExports.hyrx_unregister_consumer(BigInt(abiConsumer)), 0);
 assert.equal(engine.getLastError().name, 'NOT_FOUND');
 
 wasmExports.hyrx_stats(0, 0, 0, 0, 0, 0);
