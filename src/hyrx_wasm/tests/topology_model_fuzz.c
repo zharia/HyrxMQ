@@ -164,6 +164,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         uint32_t q = v[1] % TOPO_QUEUES;
         uint32_t ex = v[2] % 3u;
         uint32_t p = v[3] % TOPO_PATTERNS;
+        /* Fanout has one empty routing key per queue; do not model the
+         * same (queue, empty-key) binding as four distinct bindings. */
+        if (ex == 2u) p = 0u;
         const char *key = binding_key(ex, p);
         switch (action) {
             case 0: { /* Bind: duplicate attempts must not alter topology. */

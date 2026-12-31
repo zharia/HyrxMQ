@@ -495,3 +495,48 @@ The next tranche is green in full-repository CI [run 53023543483](https://github
 5. Complete release sign-off against the invariant-to-evidence matrix, preserving explicit non-goals: persistence, replication, remote transport, cross-instance delivery, message-ID uniqueness/deduplication and external ledger commit semantics.
 
 **Status:** all five seeded fuzz campaigns and the current allocator/lifecycle/soak suite pass. The remaining work is now concentrated in broader independent topology modelling and release-boundary sign-off, not basic queue correctness or memory-safety regression.
+
+
+## Qualification update — dynamic topology model and release-boundary decisions (31 December 2026)
+
+### Implemented in source; CI result pending
+
+Added `src/hyrx_wasm/tests/topology_model_fuzz.c`, an independent four-queue topology/routing oracle. Unlike the existing two-queue delivery oracle, this campaign isolates routing and topology semantics and evaluates topic matching independently of the production matcher. It covers:
+
+- Direct, topic and fanout routing across four destinations, including duplicate route matches to one queue.
+- Binding creation, duplicate binding rejection, unbinding and absent-binding behaviour.
+- Queue deletion/recreation, including loss of queued contents and removal of every binding targeting the deleted queue.
+- Exchange deletion/recreation, including removal of stale bindings.
+- Capacity checks and all-or-nothing fanout when one or more matched destinations are full.
+- Per-operation comparison of queue depths and the complete engine binding set against the independent model.
+
+The Makefile exposes `test-fuzz-topology-model`; Hyrx fast CI runs 50,000 seeded ASan/UBSan executions and retains its corpus as a sixth fuzz artifact directory. The introducing source commit is `f4fe548d64f3dffd3482da3cd3ed946961cc865a`; the final corrected campaign and CI result must be recorded after the workflow completes. Do not count the campaign as passed merely because it is configured.
+
+### Raw ABI trust-boundary review
+
+The public header was reviewed by pointer-bearing function class:
+
+| ABI input/output class | Export families | Required caller obligation |
+|---|---|---|
+| NUL-terminated strings | exchange/queue declaration, bind/unbind/delete/lookup, publish routing key and destination names | Pointer must address a readable, in-bounds NUL-terminated string of permitted length. |
+| Pointer plus explicit length | publish payload and encoded metadata headers | Non-null when length is non-zero; the entire range must be readable and remain valid for the call. |
+| Output pointer plus capacity | payload/header reads and queue/exchange listing | Writable in-bounds range of the supplied capacity; sufficient capacity must be established from the returned required size where applicable. |
+| Fixed-width output pointers | `hyrx_stats` | All six output pointers must be writable and non-null. |
+| Allocator pointers | `hyrx_alloc` / `hyrx_free` | Free only a pointer returned by this instance's allocator, exactly once; never pass arbitrary host pointers. |
+
+WASM traps on linear-memory accesses outside the module's bounds; this is not semantic pointer validation. An in-bounds pointer can still refer to the wrong object, an overlapping region, or a string without a terminator. The raw C ABI is therefore trusted-host-only. The JS facade is the supported application-facing boundary and validates strings, lengths, encodings and identifiers before invoking exports. This review does not claim that arbitrary raw C callers are hardened against hostile pointers.
+
+### Concurrency contract decision
+
+ABI 1.x is single-threaded and per-instance. Calls to one engine must not overlap. Shared-memory WASM, worker-shared calls, concurrent mutation and cross-instance synchronisation are unsupported. A future concurrency requirement is a separate architectural and qualification change.
+
+### Allocator soak decision
+
+The current evidence remains four deterministic allocator seeds (32,768 mixed-size operations per smoke invocation), guard/overlap checking, bounded-memory exhaustion/recovery, and the 250,000-cycle actual-WASM operation soak. A longer deployment-duration allocator soak with free-list telemetry is conditional on a defined browser-session lifetime and memory budget. Until those deployment parameters exist, this remains an explicitly conditional deployment gate rather than a fabricated test duration.
+
+### Updated exit gates
+
+1. **CI evidence:** complete the new six-campaign CI run, inspect all job logs and retain the topology-model corpus. Record actual campaign counters and feature edges from the log.
+2. **Model extension:** if the new campaign reveals mismatches, fix the engine or oracle and preserve minimized regressions; otherwise record the observed result and retain the independent model.
+3. **Deployment envelope:** define the expected browser-session lifetime, memory ceiling and restart policy before deciding whether production-duration allocator telemetry is required.
+4. **Release review:** reconcile the invariant-to-evidence matrix against the new topology campaign, the raw ABI trust boundary and the ABI 1.x single-threaded contract. Production financial-workload sign-off remains separate from software test qualification and must not be inferred from a green CI run.

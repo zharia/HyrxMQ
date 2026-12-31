@@ -157,3 +157,16 @@ The component does not promise persistence, recovery after instance destruction 
 ## Scope boundary
 
 HyrxWASM provides local embedded messaging. Remote interconnection is a separate concern and will use HyrxMQ's supported AMQP 0-9-1 transport path after this package has passed its stabilisation gate. No simulation-specific types or policies belong in HyrxWASM.
+
+
+### Qualification update — dynamic topology oracle and ABI boundary review (31 December 2026)
+
+A further independent routing-model campaign has been added to CI. The new `tests/topology_model_fuzz.c` uses four bounded queues and an independent topic-pattern evaluator; it models direct, topic and fanout destinations, duplicate-binding semantics, bind/unbind, queue deletion/recreation (including content loss and binding cleanup), exchange deletion/recreation (including stale-binding removal), and all-or-nothing publication when any matched destination is full. It compares both queue depths and the complete binding set with the engine after every operation.
+
+The campaign is configured for 50,000 seeded ASan/UBSan executions and its corpus is retained with the other HyrxWASM fuzz artifacts. **Its result is pending the CI run for the introducing commit; no pass is claimed until that job completes.**
+
+The raw ABI review has also been made explicit: every exported pointer-bearing function falls into one of four classes—NUL-terminated names/keys, pointer-plus-length input buffers, pointer-plus-capacity output buffers, or fixed-width statistics output pointers. WASM linear-memory bounds checks prevent out-of-bounds memory access from silently succeeding, but an in-bounds pointer can still designate the wrong object or an unterminated string. The raw ABI therefore remains a trusted-host interface; arbitrary hostile C callers are not supported. The JavaScript facade is the supported application boundary and validates the values it marshals.
+
+The ABI 1.x concurrency contract is now explicitly single-threaded and per-instance. Calls must not overlap; shared-memory WASM, worker-shared access and cross-instance synchronisation are unsupported. Any future concurrency support requires a separate synchronisation design and qualification, not an implicit relaxation of this contract.
+
+The existing four-seed allocator campaign (32,768 mixed-size operations per smoke) and 250,000-cycle operational soak are retained as the current bounded evidence. A longer deployment-duration allocator soak and free-list telemetry are conditional on defining a target browser-session lifetime and memory budget; they are not represented as completed production-duration evidence in the absence of those deployment parameters.
