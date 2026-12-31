@@ -428,3 +428,44 @@ The next outstanding assurance gate is now being implemented as a separate diffe
 - Commits: harness `79461266cee7deab7134b3a9acfa791d56a17e24`, Makefile target `73df5776187b930325bd8b2fa74fd28d8fd3ce26`, CI/artifact integration `a80a4104175cf86f6d96d86b6e64c982b63259b8`, delivery identity assertion `263906c154bda6d65bca100b1359ad07ead1123c`.
 
 **Verification pending:** the final commit has triggered a new fast-CI run. No passing result is claimed for this new model fuzzer until the independent campaign completes and its logs/artifact are inspected. The previously completed run [53019469529](https://github.com/zharia/HyrxMQ/actions/runs/53019469529) remains the green baseline for the topology/lifecycle batch.
+
+
+## Qualification update — reference model, raw ABI, allocator churn and release evidence (31 December 2026)
+
+The prior status snapshots above are superseded by the completed qualification evidence in CI [run 53021968723](https://github.com/zharia/HyrxMQ/actions/runs/53021968723), source commit `1750e37fd2c664f45ec1c8e9557f0c5bf4bb8b1e). All three repository jobs passed.
+
+### Completed in this tranche
+
+- Added `tests/state_model_fuzz.c`, an independent single-queue FIFO oracle covering message identity/order, multiple consumers, prefetch, delivery tags, ownership, ACK, reject/requeue, cancellation and accounting. Its 50,000-run seeded ASan/UBSan campaign passed: 731 coverage counters, 3,358 feature edges, 245 corpus entries / 9,706 bytes.
+- The first model campaign found a defect in the harness's assumption that its four-consumer model limit was the engine's consumer limit. The harness was corrected to stop generating additional tracked consumers at its own model bound. This was an oracle defect; no engine defect was demonstrated by that failure. The corrected campaign passed.
+- Added `tests/metadata_abi_fuzz.c` and `test-fuzz-metadata`. It fuzzes the raw ABI's repeated UTF-8 key-NUL/value-NUL encoding, verifies exact round trips for accepted metadata, checks fail-closed errors and queue immutability for rejected metadata, and proves the instance remains usable after rejection. The 50,000-run campaign passed: 670 coverage counters, 1,067 feature edges, 96 corpus entries / 2,528 bytes.
+- CI retains four separate corpora (topic, engine state, reference model and metadata ABI) in [artifact 18351924287](https://github.com/zharia/HyrxMQ/actions/runs/53021968723/artifacts/18351924287), with 30-day retention.
+- Extended actual-WASM smoke with 8,192 deterministic mixed-size allocator churn operations per execution, checking live guard patterns and overlap. Added injected host-side `WebAssembly.instantiate` failure tests for both a live engine and a fresh facade.
+- Added CI reporting for compiler/linker/runtime versions: Clang 21.1.8, LLD 21.1.8 and Node.js 22.24.0.
+- Actual-WASM 250,000-cycle soak passed in 1,840.7 ms with stable 1,638,400-byte linear memory. The 16 MiB exhaustion/recovery test passed (14 one-MiB allocations, seven reuse allocations; 15,990,784-byte final linear memory).
+- The complete repository workflow passed: HyrxWASM, production broker image and Core/router regression.
+
+### Invariant-to-evidence traceability
+
+| Assurance claim | Primary evidence |
+|---|---|
+| FIFO ordering and message identity | `tests/state_model_fuzz.c`, `test-fuzz-model` |
+| Consumer ownership, prefetch and outstanding accounting | `tests/state_model_fuzz.c`, `tests/engine_state_fuzz.c`, `tests/wasm_smoke.mjs` |
+| ACK/reject/requeue/cancellation behaviour | `tests/state_model_fuzz.c`, native tests, WASM smoke |
+| Topic wildcard correctness | `tests/topic_match_fuzz.c`, `test-fuzz` |
+| Topology mutation and stale-binding cleanup | `tests/engine_state_fuzz.c`, native tests |
+| Metadata parser bounds, UTF-8 and round-trip correctness | `tests/metadata_abi_fuzz.c`, `test-fuzz-metadata`, WASM smoke |
+| Allocation rollback and memory safety | native allocation-failure tests, ASan/UBSan, WASM allocator guard/churn tests |
+| Bounded-memory exhaustion and recovery | `tests/wasm_exhaustion.mjs`, `test-wasm-exhaustion` |
+| Host load/instantiation and lifecycle recovery | `tests/wasm_smoke.mjs` |
+| Sustained in-memory accounting and memory stability | 50,000/250,000-cycle actual-WASM smoke and soak |
+
+### Remaining work — explicit exit gates
+
+1. Extend the independent reference model from one queue to multiple queues, with direct/topic/fanout routing, per-destination FIFO order and all-or-nothing fan-out publication.
+2. Run a longer multi-seed allocator churn/soak campaign and expose allocator statistics (live bytes, free bytes, largest free block, free-list block count and linear-memory high-water mark) so fragmentation trends can be assessed rather than inferred from a stable heap size alone.
+3. Decide and document whether single-threaded execution is the permanent supported concurrency contract. Until a separate synchronisation design and test programme exists, shared-memory and concurrent callers remain unsupported.
+4. Complete the raw ABI trust-boundary review, especially pointer/length validity and memory lifetime assumptions for untrusted hosts. The JS facade's validation must not be mistaken for protection of direct C callers.
+5. Conduct final release sign-off against the traceability matrix, including explicit non-goals: persistence, replication, remote transport, cross-instance delivery, idempotency/deduplication and external ledger commit semantics.
+
+**Qualification status:** the current stabilisation tranche is green and reproducible. Production financial-message deployment is not yet signed off; the remaining multi-queue model, longer allocator soak and release-boundary review are the outstanding gates.

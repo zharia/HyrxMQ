@@ -6,37 +6,48 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 ## Current implementation status
 
-This package is undergoing a correctness and memory-safety stabilisation pass. Do not treat the current API as fully qualified for production use until the stabilisation exit criteria in [the engineering programme](../../docs/engineering/HYRXWASM_CHRONOS_AQUARIUM_COMPATIBILITY_PLAN.md) have passed.
+HyrxWASM has passed the current stabilisation qualification tranche, including deterministic regression, native sanitizers, four seeded coverage-guided fuzz campaigns, actual-WASM lifecycle tests, allocator churn, bounded-memory exhaustion/recovery and an extended runtime soak. This is strong test evidence for the defined in-memory operating envelope; it is not a claim of formal verification, universal correctness, crash-free operation or financial-sector certification.
 
-**Latest completed full-repository CI:** [run 53019469529](https://github.com/zharia/HyrxMQ/actions/runs/53019469529), commit `f051509de4bf3cd8850bc8d431dd35cbe69cb4d3`. All three jobs passed: HyrxWASM native/module build, production broker image and Core/router regression.
+**Latest completed full-repository CI:** [run 53021968723](https://github.com/zharia/HyrxMQ/actions/runs/53021968723), source commit `1750e37fd2c664f45ec1c8e9557f0c5bf4bb8b1e`. All three jobs passed: HyrxWASM native/module qualification, production broker image and Core/router regression.
 
-- **HyrxWASM:** 14 native tests and 14 ASan/UBSan tests passed. The job completed both 50,000-run coverage-guided campaigns (topic matcher and engine state), compiled the raw WASM module, checked JavaScript syntax, ran the actual WASM/JS smoke, completed the 250,000-cycle extended soak, and passed bounded-memory exhaustion/recovery. The engine-state campaign exercised publication, direct/topic/fanout routing, metadata, consumer ownership, prefetch, delivery, ACK, reject/requeue, cancellation, invalid identifiers and topology mutation. It checked queue/consumer ownership and accounting invariants after each generated operation.
-- **Fuzz evidence:** the engine-state campaign completed 50,000 runs with 943 coverage counters, 4,697 feature edges and a 314-entry corpus (10,842 bytes); no crash, invariant trap, ASan finding or UBSan finding was reported. Topic and engine corpora were retained in [CI artifact 18351217448](https://github.com/zharia/HyrxMQ/actions/runs/53018527447/artifacts/18351217448) (30-day retention).
-- **Extended runtime:** 250,000 actual-WASM publish/read/ack cycles completed in 1,700.6 ms. The soak verified exact deltas of 250,000 publishes, deliveries and acknowledgements, with no change to rejection, queue or consumer counts. Linear memory remained at 1,703,936 bytes after allocator warm-up.
-- **Bounded-memory failure containment:** the 16 MiB module passed exhaustion and recovery: 14 one-MiB allocations, seven subsequent reuse allocations, and final linear memory of 15,990,784 bytes. The 50,000-cycle smoke also passed with stable 1,703,936-byte linear memory.
-- **Topology and lifecycle:** the engine-state campaign now covers queue deletion/recreation, stale-binding cleanup and exchange deletion/recreation. A fresh JS facade remained uninitialised after failed HTTP and malformed-module loads, recovered on a valid module, and survived repeated shutdown/reinitialisation. The existing live-engine failed-replacement test also passed.
-- **Production broker image:** image build, credential rejection, authenticated AMQP, persistent-volume publication, container replacement/recovery and silent-peer heartbeat expiry passed.
-- **Core/router:** all three workflow jobs passed; the Core/router job completed its regression suite, including TLS/mTLS, WSS, WAL recovery, checkpoint crash boundaries, storage failure containment and protocol regressions.
+### Qualification evidence
 
-These results establish only the scenarios and operating envelope above. They do not prove crash-free operation, long-lived production readiness or financial-sector compliance.
+- **Native and sanitizers:** 14 native regression tests and 14 AddressSanitizer/UndefinedBehaviorSanitizer tests passed.
+- **Topic matcher fuzz:** 50,000 seeded cases; 76 coverage counters, 357 feature edges.
+- **Engine-state fuzz:** 50,000 seeded cases; 1,038 coverage counters, 5,158 feature edges. Generated topology, routing, ownership, prefetch, delivery, settlement, cancellation and queue/exchange deletion/recreation transitions; structural invariants were checked after each operation.
+- **Independent FIFO/reference-model fuzz:** 50,000 seeded cases; 731 coverage counters, 3,358 feature edges. The independent model predicts single-queue FIFO message identity, per-consumer prefetch/outstanding counts, delivery ownership, ACK/reject/requeue, cancellation and aggregate accounting after every operation.
+- **Raw ABI metadata fuzz:** 50,000 seeded cases; 670 coverage counters, 1,067 feature edges. Exercises truncated NUL-pair encodings, malformed UTF-8, duplicate/empty/oversized keys and values, header-count and blob limits, message-ID preservation, exact accepted-input round trips and clean recovery after rejected input.
+- **Retained corpora:** all four fuzz corpora were uploaded in [CI artifact 18351924287](https://github.com/zharia/HyrxMQ/actions/runs/53021968723/artifacts/18351924287) (30-day retention).
+- **Actual-WASM smoke and soak:** 50,000-cycle smoke passed in 376.0 ms; the 250,000-cycle soak passed in 1,840.7 ms. The soak verified exact 250,000-operation deltas for publish, delivery and acknowledgement, with no change to rejection, queue or consumer counts. Linear memory remained stable at 1,638,400 bytes after allocator warm-up.
+- **Allocator qualification:** in addition to invalid/double/interior/out-of-range free checks, fragmentation, coalescing and reuse, each smoke execution performs 8,192 deterministic mixed-size allocate/free operations. Live allocation guards and overlap checks remained intact. The 16 MiB bounded module passed exhaustion and recovery (14 one-MiB allocations, seven reuse allocations; final linear memory 15,990,784 bytes).
+- **Lifecycle:** failed HTTP fetch, malformed module bytes and injected host-side `WebAssembly.instantiate` failure leave the existing engine intact; a first-time facade remains recoverable. Repeated shutdown/reinitialisation and failed replacement are covered.
+- **Reproducibility:** CI records Clang 21.1.8, LLD 21.1.8 and Node.js 22.24.0, alongside the exact source commit, fixed fuzz seeds and artifact identifiers.
 
-The remaining known limitations are:
+### Remaining qualification boundaries
 
-- The embedded C/WASM API currently supports direct, fanout and topic exchanges. Headers exchanges are deliberately rejected until their header-argument routing semantics are implemented.
-- The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact. The operative raw ABI is declared in `src/hyrx_wasm/src/hyrx_wasm.h` and reports ABI version 1.2 at runtime. It includes a per-instance last-error register.
-- The JavaScript wrapper exposes an intentionally limited metadata contract: caller-supplied 64-bit message IDs and up to 16 UTF-8 string headers. It does not expose full AMQP properties or typed field tables. Message IDs and headers are opaque metadata; HyrxWASM does not enforce uniqueness, idempotency or deduplication.
-- Fan-out is now all-or-nothing for the bounded destination set; the 64-destination ceiling fails closed instead of silently truncating. Topic wildcard matching is bounded by the protocol field sizes. These routing changes passed CI run 52990627615.
-- Consumer ownership is enforced for payload and metadata reads as well as ACK/reject; a consumer cannot inspect another consumer's unacknowledged delivery by guessing its tag. Cancelling a consumer requeues its outstanding deliveries in their original relative order, appended behind messages already waiting in the queue.
-- The JavaScript facade accepts safe integer Numbers or BigInts for 64-bit consumer/delivery identifiers and preserves BigInt results above the safe Number range. It rejects unsafe Number inputs and refuses implicit precision loss.
-- The JavaScript facade rejects payloads larger than 16 MiB before allocating WASM memory; this matches the engine-side payload limit.
-- Queue capacity is limited to 65,536 messages; payloads are limited to 16 MiB; the engine supports up to 256 queues, 256 exchanges and 1,024 consumers. Fan-out matching is bounded to 64 destination queues.
-- Consumer prefetch defaults to 256 and is configurable per consumer from 1 to 65,536 messages. Delivery attempt counts saturate at the unsigned 32-bit maximum rather than wrapping.
-- The allocator is single-threaded. It checks heap address bounds before freeing, rejects invalid/double frees, and uses 64-bit intermediate arithmetic for WASM page-growth calculations. Long-lived production browser sessions remain unqualified.
-- There is no remote networking in HyrxWASM. It does not connect to AMQP, WebSocket or TCP endpoints.
+The following are deliberately not represented as completed:
 
-The latest completed CI now covers the eight-seed reference-model suite (32,768 operations), 40,000 seeded topic-matcher differential cases, 50,000-run topic and engine-state fuzz campaigns, retained fuzz corpora, deterministic allocation-failure rollback for engine/queue/exchange construction and publish cloning, 128 C-ABI init/shutdown cycles, failed module replacement, 50,000- and 250,000-cycle actual-WASM runs, and bounded-memory exhaustion/recovery.
+1. The independent reference model currently predicts a single queue. Extend it to multiple queues and exchange routing, including fan-out atomicity and per-destination ordering.
+2. The allocator churn campaign is deterministic and bounded. Add a longer, multi-seed mixed-size WASM soak and record allocation/free-list statistics over time.
+3. The current allocator and engine are single-threaded. No concurrent access, shared-memory WASM or cross-instance synchronisation is qualified.
+4. The raw C ABI is a trusted-host interface. The JavaScript facade validates its inputs, but the raw ABI caller remains responsible for valid pointers, lengths and memory lifetime.
+5. The current metadata contract is string headers and an opaque caller-supplied 64-bit message ID. HyrxWASM does not enforce uniqueness, idempotency, deduplication or external ledger transaction semantics.
+6. The component is in-memory only. Persistence, replication, remote networking, cross-instance transport and disaster recovery are outside this qualification boundary.
+7. Complete the final multi-queue model, longer allocator soak and release sign-off review before describing HyrxWASM as fully qualified for production financial-message workloads.
 
-Stabilisation is materially advanced but not complete. Remaining gates are: an independent generated reference model for multi-queue ordering and settlement outcomes; explicit fuzz/property coverage for queue deletion/rebinding and raw ABI metadata decoding; broader host/runtime lifecycle fault injection (malformed module, instantiation failure, failed reinitialisation and recovery); and a release evidence bundle tying invariants to exact tests, seeds, compiler/runtime versions, CI runs and retained corpus artifacts. The current engine-state fuzzer checks structural invariants, but is not yet an independent oracle for every expected message-ordering outcome.
+The evidence is scenario-specific and finite. It supports the tested behaviour and failure-containment envelope; it does not establish an absolute absence of defects or substitute for application-level financial controls.
+
+### Public contract and known implementation limits
+
+- The embedded C/WASM API supports direct, fanout and topic exchanges. Headers exchanges are deliberately rejected until their routing semantics are implemented.
+- The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact. The operative raw ABI is declared in `src/hyrx_wasm/src/hyrx_wasm.h` and reports ABI version 1.2 at runtime.
+- The JavaScript wrapper exposes caller-supplied 64-bit message IDs and up to 16 UTF-8 string headers. It does not expose full AMQP properties or typed field tables.
+- Fan-out is all-or-nothing for the bounded destination set; the 64-destination ceiling fails closed rather than silently truncating. Topic wildcard matching is bounded by protocol field sizes.
+- Consumer ownership is enforced for payload and metadata reads as well as ACK/reject. Cancelling a consumer requeues its outstanding deliveries in their original relative order, behind messages already waiting.
+- The JavaScript facade accepts safe integer Numbers or BigInts for 64-bit identifiers and preserves BigInt results above the safe Number range. Unsafe Number inputs are rejected.
+- Payloads are limited to 16 MiB; queue capacity is limited to 65,536 messages; the engine supports up to 256 queues, 256 exchanges and 1,024 consumers. Fan-out matching is bounded to 64 destination queues.
+- Consumer prefetch defaults to 256 and is configurable from 1 to 65,536. Delivery attempt counts saturate at the unsigned 32-bit maximum rather than wrapping.
+- The allocator is single-threaded, reclaims freed blocks and grows linear memory as required within the configured module maximum. Long-lived production browser sessions remain subject to the remaining soak and sign-off gates.
 
 ## Build and native tests
 
