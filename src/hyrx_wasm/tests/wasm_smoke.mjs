@@ -8,6 +8,7 @@ globalThis.fetch = async () => new Response(wasmBytes, { status: 200 });
 const engine = new HyrxEngine();
 assert.equal(await engine.init(32, 'hyrx-wasm-smoke'), true);
 assert.equal(engine.ready, true);
+assert.equal(engine._exports().hyrx_abi_version(), 0x00010000);
 
 // The JS facade must never silently round a uint64 through Number.
 assert.equal(engine._toUint64(Number.MAX_SAFE_INTEGER, 'id'), BigInt(Number.MAX_SAFE_INTEGER));

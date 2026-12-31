@@ -51,7 +51,7 @@ Implemented in source:
 - The WASM allocator now maintains a reusable free list and can grow linear memory. Explicit `hyrx_alloc`/`hyrx_free` exports are used by the JS wrapper.
 - Queue/exchange name listing reports required buffer capacity, allowing the wrapper to retry rather than silently truncate.
 - JS initialisation, shutdown, input encoding and temporary allocation cleanup have been hardened.
-- The raw C/WASM ABI is the current operative interface. The WIT file is explicitly labelled a Component Model proposal, not an implemented component. Headers exchanges are rejected until their message-header binding semantics are implemented; the embedded API currently exposes direct, fanout and topic exchanges only.
+- The raw C/WASM ABI is the current operative interface. The WIT file is explicitly labelled a Component Model proposal, not an implemented component. The authoritative raw ABI declarations are now in `src/hyrx_wasm/src/hyrx_wasm.h`, with a runtime ABI version check in the JavaScript wrapper. Headers exchanges are rejected until their message-header binding semantics are implemented; the embedded API currently exposes direct, fanout and topic exchanges only.
 - Topic `*`/`#` matching now uses bounded dynamic programming rather than recursive backtracking. A destination-set overflow returns a failure sentinel; fan-out prepares all copies and validates all destinations before queue mutation, so capacity/allocation failure cannot silently produce a partial fan-out. The 64-destination ceiling is an explicit fail-closed limit.
 
 Qualification work added:
@@ -67,6 +67,10 @@ Qualification work added:
 
 
 **Routing safety tranche (2026-12-31):** topic matching now uses bounded dynamic programming, avoiding exponential wildcard backtracking; exchange matching returns an explicit overflow sentinel rather than silently truncating the destination set; fan-out validates and allocates every destination copy before enqueue, with rollback protection. The 64-destination ceiling is deliberately fail-closed. Null-pointer guards were added at public buffer/message/queue/engine boundaries. The CI run for commit `6174681cbc083db7e16ec72aba7b762d9b875ff7` is pending, so this tranche is implemented but not yet verified.
+
+
+
+**Versioned C ABI and native-test integration (2026-12-31):** added `src/hyrx_wasm/src/hyrx_wasm.h` as the authoritative exported function declaration, with ABI version `1.0`. The JavaScript loader rejects incompatible artifacts before initialising the engine. The native test target now compiles `hyrx_wasm.c` as a separate translation unit and links it against the same public header. Run 52994287546 exposed the missing link step; the revised Makefile corrects this rather than including a C implementation file inside another C file. The implementation tree has been reconciled with the last verified revision so the metadata C exports, hardened allocator, consumer ownership logic and atomic routing code remain present.
 
 ### Stabilisation milestones
 

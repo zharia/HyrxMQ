@@ -312,17 +312,23 @@ static inline uint64_t hyrx_engine_next_message(hyrx_engine_t *e, uint64_t consu
     return tag;
 }
 
+static inline const hyrx_message_t *hyrx_engine_get_delivery(
+    const hyrx_engine_t *e, uint64_t consumer_id, uint64_t delivery_tag
+) {
+    int c_idx = hyrx_engine_find_consumer(e, consumer_id);
+    if (c_idx < 0) return NULL;
+    int q_idx = hyrx_engine_find_queue(e, e->consumers[c_idx].queue_name);
+    if (q_idx < 0) return NULL;
+    return hyrx_queue_get_message_for_consumer(e->queues[q_idx], delivery_tag, consumer_id);
+}
+
 static inline const uint8_t *hyrx_engine_read_payload(
     const hyrx_engine_t *e, uint64_t consumer_id, uint64_t delivery_tag, uint32_t *out_len
 ) {
     if (!out_len) return NULL;
-    int c_idx = hyrx_engine_find_consumer(e, consumer_id);
-    if (c_idx < 0) { *out_len = 0; return NULL; }
-    int q_idx = hyrx_engine_find_queue(e, e->consumers[c_idx].queue_name);
-    if (q_idx < 0) { *out_len = 0; return NULL; }
-    return hyrx_queue_read_payload_for_consumer(
-        e->queues[q_idx], delivery_tag, consumer_id, out_len
-    );
+    const hyrx_message_t *message = hyrx_engine_get_delivery(e, consumer_id, delivery_tag);
+    if (!message) { *out_len = 0; return NULL; }
+    return hyrx_message_payload(message, out_len);
 }
 
 static inline int hyrx_engine_acknowledge(hyrx_engine_t *e, uint64_t consumer_id, uint64_t delivery_tag) {

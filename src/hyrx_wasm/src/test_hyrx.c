@@ -3,7 +3,7 @@
 /// Compile: gcc -Isrc -o hyrx_test src/test_hyrx.c && ./hyrx_test
 
 #include "engine.h"
-#include "hyrx_wasm.c"
+#include "hyrx_wasm.h"
 #include <stdio.h>
 #include <assert.h>
 #include <string.h>
@@ -378,6 +378,7 @@ static void test_engine(void) {
 
 static void test_wasm_export_contract(void) {
     TEST("wasm ABI: metadata round-trip and malformed-input rejection");
+    ASSERT(hyrx_abi_version() == HYRX_WASM_ABI_VERSION);
     ASSERT(hyrx_init(8) == 1);
     ASSERT(hyrx_declare_queue("abi") == 1);
 

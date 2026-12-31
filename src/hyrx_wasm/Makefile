@@ -21,13 +21,13 @@ DIST_DIR := dist
 
 native: $(BUILD_DIR)/hyrx_test
 
-$(BUILD_DIR)/hyrx_test: $(SRC_DIR)/test_hyrx.c $(SRC_DIR)/engine.h $(SRC_DIR)/queue.h $(SRC_DIR)/exchange.h $(SRC_DIR)/message.h $(SRC_DIR)/buffer.h $(SRC_DIR)/pool.h $(SRC_DIR)/freestanding.h
+$(BUILD_DIR)/hyrx_test: $(SRC_DIR)/test_hyrx.c $(SRC_DIR)/hyrx_wasm.c $(SRC_DIR)/hyrx_wasm.h $(SRC_DIR)/engine.h $(SRC_DIR)/queue.h $(SRC_DIR)/exchange.h $(SRC_DIR)/message.h $(SRC_DIR)/buffer.h $(SRC_DIR)/pool.h $(SRC_DIR)/freestanding.h
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) $(SRC_DIR)/test_hyrx.c -o $@
+	$(CC) $(CFLAGS) $(SRC_DIR)/test_hyrx.c $(SRC_DIR)/hyrx_wasm.c -o $@
 
 wasm: $(DIST_DIR)/hyrx.wasm
 
-$(DIST_DIR)/hyrx.wasm: $(SRC_DIR)/hyrx_wasm.c $(SRC_DIR)/engine.h $(SRC_DIR)/queue.h $(SRC_DIR)/exchange.h $(SRC_DIR)/message.h $(SRC_DIR)/buffer.h $(SRC_DIR)/pool.h $(SRC_DIR)/freestanding.h
+$(DIST_DIR)/hyrx.wasm: $(SRC_DIR)/hyrx_wasm.c $(SRC_DIR)/hyrx_wasm.h $(SRC_DIR)/engine.h $(SRC_DIR)/queue.h $(SRC_DIR)/exchange.h $(SRC_DIR)/message.h $(SRC_DIR)/buffer.h $(SRC_DIR)/pool.h $(SRC_DIR)/freestanding.h
 	@mkdir -p $(DIST_DIR)
 	$(WASM_CC) $(WASM_CFLAGS) $(SRC_DIR)/hyrx_wasm.c -o $@
 	@echo "Built $@ ($(shell du -h $@ | cut -f1))"

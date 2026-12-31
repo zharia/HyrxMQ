@@ -33,6 +33,10 @@ export class HyrxEngine {
       const bytes = await response.arrayBuffer();
       const memory = new WebAssembly.Memory({ initial: 256 });
       const { instance } = await WebAssembly.instantiate(bytes, { env: { memory } });
+      if (typeof instance.exports.hyrx_abi_version !== 'function' ||
+          instance.exports.hyrx_abi_version() !== 0x00010000) {
+        throw new Error('Unsupported HyrxWASM ABI version (expected 1.0)');
+      }
       if (typeof instance.exports.hyrx_init !== 'function') {
         throw new Error('HyrxWASM artifact is missing hyrx_init');
       }
