@@ -573,6 +573,178 @@ static void test_engine_counter_saturation(void) {
     PASS();
 }
 
+static void test_interleaved_consumer_cancellation(void) {
+    TEST("queue: cancel one interleaved consumer without disturbing another");
+    hyrx_engine_t *e = hyrx_engine_create_with_capacity(8);
+    ASSERT(e != NULL);
+    ASSERT(hyrx_engine_declare_queue(e, "interleaved"));
+    const uint8_t values[4] = {'A', 'B', 'C', 'D'};
+    for (uint32_t i = 0; i < 4; i++) {
+        hyrx_message_t *message = hyrx_message_create("ordered", &values[i], 1);
+        ASSERT(message != NULL);
+        ASSERT(hyrx_engine_publish_to_queue(e, message, "interleaved") == 1);
+        hyrx_message_destroy(message);
+    }
+    uint64_t first = hyrx_engine_consume(e, "interleaved");
+    uint64_t second = hyrx_engine_consume(e, "interleaved");
+    ASSERT(first != 0 && second != 0);
+    e->consumers[hyrx_engine_find_consumer(e, first)].prefetch = 2;
+    e->consumers[hyrx_engine_find_consumer(e, second)].prefetch = 2;
+    uint64_t first_a = hyrx_engine_next_message(e, first);
+    uint64_t second_b = hyrx_engine_next_message(e, second);
+    uint64_t first_c = hyrx_engine_next_message(e, first);
+    uint64_t second_d = hyrx_engine_next_message(e, second);
+    ASSERT(first_a == 1 && second_b == 2 && first_c == 3 && second_d == 4);
+    ASSERT(hyrx_engine_unregister_consumer(e, first));
+
+    uint64_t replacement = hyrx_engine_consume(e, "interleaved");
+    ASSERT(replacement != 0);
+    const uint8_t expected_requeued[2] = {'A', 'C'};
+    for (uint32_t i = 0; i < 2; i++) {
+        uint64_t tag = hyrx_engine_next_message(e, replacement);
+        ASSERT(tag == (uint64_t)(i + 5));
+        uint32_t len = 0;
+        const uint8_t *payload = hyrx_engine_read_payload(e, replacement, tag, &len);
+        ASSERT(payload != NULL && len == 1 && payload[0] == expected_requeued[i]);
+        ASSERT(hyrx_engine_acknowledge(e, replacement, tag));
+    }
+    // The surviving consumer still owns its original B and D deliveries.
+    uint32_t len_b = 0, len_d = 0;
+    const uint8_t *payload_b = hyrx_engine_read_payload(e, second, second_b, &len_b);
+    const uint8_t *payload_d = hyrx_engine_read_payload(e, second, second_d, &len_d);
+    ASSERT(payload_b != NULL && len_b == 1 && payload_b[0] == 'B');
+    ASSERT(payload_d != NULL && len_d == 1 && payload_d[0] == 'D');
+    ASSERT(hyrx_engine_acknowledge(e, second, second_b));
+    ASSERT(hyrx_engine_acknowledge(e, second, second_d));
+    ASSERT(hyrx_engine_unregister_consumer(e, replacement));
+    ASSERT(hyrx_engine_unregister_consumer(e, second));
+    hyrx_engine_destroy(e);
+    PASS();
+}
+
+static uint32_t hyrx_test_prng_next(uint32_t *state) {
+    uint32_t x = *state;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *state = x;
+    return x;
+}
+
+typedef struct { uint64_t tag; uint32_t message_id; } hyrx_test_delivery_t;
+
+static void test_engine_deterministic_state_machine(void) {
+    TEST("engine: deterministic 4096-operation reference-model test");
+    enum { CAPACITY = 16, PREFETCH = 4, OPERATIONS = 4096, MAX_IDS = 8192 };
+    hyrx_engine_t *e = hyrx_engine_create_with_capacity(CAPACITY);
+    ASSERT(e != NULL);
+    ASSERT(hyrx_engine_declare_queue(e, "model"));
+    uint64_t consumer = hyrx_engine_consume(e, "model");
+    ASSERT(consumer != 0);
+    int consumer_idx = hyrx_engine_find_consumer(e, consumer);
+    ASSERT(consumer_idx >= 0);
+    e->consumers[consumer_idx].prefetch = PREFETCH;
+
+    uint32_t ready[CAPACITY];
+    uint32_t ready_count = 0;
+    uint32_t attempts[MAX_IDS] = {0};
+    hyrx_test_delivery_t outstanding[PREFETCH];
+    uint32_t outstanding_count = 0;
+    uint32_t next_message_id = 1;
+    uint64_t next_tag = 1;
+    uint32_t random_state = 0x6d2b79f5u;
+
+    for (uint32_t step = 0; step < OPERATIONS; step++) {
+        uint32_t choice = hyrx_test_prng_next(&random_state) % 5u;
+        if (choice == 0) {
+            uint32_t id = next_message_id++;
+            ASSERT(id < MAX_IDS);
+            hyrx_message_t *message = hyrx_message_create("model", (const uint8_t *)&id, sizeof(id));
+            ASSERT(message != NULL);
+            uint32_t result = hyrx_engine_publish_to_queue(e, message, "model");
+            hyrx_message_destroy(message);
+            if (ready_count + outstanding_count < CAPACITY) {
+                ASSERT(result == 1);
+                ready[ready_count++] = id;
+            } else {
+                ASSERT(result == 0);
+            }
+        } else if (choice == 1) {
+            uint64_t tag = hyrx_engine_next_message(e, consumer);
+            if (ready_count > 0 && outstanding_count < PREFETCH) {
+                ASSERT(tag == next_tag++);
+                uint32_t expected = ready[0];
+                for (uint32_t i = 1; i < ready_count; i++) ready[i - 1] = ready[i];
+                ready_count--;
+                outstanding[outstanding_count++] = (hyrx_test_delivery_t){tag, expected};
+                uint32_t len = 0, actual = 0;
+                const uint8_t *payload = hyrx_engine_read_payload(e, consumer, tag, &len);
+                ASSERT(payload != NULL && len == sizeof(actual));
+                memcpy(&actual, payload, sizeof(actual));
+                ASSERT(actual == expected);
+                attempts[expected]++;
+                const hyrx_message_t *delivered = hyrx_engine_get_delivery(e, consumer, tag);
+                ASSERT(delivered != NULL && delivered->delivery_count == attempts[expected]);
+            } else {
+                ASSERT(tag == 0);
+            }
+        } else if (choice == 2 && outstanding_count > 0) {
+            uint32_t selected = hyrx_test_prng_next(&random_state) % outstanding_count;
+            uint64_t tag = outstanding[selected].tag;
+            ASSERT(hyrx_engine_acknowledge(e, consumer, tag));
+            for (uint32_t i = selected + 1; i < outstanding_count; i++) outstanding[i - 1] = outstanding[i];
+            outstanding_count--;
+        } else if (choice == 3 && outstanding_count > 0) {
+            uint32_t selected = hyrx_test_prng_next(&random_state) % outstanding_count;
+            uint64_t tag = outstanding[selected].tag;
+            uint32_t id = outstanding[selected].message_id;
+            ASSERT(hyrx_engine_reject(e, consumer, tag));
+            for (uint32_t i = selected + 1; i < outstanding_count; i++) outstanding[i - 1] = outstanding[i];
+            outstanding_count--;
+            ASSERT(ready_count < CAPACITY);
+            ready[ready_count++] = id;
+        } else if (choice == 4 && outstanding_count > 0) {
+            uint32_t selected = hyrx_test_prng_next(&random_state) % outstanding_count;
+            uint64_t tag = outstanding[selected].tag;
+            uint32_t expected = outstanding[selected].message_id;
+            uint32_t len = 0, actual = 0;
+            const uint8_t *payload = hyrx_engine_read_payload(e, consumer, tag, &len);
+            ASSERT(payload != NULL && len == sizeof(actual));
+            memcpy(&actual, payload, sizeof(actual));
+            ASSERT(actual == expected);
+        }
+
+        hyrx_queue_t *queue = e->queues[hyrx_engine_find_queue(e, "model")];
+        ASSERT(queue != NULL);
+        ASSERT(hyrx_queue_depth(queue) == ready_count);
+        ASSERT(hyrx_queue_total(queue) == ready_count + outstanding_count);
+        ASSERT(queue->unacked_count == outstanding_count);
+    }
+
+    // Drain and verify the remaining reference state.
+    while (outstanding_count > 0) {
+        ASSERT(hyrx_engine_acknowledge(e, consumer, outstanding[0].tag));
+        for (uint32_t i = 1; i < outstanding_count; i++) outstanding[i - 1] = outstanding[i];
+        outstanding_count--;
+    }
+    while (ready_count > 0) {
+        uint64_t tag = hyrx_engine_next_message(e, consumer);
+        ASSERT(tag == next_tag++);
+        uint32_t expected = ready[0];
+        for (uint32_t i = 1; i < ready_count; i++) ready[i - 1] = ready[i];
+        ready_count--;
+        uint32_t len = 0, actual = 0;
+        const uint8_t *payload = hyrx_engine_read_payload(e, consumer, tag, &len);
+        ASSERT(payload != NULL && len == sizeof(actual));
+        memcpy(&actual, payload, sizeof(actual));
+        ASSERT(actual == expected);
+        ASSERT(hyrx_engine_acknowledge(e, consumer, tag));
+    }
+    ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "model")]) == 0);
+    ASSERT(hyrx_engine_unregister_consumer(e, consumer));
+    hyrx_engine_destroy(e);
+    PASS();
+}
 int main(void) {
     printf("Hyrx WASM — Native Tests\n");
     printf("========================\n\n");
@@ -585,6 +757,8 @@ int main(void) {
     test_engine();
     test_engine_consumer_lifecycle();
     test_engine_counter_saturation();
+    test_interleaved_consumer_cancellation();
+    test_engine_deterministic_state_machine();
     test_wasm_export_contract();
 
     printf("\n========================\n");
