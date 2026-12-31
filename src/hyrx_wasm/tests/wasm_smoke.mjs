@@ -158,6 +158,26 @@ for (let i = 0; i < allocatorBlocks.length; i += 2) {
 }
 for (const block of allocatorBlocks) wasmExports.hyrx_free(block.ptr);
 
+// Reject an unrepresentable allocation size, then prove the allocator remains usable.
+assert.equal(wasmExports.hyrx_alloc(0xffffffff), 0);
+const afterOverflow = wasmExports.hyrx_alloc(64);
+assert.ok(afterOverflow > 0);
+wasmExports.hyrx_free(afterOverflow);
+
+// Free adjacent blocks in reverse order and require the allocator to coalesce them.
+const adjacentA = wasmExports.hyrx_alloc(64);
+const adjacentB = wasmExports.hyrx_alloc(64);
+const adjacentC = wasmExports.hyrx_alloc(64);
+assert.ok(adjacentA > 0 && adjacentB > 0 && adjacentC > 0);
+new Uint8Array(wasmExports.memory.buffer, adjacentC, 64).fill(0x5c);
+wasmExports.hyrx_free(adjacentB);
+wasmExports.hyrx_free(adjacentA);
+const coalesced = wasmExports.hyrx_alloc(120);
+assert.equal(coalesced, adjacentA, 'adjacent free blocks were not coalesced');
+assert.ok(new Uint8Array(wasmExports.memory.buffer, adjacentC, 64).every(byte => byte === 0x5c));
+wasmExports.hyrx_free(coalesced);
+wasmExports.hyrx_free(adjacentC);
+
 // Empty payloads are valid messages, not failed reads.
 assert.equal(engine.publishToQueue('empty', new Uint8Array(0), 'smoke'), 1);
 const emptyTag = engine.nextMessage(consumer);
