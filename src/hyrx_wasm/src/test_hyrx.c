@@ -396,6 +396,32 @@ static void test_wasm_export_contract(void) {
     ASSERT(hyrx_next_message(empty_consumer) == 0);
     ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NO_MESSAGE);
     ASSERT(hyrx_unregister_consumer(empty_consumer) == 1);
+    ASSERT(hyrx_declare_queue("prefetch-abi") == 1);
+    const uint8_t first_body[] = {'A'};
+    const uint8_t second_body[] = {'B'};
+    ASSERT(hyrx_publish_to_queue("first", first_body, sizeof(first_body), "prefetch-abi") == 1);
+    ASSERT(hyrx_publish_to_queue("second", second_body, sizeof(second_body), "prefetch-abi") == 1);
+    ASSERT(hyrx_consume_with_prefetch("prefetch-abi", 0) == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_INVALID_ARGUMENT);
+    ASSERT(hyrx_consume_with_prefetch("prefetch-abi", HYRX_QUEUE_MAX_MESSAGES + 1u) == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_LIMIT_EXCEEDED);
+    uint64_t limited_consumer = hyrx_consume_with_prefetch("prefetch-abi", 1);
+    ASSERT(limited_consumer != 0);
+    uint64_t first_tag = hyrx_next_message(limited_consumer);
+    ASSERT(first_tag == 1);
+    ASSERT(hyrx_delivery_count(limited_consumer, first_tag) == 1);
+    ASSERT(hyrx_next_message(limited_consumer) == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_PREFETCH_LIMIT);
+    ASSERT(hyrx_reject(limited_consumer, first_tag) == 1);
+    uint64_t second_tag = hyrx_next_message(limited_consumer);
+    ASSERT(second_tag == 2);
+    ASSERT(hyrx_delivery_count(limited_consumer, second_tag) == 1);
+    ASSERT(hyrx_acknowledge(limited_consumer, second_tag) == 1);
+    uint64_t redelivered_tag = hyrx_next_message(limited_consumer);
+    ASSERT(redelivered_tag == 3);
+    ASSERT(hyrx_delivery_count(limited_consumer, redelivered_tag) == 2);
+    ASSERT(hyrx_acknowledge(limited_consumer, redelivered_tag) == 1);
+    ASSERT(hyrx_unregister_consumer(limited_consumer) == 1);
 
     const uint8_t body[] = {0x00, 0x7f, 0x80, 0xff};
     const uint8_t headers[] = {
@@ -414,6 +440,7 @@ static void test_wasm_export_contract(void) {
     uint64_t tag = hyrx_next_message(consumer);
     ASSERT(tag != 0);
     ASSERT(hyrx_delivery_message_id(consumer, tag) == 0x123456789abcdef0ULL);
+    ASSERT(hyrx_delivery_count(consumer, tag) == 1);
 
     uint32_t header_size = hyrx_delivery_headers_size(consumer, tag);
     ASSERT(header_size == sizeof(headers));
@@ -467,6 +494,50 @@ static void test_wasm_export_contract(void) {
     PASS();
 }
 
+static void test_engine_counter_saturation(void) {
+    TEST("engine counters and delivery count saturate rather than wrap");
+    hyrx_engine_t *e = hyrx_engine_create_with_capacity(4);
+    ASSERT(e != NULL);
+    ASSERT(hyrx_engine_declare_queue(e, "saturation"));
+    e->messages_published = ~(uint64_t)0;
+    hyrx_message_t *m1 = hyrx_message_create("one", (const uint8_t *)"1", 1);
+    ASSERT(m1 != NULL);
+    ASSERT(hyrx_engine_publish_to_queue(e, m1, "saturation") == 1);
+    hyrx_message_destroy(m1);
+    ASSERT(e->messages_published == ~(uint64_t)0);
+
+    uint64_t consumer = hyrx_engine_consume(e, "saturation");
+    ASSERT(consumer != 0);
+    e->messages_delivered = ~(uint64_t)0;
+    uint64_t tag1 = hyrx_engine_next_message(e, consumer);
+    ASSERT(tag1 != 0);
+    ASSERT(e->messages_delivered == ~(uint64_t)0);
+    e->messages_acknowledged = ~(uint64_t)0;
+    ASSERT(hyrx_engine_acknowledge(e, consumer, tag1));
+    ASSERT(e->messages_acknowledged == ~(uint64_t)0);
+
+    hyrx_message_t *m2 = hyrx_message_create("two", (const uint8_t *)"2", 1);
+    ASSERT(m2 != NULL);
+    ASSERT(hyrx_engine_publish_to_queue(e, m2, "saturation") == 1);
+    hyrx_message_destroy(m2);
+    uint64_t tag2 = hyrx_engine_next_message(e, consumer);
+    ASSERT(tag2 != 0);
+    int uidx = hyrx_queue_find_unacked(e->queues[0], tag2);
+    ASSERT(uidx >= 0);
+    e->queues[0]->unacked[uidx].msg->delivery_count = 0xffffffffu;
+    e->messages_rejected = ~(uint64_t)0;
+    ASSERT(hyrx_engine_reject(e, consumer, tag2));
+    ASSERT(e->messages_rejected == ~(uint64_t)0);
+    uint64_t tag3 = hyrx_engine_next_message(e, consumer);
+    ASSERT(tag3 != 0);
+    uidx = hyrx_queue_find_unacked(e->queues[0], tag3);
+    ASSERT(uidx >= 0);
+    ASSERT(e->queues[0]->unacked[uidx].msg->delivery_count == 0xffffffffu);
+    ASSERT(hyrx_engine_acknowledge(e, consumer, tag3));
+    hyrx_engine_destroy(e);
+    PASS();
+}
+
 int main(void) {
     printf("Hyrx WASM — Native Tests\n");
     printf("========================\n\n");
@@ -478,6 +549,7 @@ int main(void) {
     test_exchange();
     test_engine();
     test_engine_consumer_lifecycle();
+    test_engine_counter_saturation();
     test_wasm_export_contract();
 
     printf("\n========================\n");

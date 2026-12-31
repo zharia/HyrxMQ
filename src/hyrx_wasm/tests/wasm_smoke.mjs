@@ -8,7 +8,7 @@ globalThis.fetch = async () => new Response(wasmBytes, { status: 200 });
 const engine = new HyrxEngine();
 assert.equal(await engine.init(32, 'hyrx-wasm-smoke'), true);
 assert.equal(engine.ready, true);
-assert.equal(engine._exports().hyrx_abi_version(), 0x00010001);
+assert.equal(engine._exports().hyrx_abi_version(), 0x00010002);
 assert.equal(engine.getLastError().name, 'NONE');
 
 // A failed replacement artifact must not destroy the currently working instance.
@@ -26,6 +26,8 @@ assert.equal(engine._writeString('uint64', () => 0x20000000000000n), 0x200000000
 assert.equal(engine._writeStrings(['uint64'], () => 0x20000000000000n), 0x20000000000000n);
 assert.throws(() => engine._toUint64(Number.MAX_SAFE_INTEGER + 1, 'id'), /safe integer/);
 assert.throws(() => engine._toUint64(-1, 'id'), /unsigned 64-bit range/);
+assert.throws(() => engine.consume('smoke', 0), /prefetch must be an integer/);
+assert.throws(() => engine.consume('smoke', 65537), /prefetch must be an integer/);
 assert.throws(() => engine._safeNumber(0x20000000000000n, 'counter'), /safe integer range/);
 assert.equal(engine._encodePayload(new Uint8Array(16 * 1024 * 1024)).byteLength, 16 * 1024 * 1024);
 assert.throws(() => engine._encodePayload(new Uint8Array(16 * 1024 * 1024 + 1)), /16 MiB/);
@@ -74,6 +76,7 @@ assert.equal(engine.publishToQueue(
 const metadataTag = engine.nextMessage(consumer);
 const metadata = engine.readMetadata(consumer, metadataTag);
 assert.equal(metadata.messageId, 0x123456789abcdef0n);
+assert.equal(metadata.deliveryCount, 1);
 assert.equal(metadata.headers.get('content-type'), 'application/json; charset=utf-8');
 assert.equal(metadata.headers.get('correlation-id'), 'payment=2026-0001');
 assert.equal(metadata.headers.get('idempotency-key'), 'ledger-entry-000042');
@@ -91,6 +94,27 @@ assert.throws(() => engine.publishToQueue('bad-meta', new Uint8Array(1), 'smoke'
 assert.throws(() => engine.publishToQueue('bad-meta', new Uint8Array(1), 'smoke', {
   headers: { key: 'bad\0value' }
 }), /without NUL/);
+
+// A per-consumer prefetch of one enforces backpressure and tracks redelivery.
+assert.equal(engine.declareQueue('prefetch'), 1);
+assert.equal(engine.publishToQueue('a', new Uint8Array([65]), 'prefetch'), 1);
+assert.equal(engine.publishToQueue('b', new Uint8Array([66]), 'prefetch'), 1);
+const prefetchConsumer = engine.consume('prefetch', 1);
+const prefetchTag1 = engine.nextMessage(prefetchConsumer);
+assert.equal(prefetchTag1, 1);
+assert.equal(engine.readMetadata(prefetchConsumer, prefetchTag1).deliveryCount, 1);
+assert.equal(engine.nextMessage(prefetchConsumer), 0);
+assert.equal(engine.getLastError().name, 'PREFETCH_LIMIT');
+assert.equal(engine.reject(prefetchConsumer, prefetchTag1), 1);
+const prefetchTag2 = engine.nextMessage(prefetchConsumer);
+assert.equal(prefetchTag2, 2);
+assert.equal(engine.readMetadata(prefetchConsumer, prefetchTag2).deliveryCount, 1);
+assert.equal(engine.acknowledge(prefetchConsumer, prefetchTag2), 1);
+const prefetchRedelivery = engine.nextMessage(prefetchConsumer);
+assert.equal(prefetchRedelivery, 3);
+assert.equal(engine.readMetadata(prefetchConsumer, prefetchRedelivery).deliveryCount, 2);
+assert.equal(engine.acknowledge(prefetchConsumer, prefetchRedelivery), 1);
+assert.equal(engine.unregisterConsumer(prefetchConsumer), 1);
 
 // Invalid pointers and duplicate frees must fail closed in the custom allocator.
 const wasmExports = engine._exports();

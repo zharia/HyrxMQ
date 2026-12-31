@@ -8,23 +8,23 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 This package is undergoing a correctness and memory-safety stabilisation pass. Do not treat the current API as fully qualified for production use until the stabilisation exit criteria in [the engineering programme](../../docs/engineering/HYRXWASM_CHRONOS_AQUARIUM_COMPATIBILITY_PLAN.md) have passed.
 
-The initial stabilisation tranche has addressed the allocator, delivery-tag, consumer-cancellation, prefetch, payload-read, publish-ownership and queue-deletion defects identified in the source audit. Native regression tests and actual WASM/JavaScript runtime tests are in CI. **Verified CI baseline on 2026-12-31:** run [52995166605](https://github.com/zharia/HyrxMQ/actions/runs/52995166605) passed all three jobs: HyrxWASM native/module tests, production broker image and persistence recovery tests, and Core/router regressions. The WASM job passed native tests, raw WASM compilation, JavaScript syntax validation and the actual WASM/JS smoke suite. A preceding run recorded 7 native tests passed and 10,000 repeated publish/read/ack cycles with stable 1,638,400-byte linear memory after warm-up. Ownership, integer-boundary and identifier-exhaustion fixes were included. Subsequent routing hardening is in [6174681](https://github.com/zharia/HyrxMQ/commit/6174681cbc083db7e16ec72aba7b762d9b875ff7); the metadata ABI and expanded C export tests are in the current workstream. The routing, message-metadata, allocator, UTF-8 and BigInt changes passed [CI run 52990627615](https://github.com/zharia/HyrxMQ/actions/runs/52990627615), which passed all three jobs. The versioned ABI header, correctly linked native export suite, hardened allocator and metadata changes all passed run 52995166605. The new ABI 1.1 error register, transactional reinitialisation and sanitizer target in this revision are awaiting CI qualification. Passing CI is evidence for exercised tests, not proof of long-lived production or financial-grade reliability.
+**Verified CI baseline (2026-12-31):** run [52997139424](https://github.com/zharia/HyrxMQ/actions/runs/52997139424) passed all three jobs. The HyrxWASM job passed 8 native tests, ASan/UBSan, raw WASM compilation, JavaScript syntax validation and the actual WASM/JS smoke test. The smoke completed 10,000 repeated publish/read/ack cycles with linear memory stable at 1,638,400 bytes after warm-up. Broker-image tests passed production credential rejection, authenticated AMQP, persistent-volume restart recovery and heartbeat expiry. Core/router passed its TLS/mTLS, WSS handshake, WAL/checkpoint crash-boundary and protocol regressions. The current ABI 1.2 prefetch, delivery-count and counter-saturation tranche is implemented and awaits CI qualification. Passing CI is evidence for the exercised tests, not proof of long-lived production or financial-grade reliability.
 
 The remaining known limitations are:
 
 - The embedded C/WASM API currently supports direct, fanout and topic exchanges. Headers exchanges are deliberately rejected until their header-argument routing semantics are implemented.
-- The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact. The operative raw ABI is declared in `src/hyrx_wasm/src/hyrx_wasm.h` and reports ABI version 1.1 at runtime. It includes a per-instance last-error register.
+- The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact. The operative raw ABI is declared in `src/hyrx_wasm/src/hyrx_wasm.h` and reports ABI version 1.2 at runtime. It includes a per-instance last-error register.
 - The JavaScript wrapper exposes an intentionally limited metadata contract: caller-supplied 64-bit message IDs and up to 16 UTF-8 string headers. It does not expose full AMQP properties or typed field tables.
 - Fan-out is now all-or-nothing for the bounded destination set; the 64-destination ceiling fails closed instead of silently truncating. Topic wildcard matching is bounded by the protocol field sizes. These routing changes passed CI run 52990627615.
 - Consumer ownership is enforced for payload reads as well as ACK/reject; a consumer cannot inspect another consumer's unacknowledged delivery by guessing its tag.
 - The JavaScript facade accepts safe integer Numbers or BigInts for 64-bit consumer/delivery identifiers and preserves BigInt results above the safe Number range. It rejects unsafe Number inputs and refuses implicit precision loss.
 - The JavaScript facade rejects payloads larger than 16 MiB before allocating WASM memory; this matches the engine-side payload limit.
 - Queue capacity is limited to 65,536 messages; payloads are limited to 16 MiB; the engine supports up to 256 queues, 256 exchanges and 1,024 consumers. Fan-out matching is bounded to 64 destination queues.
-- Consumer prefetch is currently fixed at 256; there is not yet a public per-consumer prefetch setting.
+- Consumer prefetch defaults to 256 and is configurable per consumer from 1 to 65,536 messages. Delivery attempt counts saturate at the unsigned 32-bit maximum rather than wrapping.
 - The allocator is single-threaded. It checks heap address bounds before freeing, rejects invalid/double frees, and uses 64-bit intermediate arithmetic for WASM page-growth calculations. Long-lived production browser sessions remain unqualified.
 - There is no remote networking in HyrxWASM. It does not connect to AMQP, WebSocket or TCP endpoints.
 
-The package remains under stabilisation. The latest allocator/UTF-8/BigInt corrections require CI qualification, followed by a typed result/error contract, fuzzing/sanitizer coverage, bounded soak tests and repeated-session qualification.
+The package remains under stabilisation. The ABI 1.2 backpressure and delivery-count changes require CI qualification, followed by fuzzing, long-duration soak tests and repeated-session qualification.
 
 ## Build and native tests
 
@@ -60,9 +60,19 @@ const metadata = engine.readMetadata(consumerId, tag);
 // metadata.messageId is a BigInt; metadata.headers is a Map<string, string>.
 ```
 
-Message IDs are caller-supplied unsigned 64-bit values. Header keys and values are UTF-8 strings; at most 16 headers are supported, with 127-byte key and 255-byte value limits. `readMetadata` returns the message ID as a BigInt and headers as a Map. Consumer IDs and delivery tags are returned as Numbers while safely representable, and as BigInts above JavaScript's safe-integer range; either representation may be passed back to the API.
+Message IDs are caller-supplied unsigned 64-bit values. Header keys and values are UTF-8 strings; at most 16 headers are supported, with 127-byte key and 255-byte value limits. `readMetadata` returns the message ID as a BigInt, a saturating `deliveryCount`, and headers as a Map. Consumer IDs and delivery tags are returned as Numbers while safely representable, and as BigInts above JavaScript's safe-integer range; either representation may be passed back to the API.
 
 This is a limited embedded message envelope, not the complete AMQP 0-9-1 properties or typed field-table model. Header exchanges, arbitrary typed headers, content encoding semantics and full AMQP message-property parity remain unsupported.
+## Consumer flow control
+
+`consume(queueName)` retains the historical prefetch of 256. Supply an explicit bound when the workload requires tighter or looser in-flight limits:
+
+```js
+const consumerId = engine.consume('payments', 1);
+```
+
+Prefetch must be an integer from 1 to 65,536. When a consumer reaches its outstanding-delivery limit, `nextMessage()` returns zero and `getLastError()` reports `PREFETCH_LIMIT`; after a delivery is acknowledged or rejected, another may be received. `readMetadata()` includes `deliveryCount`: the first delivery is one and subsequent redeliveries increment it. The counter saturates at `2^32 - 1` rather than wrapping.
+
 ## JavaScript API
 
 The package entry point is `js/hyrx.js` and exports `HyrxEngine` as both a named and default export.
@@ -90,6 +100,10 @@ engine.shutdown();
 ```
 
 Delivery tags start at one; zero is reserved to indicate that no message is available. The example demonstrates the embedded API only, not remote broker connectivity.
+
+## Error reporting
+
+The raw ABI retains its compatibility return values and adds a per-instance status register. Inspect `engine.getLastError()` after a failed operation; `engine.clearLastError()` explicitly clears a previous result. Status codes distinguish empty queue from missing consumer, invalid delivery, prefetch limit, capacity exhaustion, allocation failure and other contract failures.
 
 ## Financial-message suitability
 

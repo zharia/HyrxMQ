@@ -258,7 +258,7 @@ static inline uint32_t hyrx_engine_publish(hyrx_engine_t *e, const hyrx_message_
         }
         copies[i] = NULL; // queue owns this copy
     }
-    e->messages_published++;
+    if (e->messages_published != ~(uint64_t)0) e->messages_published++;
     return matched_count;
 
 rollback:
@@ -281,7 +281,7 @@ static inline uint32_t hyrx_engine_publish_to_queue(
         hyrx_message_destroy(copy);
         return 0;
     }
-    e->messages_published++;
+    if (e->messages_published != ~(uint64_t)0) e->messages_published++;
     return 1;
 }
 
@@ -306,7 +306,7 @@ static inline uint64_t hyrx_engine_next_message(hyrx_engine_t *e, uint64_t consu
     if (e->consumers[c_idx].outstanding >= e->consumers[c_idx].prefetch) return 0;
     uint64_t tag = hyrx_queue_dequeue_for_consumer(e->queues[q_idx], consumer_id);
     if (tag != 0) {
-        e->messages_delivered++;
+        if (e->messages_delivered != ~(uint64_t)0) e->messages_delivered++;
         e->consumers[c_idx].outstanding++;
     }
     return tag;
@@ -338,7 +338,7 @@ static inline int hyrx_engine_acknowledge(hyrx_engine_t *e, uint64_t consumer_id
     if (q_idx < 0) return 0;
     int result = hyrx_queue_acknowledge_for_consumer(e->queues[q_idx], delivery_tag, consumer_id);
     if (result) {
-        e->messages_acknowledged++;
+        if (e->messages_acknowledged != ~(uint64_t)0) e->messages_acknowledged++;
         if (e->consumers[c_idx].outstanding > 0) e->consumers[c_idx].outstanding--;
     }
     return result;
@@ -351,7 +351,7 @@ static inline int hyrx_engine_reject(hyrx_engine_t *e, uint64_t consumer_id, uin
     if (q_idx < 0) return 0;
     int result = hyrx_queue_reject_for_consumer(e->queues[q_idx], delivery_tag, consumer_id);
     if (result) {
-        e->messages_rejected++;
+        if (e->messages_rejected != ~(uint64_t)0) e->messages_rejected++;
         if (e->consumers[c_idx].outstanding > 0) e->consumers[c_idx].outstanding--;
     }
     return result;

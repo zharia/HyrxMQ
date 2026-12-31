@@ -35,8 +35,8 @@ export class HyrxEngine {
       const result = await WebAssembly.instantiate(bytes, { env: { memory } });
       candidateInstance = result.instance;
       if (typeof candidateInstance.exports.hyrx_abi_version !== 'function' ||
-          candidateInstance.exports.hyrx_abi_version() !== 0x00010001) {
-        throw new Error('Unsupported HyrxWASM ABI version (expected 1.1)');
+          candidateInstance.exports.hyrx_abi_version() !== 0x00010002) {
+        throw new Error('Unsupported HyrxWASM ABI version (expected 1.2)');
       }
       if (typeof candidateInstance.exports.hyrx_init !== 'function') {
         throw new Error('HyrxWASM artifact is missing hyrx_init');
@@ -219,9 +219,16 @@ export class HyrxEngine {
   }
 
   /// Register a consumer. Returns consumer id.
-  consume(queueName) {
+  consume(queueName, prefetch = 256) {
+    if (!Number.isInteger(prefetch) || prefetch < 1 || prefetch > 65536) {
+      throw new RangeError('prefetch must be an integer between 1 and 65536');
+    }
     return this._writeString(queueName, (ptr) => {
-      return this._publicUint64(this._exports().hyrx_consume(ptr), 'consumerId');
+      const exp = this._exports();
+      const id = prefetch === 256
+        ? exp.hyrx_consume(ptr)
+        : exp.hyrx_consume_with_prefetch(ptr, prefetch);
+      return this._publicUint64(id, 'consumerId');
     });
   }
 
@@ -281,11 +288,13 @@ export class HyrxEngine {
     if (payloadSize < 0) throw new Error('Invalid or unavailable delivery');
 
     const messageId = exp.hyrx_delivery_message_id(consumer, tag);
+    const deliveryCount = exp.hyrx_delivery_count(consumer, tag);
+    if (deliveryCount === 0) throw new Error('Invalid or unavailable delivery');
     const headerSize = exp.hyrx_delivery_headers_size(consumer, tag);
     if (headerSize < 0) throw new Error('Invalid or unavailable delivery');
 
     const headers = new Map();
-    if (headerSize === 0) return { messageId, headers };
+    if (headerSize === 0) return { messageId, deliveryCount, headers };
 
     const ptr = this._allocate(headerSize);
     try {
@@ -308,7 +317,7 @@ export class HyrxEngine {
         offset = valueEnd + 1;
         headers.set(key, value);
       }
-      return { messageId, headers };
+      return { messageId, deliveryCount, headers };
     } finally {
       exp.hyrx_free(ptr);
     }

@@ -23,7 +23,9 @@ uint32_t hyrx_abi_version(void) {
 // Explicit allocator exports used by the JavaScript host. The allocator
 // grows linear memory when necessary and reuses freed blocks.
 void *hyrx_alloc(uint32_t size) {
-    return malloc((size_t)size);
+    void *ptr = malloc((size_t)size);
+    if (!ptr) hyrx_set_error(HYRX_WASM_ERROR_ALLOCATION_FAILED);
+    return ptr;
 }
 
 void hyrx_free(void *ptr) {
@@ -333,6 +335,22 @@ uint64_t hyrx_consume(const char *queue_name) {
     return id;
 }
 
+uint64_t hyrx_consume_with_prefetch(const char *queue_name, uint32_t prefetch) {
+    if (prefetch == 0) { hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT); return 0; }
+    if (prefetch > HYRX_QUEUE_MAX_MESSAGES) { hyrx_set_error(HYRX_WASM_ERROR_LIMIT_EXCEEDED); return 0; }
+    uint64_t id = hyrx_consume(queue_name);
+    if (id == 0) return 0;
+    int c_idx = hyrx_engine_find_consumer(g_engine, id);
+    if (c_idx < 0) {
+        hyrx_engine_unregister_consumer(g_engine, id);
+        hyrx_set_error(HYRX_WASM_ERROR_INTERNAL);
+        return 0;
+    }
+    g_engine->consumers[c_idx].prefetch = prefetch;
+    hyrx_set_error(HYRX_WASM_ERROR_NONE);
+    return id;
+}
+
 /// Deliver next message. Returns delivery tag, or 0 if none.
 uint64_t hyrx_next_message(uint64_t consumer_id) {
     if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0; }
@@ -377,6 +395,13 @@ uint32_t hyrx_read_payload(uint64_t consumer_id, uint64_t delivery_tag, uint8_t 
 }
 
 /// Return message ID for a valid consumer-owned delivery (zero is a valid ID).
+uint32_t hyrx_delivery_count(uint64_t consumer_id, uint64_t delivery_tag) {
+    if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0; }
+    const hyrx_message_t *message = hyrx_engine_get_delivery(g_engine, consumer_id, delivery_tag);
+    if (!message) { hyrx_set_error(HYRX_WASM_ERROR_INVALID_DELIVERY); return 0; }
+    hyrx_set_error(HYRX_WASM_ERROR_NONE);
+    return message->delivery_count;
+}
 uint64_t hyrx_delivery_message_id(uint64_t consumer_id, uint64_t delivery_tag) {
     if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0; }
     const hyrx_message_t *message = hyrx_engine_get_delivery(g_engine, consumer_id, delivery_tag);

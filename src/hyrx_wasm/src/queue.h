@@ -96,7 +96,7 @@ static inline uint64_t hyrx_queue_dequeue_for_consumer(hyrx_queue_t *q, uint64_t
     if (q->outbox_count == 0) return 0;
 
     hyrx_message_t *msg = q->outbox[--q->outbox_count];
-    msg->delivery_count++;
+    if (msg->delivery_count < 0xffffffffu) msg->delivery_count++;
     uint64_t tag = q->next_delivery_tag++;
 
     q->unacked[q->unacked_count].msg = msg;
