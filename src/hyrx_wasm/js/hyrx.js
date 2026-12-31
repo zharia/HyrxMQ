@@ -445,7 +445,7 @@ export class HyrxEngine {
     try {
       for (const str of strs) allocs.push(this._allocString(str));
       const result = fn(allocs.map((a) => a.ptr));
-      return typeof result === 'bigint' ? Number(result) : result;
+      return result;
     } finally {
       for (const alloc of allocs) exp.hyrx_free(alloc.ptr);
     }

@@ -44,19 +44,14 @@ static inline size_t hyrx_align_size(size_t size) {
 }
 
 static inline int hyrx_wasm_ensure_memory(size_t bytes) {
-    // Perform page arithmetic in 64 bits: wasm32 size_t multiplication can
-    // otherwise wrap when memory approaches the 4 GiB address-space ceiling.
-    uint64_t heap_address = (uint64_t)(uintptr_t)_hyrx_heap_end;
-    uint64_t memory_pages = (uint64_t)__builtin_wasm_memory_size(0);
-    uint64_t memory_bytes = memory_pages * (uint64_t)HYRX_WASM_PAGE_BYTES;
-    uint64_t required_end = heap_address + (uint64_t)bytes;
-    uint64_t address_limit = (uint64_t)(uintptr_t)~(uintptr_t)0;
-    if (required_end < heap_address || required_end > address_limit) return 0;
-    if (required_end <= memory_bytes) return 1;
+    uintptr_t heap_address = (uintptr_t)_hyrx_heap_end;
+    size_t memory_bytes = (size_t)__builtin_wasm_memory_size(0) * HYRX_WASM_PAGE_BYTES;
+    if ((size_t)heap_address > memory_bytes) return 0;
+    size_t available = memory_bytes - (size_t)heap_address;
+    if (bytes <= available) return 1;
 
-    uint64_t missing = required_end - memory_bytes;
-    uint64_t pages = missing / HYRX_WASM_PAGE_BYTES;
-    if ((missing % HYRX_WASM_PAGE_BYTES) != 0) pages++;
+    size_t missing = bytes - available;
+    size_t pages = (missing + HYRX_WASM_PAGE_BYTES - 1u) / HYRX_WASM_PAGE_BYTES;
     if (pages == 0 || pages > 0xffffffffu) return 0;
     return __builtin_wasm_memory_grow(0, (uint32_t)pages) != (uint32_t)-1;
 }
@@ -93,50 +88,29 @@ static inline void *malloc(size_t requested) {
         block = block->next;
     }
 
-    uint64_t raw_end = (uint64_t)(uintptr_t)_hyrx_heap_end;
-    uint64_t aligned_end64 = (raw_end + HYRX_WASM_ALIGN - 1u)
-        & ~((uint64_t)HYRX_WASM_ALIGN - 1u);
-    uint64_t address_limit = (uint64_t)(uintptr_t)~(uintptr_t)0;
-    if (aligned_end64 > address_limit) return NULL;
+    uintptr_t aligned_end = ((uintptr_t)_hyrx_heap_end + HYRX_WASM_ALIGN - 1u)
+        & ~(uintptr_t)(HYRX_WASM_ALIGN - 1u);
+    _hyrx_heap_end = (uint8_t *)aligned_end;
     if (size > (size_t)-1 - HYRX_WASM_BLOCK_BYTES) return NULL;
     size_t total = HYRX_WASM_BLOCK_BYTES + size;
-    if (aligned_end64 + (uint64_t)total > address_limit) return NULL;
-
-    uintptr_t aligned_end = (uintptr_t)aligned_end64;
-    _hyrx_heap_end = (uint8_t *)aligned_end;
     if (!hyrx_wasm_ensure_memory(total)) return NULL;
 
     block = (hyrx_wasm_block_t *)_hyrx_heap_end;
     block->size = size;
     block->next = NULL;
     block->magic = HYRX_WASM_ALLOC_MAGIC;
-    _hyrx_heap_end = (uint8_t *)(aligned_end + total);
+    _hyrx_heap_end += total;
     return (uint8_t *)block + HYRX_WASM_BLOCK_BYTES;
 }
 
 static inline void free(void *ptr) {
     if (!ptr) return;
-
-    // Validate the pointer range and alignment before subtracting the header
-    // or dereferencing memory. Invalid host pointers and double frees fail closed.
-    uint64_t user_address = (uint64_t)(uintptr_t)ptr;
-    uint64_t heap_base = (uint64_t)(uintptr_t)&__heap_base;
-    uint64_t heap_end = (uint64_t)(uintptr_t)_hyrx_heap_end;
-    if (heap_end < heap_base + HYRX_WASM_BLOCK_BYTES ||
-        user_address < heap_base + HYRX_WASM_BLOCK_BYTES ||
-        user_address >= heap_end) return;
-
-    uint64_t block_address64 = user_address - HYRX_WASM_BLOCK_BYTES;
-    if ((block_address64 & (HYRX_WASM_ALIGN - 1u)) != 0 ||
-        block_address64 < heap_base ||
-        block_address64 + HYRX_WASM_BLOCK_BYTES > heap_end) return;
-
-    hyrx_wasm_block_t *block = (hyrx_wasm_block_t *)(uintptr_t)block_address64;
+    hyrx_wasm_block_t *block = (hyrx_wasm_block_t *)(
+        (uint8_t *)ptr - HYRX_WASM_BLOCK_BYTES
+    );
     if (block->magic != HYRX_WASM_ALLOC_MAGIC) return;
-    uint64_t block_end = block_address64 + HYRX_WASM_BLOCK_BYTES + (uint64_t)block->size;
-    if (block_end < block_address64 || block_end > heap_end) return;
-
     block->magic = HYRX_WASM_FREE_MAGIC;
+
     hyrx_wasm_block_t *previous = NULL;
     hyrx_wasm_block_t *next = _hyrx_free_list;
     uintptr_t address = (uintptr_t)block;

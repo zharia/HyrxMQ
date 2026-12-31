@@ -431,6 +431,9 @@ static void test_wasm_export_contract(void) {
     ASSERT(hyrx_unregister_consumer(consumer) == 1);
     hyrx_stats(NULL, NULL, NULL, NULL, NULL, NULL); // Null output pointers are a no-op.
     hyrx_shutdown();
+    ASSERT(hyrx_delivery_message_id(consumer, tag) == 0);
+    ASSERT(hyrx_delivery_headers_size(consumer, tag) == 0xffffffffu);
+    ASSERT(hyrx_read_delivery_headers(consumer, tag, NULL, 0) == 0xffffffffu);
     PASS();
 }
 

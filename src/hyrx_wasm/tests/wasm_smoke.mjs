@@ -68,10 +68,10 @@ assert.throws(() => engine.publishToQueue('bad-meta', new Uint8Array(1), 'smoke'
   messageId: Number.MAX_SAFE_INTEGER + 1
 }), /safe integer/);
 assert.throws(() => engine.publishToQueue('bad-meta', new Uint8Array(1), 'smoke', {
-  headers: { ['bad\\0key']: 'value' }
+  headers: { ['bad\0key']: 'value' }
 }), /without NUL/);
 assert.throws(() => engine.publishToQueue('bad-meta', new Uint8Array(1), 'smoke', {
-  headers: { key: 'bad\\0value' }
+  headers: { key: 'bad\0value' }
 }), /without NUL/);
 
 // Invalid pointers and duplicate frees must fail closed in the custom allocator.
