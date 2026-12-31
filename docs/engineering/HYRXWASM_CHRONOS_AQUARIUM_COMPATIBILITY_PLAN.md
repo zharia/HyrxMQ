@@ -540,3 +540,6 @@ The current evidence remains four deterministic allocator seeds (32,768 mixed-si
 2. **Model extension:** if the new campaign reveals mismatches, fix the engine or oracle and preserve minimized regressions; otherwise record the observed result and retain the independent model.
 3. **Deployment envelope:** define the expected browser-session lifetime, memory ceiling and restart policy before deciding whether production-duration allocator telemetry is required.
 4. **Release review:** reconcile the invariant-to-evidence matrix against the new topology campaign, the raw ABI trust boundary and the ABI 1.x single-threaded contract. Production financial-workload sign-off remains separate from software test qualification and must not be inferred from a green CI run.
+
+
+The first CI attempt (run 53025046806) stopped before compiling HyrxWASM because the newly inserted Makefile recipes contained literal backslash-t characters instead of tab indentation. The job log confirmed GNU Make's `missing separator` at line 77; this was a build-file formatting defect, not a model finding or engine failure. The recipe indentation has been corrected in the follow-up commit, and the corrected CI result remains pending.

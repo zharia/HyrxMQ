@@ -170,3 +170,6 @@ The raw ABI review has also been made explicit: every exported pointer-bearing f
 The ABI 1.x concurrency contract is now explicitly single-threaded and per-instance. Calls must not overlap; shared-memory WASM, worker-shared access and cross-instance synchronisation are unsupported. Any future concurrency support requires a separate synchronisation design and qualification, not an implicit relaxation of this contract.
 
 The existing four-seed allocator campaign (32,768 mixed-size operations per smoke) and 250,000-cycle operational soak are retained as the current bounded evidence. A longer deployment-duration allocator soak and free-list telemetry are conditional on defining a target browser-session lifetime and memory budget; they are not represented as completed production-duration evidence in the absence of those deployment parameters.
+
+
+The first CI attempt (run 53025046806) stopped before compiling HyrxWASM because the newly inserted Makefile recipes contained literal backslash-t characters instead of tab indentation. The job log confirmed GNU Make's `missing separator` at line 77; this was a build-file formatting defect, not a model finding or engine failure. The recipe indentation has been corrected in the follow-up commit, and the corrected CI result remains pending.
