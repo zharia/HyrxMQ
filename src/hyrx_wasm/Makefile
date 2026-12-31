@@ -20,7 +20,7 @@ DIST_DIR := dist
 
 SANITIZER_BIN := $(BUILD_DIR)/hyrx_test_sanitize
 
-.PHONY: native test test-wasm test-sanitize test-fuzz test-fuzz-engine test-fuzz-model test-fuzz-multi-queue-model test-fuzz-metadata test-wasm-exhaustion serve clean wasm
+.PHONY: native test test-wasm test-sanitize test-fuzz test-fuzz-engine test-fuzz-model test-fuzz-multi-queue-model test-fuzz-topology-model test-fuzz-metadata test-wasm-exhaustion serve clean wasm
 
 native: $(BUILD_DIR)/hyrx_test
 
@@ -72,6 +72,14 @@ test-fuzz-model: $(BUILD_DIR)/state_model_fuzz
 $(BUILD_DIR)/multi_queue_model_fuzz: tests/multi_queue_model_fuzz.c $(SRC_DIR)/engine.h $(SRC_DIR)/queue.h $(SRC_DIR)/exchange.h $(SRC_DIR)/message.h $(SRC_DIR)/buffer.h $(SRC_DIR)/pool.h $(SRC_DIR)/freestanding.h
 	@mkdir -p $(BUILD_DIR)
 	$(WASM_CC) -O1 -g -Isrc -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer tests/multi_queue_model_fuzz.c -o $@
+
+$(BUILD_DIR)/topology_model_fuzz: tests/topology_model_fuzz.c $(SRC_DIR)/engine.h $(SRC_DIR)/queue.h $(SRC_DIR)/exchange.h $(SRC_DIR)/message.h $(SRC_DIR)/buffer.h $(SRC_DIR)/pool.h $(SRC_DIR)/freestanding.h
+\t@mkdir -p $(BUILD_DIR)
+\t$(WASM_CC) -O1 -g -Isrc -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer tests/topology_model_fuzz.c -o $@
+
+test-fuzz-topology-model: $(BUILD_DIR)/topology_model_fuzz
+\t@mkdir -p $(BUILD_DIR)/fuzz-corpus-topology-model
+\t$(BUILD_DIR)/topology_model_fuzz -runs=50000 -max_len=1024 -timeout=5 -rss_limit_mb=1024 -seed=20261231 $(BUILD_DIR)/fuzz-corpus-topology-model
 
 test-fuzz-multi-queue-model: $(BUILD_DIR)/multi_queue_model_fuzz
 	@mkdir -p $(BUILD_DIR)/fuzz-corpus-multi-queue-model

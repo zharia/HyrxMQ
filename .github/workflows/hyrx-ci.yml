@@ -321,6 +321,9 @@ jobs:
       - name: Run seeded independent multi-queue routing model fuzz campaign
         run: make -C src/hyrx_wasm test-fuzz-multi-queue-model
 
+      - name: Run seeded independent dynamic topology and routing model fuzz campaign
+        run: make -C src/hyrx_wasm test-fuzz-topology-model
+
       - name: Run seeded raw ABI metadata decoding fuzz campaign
         run: make -C src/hyrx_wasm test-fuzz-metadata
 
@@ -334,6 +337,7 @@ jobs:
             src/hyrx_wasm/build/fuzz-corpus-engine/
             src/hyrx_wasm/build/fuzz-corpus-model/
             src/hyrx_wasm/build/fuzz-corpus-multi-queue-model/
+            src/hyrx_wasm/build/fuzz-corpus-topology-model/
             src/hyrx_wasm/build/fuzz-corpus-metadata/
           if-no-files-found: warn
           retention-days: 30
