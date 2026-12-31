@@ -90,7 +90,7 @@ static inline int hyrx_queue_enqueue(hyrx_queue_t *q, hyrx_message_t *msg) {
 
 /// Dequeue next message (move to unacked). Returns delivery tag, or 0 if empty.
 static inline uint64_t hyrx_queue_dequeue_for_consumer(hyrx_queue_t *q, uint64_t consumer_id) {
-    if (!q) return 0;
+    if (!q || q->next_delivery_tag == 0) return 0; // Exhausted without reusing the no-delivery sentinel.
     if (q->outbox_count == 0) hyrx_queue_transfer(q);
     if (q->outbox_count == 0) return 0;
 
