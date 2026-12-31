@@ -411,10 +411,10 @@ export class HyrxEngine {
   }
 
   _publicUint64(value, label) {
-    const integer = typeof value === 'bigint' ? value : BigInt(value);
-    if (integer < 0n || integer > 0xffffffffffffffffn) {
-      throw new RangeError(`${label} is outside the unsigned 64-bit range`);
-    }
+    // WebAssembly exposes i64 results as signed BigInts in JavaScript even
+    // when the C ABI declares uint64_t. Restore the unsigned bit pattern
+    // before applying the safe-Number representation policy.
+    const integer = BigInt.asUintN(64, typeof value === 'bigint' ? value : BigInt(value));
     return integer <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(integer) : integer;
   }
 
