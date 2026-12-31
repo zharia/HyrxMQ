@@ -9,6 +9,15 @@ const engine = new HyrxEngine();
 assert.equal(await engine.init(32, 'hyrx-wasm-smoke'), true);
 assert.equal(engine.ready, true);
 
+// The JS facade must never silently round a uint64 through Number.
+assert.equal(engine._toUint64(Number.MAX_SAFE_INTEGER, 'id'), BigInt(Number.MAX_SAFE_INTEGER));
+assert.equal(engine._toUint64(0xffffffffffffffffn, 'id'), 0xffffffffffffffffn);
+assert.throws(() => engine._toUint64(Number.MAX_SAFE_INTEGER + 1, 'id'), /safe integer/);
+assert.throws(() => engine._toUint64(-1, 'id'), /unsigned 64-bit range/);
+assert.throws(() => engine._safeNumber(0x20000000000000n, 'counter'), /safe integer range/);
+assert.equal(engine._encodePayload(new Uint8Array(16 * 1024 * 1024)).byteLength, 16 * 1024 * 1024);
+assert.throws(() => engine._encodePayload(new Uint8Array(16 * 1024 * 1024 + 1)), /16 MiB/);
+
 assert.equal(engine.declareQueue('smoke'), 1);
 assert.equal(engine.hasQueue('smoke'), 1);
 assert.deepEqual(engine.listQueues(), ['smoke']);
