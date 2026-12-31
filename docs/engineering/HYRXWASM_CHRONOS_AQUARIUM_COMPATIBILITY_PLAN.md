@@ -675,3 +675,8 @@ The first bounded exhaustive delivery-state model passed in full CI [53036653624
 A dedicated Playwright job now passes on Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 in [run 53037491607](https://github.com/zharia/HyrxMQ/actions/runs/53037491607). The HyrxWASM and browser jobs passed, but the unrelated Router job was cancelled during cleanup; do not treat this run as full-repository green. The last complete all-jobs pass is [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/53036653624).
 
 The remaining browser qualification is minimum-version and target-device selection. The deployment envelope is now explicit about the product decisions required before sign-off: maximum session duration, memory budget, concurrent instance count, queue/consumer targets, browser support policy and worker/tab ownership. See [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md) and [HYRXWASM_DEPLOYMENT_ENVELOPE.md](HYRXWASM_DEPLOYMENT_ENVELOPE.md).
+
+
+### Extended exhaustive model and browser matrix — in progress
+
+FSM-02 now enumerates 16,105 bounded two-consumer traces (depth four) and checks cross-consumer ownership, shared capacity, FIFO, settlement and cancellation redelivery. Its CI result is pending [run 53037985759](https://github.com/zharia/HyrxMQ/actions/runs/53037985759). The Playwright Chromium/Firefox/WebKit job has passed once [run 53037491607](https://github.com/zharia/HyrxMQ/actions/runs/53037491607), but the overall workflow was cancelled in an unrelated repository regression job; current CI repeats the browser job. Chronos integration remains gated on passing FSM-02, FSM-03 topology exploration, FSM-04 failure transitions, residual ABI negative-path tests, and a justified deployment/session memory envelope.
