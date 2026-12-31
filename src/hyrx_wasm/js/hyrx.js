@@ -287,7 +287,7 @@ export class HyrxEngine {
     const payloadSize = exp.hyrx_payload_size(consumer, tag);
     if (payloadSize < 0) throw new Error('Invalid or unavailable delivery');
 
-    const messageId = this._publicUint64(exp.hyrx_delivery_message_id(consumer, tag), 'messageId');
+    const messageId = BigInt.asUintN(64, exp.hyrx_delivery_message_id(consumer, tag));
     const deliveryCount = exp.hyrx_delivery_count(consumer, tag);
     if (deliveryCount === 0) throw new Error('Invalid or unavailable delivery');
     const headerSize = exp.hyrx_delivery_headers_size(consumer, tag);
