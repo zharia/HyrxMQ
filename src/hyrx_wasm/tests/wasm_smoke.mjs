@@ -546,16 +546,18 @@ withRawStrings(['abi-boundary', 'abi-publish-direct', 'abi.pointer.route'], (que
   const payload = rawBytes(new Uint8Array([0x51, 0x52]));
   try {
     const before = wasmExports.hyrx_get_queue_depth(queue);
-    for (const result of [
-      wasmExports.hyrx_publish_with_metadata(0, payload, 2, exchange, 1n, 0, 0),
-      wasmExports.hyrx_publish_with_metadata(route, 0, 2, exchange, 1n, 0, 0),
-      wasmExports.hyrx_publish_with_metadata(route, payload, 2, 0, 1n, 0, 0),
-      wasmExports.hyrx_publish_with_metadata(route, payload, 2, exchange, 1n, 0, 1),
-      wasmExports.hyrx_publish_to_queue_with_metadata(0, payload, 2, queue, 1n, 0, 0),
-      wasmExports.hyrx_publish_to_queue_with_metadata(route, 0, 2, queue, 1n, 0, 0),
-      wasmExports.hyrx_publish_to_queue_with_metadata(route, payload, 2, 0, 1n, 0, 0),
-      wasmExports.hyrx_publish_to_queue_with_metadata(route, payload, 2, queue, 1n, 0, 1)
-    ]) {
+    const invalidPublishCalls = [
+      () => wasmExports.hyrx_publish_with_metadata(0, payload, 2, exchange, 1n, 0, 0),
+      () => wasmExports.hyrx_publish_with_metadata(route, 0, 2, exchange, 1n, 0, 0),
+      () => wasmExports.hyrx_publish_with_metadata(route, payload, 2, 0, 1n, 0, 0),
+      () => wasmExports.hyrx_publish_with_metadata(route, payload, 2, exchange, 1n, 0, 1),
+      () => wasmExports.hyrx_publish_to_queue_with_metadata(0, payload, 2, queue, 1n, 0, 0),
+      () => wasmExports.hyrx_publish_to_queue_with_metadata(route, 0, 2, queue, 1n, 0, 0),
+      () => wasmExports.hyrx_publish_to_queue_with_metadata(route, payload, 2, 0, 1n, 0, 0),
+      () => wasmExports.hyrx_publish_to_queue_with_metadata(route, payload, 2, queue, 1n, 0, 1)
+    ];
+    for (const call of invalidPublishCalls) {
+      const result = call();
       assert.equal(result, 0);
       assert.equal(wasmExports.hyrx_last_error(), 2);
       assert.equal(wasmExports.hyrx_get_queue_depth(queue), before,
