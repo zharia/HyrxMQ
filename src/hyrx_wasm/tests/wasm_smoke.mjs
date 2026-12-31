@@ -150,6 +150,79 @@ assert.equal(engine.unregisterConsumer(prefetchConsumer), 1);
 
 // Invalid pointers, duplicate frees, fragmentation and reuse must fail safely.
 const wasmExports = engine._exports();
+
+// Raw ABI boundary qualification: invalid scalar/pointer combinations must fail
+// without changing queue state, and undersized output buffers must be retryable.
+assert.equal(wasmExports.hyrx_init(65537), 0);
+assert.equal(engine.getLastError().name, 'INVALID_ARGUMENT');
+assert.equal(engine.hasQueue('smoke'), 1, 'rejected reinitialisation replaced the live engine');
+
+const rawBytes = (bytes) => {
+  const ptr = wasmExports.hyrx_alloc(bytes.byteLength);
+  assert.ok(ptr > 0, 'raw ABI test allocation failed');
+  new Uint8Array(wasmExports.memory.buffer, ptr, bytes.byteLength).set(bytes);
+  return ptr;
+};
+const rawCString = (value) => rawBytes(new TextEncoder().encode(value + '\\0'));
+const rawQueue = rawCString('abi-boundary');
+const rawRouting = rawCString('abi-boundary.key');
+const rawPayload = rawBytes(new Uint8Array([0x42, 0x43]));
+const malformedHeaders = rawBytes(new Uint8Array([0x6b, 0x00, 0x76])); // missing value terminator
+assert.equal(wasmExports.hyrx_declare_queue(rawQueue), 1);
+assert.equal(wasmExports.hyrx_publish_to_queue_with_metadata(
+  rawRouting, rawPayload, 2, rawQueue, 77n, malformedHeaders, 3
+), 0);
+assert.equal(engine.getLastError().name, 'INVALID_ARGUMENT');
+assert.equal(wasmExports.hyrx_get_queue_depth(rawQueue), 0,
+  'malformed metadata partially published a message');
+assert.equal(wasmExports.hyrx_publish_to_queue_with_metadata(
+  rawRouting, 0, 2, rawQueue, 78n, 0, 0
+), 0);
+assert.equal(engine.getLastError().name, 'INVALID_ARGUMENT');
+assert.equal(wasmExports.hyrx_get_queue_depth(rawQueue), 0,
+  'null non-empty payload was accepted');
+for (const ptr of [rawQueue, rawRouting, rawPayload, malformedHeaders]) wasmExports.hyrx_free(ptr);
+
+const abiConsumer = engine.consume('abi-boundary', 1);
+assert.ok(abiConsumer > 0);
+assert.equal(engine.publishToQueue('abi-boundary.key', new Uint8Array([0x42, 0x43]),
+  'abi-boundary', { messageId: 79n, headers: { 'content-type': 'application/octet-stream' } }), 1);
+const abiTag = engine.nextMessage(abiConsumer);
+assert.ok(abiTag > 0);
+const tooSmallPayload = wasmExports.hyrx_alloc(1);
+assert.ok(tooSmallPayload > 0);
+assert.equal(wasmExports.hyrx_read_payload(abiConsumer, abiTag, tooSmallPayload, 1), 0);
+assert.equal(engine.getLastError().name, 'BUFFER_TOO_SMALL');
+assert.deepEqual(Array.from(engine.readPayload(abiConsumer, abiTag)), [0x42, 0x43],
+  'undersized payload read consumed or corrupted the delivery');
+const headerBytesRequired = wasmExports.hyrx_delivery_headers_size(abiConsumer, abiTag);
+assert.ok(headerBytesRequired > 1);
+assert.equal(wasmExports.hyrx_read_delivery_headers(abiConsumer, abiTag, tooSmallPayload, 1),
+  headerBytesRequired);
+assert.equal(engine.getLastError().name, 'BUFFER_TOO_SMALL');
+assert.equal(engine.readMetadata(abiConsumer, abiTag).headers.get('content-type'),
+  'application/octet-stream', 'undersized header read corrupted metadata');
+wasmExports.hyrx_free(tooSmallPayload);
+assert.equal(engine.acknowledge(abiConsumer, abiTag), 1);
+assert.equal(wasmExports.hyrx_acknowledge(abiConsumer, abiTag), 0);
+assert.equal(engine.getLastError().name, 'INVALID_DELIVERY');
+assert.equal(wasmExports.hyrx_reject(abiConsumer, abiTag), 0);
+assert.equal(engine.getLastError().name, 'INVALID_DELIVERY');
+assert.equal(engine.unregisterConsumer(abiConsumer), 1);
+assert.equal(wasmExports.hyrx_unregister_consumer(abiConsumer), 0);
+assert.equal(engine.getLastError().name, 'NOT_FOUND');
+
+wasmExports.hyrx_stats(0, 0, 0, 0, 0, 0);
+assert.equal(engine.getLastError().name, 'INVALID_ARGUMENT');
+const requiredQueueListBytes = wasmExports.hyrx_list_queues(0, 0);
+assert.ok(requiredQueueListBytes > 1);
+assert.equal(engine.getLastError().name, 'BUFFER_TOO_SMALL');
+const queueListBuffer = wasmExports.hyrx_alloc(requiredQueueListBytes);
+assert.ok(queueListBuffer > 0);
+assert.equal(wasmExports.hyrx_list_queues(queueListBuffer, requiredQueueListBytes),
+  requiredQueueListBytes - 1);
+assert.equal(engine.getLastError().name, 'NONE');
+wasmExports.hyrx_free(queueListBuffer);
 wasmExports.hyrx_free(1);
 wasmExports.hyrx_free(0);
 const allocation = wasmExports.hyrx_alloc(96);
