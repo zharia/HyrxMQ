@@ -177,6 +177,15 @@ const rawBytes = (bytes) => {
   return ptr;
 };
 const rawCString = (value) => rawBytes(new TextEncoder().encode(value + '\0'));
+
+// ABI-01: the freestanding allocator deliberately normalises malloc(0) to
+// one aligned byte. Lock this down at the exported ABI so hosts never depend
+// on platform-specific C malloc(0) behaviour.
+const zeroSizeAllocation = wasmExports.hyrx_alloc(0);
+assert.ok(zeroSizeAllocation > 0, 'hyrx_alloc(0) must return a freeable allocation');
+new Uint8Array(wasmExports.memory.buffer, zeroSizeAllocation, 1)[0] = 0x5a;
+assert.equal(new Uint8Array(wasmExports.memory.buffer, zeroSizeAllocation, 1)[0], 0x5a);
+wasmExports.hyrx_free(zeroSizeAllocation);
 const withRawStrings = (values, callback) => {
   const pointers = values.map(rawCString);
   try {
