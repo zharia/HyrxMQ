@@ -16,6 +16,9 @@ const workingFetch = globalThis.fetch;
 globalThis.fetch = async () => new Response('temporarily unavailable', { status: 503 });
 await assert.rejects(engine.init(32, 'unavailable-wasm'), /Unable to load HyrxWASM \(503\)/);
 assert.equal(engine.ready, true);
+globalThis.fetch = async () => new Response(new Uint8Array([0, 1, 2, 3]), { status: 200 });
+await assert.rejects(engine.init(32, 'invalid-module-wasm'));
+assert.equal(engine.ready, true);
 globalThis.fetch = workingFetch;
 
 // The JS facade must never silently round a uint64 through Number.
@@ -208,7 +211,7 @@ for (let i = 0; i < 100; i++) {
   assert.equal(engine.acknowledge(replacement, tag), 1);
 }
 const memoryAfterWarmup = engine._exports().memory.buffer.byteLength;
-for (let i = 0; i < 10000; i++) {
+for (let i = 0; i < 50000; i++) {
   assert.equal(engine.publishToQueue('loop', largePayload.subarray(0, 1024), 'smoke'), 1);
   const tag = engine.nextMessage(replacement);
   assert.ok(tag > 0);
@@ -226,4 +229,4 @@ assert.throws(() => engine.stats(), /not initialized/);
 assert.equal(await engine.init(32, 'hyrx-wasm-smoke'), true);
 engine.shutdown();
 
-console.log(`HYRXWASM_SMOKE=PASS memory_bytes=${stableMemoryBytes}`);
+console.log(`HYRXWASM_SMOKE=PASS soak_cycles=50000 memory_bytes=${stableMemoryBytes}`);
