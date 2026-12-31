@@ -61,6 +61,16 @@ assert.equal(redeliveredTag, 5);
 assert.equal(Buffer.from(engine.readPayload(replacement, redeliveredTag)).toString(), 'again');
 assert.equal(engine.acknowledge(replacement, redeliveredTag), 1);
 
+// A consumer cannot inspect or settle another consumer's delivery by guessing its tag.
+const otherConsumer = engine.consume('smoke');
+assert.equal(engine.publishToQueue('private', new TextEncoder().encode('owned'), 'smoke'), 1);
+const ownedTag = engine.nextMessage(replacement);
+assert.ok(ownedTag > 0);
+assert.throws(() => engine.readPayload(otherConsumer, ownedTag), /Invalid or unavailable delivery/);
+assert.equal(engine.acknowledge(otherConsumer, ownedTag), 0);
+assert.equal(engine.acknowledge(replacement, ownedTag), 1);
+assert.equal(engine.unregisterConsumer(otherConsumer), 1);
+
 // Warm the allocator, then prove repeated temporary allocations are reused.
 for (let i = 0; i < 100; i++) {
   assert.equal(engine.publishToQueue('warm', largePayload.subarray(0, 1024), 'smoke'), 1);
