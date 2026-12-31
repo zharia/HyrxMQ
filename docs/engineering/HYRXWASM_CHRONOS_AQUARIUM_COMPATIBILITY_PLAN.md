@@ -253,12 +253,14 @@ A native-only deterministic allocator-failure hook (`HYRX_TEST_ALLOCATOR`) and r
 
 The weekly/manual qualification workflow now includes a 250,000-cycle actual-WASM soak using the same runtime smoke with a parameterised operation count. Its first execution is pending; the regular fast-CI smoke remains 50,000 cycles.
 
+A coverage-guided libFuzzer target now differentially tests the topic matcher against an independent recursive oracle. The fixed CI campaign runs 50,000 inputs with seed `20261231`, AddressSanitizer and UndefinedBehaviorSanitizer; the latest HyrxWASM job [53016280557](https://github.com/zharia/HyrxMQ/actions/runs/53016280557) completed the campaign without a mismatch, sanitizer finding or crash (76 coverage counters, 358 feature edges, 86-entry transient corpus). This is routing-specific fuzz evidence, not yet broad engine-state fuzzing; the generated corpus is not currently retained as a release artifact.
+
 ### Qualification matrix
 
 | Invariant / failure class | Evidence in completed CI | Remaining gap |
 |---|---|---|
 | Publish/deliver/ACK/reject/requeue accounting | Eight-seed reference model, 32,768 operations; multi-consumer cancellation | More operation distributions and longer soak with invariant checks |
-| Topic wildcard correctness | 40,000 seeded differential cases against an independent recursive oracle | Expand mutation corpus and retain minimized regressions for any discovered mismatch |
+| Topic wildcard correctness | 40,000 seeded differential cases plus 50,000 coverage-guided libFuzzer inputs against an independent recursive oracle; ASan/UBSan clean | Retain generated corpus as CI artifact; broaden fuzzing to engine state transitions and message metadata |
 | Allocator integrity | 256-block fragmentation/reuse, guard checks, invalid/interior/out-of-range/double-free rejection; adjacent-block coalescing; 16 MiB-limited actual-WASM exhaustion and recovery; ASan/UBSan | Broader allocation-failure injection during partial engine/topology construction; long-duration allocator soak |
 | Topology bounds | Queue/exchange/consumer/binding maximums and fail-closed overflow; deterministic allocation-failure injection at every engine, queue and exchange construction allocation; single-queue and fan-out clone failure at every allocation position; rollback and subsequent recovery | Allocation-failure injection for future paths if/when they allocate; consumer delivery/read currently performs no allocation |
 | Lifecycle | 128 C-ABI init/shutdown cycles; failed HTTP fetch and invalid-module instantiation preserve active engine | Broader JS/WASM lifecycle fault injection under host/runtime failures remains |
@@ -267,7 +269,7 @@ The weekly/manual qualification workflow now includes a 250,000-cycle actual-WAS
 
 ### Remaining gates
 
-- Broaden the deterministic model with additional operation distributions and state-machine transitions; preserve seeds and add minimized regression cases for every discovered mismatch.
+- Add coverage-guided fuzzing for engine state transitions, message metadata and malformed API sequences; retain generated corpus and minimized regressions as CI artifacts. Current libFuzzer target covers topic routing only.
 - Extend deterministic allocation-failure injection to any future allocation-bearing delivery/read paths; current dequeue and payload-read operations are allocation-free. Keep the tested publish clone paths fail-closed.
 - Prove allocator non-overlap across larger mixed-size churn and monitor free-list fragmentation/coalescing over a longer soak.
 - Inject allocation failures during partial queue/exchange/consumer/topology construction and assert no count/pointer inconsistency remains.
