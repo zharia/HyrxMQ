@@ -208,3 +208,8 @@ The topology-oracle campaign is no longer an outstanding test gate. The raw ABI 
 The export-by-export raw C/WASM ABI inventory is maintained in [the 35-export qualification matrix](../../docs/engineering/HYRXWASM_ABI_QUALIFICATION_MATRIX.md). It distinguishes directly exercised raw exports from wrapper-only or partial evidence and enumerates the remaining ABI-01 through ABI-04 test batches. The authoritative failure-qualification status and CI evidence are in [HYRXWASM_FAILURE_QUALIFICATION.md](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md).
 
 The maximum-topology and exact 16 MiB payload tests are implemented, but remain unqualified until the corrected CI run passes. In particular, the exchange engine limit counts the unnamed default exchange while `listExchanges()` reports only named exchanges (255 visible entries at the 256-slot limit).
+
+
+### Maximum-boundary qualification result
+
+Full-repository CI [53032013895](https://github.com/zharia/HyrxMQ/actions/runs/53032013895) passed all three jobs. Maximum topology (256 queues, 256 total exchanges including the unnamed default, 1,024 bindings and 1,024 consumers), exact 16 MiB payload round-trip, 50,000-cycle smoke, 250,000-cycle soak and bounded 16 MiB memory exhaustion/recovery all passed. The six seeded fuzz campaigns, native and sanitizer suites also passed. The retained corpus artifact is [18356468338](https://github.com/zharia/HyrxMQ/actions/runs/53032013895/artifacts/18356468338). Remaining work is tracked in the [35-export ABI matrix](../../docs/engineering/HYRXWASM_ABI_QUALIFICATION_MATRIX.md) and failure qualification record; this result is not a claim of exhaustive ABI or browser qualification.
