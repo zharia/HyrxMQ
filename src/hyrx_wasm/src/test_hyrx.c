@@ -833,6 +833,51 @@ static void test_engine_deterministic_state_machine(void) {
     }
     PASS();
 }
+static void test_allocation_failure_rollback(void) {
+    TEST("engine: allocation failure rollback and recovery");
+
+    // Fail each allocation position during engine construction: engine,
+    // pool, and each of the four default exchanges. Partial construction
+    // must unwind without exposing a live or partially counted engine.
+    for (long fail_after = 0; fail_after < 6; fail_after++) {
+        hyrx_test_allocator_fail_after(fail_after);
+        hyrx_engine_t *failed = hyrx_engine_create_with_capacity(4);
+        hyrx_test_allocator_reset();
+        ASSERT(failed == NULL);
+    }
+
+    hyrx_engine_t *e = hyrx_engine_create_with_capacity(4);
+    ASSERT(e != NULL);
+    ASSERT(e->exchange_count == 4);
+    ASSERT(e->queue_count == 0);
+
+    // Exercise every queue constructor allocation boundary: queue record,
+    // inbox, outbox and unacked array. Failed attempts must not increment
+    // queue_count, leave a discoverable queue or poison later creation.
+    for (long fail_after = 0; fail_after < 4; fail_after++) {
+        hyrx_test_allocator_fail_after(fail_after);
+        ASSERT(!hyrx_engine_declare_queue(e, "fault-queue"));
+        hyrx_test_allocator_reset();
+        ASSERT(e->queue_count == 0);
+        ASSERT(!hyrx_engine_has_queue(e, "fault-queue"));
+    }
+    ASSERT(hyrx_engine_declare_queue(e, "fault-queue"));
+    ASSERT(e->queue_count == 1);
+
+    // Exchange creation failure must leave the exchange table untouched.
+    uint32_t exchange_count = e->exchange_count;
+    hyrx_test_allocator_fail_after(0);
+    ASSERT(!hyrx_engine_declare_exchange(e, "fault-exchange", HYRX_EXCHANGE_DIRECT));
+    hyrx_test_allocator_reset();
+    ASSERT(e->exchange_count == exchange_count);
+    ASSERT(!hyrx_engine_has_exchange(e, "fault-exchange"));
+    ASSERT(hyrx_engine_declare_exchange(e, "fault-exchange", HYRX_EXCHANGE_DIRECT));
+
+    hyrx_engine_destroy(e);
+    hyrx_test_allocator_reset();
+    PASS();
+}
+
 static void test_resource_limits_and_lifecycle(void) {
     TEST("engine: topology limits and repeated lifecycle");
     hyrx_engine_t *e = hyrx_engine_create_with_capacity(1);
@@ -909,6 +954,7 @@ int main(void) {
     test_engine_deterministic_state_machine();
     test_wasm_export_contract();
     test_resource_limits_and_lifecycle();
+    test_allocation_failure_rollback();
 
     printf("\n========================\n");
     printf("Results: %d passed, %d failed\n", tests_passed, tests_failed);
