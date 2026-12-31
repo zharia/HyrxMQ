@@ -309,6 +309,9 @@ jobs:
       - name: Run seeded coverage-guided engine-state fuzz campaign
         run: make -C src/hyrx_wasm test-fuzz-engine
 
+      - name: Run seeded independent queue reference-model fuzz campaign
+        run: make -C src/hyrx_wasm test-fuzz-model
+
       - name: Retain fuzz corpora and minimized crash regressions
         if: always()
         uses: actions/upload-artifact@v4
@@ -317,6 +320,7 @@ jobs:
           path: |
             src/hyrx_wasm/build/fuzz-corpus-topic/
             src/hyrx_wasm/build/fuzz-corpus-engine/
+            src/hyrx_wasm/build/fuzz-corpus-model/
           if-no-files-found: warn
           retention-days: 30
 
