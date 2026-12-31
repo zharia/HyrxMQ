@@ -896,6 +896,20 @@ static void test_allocation_failure_rollback(void) {
     ASSERT(hyrx_engine_publish(e, message, "fanout-fault") == 2);
     ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "fanout-a")]) == 1);
     ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "fanout-b")]) == 1);
+
+    // Single-queue publish must also leave the queue and counters unchanged
+    // when any allocation in the message clone fails.
+    ASSERT(hyrx_engine_declare_queue(e, "single-fault"));
+    uint64_t published_before_single = e->messages_published;
+    for (long fail_after = 0; fail_after < 3; fail_after++) {
+        hyrx_test_allocator_fail_after(fail_after);
+        ASSERT(hyrx_engine_publish_to_queue(e, message, "single-fault") == 0);
+        hyrx_test_allocator_reset();
+        ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "single-fault")]) == 0);
+        ASSERT(e->messages_published == published_before_single);
+    }
+    ASSERT(hyrx_engine_publish_to_queue(e, message, "single-fault") == 1);
+    ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "single-fault")]) == 1);
     hyrx_message_destroy(message);
 
     hyrx_engine_destroy(e);
