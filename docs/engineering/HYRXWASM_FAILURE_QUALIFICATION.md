@@ -186,3 +186,21 @@ Remaining work is narrower but material: residual per-export NULL/missing/lifecy
 The actual-WASM smoke in full CI [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414) now exercises NULL at every string-pointer position for bind/unbind, NULL delete and lookup names, NULL queue in prefetch registration, invalid zero consumer identities for unregister/ACK/reject, NULL route/payload/destination/header pointers in both metadata publish exports, and NULL payload/header output buffers with valid deliveries. Each failure asserts the exact raw error code; publish failures also assert unchanged queue depth. The raw ABI test cases execute sequentially so that the error register is checked before subsequent inspection calls can overwrite it.
 
 The ABI matrix remains the authoritative per-export inventory. These cases narrow, but do not eliminate, the outstanding lifecycle, missing-entity and error-precedence partitions.
+
+
+## Latest qualification continuation — two-queue topology and lifecycle precedence
+
+The two-queue topology model now enumerates **16,105 depth-four traces** across binding/unbinding, shared-exchange publication, queue deletion/redeclaration and exchange deletion/redeclaration. Its independent oracle checks per-queue depth and resource state, publication accounting, exact error outcomes and atomic failure when a destination is full. The same test change adds a header-to-WASM export inventory assertion for all 35 public raw ABI functions. Source commit: `f1eb05d54cabff774fb29f36e33651461ddaceff`.
+
+The next commit, `770263538d243a898519c70a67e1ef742834e134`, adds raw ABI lifecycle-precedence qualification. In CI run [53042317583](https://github.com/zharia/HyrxMQ/actions/runs/53042317583), the HyrxWASM native/WASM job and browser compatibility job completed successfully; the broker-image job also completed successfully. The Build/Router job was still running at the time of this update, so the run is **not yet recorded as full-repository green**.
+
+The native/WASM job also passed the seeded topic, engine-state, single-queue, multi-queue, dynamic-topology and metadata campaigns; the actual-WASM smoke; the 250,000-cycle soak; and bounded-memory exhaustion/recovery. This evidence extends the previous ABI-05 and allocation-site sweeps but does not close every remaining per-export negative argument, lifecycle precedence or allocation-failure state sequence.
+
+### Remaining HyrxWASM qualification
+
+1. Complete the current full-repository CI run and record its final conclusion.
+2. Reconcile every remaining row in the 35-export ABI matrix; preserve exact error-register and no-mutation assertions.
+3. Extend exhaustive topology beyond two queues and one exchange only where the bounded state space can be enumerated deterministically and reported honestly.
+4. Extend FSM-04 from selected allocation-site sweeps to bounded operation-sequence exploration across allocation-bearing transitions.
+5. Define the browser deployment envelope (minimum supported engine versions, target devices, session lifetime, memory ceiling, instance concurrency and worker/tab lifecycle) before prescribing longer-duration soak tests.
+6. Complete the invariant-to-evidence review and explicit release disposition. A green test suite is not, by itself, production or financial-workload certification.
