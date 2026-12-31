@@ -6,6 +6,10 @@
 **Latest passing qualification commit:** `b562aa9bec9288c1d5404728fcf17eafbd75a66a` (baseline; maximum-capacity tranche is not yet green).  
 **Latest attempted full-repository CI:** [run 53031405412](https://github.com/zharia/HyrxMQ/actions/runs/53031405412) — HyrxWASM job failed in actual-WASM smoke; other repository jobs were still running at the last captured status.
 
+## ABI inventory
+
+The public header contains 35 exported function declarations. The export-by-export argument, return/error, evidence and remaining-test inventory is maintained in [HYRXWASM_ABI_QUALIFICATION_MATRIX.md](HYRXWASM_ABI_QUALIFICATION_MATRIX.md). The matrix is a plan/evidence index; entries marked targeted or partial must not be read as exhaustive qualification.
+
 ## Purpose and qualification boundary
 
 This record distinguishes executed tests from untested or unsupported scenarios. A failure test is accepted only when it verifies the returned status **and** the relevant state/accounting invariants afterwards.
@@ -100,3 +104,10 @@ The first CI execution of this tranche reached the actual-WASM smoke and found a
 
 
 The corrected run 53031405412 exposed a second occurrence of the same fixture assumption in the consolidated capacity-count assertion: `listExchanges()` returns 255 named entries when the 256-slot total includes the unnamed default exchange. The engine's capacity enforcement remains correct; the smoke assertion is corrected to 255. The actual-WASM smoke therefore still has not passed this tranche, and the exact-limit payload and remaining soak/memory steps were skipped by CI.
+
+
+## Latest work update — ABI inventory and maximum-boundary correction
+
+The maximum-boundary test correction is committed at `367ee498328dce4e49edd742897432a6240ceb6e`. It changes the visible exchange-list expectation from 256 to 255 because the unnamed default exchange occupies one of the 256 engine slots but is not listed. The exact 16 MiB payload round-trip remains part of the same test tranche. CI run [53031779127](https://github.com/zharia/HyrxMQ/actions/runs/53031779127) is the current validation run; until it completes successfully, neither maximum topology nor the exact maximum payload is counted as passed.
+
+The 35-export ABI matrix is now present. Its next implementation work is divided into ABI-01 through ABI-04 batches. It deliberately marks direct raw ABI coverage as partial where tests currently exercise only the JS facade or a related wrapper path. Small-state exhaustive state exploration, browser compatibility and deployment-duration soak remain outstanding. Browser versions, session lifetime and memory budget are explicit decisions to obtain rather than assumptions to invent.
