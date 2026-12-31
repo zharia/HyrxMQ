@@ -377,6 +377,8 @@ assert.equal(engine.publishToQueue('abi-boundary.key', new Uint8Array([0x42, 0x4
 const abiTag = engine.nextMessage(abiConsumer);
 assert.ok(abiTag > 0);
 assert.equal(wasmExports.hyrx_payload_size(BigInt(abiConsumer), BigInt(abiTag)), 2);
+assert.equal(wasmExports.hyrx_read_payload(BigInt(abiConsumer), BigInt(abiTag), 0, 2), 0);
+assert.equal(wasmExports.hyrx_last_error(), 2); // NULL output with a valid non-empty delivery
 assert.equal(wasmExports.hyrx_delivery_message_id(BigInt(abiConsumer), BigInt(abiTag)), 79n);
 assert.equal(wasmExports.hyrx_delivery_count(BigInt(abiConsumer), BigInt(abiTag)), 1);
 const tooSmallPayload = wasmExports.hyrx_alloc(1);
@@ -389,6 +391,9 @@ assert.equal(new Uint8Array(wasmExports.memory.buffer, tooSmallPayload, 1)[0], 0
 assert.deepEqual(Array.from(engine.readPayload(abiConsumer, abiTag)), [0x42, 0x43],
   'undersized payload read consumed or corrupted the delivery');
 const headerBytesRequired = wasmExports.hyrx_delivery_headers_size(BigInt(abiConsumer), BigInt(abiTag));
+assert.ok(headerBytesRequired > 0);
+assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), BigInt(abiTag), 0, headerBytesRequired), headerBytesRequired);
+assert.equal(wasmExports.hyrx_last_error(), 13); // NULL output with non-empty headers
 assert.ok(headerBytesRequired > 1);
 const exactHeaderBuffer = wasmExports.hyrx_alloc(headerBytesRequired);
 assert.ok(exactHeaderBuffer > 0);
@@ -505,6 +510,61 @@ const exchangeNames = Buffer.from(exchangeListBytes).toString('utf8').split(Stri
 assert.ok(exchangeNames.includes('amq.direct'));
 assert.ok(exchangeNames.includes('abi-publish-direct'));
 wasmExports.hyrx_free(exchangeListBuffer);
+
+// ABI-05: raw pointer-position and invalid-identity partitions not covered
+// by the facade's validated-input path. Every rejection must preserve state.
+assert.equal(wasmExports.hyrx_delete_queue(0), -1);
+assert.equal(wasmExports.hyrx_last_error(), 2);
+assert.equal(wasmExports.hyrx_delete_exchange(0), -1);
+assert.equal(wasmExports.hyrx_last_error(), 2);
+assert.equal(wasmExports.hyrx_get_queue_depth(0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 2);
+assert.equal(wasmExports.hyrx_has_exchange(0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 2);
+assert.equal(wasmExports.hyrx_consume_with_prefetch(0, 1), 0n);
+assert.equal(wasmExports.hyrx_last_error(), 2);
+assert.equal(wasmExports.hyrx_unregister_consumer(0n), 0);
+assert.equal(wasmExports.hyrx_last_error(), 3);
+assert.equal(wasmExports.hyrx_acknowledge(0n, 1n), 0);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_reject(0n, 1n), 0);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+
+withRawStrings(['abi-boundary', 'abi-publish-direct', 'abi.pointer.route'], (queue, exchange, route) => {
+  for (const [args, call] of [
+    [[0, exchange, route], wasmExports.hyrx_bind_queue],
+    [[queue, 0, route], wasmExports.hyrx_bind_queue],
+    [[queue, exchange, 0], wasmExports.hyrx_bind_queue],
+    [[0, exchange, route], wasmExports.hyrx_unbind_queue],
+    [[queue, 0, route], wasmExports.hyrx_unbind_queue],
+    [[queue, exchange, 0], wasmExports.hyrx_unbind_queue]
+  ]) {
+    assert.equal(call(...args), 0);
+    assert.equal(wasmExports.hyrx_last_error(), 2);
+  }
+
+  const payload = rawBytes(new Uint8Array([0x51, 0x52]));
+  try {
+    const before = wasmExports.hyrx_get_queue_depth(queue);
+    for (const result of [
+      wasmExports.hyrx_publish_with_metadata(0, payload, 2, exchange, 1n, 0, 0),
+      wasmExports.hyrx_publish_with_metadata(route, 0, 2, exchange, 1n, 0, 0),
+      wasmExports.hyrx_publish_with_metadata(route, payload, 2, 0, 1n, 0, 0),
+      wasmExports.hyrx_publish_with_metadata(route, payload, 2, exchange, 1n, 0, 1),
+      wasmExports.hyrx_publish_to_queue_with_metadata(0, payload, 2, queue, 1n, 0, 0),
+      wasmExports.hyrx_publish_to_queue_with_metadata(route, 0, 2, queue, 1n, 0, 0),
+      wasmExports.hyrx_publish_to_queue_with_metadata(route, payload, 2, 0, 1n, 0, 0),
+      wasmExports.hyrx_publish_to_queue_with_metadata(route, payload, 2, queue, 1n, 0, 1)
+    ]) {
+      assert.equal(result, 0);
+      assert.equal(wasmExports.hyrx_last_error(), 2);
+      assert.equal(wasmExports.hyrx_get_queue_depth(queue), before,
+        'invalid metadata publish changed queue depth');
+    }
+  } finally {
+    wasmExports.hyrx_free(payload);
+  }
+});
 
 // Bounded exhaustive delivery-state exploration. Enumerate every action trace
 // up to depth four for one queue (capacity two), one prefetch-one consumer and
