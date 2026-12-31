@@ -461,7 +461,7 @@ assert.equal(wasmExports.hyrx_list_queues(queueListBuffer, requiredQueueListByte
 assert.equal(wasmExports.hyrx_last_error(), 0);
 const queueListBytes = new Uint8Array(wasmExports.memory.buffer, queueListBuffer, requiredQueueListBytes);
 assert.equal(queueListBytes[requiredQueueListBytes - 1], 0);
-const queueNames = Buffer.from(queueListBytes).toString('utf8').split('\\0').filter(Boolean);
+const queueNames = Buffer.from(queueListBytes).toString('utf8').split(String.fromCharCode(0)).filter(Boolean);
 assert.ok(queueNames.includes('abi-boundary'));
 assert.ok(queueNames.includes('abi-publish-queue'));
 wasmExports.hyrx_free(queueListBuffer);
@@ -486,7 +486,7 @@ assert.equal(wasmExports.hyrx_last_error(), 0);
 const exchangeListBytes = new Uint8Array(wasmExports.memory.buffer, exchangeListBuffer, requiredExchangeListBytes);
 assert.equal(exchangeListBytes[0], 0, 'raw exchange list must retain the unnamed default exchange entry');
 assert.equal(exchangeListBytes[requiredExchangeListBytes - 1], 0);
-const exchangeNames = Buffer.from(exchangeListBytes).toString('utf8').split('\\0').filter(Boolean);
+const exchangeNames = Buffer.from(exchangeListBytes).toString('utf8').split(String.fromCharCode(0)).filter(Boolean);
 assert.ok(exchangeNames.includes('amq.direct'));
 assert.ok(exchangeNames.includes('abi-publish-direct'));
 wasmExports.hyrx_free(exchangeListBuffer);
