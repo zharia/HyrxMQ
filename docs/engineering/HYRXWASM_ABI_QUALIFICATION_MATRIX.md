@@ -131,3 +131,12 @@ The allocation-failure test hook is shared across the native test and ABI transl
 Full-repository CI [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414) passed direct raw-WASM checks for NULL in each of the three string-pointer positions of bind and unbind; NULL queue/exchange names for deletion; NULL exchange lookup and queue-depth names; NULL queue in prefetch consumer registration; zero/unknown consumer IDs for unregister, ACK and reject; NULL routing key, payload, destination name and non-empty header-blob pointer for both metadata publish families; NULL payload output with a valid non-empty delivery; and NULL header output with a valid non-empty header set. Rejected publish cases verify the destination queue depth is unchanged. The test evaluates each failing call sequentially and reads the error register before any later API call can overwrite it.
 
 This is targeted argument-position coverage, not a claim that every export's complete NULL/missing/lifecycle/error-precedence matrix is closed. Remaining rows above still identify their residual partitions.
+
+
+## ABI-06 — lifecycle precedence and export inventory guard — current CI
+
+The actual-WASM smoke now asserts that the 35 public function declarations in `hyrx_wasm.h` are unique and that every declaration exists in the compiled WASM export surface. This makes an added or removed public export visible to the qualification suite rather than allowing the matrix to drift silently. The assertion was introduced with the two-queue topology tranche in commit `f1eb05d54cabff774fb29f36e33651461ddaceff`.
+
+A subsequent test tranche, commit `770263538d243a898519c70a67e1ef742834e134`, adds direct raw-ABI lifecycle/error-precedence checks. The associated HyrxWASM native and browser jobs completed successfully in CI run [53042317583](https://github.com/zharia/HyrxMQ/actions/runs/53042317583); the complete repository run was still in progress when this entry was written. Therefore this entry records component-job evidence, not a full-repository pass.
+
+The 35-export inventory guard is not itself proof that each export's complete argument partition is tested. The per-row outstanding column above remains authoritative. Residual work includes remaining NULL/missing/limit combinations, lifecycle precedence for exports not covered by ABI-06, exact output-buffer sentinel checks, and state-preservation assertions for every failure class. Arbitrary out-of-bounds host pointers remain outside the trusted-host raw ABI contract.
