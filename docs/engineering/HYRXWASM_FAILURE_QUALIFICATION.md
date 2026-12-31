@@ -161,3 +161,10 @@ Full-repository CI [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/5
 The HyrxWASM job also passed six seeded fuzz campaigns (300,000 executions), native and sanitizer suites, actual WASM/JS smoke, maximum topology, exact 16 MiB payload, 250,000-cycle soak (1,773.0 ms; stable reported memory 1,900,544 bytes) and bounded-memory exhaustion/recovery (15,990,784 bytes; 14 allocations, 7 reuse operations). Corpus artifact: [18358953408](https://github.com/zharia/HyrxMQ/actions/runs/53038129209/artifacts/18358953408).
 
 Remaining qualification work is FSM-03 bounded topology exploration, FSM-04 deterministic allocation-failure state exploration, residual per-export error/argument partitions, minimum-browser-version selection and deployment-specific session/memory decisions.
+
+
+## FSM-03 bounded topology model — passed
+
+Full-repository CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/53038797163) passed the third bounded state model: 2,801 traces up to depth four across queue declaration, direct exchange declaration, bind, unbind, publish, queue deletion and exchange deletion. The model checks duplicate/missing operations, unroutable results, queue capacity, binding cleanup on deletion/redeclaration, queue depth and accounting. The finite model is one queue, one exchange and one routing key; existing seeded fuzz campaigns continue to cover multi-queue and dynamic topology.
+
+FSM-01, FSM-02 and FSM-03 now pass. FSM-04 deterministic allocation-failure state exploration remains outstanding, alongside residual per-export negative/error partitions, browser minimum-version selection and deployment-specific session/memory decisions. CI run 53038797163 passed all four jobs; fuzz corpus artifact [18360108348](https://github.com/zharia/HyrxMQ/actions/runs/53038797163/artifacts/18360108348).
