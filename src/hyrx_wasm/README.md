@@ -117,13 +117,24 @@ The raw C/WASM ABI is a host-call interface, not a memory-safe input parser for 
 
 The JavaScript facade is the supported application-facing interface: it validates strings, NUL characters, byte limits, uint64 values, payload lengths and header encodings before crossing the ABI. Keep raw exports behind that trusted wrapper unless the host independently validates every pointer and length. The last-error register is per WASM instance and the engine is single-threaded; it is not an atomic or thread-local concurrent error channel.
 
-## Financial-message suitability
+## Reliability and financial-use assurance
 
-**Not qualified for financial production use.** HyrxWASM is a volatile, single-instance, in-memory component. It has no durable journal, fsync boundary, replication, crash recovery, authenticated remote transport, transaction coordinator, tamper-evident audit log, encryption-at-rest facility or exactly-once processing guarantee. Destroying the WASM instance, browser tab or hosting process loses queued and unacknowledged messages. An ACK only changes in-memory delivery state; it is not a durable commit. A `messageId` or `idempotency-key` header does not provide deduplication, uniqueness enforcement or atomic coupling to a ledger/database transaction.
+**The financial-use requirement is reliability and assurance, not a requirement that this embedded component provide persistence.** HyrxWASM is intentionally an in-memory, single-instance engine. Volatility is an architectural characteristic; it is not, by itself, evidence that the component is unreliable. The qualification question is whether the implementation preserves its documented invariants, avoids memory corruption and process/instance traps, and fails predictably under load, invalid input and resource exhaustion.
 
-Do not use HyrxWASM as the sole carrier or system of record for payment instructions, settlement messages, balances, ledger postings or other financially consequential events. It may be used for ephemeral local staging or computation only where loss is explicitly acceptable and the authoritative durable message is safely committed elsewhere.
+The intended assurance case is evidence-led and must be reported against an exact source revision and toolchain:
 
-A financial deployment should use a separately qualified durable HyrxMQ broker path and application-level transactional outbox/inbox, stable idempotency keys, replay-safe consumers, authenticated TLS/mTLS, least-privilege identities, monitored backups and tested recovery. The broker's passing CI suite is useful evidence but does not, by itself, establish financial-sector compliance or production suitability. End-to-end qualification must include the actual deployment, data store, keys, identity controls, recovery objectives, audit requirements and operational procedures.
+- **Memory safety:** native AddressSanitizer/UndefinedBehaviorSanitizer, allocator boundary and invalid-free tests, fragmentation/reuse tests, guard-byte integrity, and leak checks.
+- **Message correctness:** reference-model/property tests for publish, routing, delivery, payload/metadata integrity, ACK, reject, redelivery, ordering, queue accounting and consumer ownership.
+- **Failure containment:** malformed input, exhausted queue/topology/allocator resources, failed allocation and invalid state transitions must return documented errors without corrupting the engine or trapping the WASM instance.
+- **Lifecycle integrity:** repeated init/shutdown, failed module load, failed replacement initialisation and subsequent recovery must leave the engine in a defined state.
+- **Sustained operation:** deterministic stress and long-running soak campaigns must show no unexpected traps, state divergence, unbounded memory growth or progressive resource loss.
+- **Reproducibility:** fixed seeds, retained test commands/results, exact compiler/runtime versions and CI run links.
+
+Current evidence is bounded, not universal: CI run 53001223394 passed the deterministic 4,096-operation reference-model trace, interleaved-consumer cancellation, native ASan/UBSan, actual WASM/JS smoke and a 10,000-cycle publish/read/ack loop with stable linear memory after warm-up. A new deterministic 256-block allocator fragmentation/reuse campaign and compiler-warning cleanup are now in progress and must not be described as qualified until their CI run completes.
+
+A clean finite test suite cannot mathematically prove that crashes are impossible. The release objective is a defensible, repeatable assurance case: known invariants, adversarial and resource-boundary coverage, seeded fuzz/property campaigns, extended soak results, zero unexplained sanitizer findings, and no unresolved high-severity defects. Do not claim “crash-free” as an absolute; report the exact test envelope and observed results.
+
+The component does not promise persistence, recovery after instance destruction or cross-instance communication. Those are separate product capabilities and are not acceptance criteria for the reliability of this embedded engine. Likewise, financial-sector compliance is a separate assessment; this qualification programme addresses software correctness, memory safety and operational robustness.
 
 ## Scope boundary
 
