@@ -164,6 +164,94 @@ const rawBytes = (bytes) => {
   return ptr;
 };
 const rawCString = (value) => rawBytes(new TextEncoder().encode(value + '\0'));
+const withRawStrings = (values, callback) => {
+  const pointers = values.map(rawCString);
+  try {
+    return callback(...pointers);
+  } finally {
+    for (const pointer of pointers) wasmExports.hyrx_free(pointer);
+  }
+};
+
+// ABI-01: scalar status, declaration, lookup and topology lifecycle exports.
+assert.equal(wasmExports.hyrx_abi_version(), 0x00010002);
+assert.equal(wasmExports.hyrx_last_error(), 0);
+assert.equal(wasmExports.hyrx_clear_error(), undefined);
+assert.equal(wasmExports.hyrx_last_error(), 0);
+assert.equal(wasmExports.hyrx_declare_queue(0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 2); // INVALID_ARGUMENT
+assert.equal(wasmExports.hyrx_clear_error(), undefined);
+assert.equal(wasmExports.hyrx_last_error(), 0);
+
+withRawStrings(['abi-scalar-queue'], queue => {
+  assert.equal(wasmExports.hyrx_declare_queue(queue), 1);
+  assert.equal(wasmExports.hyrx_last_error(), 0);
+  assert.equal(wasmExports.hyrx_declare_queue(queue), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 4); // ALREADY_EXISTS
+  assert.equal(wasmExports.hyrx_has_queue(queue), 1);
+  assert.equal(wasmExports.hyrx_last_error(), 0);
+});
+withRawStrings(['abi-scalar-missing'], missing => {
+  assert.equal(wasmExports.hyrx_has_queue(missing), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 0);
+  assert.equal(wasmExports.hyrx_get_queue_depth(missing), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 3); // NOT_FOUND
+});
+assert.equal(wasmExports.hyrx_has_queue(0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 2);
+
+withRawStrings(['abi-scalar-direct'], exchange => {
+  assert.equal(wasmExports.hyrx_declare_exchange(exchange, 0), 1);
+  assert.equal(wasmExports.hyrx_last_error(), 0);
+  assert.equal(wasmExports.hyrx_declare_exchange(exchange, 0), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 4);
+  assert.equal(wasmExports.hyrx_declare_exchange(exchange, 3), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 9); // UNSUPPORTED headers exchange
+  assert.equal(wasmExports.hyrx_declare_exchange(exchange, 99), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 2);
+  assert.equal(wasmExports.hyrx_has_exchange(exchange), 1);
+  assert.equal(wasmExports.hyrx_last_error(), 0);
+});
+assert.equal(wasmExports.hyrx_declare_exchange(0, 0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 2);
+assert.equal(wasmExports.hyrx_has_exchange(0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 2);
+
+withRawStrings(['abi-scalar-queue', 'abi-scalar-direct', 'abi-scalar.route'], (queue, exchange, key) => {
+  assert.equal(wasmExports.hyrx_bind_queue(queue, exchange, key), 1);
+  assert.equal(wasmExports.hyrx_last_error(), 0);
+  assert.equal(wasmExports.hyrx_bind_queue(queue, exchange, key), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 4);
+  assert.equal(wasmExports.hyrx_unbind_queue(queue, exchange, key), 1);
+  assert.equal(wasmExports.hyrx_last_error(), 0);
+  assert.equal(wasmExports.hyrx_unbind_queue(queue, exchange, key), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 3);
+  assert.equal(wasmExports.hyrx_bind_queue(0, exchange, key), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 2);
+});
+withRawStrings(['abi-scalar-missing', 'abi-scalar-direct', 'route'], (queue, exchange, key) => {
+  assert.equal(wasmExports.hyrx_bind_queue(queue, exchange, key), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 3);
+});
+withRawStrings(['abi-scalar-queue', 'abi-scalar-missing', 'route'], (queue, exchange, key) => {
+  assert.equal(wasmExports.hyrx_unbind_queue(queue, exchange, key), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 3);
+});
+withRawStrings(['abi-scalar-missing'], missing => {
+  assert.equal(wasmExports.hyrx_delete_queue(missing), -1);
+  assert.equal(wasmExports.hyrx_last_error(), 3);
+  assert.equal(wasmExports.hyrx_delete_exchange(missing), -1);
+  assert.equal(wasmExports.hyrx_last_error(), 3);
+});
+withRawStrings(['abi-scalar-queue', 'abi-scalar-direct'], (queue, exchange) => {
+  assert.equal(wasmExports.hyrx_delete_queue(queue), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 0);
+  assert.equal(wasmExports.hyrx_delete_exchange(exchange), 0);
+  assert.equal(wasmExports.hyrx_last_error(), 0);
+});
+assert.equal(wasmExports.hyrx_has_queue(0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 2);
+
 const rawQueue = rawCString('abi-boundary');
 const rawRouting = rawCString('abi-boundary.key');
 const rawPayload = rawBytes(new Uint8Array([0x42, 0x43]));
