@@ -204,3 +204,22 @@ The native/WASM job also passed the seeded topic, engine-state, single-queue, mu
 4. Extend FSM-04 from selected allocation-site sweeps to bounded operation-sequence exploration across allocation-bearing transitions.
 5. Define the browser deployment envelope (minimum supported engine versions, target devices, session lifetime, memory ceiling, instance concurrency and worker/tab lifecycle) before prescribing longer-duration soak tests.
 6. Complete the invariant-to-evidence review and explicit release disposition. A green test suite is not, by itself, production or financial-workload certification.
+
+
+## Full-repository qualification result — 31 December 2026
+
+CI run [53042317583](https://github.com/zharia/HyrxMQ/actions/runs/53042317583) completed with **all four jobs passing** on commit `770263538d243a898519c70a67e1ef742834e134`: Build/Router regression, HyrxWASM native/module build, Chromium/Firefox/WebKit compatibility and persistent broker image.
+
+The HyrxWASM job passed native regression and ASan/UBSan, six seeded fuzz campaigns at 50,000 executions each, actual-WASM/JS smoke, the 250,000-cycle soak and bounded-memory exhaustion/recovery. The soak completed in 1,190.5 ms with 1,900,544 bytes of stable post-warm-up linear memory. Exhaustion/recovery passed with 14 allocations and 7 reuse operations at 15,990,784 bytes. Fuzz corpora are retained in [artifact 18361832715](https://github.com/zharia/HyrxMQ/actions/runs/53042317583/artifacts/18361832715).
+
+The browser job passed the pinned Playwright-managed desktop builds: Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. This is not a minimum-version guarantee, nor proof of branded Safari/iOS, mobile browser, CSP/offline or worker-lifecycle compatibility.
+
+### Remaining work after this pass
+
+- Finish the residual per-export argument/error/lifecycle matrix; the 35-export inventory is guarded, but untested cells remain explicitly open.
+- Extend FSM-04 from selected deterministic allocation-site sweeps to bounded allocation-failure operation sequences and verify state/accounting invariants after each transition.
+- Consider exhaustive topology beyond two queues/one direct exchange only with an explicit tractable state bound; the existing six seeded campaigns already provide broader randomised topology coverage but are not exhaustive.
+- Define the deployment envelope (supported browser versions/devices, session lifetime, memory ceiling, instance concurrency and worker/tab lifecycle) before setting longer soak duration.
+- Complete the invariant-to-evidence review and release disposition. Do not infer production or financial-workload suitability from this CI result.
+
+No persistence, replication, remote transport, concurrent/shared-memory calls or cross-instance delivery is introduced by this qualification.
