@@ -8,13 +8,13 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 This package is undergoing a correctness and memory-safety stabilisation pass. Do not treat the current API as fully qualified for production use until the stabilisation exit criteria in [the engineering programme](../../docs/engineering/HYRXWASM_CHRONOS_AQUARIUM_COMPATIBILITY_PLAN.md) have passed.
 
-**Latest verified CI (2026-12-31):** [run 53001223394](https://github.com/zharia/HyrxMQ/actions/runs/53001223394), on commit `dab49cf293fb09a941a3ce3f6e2b61df165c194a`, completed with all three jobs successful. This supersedes the earlier baseline below.
+**Latest full-repository CI:** [run 53003140844](https://github.com/zharia/HyrxMQ/actions/runs/53003140844), commit `8343148145270f5c4aa52a2bac51295bfd49a118`. The HyrxWASM and production broker image jobs passed; the Core/router job was still running at the time of this update. The HyrxWASM job passed 11 native tests, 11 ASan/UBSan tests, raw WASM compilation, JavaScript syntax and actual WASM/JS smoke.
 
-- **HyrxWASM:** native suite and public C export tests passed; AddressSanitizer and UndefinedBehaviorSanitizer suite passed; raw WASM module compiled; JavaScript syntax and actual WASM/JS runtime smoke passed. The native suite now includes a deterministic 4,096-operation reference-model test and interleaved two-consumer cancellation coverage. The runtime smoke exercises metadata round-trips, malformed input rejection, consumer ownership, configurable prefetch, delivery-attempt counts, allocator reuse and 10,000 repeated publish/read/ack cycles. Linear memory remained stable at 1,638,400 bytes after warm-up.
+- **HyrxWASM:** native suite and public C export tests passed; AddressSanitizer and UndefinedBehaviorSanitizer suite passed; raw WASM module compiled; JavaScript syntax and actual WASM/JS runtime smoke passed. The native suite now includes a deterministic 4,096-operation reference-model test and interleaved two-consumer cancellation coverage. The runtime smoke exercises metadata round-trips, malformed input rejection, consumer ownership, configurable prefetch, delivery-attempt counts, invalid/interior/out-of-range/double-free rejection, a 256-block fragmentation/reuse campaign and 10,000 repeated publish/read/ack cycles. Linear memory ended at 1,703,936 bytes after the allocator stress campaign; the repeated-operation portion checks stability after warm-up.
 - **Production broker image:** image build, credential rejection, authenticated AMQP, persistent-volume publication, container replacement/recovery and silent-peer heartbeat expiry passed.
 - **Core/router:** all 39 steps passed, including TLS/mTLS, WSS handshake, WAL recovery, checkpoint crash boundaries, storage failure containment and protocol regressions.
 
-This establishes the specific CI scenarios above, not long-lived production readiness, financial-sector compliance or durability for the embedded WASM instance.
+The broker-image job also passed production credential rejection, authenticated AMQP, persistent-volume recovery and heartbeat expiry. The Core/router job was not yet complete when this status was recorded. These results establish only the specific scenarios above, not long-lived production readiness or financial-sector compliance.
 
 The remaining known limitations are:
 
@@ -30,7 +30,7 @@ The remaining known limitations are:
 - The allocator is single-threaded. It checks heap address bounds before freeing, rejects invalid/double frees, and uses 64-bit intermediate arithmetic for WASM page-growth calculations. Long-lived production browser sessions remain unqualified.
 - There is no remote networking in HyrxWASM. It does not connect to AMQP, WebSocket or TCP endpoints.
 
-The ABI 1.2 backpressure and delivery-count changes, deterministic 4,096-operation reference-model test and interleaved cancellation coverage are CI-qualified by run 53001223394. Stabilisation is not complete: remaining qualification includes seeded fuzz/property campaigns beyond the fixed model trace, allocator and memory-exhaustion campaigns, longer soak runs, maximum-topology resource tests and repeated init/shutdown testing under failure.
+The ABI 1.2 backpressure and delivery-count changes, deterministic 4,096-operation reference-model test and interleaved cancellation coverage passed run 53001223394. The allocator fragmentation/reuse campaign and compiler-warning cleanup passed the HyrxWASM job in run 53003140844. A further native batch now adds explicit maximum queue/exchange/consumer/binding exhaustion and 128 repeated C-ABI init/shutdown cycles; its CI result is pending. Stabilisation remains incomplete: seeded property/fuzz campaigns, controlled WASM allocator exhaustion, longer soak runs, and lifecycle fault injection through the actual JS/WASM loader remain outstanding.
 
 ## Build and native tests
 
@@ -130,7 +130,7 @@ The intended assurance case is evidence-led and must be reported against an exac
 - **Sustained operation:** deterministic stress and long-running soak campaigns must show no unexpected traps, state divergence, unbounded memory growth or progressive resource loss.
 - **Reproducibility:** fixed seeds, retained test commands/results, exact compiler/runtime versions and CI run links.
 
-Current evidence is bounded, not universal: CI run 53001223394 passed the deterministic 4,096-operation reference-model trace, interleaved-consumer cancellation, native ASan/UBSan, actual WASM/JS smoke and a 10,000-cycle publish/read/ack loop with stable linear memory after warm-up. A new deterministic 256-block allocator fragmentation/reuse campaign and compiler-warning cleanup are now in progress and must not be described as qualified until their CI run completes.
+Current evidence is bounded, not universal: run 53001223394 passed the deterministic 4,096-operation reference-model trace, interleaved-consumer cancellation, native ASan/UBSan, actual WASM/JS smoke and a 10,000-cycle publish/read/ack loop. In run 53003140844, the HyrxWASM job passed 11 native and 11 sanitizer tests, WASM compilation, JS validation, a 256-block allocator fragmentation/reuse campaign and the runtime smoke; the broker image job also passed. The Core/router job was still running. Maximum-topology and 128-cycle lifecycle tests have since been added and await CI.
 
 A clean finite test suite cannot mathematically prove that crashes are impossible. The release objective is a defensible, repeatable assurance case: known invariants, adversarial and resource-boundary coverage, seeded fuzz/property campaigns, extended soak results, zero unexplained sanitizer findings, and no unresolved high-severity defects. Do not claim “crash-free” as an absolute; report the exact test envelope and observed results.
 
