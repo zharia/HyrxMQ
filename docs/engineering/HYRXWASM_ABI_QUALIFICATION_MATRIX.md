@@ -9,10 +9,11 @@
 
 - Integer and unsigned-integer functions generally use zero as failure/no-result, with `hyrx_last_error()` distinguishing the condition. Exceptions are explicitly listed below.
 - `hyrx_delete_queue` and `hyrx_delete_exchange` return `-1` on failure.
-- `hyrx_payload_size` and `hyrx_delivery_headers_size` use `UINT32_MAX` for invalid delivery.
-- `hyrx_read_delivery_headers` returns `UINT32_MAX` for invalid delivery and the required byte count when capacity is insufficient.
+- `hyrx_payload_size` and `hyrx_delivery_headers_size` use `UINT32_MAX` for invalid delivery at the C ABI. In JavaScript, WebAssembly exposes these `uint32_t` results as signed `i32`, so the sentinel is observed as `-1`.
+- `hyrx_read_delivery_headers` returns `UINT32_MAX` for invalid delivery and the required byte count when capacity is insufficient. The invalid sentinel is observed as `-1` by JavaScript.
 - `hyrx_stats` and `hyrx_free`/`hyrx_shutdown` are void; their effects and error register must be checked separately.
 - Raw pointer arguments require valid in-bounds WASM linear-memory addresses. This matrix does not imply hostile-pointer safety.
+- WebAssembly exposes `i64` results to JavaScript as signed `BigInt` bit patterns. The JS facade now restores unsigned values with `BigInt.asUintN(64, ...)`; `readMetadata().messageId` deliberately remains a `BigInt` for every value, including zero and values above `INT64_MAX`.
 
 ## Export-by-export matrix
 
@@ -79,3 +80,19 @@ The matrix is a test plan and evidence index, not a claim that all 35 exports ha
 ## Passed maximum-boundary tranche
 
 Full CI run [53032013895](https://github.com/zharia/HyrxMQ/actions/runs/53032013895) passed the 256-queue, 256-total-exchange, 1,024-binding, 1,024-consumer and exact 16 MiB payload round-trip assertions. The 256 exchange slots include the unnamed default exchange. The raw ABI list contains that empty-name entry; the JavaScript facade filters it, which is why the public JS list contains 255 named exchanges.
+
+
+## ABI-01 through ABI-04 implementation status — passed
+
+The first direct raw-ABI implementation batches are now exercised by the actual-WASM smoke suite and passed full CI run [53035648013](https://github.com/zharia/HyrxMQ/actions/runs/53035648013):
+
+- **ABI-01 — scalar/status and topology:** ABI version, raw error register/clear, invalid and duplicate declarations, existence lookups, binding/unbinding, missing entities and deletion. This is targeted coverage; lifecycle precedence and allocator-failure injection remain open.
+- **ABI-02 — publish:** direct exchange and direct-queue publish, metadata variants, message ID/header round-trip, malformed pointer/length combinations, state-preservation checks and over-limit payload rejection. A high-bit `uint64_t` message ID (`0xfedcba9876543210`) is round-tripped through the JS facade.
+- **ABI-03 — delivery:** invalid consumer registration, prefetch boundary rejection, unknown consumer, prefetch exhaustion, no-message result, payload and header sizes, exact and undersized reads, sentinel-based no-partial-write checks, settlement and unregister paths.
+- **ABI-04 — accounting/listing:** all six stats output pointers are independently tested as NULL; valid raw stats match facade stats. Queue and exchange listings are tested with size query, short-buffer no-write and exact-size buffers, including the raw empty-name default exchange entry.
+
+This does **not** close every row's full argument/error partition. The outstanding column in this matrix remains authoritative. In particular, allocation-failure injection per export, exhaustive output-pointer permutations beyond the six stats pointers, raw invalid-delivery permutations and lifecycle precedence still need explicit tests.
+
+## Latest passing evidence
+
+Full-repository CI [53035648013](https://github.com/zharia/HyrxMQ/actions/runs/53035648013) passed all three jobs. HyrxWASM native and sanitizer suites, six seeded fuzz campaigns (300,000 total executions), actual WASM/JS smoke, maximum topology, exact 16 MiB payload round-trip, 250,000-cycle soak and bounded-memory exhaustion/recovery all passed. The 50,000-cycle smoke completed in 400.1 ms; the 250,000-cycle soak completed in 1,747.1 ms. Linear memory remained stable at 1,900,544 bytes after warm-up. Bounded exhaustion/recovery passed after 14 allocations with 7 reuse operations at 15,990,784 bytes. Corpus artifact: [18359081271](https://github.com/zharia/HyrxMQ/actions/runs/53035648013/artifacts/18359081271).
