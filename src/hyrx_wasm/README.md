@@ -242,3 +242,8 @@ The Playwright browser smoke harness covers Chromium, Firefox and WebKit. Its de
 ### Latest qualification status
 
 Full-repository CI [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/53038129209) passed all four jobs. This includes direct ABI-01 through ABI-04 tests, the 1,555-trace single-consumer and 16,105-trace two-consumer bounded models, the native/sanitizer/fuzz/soak suite, and Chromium/Firefox/WebKit browser qualification. Remaining items are bounded topology model FSM-03, allocation-failure state model FSM-04, residual per-export argument/error partitions and deployment-specific browser/session/memory decisions.
+
+
+### Bounded topology model
+
+FSM-03 now passes: 2,801 traces up to depth four covering queue/exchange declaration, binding, unbinding, publish, queue deletion and exchange deletion. It checks routing, capacity, cleanup and accounting against an independent model. Together with FSM-01 and FSM-02, the first three bounded state-model increments pass in full CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/53038797163). FSM-04 allocation-failure exploration and residual per-export failure partitions remain open.
