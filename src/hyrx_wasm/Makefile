@@ -9,8 +9,8 @@
 
 CC := gcc
 WASM_CC := clang
-CFLAGS := -O2 -Wall -Wextra -Isrc
-SANITIZER_CFLAGS := -O1 -g -Wall -Wextra -Isrc -fsanitize=address,undefined -fno-omit-frame-pointer
+CFLAGS := -O2 -Wall -Wextra -Isrc -DHYRX_TEST_ALLOCATOR
+SANITIZER_CFLAGS := -O1 -g -Wall -Wextra -Isrc -DHYRX_TEST_ALLOCATOR -fsanitize=address,undefined -fno-omit-frame-pointer
 WASM_CFLAGS := --target=wasm32-wasip1 -O2 -Wall -Isrc -nostdlib \
                -Wl,--no-entry -Wl,--export-all -Wl,--allow-undefined
 
