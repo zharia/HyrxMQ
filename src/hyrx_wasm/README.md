@@ -54,6 +54,10 @@ The raw ABI boundary tranche now includes state-preservation tests for invalid r
 
 Latest full-repository qualification CI: [run 53029285010](https://github.com/zharia/HyrxMQ/actions/runs/53029285010), source commit `b562aa9bec9288c1d5404728fcf17eafbd75a66a`. All three jobs passed, including the expanded actual-WASM smoke, 250,000-cycle soak and bounded-memory exhaustion/recovery. The result does not imply exhaustive coverage of every exported function or production financial-message readiness.
 
+## Maximum-boundary qualification in progress
+
+The actual-WASM smoke now includes exact maximum topology (256 queues, 256 exchanges, 1,024 bindings on one exchange and 1,024 consumers), first-over-limit rejection with state-preservation checks, and a byte-for-byte 16 MiB payload round-trip. These tests are committed; their status remains pending until CI passes. See [the failure qualification record](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md).
+
 ## Build and native tests
 
 From the repository root:

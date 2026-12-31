@@ -81,3 +81,16 @@ The first run exposed two test-fixture issues: a raw string helper initially emi
 6. Review application-level idempotency, transaction boundaries and operational controls before any financial-message deployment decision.
 
 **Disposition:** the latest qualification tranche passes, but failure qualification remains open. Do not claim exhaustive coverage, formal verification, crash-free operation, financial-sector certification or production financial-message readiness.
+
+
+## Maximum-capacity and maximum-payload tranche — implemented, awaiting CI
+
+The next test batch now exercises the configured maxima in the actual WASM/JavaScript runtime:
+
+- Exactly 256 queues are declared; the 257th is rejected with `CAPACITY_EXCEEDED`, and the final accepted queue remains present.
+- Exactly 256 exchanges are declared (including the four built-in exchanges); the 257th is rejected with `CAPACITY_EXCEEDED`, and the final accepted exchange remains present.
+- Exactly 1,024 bindings are added to one exchange; the next distinct binding is rejected with `CAPACITY_EXCEEDED`. A message using the last accepted binding is then published to verify routing remains intact.
+- Exactly 1,024 consumers are registered; the next registration is rejected with `CAPACITY_EXCEEDED`. Queue, exchange and consumer counts are checked after rejection.
+- An exact 16 MiB payload is published, delivered, read back and compared byte-for-byte before acknowledgement. This closes the prior gap between wrapper acceptance and actual maximum-size message round-trip.
+
+These checks are committed but are not counted as passed until the corresponding full CI run completes successfully. If the runtime or memory budget makes the exact maximum payload infeasible, the failure must be diagnosed and the supported envelope explicitly revised rather than weakening the assertion silently.

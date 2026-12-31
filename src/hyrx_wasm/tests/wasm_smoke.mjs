@@ -401,6 +401,103 @@ assert.equal(statsAfterSoak.consumers, statsBeforeSoak.consumers);
 assert.equal(engine.listQueues().includes('smoke'), true);
 assert.equal(statsAfterSoak.queues, 3); // smoke, prefetch and ABI-boundary queues
 
+// Maximum configured topology: exact queue, exchange, binding and consumer
+// limits must be accepted; the first over-limit operation must fail closed.
+const capacityEngine = new HyrxEngine();
+assert.equal(await capacityEngine.init(1, 'hyrx-wasm-capacity'), true);
+const capacityAbi = capacityEngine._exports();
+const capacityCString = (value) => {
+  const bytes = new TextEncoder().encode(value + '\0');
+  const ptr = capacityAbi.hyrx_alloc(bytes.byteLength);
+  assert.ok(ptr > 0, 'capacity test string allocation failed');
+  new Uint8Array(capacityAbi.memory.buffer, ptr, bytes.byteLength).set(bytes);
+  return ptr;
+};
+const withCapacityStrings = (values, operation) => {
+  const pointers = values.map(capacityCString);
+  try { return operation(...pointers); }
+  finally { for (const ptr of pointers) capacityAbi.hyrx_free(ptr); }
+};
+
+for (let i = 0; i < 256; i++) {
+  const name = `capacity-queue-${i}`;
+  assert.equal(withCapacityStrings([name], ptr => capacityAbi.hyrx_declare_queue(ptr)), 1,
+    `queue limit rejected index ${i}`);
+}
+assert.equal(withCapacityStrings(['capacity-queue-overflow'],
+  ptr => capacityAbi.hyrx_declare_queue(ptr)), 0);
+assert.equal(capacityEngine.getLastError().name, 'CAPACITY_EXCEEDED');
+assert.equal(capacityEngine.listQueues().length, 256);
+assert.equal(capacityEngine.hasQueue('capacity-queue-255'), 1);
+
+for (let i = 0; i < 252; i++) {
+  const name = `capacity-exchange-${i}`;
+  assert.equal(withCapacityStrings([name],
+    ptr => capacityAbi.hyrx_declare_exchange(ptr, 0)), 1,
+    `exchange limit rejected index ${i}`);
+}
+assert.equal(withCapacityStrings(['capacity-exchange-overflow'],
+  ptr => capacityAbi.hyrx_declare_exchange(ptr, 0)), 0);
+assert.equal(capacityEngine.getLastError().name, 'CAPACITY_EXCEEDED');
+assert.equal(capacityEngine.listExchanges().length, 256);
+assert.equal(capacityEngine.hasExchange('capacity-exchange-251'), 1);
+
+// One exchange reaches its full 1,024-binding limit; the next binding must
+// fail without disturbing a previously accepted route.
+for (let i = 0; i < 1024; i++) {
+  const routing = `capacity.route.${i}`;
+  assert.equal(withCapacityStrings(['capacity-queue-0', 'capacity-exchange-0', routing],
+    (queue, exchange, key) => capacityAbi.hyrx_bind_queue(queue, exchange, key)), 1,
+    `binding limit rejected index ${i}`);
+}
+assert.equal(withCapacityStrings(['capacity-queue-0', 'capacity-exchange-0', 'capacity.route.overflow'],
+  (queue, exchange, key) => capacityAbi.hyrx_bind_queue(queue, exchange, key)), 0);
+assert.equal(capacityEngine.getLastError().name, 'CAPACITY_EXCEEDED');
+const capacityRoute = capacityCString('capacity.route.1023');
+const capacityExchange = capacityCString('capacity-exchange-0');
+const capacityPayload = capacityCString('x');
+try {
+  assert.equal(capacityAbi.hyrx_publish(capacityRoute, capacityPayload, 1, capacityExchange), 1);
+} finally {
+  capacityAbi.hyrx_free(capacityRoute);
+  capacityAbi.hyrx_free(capacityPayload);
+  capacityAbi.hyrx_free(capacityExchange);
+}
+assert.equal(capacityAbi.hyrx_get_queue_depth(capacityCString('capacity-queue-0')), 1,
+  'accepted binding stopped routing after rejected over-capacity bind');
+
+// All 1,024 consumer slots are usable; the next registration is rejected.
+for (let i = 0; i < 1024; i++) {
+  const consumerId = withCapacityStrings(['capacity-queue-0'],
+    queue => capacityAbi.hyrx_consume(queue));
+  assert.ok(consumerId > 0n, `consumer limit rejected index ${i}`);
+}
+assert.equal(withCapacityStrings(['capacity-queue-0'],
+  queue => capacityAbi.hyrx_consume(queue)), 0n);
+assert.equal(capacityEngine.getLastError().name, 'CAPACITY_EXCEEDED');
+assert.equal(capacityEngine.listQueues().length, 256);
+assert.equal(capacityEngine.listExchanges().length, 256);
+assert.equal(capacityEngine.stats().consumers, 1024);
+capacityEngine.shutdown();
+
+// Exact maximum payload round-trip, not merely wrapper acceptance. Verify every
+// byte survives publish, queueing, delivery and readback.
+const maxPayloadEngine = new HyrxEngine();
+assert.equal(await maxPayloadEngine.init(1, 'hyrx-wasm-max-payload'), true);
+assert.equal(maxPayloadEngine.declareQueue('max-payload'), 1);
+const maxPayload = new Uint8Array(16 * 1024 * 1024);
+for (let i = 0; i < maxPayload.length; i++) maxPayload[i] = (i * 31 + (i >>> 8)) & 0xff;
+assert.equal(maxPayloadEngine.publishToQueue('max-payload', maxPayload, 'max-payload'), 1);
+const maxPayloadConsumer = maxPayloadEngine.consume('max-payload', 1);
+const maxPayloadTag = maxPayloadEngine.nextMessage(maxPayloadConsumer);
+assert.ok(maxPayloadTag > 0);
+const maxPayloadReadback = maxPayloadEngine.readPayload(maxPayloadConsumer, maxPayloadTag);
+assert.equal(maxPayloadReadback.byteLength, 16 * 1024 * 1024);
+assert.deepEqual(Buffer.from(maxPayloadReadback), Buffer.from(maxPayload),
+  'exact 16 MiB payload changed during end-to-end round-trip');
+assert.equal(maxPayloadEngine.acknowledge(maxPayloadConsumer, maxPayloadTag), 1);
+maxPayloadEngine.shutdown();
+
 engine.shutdown();
 engine.shutdown();
 assert.equal(engine.ready, false);

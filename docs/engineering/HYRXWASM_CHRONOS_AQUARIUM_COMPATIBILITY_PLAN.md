@@ -617,3 +617,26 @@ The first CI attempt identified two test-harness defects, not engine defects: th
 **Failure qualification is improved, not closed.** The new raw ABI tests passed, but they are not an exhaustive per-export proof. The topology oracle remains bounded to four queues; exact maximum topology and 16 MiB payload round-trip tests remain outstanding. Browser-engine compatibility and deployment-duration soak also remain open.
 
 Do not label HyrxWASM production-ready for financial messaging solely on the strength of these tests. The release decision still requires the supported deployment envelope, completed invariant-to-evidence review, application-level transaction/idempotency design and explicit operational controls. Persistence, replication and remote transport are not added to the component's acceptance scope.
+
+
+## Maximum-capacity and maximum-payload tranche — implemented, awaiting CI
+
+The next test batch now exercises the configured maxima in the actual WASM/JavaScript runtime:
+
+- Exactly 256 queues are declared; the 257th is rejected with `CAPACITY_EXCEEDED`, and the final accepted queue remains present.
+- Exactly 256 exchanges are declared (including the four built-in exchanges); the 257th is rejected with `CAPACITY_EXCEEDED`, and the final accepted exchange remains present.
+- Exactly 1,024 bindings are added to one exchange; the next distinct binding is rejected with `CAPACITY_EXCEEDED`. A message using the last accepted binding is then published to verify routing remains intact.
+- Exactly 1,024 consumers are registered; the next registration is rejected with `CAPACITY_EXCEEDED`. Queue, exchange and consumer counts are checked after rejection.
+- An exact 16 MiB payload is published, delivered, read back and compared byte-for-byte before acknowledgement. This closes the prior gap between wrapper acceptance and actual maximum-size message round-trip.
+
+These checks are committed but are not counted as passed until the corresponding full CI run completes successfully. If the runtime or memory budget makes the exact maximum payload infeasible, the failure must be diagnosed and the supported envelope explicitly revised rather than weakening the assertion silently.
+
+
+### Immediate follow-on after maximum-capacity tranche
+
+Once the new runtime tests pass, the remaining qualification sequence is:
+1. Per-export ABI matrix: record each export's argument classes, preconditions, error/return sentinels and state-preservation assertion; add missing cases in focused batches.
+2. Small-state exhaustive enumeration: systematically enumerate bounded delivery, settlement, cancellation and topology transitions against independent reference models.
+3. Browser/runtime matrix: select explicit supported browser versions and run the same actual-WASM smoke in Chromium, Firefox and WebKit.
+4. Deployment envelope and extended soak: agree session lifetime and memory budget before choosing multi-hour/multi-day duration; capture memory high-water, allocator reuse and fragmentation indicators.
+5. Final invariant-to-evidence review and release disposition.
