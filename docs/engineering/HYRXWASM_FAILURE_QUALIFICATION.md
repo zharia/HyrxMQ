@@ -145,3 +145,10 @@ The model's scope and explicit limitations are recorded in [HYRXWASM_EXHAUSTIVE_
 The new browser job passed on Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 (Playwright 1.66.1) in [run 53037491607](https://github.com/zharia/HyrxMQ/actions/runs/53037491607). The HyrxWASM job and browser job passed; the build-image job passed; the separate Router regression job was cancelled during cleanup. Therefore this run is **not** recorded as full-repository green. The last complete three-job pass is [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/53036653624).
 
 Browser qualification currently covers pinned Playwright-managed desktop engines only. Minimum supported versions, branded Safari/Chrome/Edge, mobile browsers and deployment-specific CSP/worker behavior remain open. The deployment envelope now explicitly records the required external decisions: maximum session duration, per-instance memory budget, concurrent instance count, queue/consumer targets, browser minimum-version policy and worker/tab ownership. See [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md) and [HYRXWASM_DEPLOYMENT_ENVELOPE.md](HYRXWASM_DEPLOYMENT_ENVELOPE.md).
+
+
+## FSM-02 two-consumer model — awaiting CI
+
+A second bounded exhaustive model has been implemented in `wasm_smoke.mjs`: 16,105 traces up to depth four over 11 operations, two consumers, prefetch one each and shared queue capacity two. It checks capacity, FIFO, delivery identity/count, accounting, cancellation redelivery and cross-consumer ACK/reject ownership. Candidate commit `0cdb761bb67c566dbf3c074c4a9c10f1f55e428b`; CI run [53037985759](https://github.com/zharia/HyrxMQ/actions/runs/53037985759) is pending. The FSM-01 single-consumer model remains the latest passing exhaustive-model evidence until this run passes.
+
+The Chromium/Firefox/WebKit compatibility job passed in run [53037491607](https://github.com/zharia/HyrxMQ/actions/runs/53037491607). That workflow was cancelled in its unrelated repository-regression job after the browser job completed; the current CI run is repeating it alongside FSM-02.
