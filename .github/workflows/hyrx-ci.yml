@@ -333,6 +333,10 @@ jobs:
 
       - name: Exercise the actual WASM and JavaScript API
         run: node src/hyrx_wasm/tests/wasm_smoke.mjs
+      - name: Run 250,000-cycle actual-WASM extended soak with accounting checks
+        env:
+          HYRXWASM_SOAK_CYCLES: 250000
+        run: node src/hyrx_wasm/tests/wasm_smoke.mjs
       - name: Exercise bounded WASM memory exhaustion and recovery
         run: make -C src/hyrx_wasm test-wasm-exhaustion
 
