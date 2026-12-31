@@ -225,23 +225,38 @@ The existing WSS source documents an allow-all origin policy by default. For any
 - Browser-to-HyrxMQ communication uses AMQP 0-9-1 over WSS with a verified `amqp` WebSocket subprotocol handshake.
 - Existing Hyrx Core and HyrxMQ tests remain green; unrelated semantics are unchanged.
 
-## Financial-message suitability boundary
+## Reliability and financial-use assurance
 
-**HyrxWASM is not qualified to carry financially consequential messages as a durable or authoritative transport.** The component is a volatile, in-memory queue engine scoped to one WASM instance. It has no disk journal, fsync guarantee, replication, crash recovery, authenticated remote channel, transaction coordinator, durable audit log, encryption-at-rest/key-management service or exactly-once processing guarantee. Instance/process/tab termination destroys enqueued and unacknowledged messages. Acknowledge is an in-memory state transition, not a durable commit.
+The financial-use requirement for HyrxWASM is **reliability and assurance**, not persistence. The embedded engine is intentionally volatile and scoped to one WASM instance. Durability, replication and recovery after instance destruction are not acceptance criteria for this component. They must not be used as proxies for software correctness or crash resistance.
 
-Accordingly, do not use this component as the sole carrier or system of record for payment instructions, settlement, ledger postings, balances or other financial events. It can serve as an ephemeral local staging/compute component only where message loss is explicitly tolerable and a durable authoritative copy already exists.
+The qualification programme must establish, with reproducible evidence, that HyrxWASM:
 
-A future financial deployment must be qualified end-to-end around the durable broker and application boundary. Required controls include:
-- Durable broker persistence with documented write/fsync semantics, crash consistency, backup/restore and disaster-recovery testing.
-- Transactional outbox/inbox patterns, stable business idempotency keys, replay-safe consumers and explicit duplicate/reordering semantics.
-- Authenticated TLS/mTLS, identity lifecycle and rotation, least-privilege permissions, secrets handling and network/origin controls.
-- Versioned schemas, strict validation, canonical encodings, bounded payloads and explicit rejection/dead-letter policy.
-- Tamper-evident audit records, observability, alerting, operational runbooks, retention and evidence capture.
-- Fault injection, sustained load/soak, process and host failure tests, recovery-point/recovery-time objectives and independent security review.
+1. Preserves message and queue invariants across publish, routing, delivery, ACK, reject, requeue, cancellation and redelivery.
+2. Prevents cross-consumer access and maintains payload and metadata integrity.
+3. Avoids out-of-bounds access, use-after-free, double-free, allocator corruption, leaks and undefined behaviour within the supported host/API contract.
+4. Handles malformed inputs, invalid state transitions and exhausted bounded resources by returning defined errors rather than corrupting state or trapping.
+5. Maintains correct behaviour through repeated initialisation, shutdown, failed initialisation and recovery.
+6. Remains stable under deterministic model tests, seeded fuzz/property campaigns, allocator fragmentation/reuse, maximum-topology tests and extended soak workloads.
+7. Produces reproducible evidence tied to exact commits, toolchain/runtime versions, fixed seeds, test commands and CI artefacts.
 
-The successful HyrxMQ CI run is useful engineering evidence, not a claim of financial-sector compliance or suitability. Financial business rules and ledger truth remain outside Hyrx's generic messaging engine.
+### Current evidence and outstanding assurance gates
 
+The deterministic 4,096-operation reference-model test, interleaved-consumer cancellation, native ASan/UBSan, actual WASM/JS smoke, metadata/payload checks and 10,000-cycle allocation/delivery loop passed CI run 53001223394. That establishes only the tested envelope.
 
+A subsequent batch adds a deterministic 256-block allocator fragmentation/reuse campaign, verifies live-block guard patterns after churn, checks invalid/interior/out-of-range/double frees fail closed, and removes GCC truncation warnings from validated header copies. This batch is not qualified until its complete CI run passes.
+
+Remaining gates:
+- Seeded property/fuzz campaigns with retained seeds and minimized regression cases.
+- Allocator stress across varied allocation sizes, fragmentation patterns, coalescing, exhaustion and repeated reuse.
+- Controlled queue, consumer, exchange, binding and memory exhaustion with defined error outcomes.
+- Repeated engine/module init/shutdown and failed-load recovery campaigns.
+- Longer soak tests with message-integrity, queue-accounting and memory-growth assertions.
+- A published test matrix mapping each invariant and failure mode to a named test and exact CI result.
+- Review of every compiler warning and sanitizer finding; no unexplained warnings or suppressions in qualification builds.
+
+A finite test suite cannot prove that crashes are impossible. The release claim must therefore be precise: no unexpected crash/trap or invariant violation was observed within the documented test envelope. Never state absolute “crash-free” or financial-sector compliance without evidence supporting that exact claim.
+
+Volatile in-memory operation is an explicit scope characteristic, not a disqualifier for this reliability programme. Persistence, replication, durable commit, cross-instance transport and disaster recovery are separate capabilities and are deliberately excluded from HyrxWASM's reliability acceptance criteria. Financial-sector compliance and deployment governance are also separate assessments; this programme establishes the component's software correctness and operational robustness.
 
 ## Raw C ABI trust boundary and idempotency semantics
 
