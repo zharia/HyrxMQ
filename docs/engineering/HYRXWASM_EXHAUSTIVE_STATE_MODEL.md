@@ -62,7 +62,7 @@ The independent reference model checks shared capacity, FIFO delivery, message i
 
 ### FSM-03 — bounded topology and routing
 
-**Status: passed in full CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/53038797163).** The implementation enumerates 2,801 traces up to depth four over seven operations: declare queue, declare direct exchange, bind, unbind, publish, delete queue and delete exchange. The finite domain has one queue, one exchange, one routing key and capacity two. It checks duplicate/missing declarations, binding ownership, unroutable publish, capacity rejection, deletion cleanup, redeclaration, queue depth and statistics after every operation. This is a one-queue/one-exchange topology model; multi-queue and dynamic topology remain covered by seeded fuzz, not yet by exhaustive topology enumeration.
+**Status: passed in full CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/53038797163).** The implementation enumerates 2,801 traces up to depth four over seven operations: declare queue, declare direct exchange, bind, unbind, publish, delete queue and delete exchange. The finite domain has one queue, one exchange, one routing key and capacity two. It checks duplicate/missing declarations, binding ownership, unroutable publish, capacity rejection, deletion cleanup, redeclaration, queue depth and statistics after every operation. This is the one-queue topology tranche. FSM-03B below adds exhaustive two-queue fan-out coverage; more than two queues, multiple exchanges, multiple keys and other exchange types remain covered by seeded fuzz rather than exhaustive topology enumeration.
 
 ### FSM-03B — two-queue fan-out topology
 
