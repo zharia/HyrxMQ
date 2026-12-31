@@ -231,7 +231,9 @@ for (let i = 0; i < 100; i++) {
   assert.equal(engine.acknowledge(replacement, tag), 1);
 }
 const memoryAfterWarmup = engine._exports().memory.buffer.byteLength;
-for (let i = 0; i < 50000; i++) {
+const soakCycles = Number(process.env.HYRXWASM_SOAK_CYCLES ?? 50000);
+assert.ok(Number.isSafeInteger(soakCycles) && soakCycles >= 1 && soakCycles <= 2000000);
+for (let i = 0; i < soakCycles; i++) {
   assert.equal(engine.publishToQueue('loop', largePayload.subarray(0, 1024), 'smoke'), 1);
   const tag = engine.nextMessage(replacement);
   assert.ok(tag > 0);
@@ -249,4 +251,4 @@ assert.throws(() => engine.stats(), /not initialized/);
 assert.equal(await engine.init(32, 'hyrx-wasm-smoke'), true);
 engine.shutdown();
 
-console.log(`HYRXWASM_SMOKE=PASS soak_cycles=50000 memory_bytes=${stableMemoryBytes}`);
+console.log(`HYRXWASM_SMOKE=PASS soak_cycles=${soakCycles} memory_bytes=${stableMemoryBytes}`);
