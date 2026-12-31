@@ -134,7 +134,8 @@ static void publish_and_compare(hyrx_engine_t *e, uint32_t ex, uint32_t key_inde
         if (depth[destinations[i]] >= TOPO_CAPACITY) capacity_ok = 0;
     uint8_t payload[8];
     memcpy(payload, &message_id, sizeof(message_id));
-    hyrx_message_t *msg = hyrx_message_create(routing_keys[key_index], payload, sizeof(payload));
+    const char *message_key = ex == 1u ? direct_keys[key_index] : routing_keys[key_index];
+    hyrx_message_t *msg = hyrx_message_create(message_key, payload, sizeof(payload));
     if (!msg) __builtin_trap();
     msg->message_id = message_id;
     uint32_t actual = hyrx_engine_publish(e, msg, exchange_names[ex]);
