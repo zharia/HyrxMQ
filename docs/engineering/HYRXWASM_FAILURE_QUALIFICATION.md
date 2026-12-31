@@ -3,8 +3,8 @@
 **Repository:** `zharia/HyrxMQ`  
 **Component:** `src/hyrx_wasm`  
 **Status date:** 31 December 2026  
-**Latest passing qualification commit:** `b562aa9bec9288c1d5404728fcf17eafbd75a66a`  
-**Latest full-repository CI:** [run 53029285010](https://github.com/zharia/HyrxMQ/actions/runs/53029285010) — all three jobs passed.
+**Latest passing qualification commit:** `b562aa9bec9288c1d5404728fcf17eafbd75a66a` (baseline; maximum-capacity tranche is not yet green).  
+**Latest attempted full-repository CI:** [run 53031405412](https://github.com/zharia/HyrxMQ/actions/runs/53031405412) — HyrxWASM job failed in actual-WASM smoke; other repository jobs were still running at the last captured status.
 
 ## Purpose and qualification boundary
 
@@ -96,4 +96,7 @@ The next test batch now exercises the configured maxima in the actual WASM/JavaS
 These checks are committed but are not counted as passed until the corresponding full CI run completes successfully. If the runtime or memory budget makes the exact maximum payload infeasible, the failure must be diagnosed and the supported envelope explicitly revised rather than weakening the assertion silently.
 
 
-The first CI execution of this tranche reached the actual-WASM smoke and found an assertion error in the test's expected exchange-list length: the ABI's exchange listing intentionally omits the unnamed default exchange. The engine had correctly rejected the 257th total exchange; the test expected 256 visible names rather than 255. The assertion now accounts for the unnamed default while still checking the over-limit error and final named exchange. This was a test expectation correction, not an engine change. The corrected test is pending its next CI execution.
+The first CI execution of this tranche reached the actual-WASM smoke and found an assertion error in the test's expected exchange-list length: the ABI's exchange listing intentionally omits the unnamed default exchange. The engine had correctly rejected the 257th total exchange; the test expected 256 visible names rather than 255. The assertion now accounts for the unnamed default while still checking the over-limit error and final named exchange. This was a test expectation correction, not an engine change. The corrected test is pending its next CI execution. The subsequent run 53031405412 found the remaining exchange-count assertion still expected 256 visible names. `listExchanges()` omits the unnamed default exchange, so the expected visible count is 255 while the engine's total exchange capacity remains 256. This second test-fixture assertion is corrected in the next commit; maximum-capacity and maximum-payload results remain unqualified until CI passes.
+
+
+The corrected run 53031405412 exposed a second occurrence of the same fixture assumption in the consolidated capacity-count assertion: `listExchanges()` returns 255 named entries when the 256-slot total includes the unnamed default exchange. The engine's capacity enforcement remains correct; the smoke assertion is corrected to 255. The actual-WASM smoke therefore still has not passed this tranche, and the exact-limit payload and remaining soak/memory steps were skipped by CI.
