@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - "src/**"
+      - "src/hyrx_wasm/**"
       - "tests/**"
       - "vendor/**"
       - "pixi.toml"
@@ -19,6 +20,7 @@ on:
     branches: [development]
     paths:
       - "src/**"
+      - "src/hyrx_wasm/**"
       - "tests/**"
       - "vendor/**"
       - "pixi.toml"
