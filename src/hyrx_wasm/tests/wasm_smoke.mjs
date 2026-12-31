@@ -417,17 +417,79 @@ assert.equal(engine.unregisterConsumer(abiConsumer), 1);
 assert.equal(wasmExports.hyrx_unregister_consumer(BigInt(abiConsumer)), 0);
 assert.equal(engine.getLastError().name, 'NOT_FOUND');
 
-wasmExports.hyrx_stats(0, 0, 0, 0, 0, 0);
-assert.equal(engine.getLastError().name, 'INVALID_ARGUMENT');
+// ABI-04: statistics and list APIs — independent null-pointer and buffer-capacity cases.
+const statSizes = [8, 8, 8, 8, 4, 4];
+const statPointers = statSizes.map(size => wasmExports.hyrx_alloc(size));
+assert.ok(statPointers.every(pointer => pointer > 0));
+for (let i = 0; i < statPointers.length; i++) {
+  new Uint8Array(wasmExports.memory.buffer, statPointers[i], statSizes[i]).fill(0xa5);
+  const args = [...statPointers];
+  args[i] = 0;
+  wasmExports.hyrx_stats(...args);
+  assert.equal(wasmExports.hyrx_last_error(), 2);
+  for (let j = 0; j < statPointers.length; j++) {
+    assert.ok(new Uint8Array(wasmExports.memory.buffer, statPointers[j], statSizes[j])
+      .every(byte => byte === 0xa5), `stats wrote output when pointer ${i} was NULL`);
+  }
+}
+wasmExports.hyrx_stats(...statPointers);
+assert.equal(wasmExports.hyrx_last_error(), 0);
+const statsView = new DataView(wasmExports.memory.buffer);
+const facadeStats = engine.stats();
+assert.equal(statsView.getBigUint64(statPointers[0], true), BigInt(facadeStats.published));
+assert.equal(statsView.getBigUint64(statPointers[1], true), BigInt(facadeStats.delivered));
+assert.equal(statsView.getBigUint64(statPointers[2], true), BigInt(facadeStats.acknowledged));
+assert.equal(statsView.getBigUint64(statPointers[3], true), BigInt(facadeStats.rejected));
+assert.equal(statsView.getUint32(statPointers[4], true), facadeStats.queues);
+assert.equal(statsView.getUint32(statPointers[5], true), facadeStats.consumers);
+for (let i = 0; i < statPointers.length; i++) wasmExports.hyrx_free(statPointers[i]);
+
 const requiredQueueListBytes = wasmExports.hyrx_list_queues(0, 0);
 assert.ok(requiredQueueListBytes > 1);
-assert.equal(engine.getLastError().name, 'BUFFER_TOO_SMALL');
+assert.equal(wasmExports.hyrx_last_error(), 13);
+const shortQueueList = wasmExports.hyrx_alloc(requiredQueueListBytes - 1);
+assert.ok(shortQueueList > 0);
+new Uint8Array(wasmExports.memory.buffer, shortQueueList, requiredQueueListBytes - 1).fill(0xa5);
+assert.equal(wasmExports.hyrx_list_queues(shortQueueList, requiredQueueListBytes - 1), requiredQueueListBytes);
+assert.equal(wasmExports.hyrx_last_error(), 13);
+assert.ok(new Uint8Array(wasmExports.memory.buffer, shortQueueList, requiredQueueListBytes - 1)
+  .every(byte => byte === 0xa5), 'short queue-list buffer was partially written');
+wasmExports.hyrx_free(shortQueueList);
 const queueListBuffer = wasmExports.hyrx_alloc(requiredQueueListBytes);
 assert.ok(queueListBuffer > 0);
-assert.equal(wasmExports.hyrx_list_queues(queueListBuffer, requiredQueueListBytes),
-  requiredQueueListBytes - 1);
-assert.equal(engine.getLastError().name, 'NONE');
+assert.equal(wasmExports.hyrx_list_queues(queueListBuffer, requiredQueueListBytes), requiredQueueListBytes - 1);
+assert.equal(wasmExports.hyrx_last_error(), 0);
+const queueListBytes = new Uint8Array(wasmExports.memory.buffer, queueListBuffer, requiredQueueListBytes);
+assert.equal(queueListBytes[requiredQueueListBytes - 1], 0);
+const queueNames = Buffer.from(queueListBytes).toString('utf8').split('\\0').filter(Boolean);
+assert.ok(queueNames.includes('abi-boundary'));
+assert.ok(queueNames.includes('abi-publish-queue'));
 wasmExports.hyrx_free(queueListBuffer);
+
+const requiredExchangeListBytes = wasmExports.hyrx_list_exchanges(0, 0);
+assert.ok(requiredExchangeListBytes > 1);
+assert.equal(wasmExports.hyrx_last_error(), 13);
+const shortExchangeList = wasmExports.hyrx_alloc(requiredExchangeListBytes - 1);
+assert.ok(shortExchangeList > 0);
+new Uint8Array(wasmExports.memory.buffer, shortExchangeList, requiredExchangeListBytes - 1).fill(0xa5);
+assert.equal(wasmExports.hyrx_list_exchanges(shortExchangeList, requiredExchangeListBytes - 1),
+  requiredExchangeListBytes);
+assert.equal(wasmExports.hyrx_last_error(), 13);
+assert.ok(new Uint8Array(wasmExports.memory.buffer, shortExchangeList, requiredExchangeListBytes - 1)
+  .every(byte => byte === 0xa5), 'short exchange-list buffer was partially written');
+wasmExports.hyrx_free(shortExchangeList);
+const exchangeListBuffer = wasmExports.hyrx_alloc(requiredExchangeListBytes);
+assert.ok(exchangeListBuffer > 0);
+assert.equal(wasmExports.hyrx_list_exchanges(exchangeListBuffer, requiredExchangeListBytes),
+  requiredExchangeListBytes - 1);
+assert.equal(wasmExports.hyrx_last_error(), 0);
+const exchangeListBytes = new Uint8Array(wasmExports.memory.buffer, exchangeListBuffer, requiredExchangeListBytes);
+assert.equal(exchangeListBytes[0], 0, 'raw exchange list must retain the unnamed default exchange entry');
+assert.equal(exchangeListBytes[requiredExchangeListBytes - 1], 0);
+const exchangeNames = Buffer.from(exchangeListBytes).toString('utf8').split('\\0').filter(Boolean);
+assert.ok(exchangeNames.includes('amq.direct'));
+assert.ok(exchangeNames.includes('abi-publish-direct'));
+wasmExports.hyrx_free(exchangeListBuffer);
 wasmExports.hyrx_free(1);
 wasmExports.hyrx_free(0);
 const allocation = wasmExports.hyrx_alloc(96);
