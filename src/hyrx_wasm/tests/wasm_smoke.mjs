@@ -494,6 +494,125 @@ const exchangeNames = Buffer.from(exchangeListBytes).toString('utf8').split(Stri
 assert.ok(exchangeNames.includes('amq.direct'));
 assert.ok(exchangeNames.includes('abi-publish-direct'));
 wasmExports.hyrx_free(exchangeListBuffer);
+
+// Bounded exhaustive delivery-state exploration. Enumerate every action trace
+// up to depth four for one queue (capacity two), one prefetch-one consumer and
+// the six state-changing operations: publish, consume, next, ACK, reject, cancel.
+const modelActions = ['P', 'C', 'N', 'A', 'R', 'X'];
+const modelTraces = [[]];
+const extendModelTraces = (prefix, remaining) => {
+  if (remaining === 0) return;
+  for (const action of modelActions) {
+    const trace = [...prefix, action];
+    modelTraces.push(trace);
+    extendModelTraces(trace, remaining - 1);
+  }
+};
+extendModelTraces([], 4);
+assert.equal(modelTraces.length, 1555);
+const modelEngine = new HyrxEngine();
+assert.equal(await modelEngine.init(2, 'hyrx-wasm-bounded-model'), true);
+const modelExports = modelEngine._exports();
+for (let traceIndex = 0; traceIndex < modelTraces.length; traceIndex++) {
+  if (traceIndex > 0) {
+    modelExports.hyrx_shutdown();
+    assert.equal(modelExports.hyrx_init(2), 1);
+  }
+  assert.equal(modelEngine.declareQueue('model'), 1);
+  const model = {
+    ready: [],
+    inFlight: null,
+    consumerId: 0,
+    nextMessageId: 1,
+    published: 0,
+    delivered: 0,
+    acknowledged: 0,
+    rejected: 0
+  };
+  for (const action of modelTraces[traceIndex]) {
+    if (action === 'P') {
+      const occupied = model.ready.length + (model.inFlight ? 1 : 0);
+      const message = { id: model.nextMessageId, deliveryCount: 0 };
+      const result = modelEngine.publishToQueue('model.route', Uint8Array.of(message.id),
+        'model', { messageId: BigInt(message.id) });
+      if (occupied < 2) {
+        assert.equal(result, 1);
+        model.ready.push(message);
+        model.nextMessageId++;
+        model.published++;
+      } else {
+        assert.equal(result, 0);
+        assert.equal(modelEngine.getLastError().name, 'CAPACITY_EXCEEDED');
+      }
+    } else if (action === 'C') {
+      if (model.consumerId === 0) {
+        model.consumerId = modelEngine.consume('model', 1);
+        assert.ok(model.consumerId > 0);
+      }
+    } else if (action === 'N') {
+      if (model.consumerId !== 0) {
+        const tag = modelEngine.nextMessage(model.consumerId);
+        if (model.inFlight) {
+          assert.equal(tag, 0);
+          assert.equal(modelEngine.getLastError().name, 'PREFETCH_LIMIT');
+        } else if (model.ready.length > 0) {
+          const message = model.ready.shift();
+          assert.ok(tag > 0);
+          message.deliveryCount++;
+          model.inFlight = { message, tag };
+          model.delivered++;
+          assert.deepEqual(Array.from(modelEngine.readPayload(model.consumerId, tag)), [message.id]);
+          const metadata = modelEngine.readMetadata(model.consumerId, tag);
+          assert.equal(metadata.messageId, BigInt(message.id));
+          assert.equal(metadata.deliveryCount, message.deliveryCount);
+        } else {
+          assert.equal(tag, 0);
+          assert.equal(modelEngine.getLastError().name, 'NO_MESSAGE');
+        }
+      }
+    } else if (action === 'A') {
+      if (model.consumerId !== 0) {
+        if (model.inFlight) {
+          assert.equal(modelEngine.acknowledge(model.consumerId, model.inFlight.tag), 1);
+          model.inFlight = null;
+          model.acknowledged++;
+        } else {
+          assert.equal(modelEngine.acknowledge(model.consumerId, 0), 0);
+          assert.equal(modelEngine.getLastError().name, 'INVALID_DELIVERY');
+        }
+      }
+    } else if (action === 'R') {
+      if (model.consumerId !== 0) {
+        if (model.inFlight) {
+          assert.equal(modelEngine.reject(model.consumerId, model.inFlight.tag), 1);
+          model.ready.push(model.inFlight.message);
+          model.inFlight = null;
+          model.rejected++;
+        } else {
+          assert.equal(modelEngine.reject(model.consumerId, 0), 0);
+          assert.equal(modelEngine.getLastError().name, 'INVALID_DELIVERY');
+        }
+      }
+    } else if (action === 'X') {
+      if (model.consumerId !== 0) {
+        assert.equal(modelEngine.unregisterConsumer(model.consumerId), 1);
+        if (model.inFlight) model.ready.push(model.inFlight.message);
+        model.inFlight = null;
+        model.consumerId = 0;
+      }
+    }
+
+    const actualStats = modelEngine.stats();
+    assert.equal(actualStats.published, model.published, `published mismatch after ${action} in ${modelTraces[traceIndex].join('')}`);
+    assert.equal(actualStats.delivered, model.delivered, `delivered mismatch after ${action} in ${modelTraces[traceIndex].join('')}`);
+    assert.equal(actualStats.acknowledged, model.acknowledged, `ACK mismatch after ${action} in ${modelTraces[traceIndex].join('')}`);
+    assert.equal(actualStats.rejected, model.rejected, `reject mismatch after ${action} in ${modelTraces[traceIndex].join('')}`);
+    assert.equal(actualStats.queues, 1);
+    assert.equal(actualStats.consumers, model.consumerId === 0 ? 0 : 1);
+    assert.equal(modelEngine.getQueueDepth('model'), model.ready.length);
+  }
+}
+modelEngine.shutdown();
 wasmExports.hyrx_free(1);
 wasmExports.hyrx_free(0);
 const allocation = wasmExports.hyrx_alloc(96);
