@@ -140,3 +140,12 @@ The actual-WASM smoke now asserts that the 35 public function declarations in `h
 A subsequent test tranche, commit `770263538d243a898519c70a67e1ef742834e134`, adds direct raw-ABI lifecycle/error-precedence checks. The associated HyrxWASM native and browser jobs completed successfully in CI run [53042317583](https://github.com/zharia/HyrxMQ/actions/runs/53042317583); the complete repository run was still in progress when this entry was written. Therefore this entry records component-job evidence, not a full-repository pass.
 
 The 35-export inventory guard is not itself proof that each export's complete argument partition is tested. The per-row outstanding column above remains authoritative. Residual work includes remaining NULL/missing/limit combinations, lifecycle precedence for exports not covered by ABI-06, exact output-buffer sentinel checks, and state-preservation assertions for every failure class. Arbitrary out-of-bounds host pointers remain outside the trusted-host raw ABI contract.
+
+
+## ABI-06 — full-repository verification passed
+
+Full-repository CI [53042317583](https://github.com/zharia/HyrxMQ/actions/runs/53042317583) passed all four jobs on commit `770263538d243a898519c70a67e1ef742834e134`. The actual-WASM smoke passed, the public-header/export inventory assertion remained green, and the new lifecycle/error-precedence tranche passed in the HyrxWASM job. The browser matrix passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2.
+
+The 250,000-cycle actual-WASM soak completed in 1,190.5 ms with stable post-warm-up linear memory of 1,900,544 bytes. Bounded exhaustion/recovery passed at 15,990,784 bytes after 14 allocations and 7 reuse operations. The six seeded fuzz campaigns completed 50,000 executions each; retained corpus artifact: [18361832715](https://github.com/zharia/HyrxMQ/actions/runs/53042317583/artifacts/18361832715).
+
+The matrix remains intentionally conservative: this full CI pass closes only the tested cases. Residual cells in the 35-export table are not implicitly promoted to complete by the run.
