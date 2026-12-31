@@ -303,6 +303,8 @@ jobs:
 
       - name: Run HyrxWASM AddressSanitizer and UndefinedBehaviorSanitizer suite
         run: make -C src/hyrx_wasm test-sanitize
+      - name: Run seeded coverage-guided topic matcher fuzz campaign
+        run: make -C src/hyrx_wasm test-fuzz
 
       - name: Build raw HyrxWASM module
         run: make -C src/hyrx_wasm wasm
