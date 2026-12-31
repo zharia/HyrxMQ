@@ -21,6 +21,22 @@ await assert.rejects(engine.init(32, 'invalid-module-wasm'));
 assert.equal(engine.ready, true);
 globalThis.fetch = workingFetch;
 
+// Failed first-time loads leave a fresh facade uninitialised and recoverable.
+const recoveryEngine = new HyrxEngine();
+globalThis.fetch = async () => new Response('temporarily unavailable', { status: 503 });
+await assert.rejects(recoveryEngine.init(32, 'initial-load-unavailable'), /Unable to load HyrxWASM \(503\)/);
+assert.equal(recoveryEngine.ready, false);
+globalThis.fetch = async () => new Response(new Uint8Array([0, 1, 2, 3]), { status: 200 });
+await assert.rejects(recoveryEngine.init(32, 'initial-load-invalid-module'));
+assert.equal(recoveryEngine.ready, false);
+globalThis.fetch = workingFetch;
+assert.equal(await recoveryEngine.init(32, 'initial-load-recovery'), true);
+recoveryEngine.shutdown();
+recoveryEngine.shutdown();
+assert.equal(recoveryEngine.ready, false);
+assert.equal(await recoveryEngine.init(32, 'repeated-reinitialisation'), true);
+recoveryEngine.shutdown();
+
 // The JS facade must never silently round a uint64 through Number.
 assert.equal(engine._toUint64(Number.MAX_SAFE_INTEGER, 'id'), BigInt(Number.MAX_SAFE_INTEGER));
 assert.equal(engine._toUint64(0xffffffffffffffffn, 'id'), 0xffffffffffffffffn);
@@ -256,9 +272,11 @@ assert.equal(engine.listQueues().includes('smoke'), true);
 assert.equal(statsAfterSoak.queues, 2);
 
 engine.shutdown();
+engine.shutdown();
 assert.equal(engine.ready, false);
 assert.throws(() => engine.stats(), /not initialized/);
 assert.equal(await engine.init(32, 'hyrx-wasm-smoke'), true);
+engine.shutdown();
 engine.shutdown();
 
 console.log(`HYRXWASM_SMOKE=PASS soak_cycles=${soakCycles} elapsed_ms=${soakElapsedMs.toFixed(1)} published=${statsAfterSoak.published} delivered=${statsAfterSoak.delivered} acknowledged=${statsAfterSoak.acknowledged} rejected=${statsAfterSoak.rejected} memory_bytes=${stableMemoryBytes}`);
