@@ -69,7 +69,7 @@ assert.throws(() => engine.publishToQueue('bad-meta', new Uint8Array(1), 'smoke'
 // Empty payloads are valid messages, not failed reads.
 assert.equal(engine.publishToQueue('empty', new Uint8Array(0), 'smoke'), 1);
 const emptyTag = engine.nextMessage(consumer);
-assert.equal(emptyTag, 2);
+assert.equal(emptyTag, 3);
 assert.equal(engine.readPayload(consumer, emptyTag).byteLength, 0);
 assert.equal(engine.acknowledge(consumer, emptyTag), 1);
 
@@ -77,18 +77,18 @@ assert.equal(engine.acknowledge(consumer, emptyTag), 1);
 const largePayload = Uint8Array.from({ length: 96 * 1024 }, (_, i) => i % 251);
 assert.equal(engine.publishToQueue('large', largePayload, 'smoke'), 1);
 const largeTag = engine.nextMessage(consumer);
-assert.equal(largeTag, 3);
+assert.equal(largeTag, 4);
 assert.deepEqual(Buffer.from(engine.readPayload(consumer, largeTag)), Buffer.from(largePayload));
 assert.equal(engine.acknowledge(consumer, largeTag), 1);
 
 // Cancellation requeues the cancelled consumer's unacknowledged message.
 assert.equal(engine.publishToQueue('cancelled', new TextEncoder().encode('again'), 'smoke'), 1);
 const abandonedTag = engine.nextMessage(consumer);
-assert.equal(abandonedTag, 4);
+assert.equal(abandonedTag, 5);
 assert.equal(engine.unregisterConsumer(consumer), 1);
 const replacement = engine.consume('smoke');
 const redeliveredTag = engine.nextMessage(replacement);
-assert.equal(redeliveredTag, 5);
+assert.equal(redeliveredTag, 6);
 assert.equal(Buffer.from(engine.readPayload(replacement, redeliveredTag)).toString(), 'again');
 assert.equal(engine.acknowledge(replacement, redeliveredTag), 1);
 
