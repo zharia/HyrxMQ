@@ -54,6 +54,8 @@ recoveryEngine.shutdown();
 assert.equal(engine._toUint64(Number.MAX_SAFE_INTEGER, 'id'), BigInt(Number.MAX_SAFE_INTEGER));
 assert.equal(engine._toUint64(0xffffffffffffffffn, 'id'), 0xffffffffffffffffn);
 assert.equal(engine._publicUint64(0x20000000000000n, 'id'), 0x20000000000000n);
+assert.equal(engine._publicUint64(-81985529216486896n, 'id'), 0xfedcba9876543210n,
+  'signed WebAssembly i64 result was not restored to uint64');
 assert.equal(engine._writeString('uint64', () => 0x20000000000000n), 0x20000000000000n);
 assert.equal(engine._writeStrings(['uint64'], () => 0x20000000000000n), 0x20000000000000n);
 assert.throws(() => engine._toUint64(Number.MAX_SAFE_INTEGER + 1, 'id'), /safe integer/);
