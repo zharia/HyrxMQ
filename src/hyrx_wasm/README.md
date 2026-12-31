@@ -201,3 +201,10 @@ A second topology-oracle failure (CI run 53025860727) was likewise an oracle mis
 - Full-repository jobs: all three passed.
 
 The topology-oracle campaign is no longer an outstanding test gate. The raw ABI trust boundary has been reviewed and documented, and ABI 1.x's single-threaded per-instance contract is an explicit design decision. Remaining deployment-specific work is to define browser-session lifetime and memory budget before deciding whether a longer allocator soak/free-list telemetry is necessary, then complete release sign-off against the invariant-to-evidence matrix. This test result is strong software qualification evidence, not formal verification or financial-sector certification.
+
+
+## ABI and failure qualification tracking
+
+The export-by-export raw C/WASM ABI inventory is maintained in [the 35-export qualification matrix](../../docs/engineering/HYRXWASM_ABI_QUALIFICATION_MATRIX.md). It distinguishes directly exercised raw exports from wrapper-only or partial evidence and enumerates the remaining ABI-01 through ABI-04 test batches. The authoritative failure-qualification status and CI evidence are in [HYRXWASM_FAILURE_QUALIFICATION.md](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md).
+
+The maximum-topology and exact 16 MiB payload tests are implemented, but remain unqualified until the corrected CI run passes. In particular, the exchange engine limit counts the unnamed default exchange while `listExchanges()` reports only named exchanges (255 visible entries at the 256-slot limit).
