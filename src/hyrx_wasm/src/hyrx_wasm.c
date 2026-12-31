@@ -83,24 +83,90 @@ int hyrx_has_exchange(const char *name) {
     return hyrx_engine_has_exchange(g_engine, name);
 }
 
-/// Publish a message. Returns routed count.
-uint32_t hyrx_publish(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *exchange_name) {
+#define HYRX_WASM_MAX_HEADER_BLOB_BYTES (HYRX_MAX_HEADERS * (128u + 1u + 256u + 1u))
+
+/// Apply the stable WASM metadata wire representation:
+/// repeated UTF-8 key NUL value NUL pairs, capped to the message header limits.
+static int hyrx_wasm_apply_metadata(
+    hyrx_message_t *msg, uint64_t message_id,
+    const uint8_t *blob, uint32_t blob_len
+) {
+    if (!msg || (blob_len > 0 && !blob) || blob_len > HYRX_WASM_MAX_HEADER_BLOB_BYTES) return 0;
+    msg->message_id = message_id;
+    uint32_t offset = 0;
+    while (offset < blob_len) {
+        uint32_t key_start = offset;
+        while (offset < blob_len && blob[offset] != 0) offset++;
+        if (offset >= blob_len) return 0;
+        uint32_t key_len = offset - key_start;
+        offset++;
+
+        uint32_t value_start = offset;
+        while (offset < blob_len && blob[offset] != 0) offset++;
+        if (offset >= blob_len) return 0;
+        uint32_t value_len = offset - value_start;
+        offset++;
+
+        if (key_len == 0 || key_len >= sizeof(msg->headers[0].key) ||
+            value_len >= sizeof(msg->headers[0].value) ||
+            msg->header_count >= HYRX_MAX_HEADERS) return 0;
+
+        char key[128];
+        char value[256];
+        memcpy(key, blob + key_start, key_len);
+        key[key_len] = 0;
+        memcpy(value, blob + value_start, value_len);
+        value[value_len] = 0;
+        if (hyrx_message_set_header(msg, key, value) != 0) return 0;
+    }
+    return 1;
+}
+
+/// Publish with application-supplied message identity and string headers.
+/// Header blob format is repeated UTF-8 key NUL value NUL pairs.
+uint32_t hyrx_publish_with_metadata(
+    const char *routing_key, const uint8_t *payload, uint32_t payload_len,
+    const char *exchange_name, uint64_t message_id,
+    const uint8_t *headers_blob, uint32_t headers_blob_len
+) {
     if (!g_engine) return 0;
     hyrx_message_t *msg = hyrx_message_create(routing_key, payload, payload_len);
     if (!msg) return 0;
+    if (!hyrx_wasm_apply_metadata(msg, message_id, headers_blob, headers_blob_len)) {
+        hyrx_message_destroy(msg);
+        return 0;
+    }
     uint32_t result = hyrx_engine_publish(g_engine, msg, exchange_name);
     hyrx_message_destroy(msg);
     return result;
 }
 
-/// Publish directly to a queue. Returns 1 on success.
-uint32_t hyrx_publish_to_queue(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *queue_name) {
+/// Publish directly to a queue with application-supplied identity and headers.
+uint32_t hyrx_publish_to_queue_with_metadata(
+    const char *routing_key, const uint8_t *payload, uint32_t payload_len,
+    const char *queue_name, uint64_t message_id,
+    const uint8_t *headers_blob, uint32_t headers_blob_len
+) {
     if (!g_engine) return 0;
     hyrx_message_t *msg = hyrx_message_create(routing_key, payload, payload_len);
     if (!msg) return 0;
+    if (!hyrx_wasm_apply_metadata(msg, message_id, headers_blob, headers_blob_len)) {
+        hyrx_message_destroy(msg);
+        return 0;
+    }
     uint32_t result = hyrx_engine_publish_to_queue(g_engine, msg, queue_name);
     hyrx_message_destroy(msg);
     return result;
+}
+
+/// Backward-compatible publish without optional metadata.
+uint32_t hyrx_publish(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *exchange_name) {
+    return hyrx_publish_with_metadata(routing_key, payload, payload_len, exchange_name, 0, NULL, 0);
+}
+
+/// Backward-compatible direct publish without optional metadata.
+uint32_t hyrx_publish_to_queue(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *queue_name) {
+    return hyrx_publish_to_queue_with_metadata(routing_key, payload, payload_len, queue_name, 0, NULL, 0);
 }
 
 /// Register a consumer. Returns consumer id.
@@ -133,6 +199,52 @@ uint32_t hyrx_read_payload(uint64_t consumer_id, uint64_t delivery_tag, uint8_t 
     uint32_t n = payload_len < buf_len ? payload_len : buf_len;
     memcpy(out_buf, data, n);
     return n;
+}
+
+/// Return message ID for a valid consumer-owned delivery (zero is a valid ID).
+uint64_t hyrx_delivery_message_id(uint64_t consumer_id, uint64_t delivery_tag) {
+    const hyrx_message_t *message = hyrx_engine_get_delivery(g_engine, consumer_id, delivery_tag);
+    return message ? message->message_id : 0;
+}
+
+/// Return encoded header byte length, or UINT32_MAX for an invalid delivery.
+uint32_t hyrx_delivery_headers_size(uint64_t consumer_id, uint64_t delivery_tag) {
+    const hyrx_message_t *message = hyrx_engine_get_delivery(g_engine, consumer_id, delivery_tag);
+    if (!message) return 0xffffffffu;
+    uint32_t total = 0;
+    for (uint32_t i = 0; i < message->header_count; i++) {
+        uint32_t key_len = (uint32_t)strlen(message->headers[i].key);
+        uint32_t value_len = (uint32_t)strlen(message->headers[i].value);
+        uint32_t addition = key_len + 1u + value_len + 1u;
+        if (total > 0xffffffffu - addition) return 0xffffffffu;
+        total += addition;
+    }
+    return total;
+}
+
+/// Copy encoded key NUL value NUL pairs. Returns required/written size,
+/// or UINT32_MAX for an invalid delivery. Insufficient capacity writes nothing.
+uint32_t hyrx_read_delivery_headers(
+    uint64_t consumer_id, uint64_t delivery_tag, uint8_t *out_buf, uint32_t buf_len
+) {
+    const hyrx_message_t *message = hyrx_engine_get_delivery(g_engine, consumer_id, delivery_tag);
+    if (!message) return 0xffffffffu;
+    uint32_t required = hyrx_delivery_headers_size(consumer_id, delivery_tag);
+    if (required == 0xffffffffu) return required;
+    if (required > buf_len || (required > 0 && !out_buf)) return required;
+
+    uint32_t offset = 0;
+    for (uint32_t i = 0; i < message->header_count; i++) {
+        uint32_t key_len = (uint32_t)strlen(message->headers[i].key);
+        uint32_t value_len = (uint32_t)strlen(message->headers[i].value);
+        memcpy(out_buf + offset, message->headers[i].key, key_len);
+        offset += key_len;
+        out_buf[offset++] = 0;
+        memcpy(out_buf + offset, message->headers[i].value, value_len);
+        offset += value_len;
+        out_buf[offset++] = 0;
+    }
+    return offset;
 }
 
 /// Acknowledge a delivery.

@@ -306,11 +306,14 @@ static void test_engine(void) {
     hyrx_message_t *msg2 = hyrx_message_create("task.deploy", (uint8_t*)"payload2", 8);
     ASSERT(msg2 != NULL);
     ASSERT(hyrx_message_set_header(msg2, "trace", "fanout-copy") == 0);
+    msg2->message_id = 0x123456789abcdef0ULL;
     routed = hyrx_engine_publish(e, msg2, "my-ex2");
     ASSERT(routed == 2);
     hyrx_message_destroy(msg2);
     ASSERT(strcmp(hyrx_message_get_header(e->queues[0]->inbox[0], "trace"), "fanout-copy") == 0);
     ASSERT(strcmp(hyrx_message_get_header(e->queues[1]->inbox[0], "trace"), "fanout-copy") == 0);
+    ASSERT(e->queues[0]->inbox[0]->message_id == 0x123456789abcdef0ULL);
+    ASSERT(e->queues[1]->inbox[0]->message_id == 0x123456789abcdef0ULL);
 
     ASSERT(hyrx_engine_delete_queue(e, "tasks-copy") == 1);
     ASSERT(!hyrx_engine_has_queue(e, "tasks-copy"));

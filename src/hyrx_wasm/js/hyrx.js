@@ -123,12 +123,13 @@ export class HyrxEngine {
 
   /// Publish a message.
   /// Returns routed queue count.
-  publish(routingKey, payload, exchangeName) {
+  publish(routingKey, payload, exchangeName, metadata = {}) {
     const exp = this._exports();
     const rkBytes = this._encodeString(routingKey, 'routingKey');
     const exBytes = this._encodeString(exchangeName, 'exchangeName');
     const payloadBytes = this._encodePayload(payload);
-    const total = rkBytes.length + 1 + exBytes.length + 1 + payloadBytes.length;
+    const meta = this._encodeMetadata(metadata);
+    const total = rkBytes.length + 1 + exBytes.length + 1 + payloadBytes.length + meta.headerBytes.length;
     const ptr = this._allocate(total);
     try {
       const view = new Uint8Array(exp.memory.buffer);
@@ -136,20 +137,26 @@ export class HyrxEngine {
       view.set(rkBytes, off); off += rkBytes.length; view[off++] = 0;
       view.set(exBytes, off); off += exBytes.length; view[off++] = 0;
       const payloadStart = off;
-      view.set(payloadBytes, off);
-      return exp.hyrx_publish(ptr, payloadStart, payloadBytes.length, ptr + rkBytes.length + 1);
+      view.set(payloadBytes, off); off += payloadBytes.length;
+      const headersStart = off;
+      view.set(meta.headerBytes, off);
+      return exp.hyrx_publish_with_metadata(
+        ptr, payloadStart, payloadBytes.length, ptr + rkBytes.length + 1,
+        meta.messageId, headersStart, meta.headerBytes.length
+      );
     } finally {
       exp.hyrx_free(ptr);
     }
   }
 
   /// Publish directly to a queue (default exchange).
-  publishToQueue(routingKey, payload, queueName) {
+  publishToQueue(routingKey, payload, queueName, metadata = {}) {
     const exp = this._exports();
     const rkBytes = this._encodeString(routingKey, 'routingKey');
     const qnBytes = this._encodeString(queueName, 'queueName');
     const payloadBytes = this._encodePayload(payload);
-    const total = rkBytes.length + 1 + qnBytes.length + 1 + payloadBytes.length;
+    const meta = this._encodeMetadata(metadata);
+    const total = rkBytes.length + 1 + qnBytes.length + 1 + payloadBytes.length + meta.headerBytes.length;
     const ptr = this._allocate(total);
     try {
       const view = new Uint8Array(exp.memory.buffer);
@@ -157,8 +164,13 @@ export class HyrxEngine {
       view.set(rkBytes, off); off += rkBytes.length; view[off++] = 0;
       view.set(qnBytes, off); off += qnBytes.length; view[off++] = 0;
       const payloadStart = off;
-      view.set(payloadBytes, off);
-      return exp.hyrx_publish_to_queue(ptr, payloadStart, payloadBytes.length, ptr + rkBytes.length + 1);
+      view.set(payloadBytes, off); off += payloadBytes.length;
+      const headersStart = off;
+      view.set(meta.headerBytes, off);
+      return exp.hyrx_publish_to_queue_with_metadata(
+        ptr, payloadStart, payloadBytes.length, ptr + rkBytes.length + 1,
+        meta.messageId, headersStart, meta.headerBytes.length
+      );
     } finally {
       exp.hyrx_free(ptr);
     }
@@ -167,14 +179,14 @@ export class HyrxEngine {
   /// Register a consumer. Returns consumer id.
   consume(queueName) {
     return this._writeString(queueName, (ptr) => {
-      return this._safeNumber(this._exports().hyrx_consume(ptr), 'consumerId');
+      return this._publicUint64(this._exports().hyrx_consume(ptr), 'consumerId');
     });
   }
 
   /// Deliver next message for a consumer.
   /// Returns delivery tag, or 0 if none.
   nextMessage(consumerId) {
-    return this._safeNumber(this._exports().hyrx_next_message(this._toUint64(consumerId, 'consumerId')), 'deliveryTag');
+    return this._publicUint64(this._exports().hyrx_next_message(this._toUint64(consumerId, 'consumerId')), 'deliveryTag');
   }
 
   /// Read payload of a delivered message. Returns Uint8Array.
@@ -217,6 +229,49 @@ export class HyrxEngine {
     return this._exports().hyrx_unregister_consumer(this._toUint64(consumerId, 'consumerId'));
   }
 
+  /// Read application-supplied message ID and string headers from a delivery.
+  /// Header values are returned as a Map to avoid object-key/prototype ambiguity.
+  readMetadata(consumerId, deliveryTag) {
+    const exp = this._exports();
+    const consumer = this._toUint64(consumerId, 'consumerId');
+    const tag = this._toUint64(deliveryTag, 'deliveryTag');
+    const payloadSize = exp.hyrx_payload_size(consumer, tag);
+    if (payloadSize < 0) throw new Error('Invalid or unavailable delivery');
+
+    const messageId = exp.hyrx_delivery_message_id(consumer, tag);
+    const headerSize = exp.hyrx_delivery_headers_size(consumer, tag);
+    if (headerSize < 0) throw new Error('Invalid or unavailable delivery');
+
+    const headers = new Map();
+    if (headerSize === 0) return { messageId, headers };
+
+    const ptr = this._allocate(headerSize);
+    try {
+      const written = exp.hyrx_read_delivery_headers(consumer, tag, ptr, headerSize);
+      if (written !== headerSize) throw new Error('Incomplete message-header read');
+      const bytes = new Uint8Array(exp.memory.buffer.slice(ptr, ptr + written));
+      const decoder = new TextDecoder('utf-8', { fatal: true });
+      let offset = 0;
+      while (offset < bytes.length) {
+        let keyEnd = offset;
+        while (keyEnd < bytes.length && bytes[keyEnd] !== 0) keyEnd++;
+        if (keyEnd === bytes.length) throw new Error('Malformed message-header key encoding');
+        const key = decoder.decode(bytes.subarray(offset, keyEnd));
+        offset = keyEnd + 1;
+
+        let valueEnd = offset;
+        while (valueEnd < bytes.length && bytes[valueEnd] !== 0) valueEnd++;
+        if (valueEnd === bytes.length) throw new Error('Malformed message-header value encoding');
+        const value = decoder.decode(bytes.subarray(offset, valueEnd));
+        offset = valueEnd + 1;
+        headers.set(key, value);
+      }
+      return { messageId, headers };
+    } finally {
+      exp.hyrx_free(ptr);
+    }
+  }
+
   /// Get engine statistics.
   stats() {
     const exp = this._exports();
@@ -229,10 +284,10 @@ export class HyrxEngine {
       exp.hyrx_stats(ptr, ptr + 8, ptr + 16, ptr + 24, ptr + 32, ptr + 40);
       const view = new DataView(exp.memory.buffer);
       return {
-        published: this._safeNumber(view.getBigUint64(ptr, true), 'published'),
-        delivered: this._safeNumber(view.getBigUint64(ptr + 8, true), 'delivered'),
-        acknowledged: this._safeNumber(view.getBigUint64(ptr + 16, true), 'acknowledged'),
-        rejected: this._safeNumber(view.getBigUint64(ptr + 24, true), 'rejected'),
+        published: this._publicUint64(view.getBigUint64(ptr, true), 'published'),
+        delivered: this._publicUint64(view.getBigUint64(ptr + 8, true), 'delivered'),
+        acknowledged: this._publicUint64(view.getBigUint64(ptr + 16, true), 'acknowledged'),
+        rejected: this._publicUint64(view.getBigUint64(ptr + 24, true), 'rejected'),
         queues: view.getUint32(ptr + 32, true),
         consumers: view.getUint32(ptr + 40, true),
       };
@@ -302,6 +357,51 @@ export class HyrxEngine {
       throw new RangeError(`${label} is outside the unsigned 64-bit range`);
     }
     return integer;
+  }
+
+  _publicUint64(value, label) {
+    const integer = typeof value === 'bigint' ? value : BigInt(value);
+    if (integer < 0n || integer > 0xffffffffffffffffn) {
+      throw new RangeError(`${label} is outside the unsigned 64-bit range`);
+    }
+    return integer <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(integer) : integer;
+  }
+
+  _encodeMetadata(metadata = {}) {
+    if (metadata === null || typeof metadata !== 'object' || Array.isArray(metadata)) {
+      throw new TypeError('metadata must be an object');
+    }
+    const messageId = this._toUint64(metadata.messageId ?? 0n, 'messageId');
+    const rawHeaders = metadata.headers ?? new Map();
+    let entries;
+    if (rawHeaders instanceof Map) entries = Array.from(rawHeaders.entries());
+    else if (typeof rawHeaders === 'object' && !Array.isArray(rawHeaders)) entries = Object.entries(rawHeaders);
+    else throw new TypeError('metadata.headers must be a Map or plain object');
+    if (entries.length > 16) throw new RangeError('metadata supports at most 16 headers');
+
+    const encoder = new TextEncoder();
+    const encoded = [];
+    let total = 0;
+    for (const [key, value] of entries) {
+      if (typeof key !== 'string' || typeof value !== 'string' ||
+          key.includes('\\0') || value.includes('\\0')) {
+        throw new TypeError('header keys and values must be strings without NUL characters');
+      }
+      const keyBytes = encoder.encode(key);
+      const valueBytes = encoder.encode(value);
+      if (keyBytes.length === 0 || keyBytes.length >= 128 || valueBytes.length >= 256) {
+        throw new RangeError('header key/value exceeds the 127/255 UTF-8 byte limits');
+      }
+      encoded.push([keyBytes, valueBytes]);
+      total += keyBytes.length + 1 + valueBytes.length + 1;
+    }
+    const headerBytes = new Uint8Array(total);
+    let offset = 0;
+    for (const [keyBytes, valueBytes] of encoded) {
+      headerBytes.set(keyBytes, offset); offset += keyBytes.length; headerBytes[offset++] = 0;
+      headerBytes.set(valueBytes, offset); offset += valueBytes.length; headerBytes[offset++] = 0;
+    }
+    return { messageId, headerBytes };
   }
 
   _safeNumber(value, label) {

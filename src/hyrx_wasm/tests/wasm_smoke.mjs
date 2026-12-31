@@ -12,6 +12,7 @@ assert.equal(engine.ready, true);
 // The JS facade must never silently round a uint64 through Number.
 assert.equal(engine._toUint64(Number.MAX_SAFE_INTEGER, 'id'), BigInt(Number.MAX_SAFE_INTEGER));
 assert.equal(engine._toUint64(0xffffffffffffffffn, 'id'), 0xffffffffffffffffn);
+assert.equal(engine._publicUint64(0x20000000000000n, 'id'), 0x20000000000000n);
 assert.throws(() => engine._toUint64(Number.MAX_SAFE_INTEGER + 1, 'id'), /safe integer/);
 assert.throws(() => engine._toUint64(-1, 'id'), /unsigned 64-bit range/);
 assert.throws(() => engine._safeNumber(0x20000000000000n, 'counter'), /safe integer range/);
@@ -34,6 +35,36 @@ assert.throws(() => engine.acknowledge(consumer, Number.MAX_SAFE_INTEGER + 1), /
 assert.throws(() => engine.reject(consumer, Number.MAX_SAFE_INTEGER + 1), /safe integer/);
 assert.equal(engine.acknowledge(BigInt(consumer), BigInt(firstTag)), 1);
 assert.equal(engine.nextMessage(consumer), 0);
+
+// Application metadata round-trips exactly, including UTF-8 and embedded equals.
+assert.equal(engine.publishToQueue(
+  'metadata',
+  new TextEncoder().encode('financial-message-envelope'),
+  'smoke',
+  {
+    messageId: 0x123456789abcdef0n,
+    headers: new Map([
+      ['content-type', 'application/json; charset=utf-8'],
+      ['correlation-id', 'payment=2026-0001'],
+      ['idempotency-key', 'ledger-entry-000042'],
+      ['origin', 'Treasury Δ']
+    ])
+  }
+), 1);
+const metadataTag = engine.nextMessage(consumer);
+const metadata = engine.readMetadata(consumer, metadataTag);
+assert.equal(metadata.messageId, 0x123456789abcdef0n);
+assert.equal(metadata.headers.get('content-type'), 'application/json; charset=utf-8');
+assert.equal(metadata.headers.get('correlation-id'), 'payment=2026-0001');
+assert.equal(metadata.headers.get('idempotency-key'), 'ledger-entry-000042');
+assert.equal(metadata.headers.get('origin'), 'Treasury Δ');
+assert.equal(engine.acknowledge(consumer, metadataTag), 1);
+assert.throws(() => engine.publishToQueue('bad-meta', new Uint8Array(1), 'smoke', {
+  headers: { '': 'empty-key' }
+}), /header key\/value/);
+assert.throws(() => engine.publishToQueue('bad-meta', new Uint8Array(1), 'smoke', {
+  messageId: Number.MAX_SAFE_INTEGER + 1
+}), /safe integer/);
 
 // Empty payloads are valid messages, not failed reads.
 assert.equal(engine.publishToQueue('empty', new Uint8Array(0), 'smoke'), 1);
