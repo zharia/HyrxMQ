@@ -91,3 +91,14 @@ Full-repository CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/5
 
 
 The same full CI run [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414) passed ABI-05 raw pointer-position qualification in the actual-WASM smoke. The 35-export surface assertion, raw ABI allocation-site sweeps and all four bounded state models also remained green.
+
+
+## FSM-03B — two-queue topology and routing — implemented; current CI qualification
+
+The two-queue topology tranche is now implemented in the actual-WASM/JavaScript smoke suite. It enumerates all **16,105 traces** of depth zero through four over 11 actions: bind/unbind each of two queues, publish through a shared direct exchange, delete/redeclare each queue, and delete/redeclare the exchange. Each trace starts from a fresh engine with two capacity-two queues.
+
+The independent model checks exact operation results and error classes for missing/duplicate resources, binding lifecycle, unroutable publication, destination-capacity rejection, deletion cleanup and redeclaration. After every transition it compares queue existence, sorted queue names, per-queue depth, exchange existence and published/delivered/acknowledged/rejected/consumer accounting. Publication to multiple destinations is checked for atomic capacity failure.
+
+The implementation and a generated assertion tying the public header to all 35 raw WASM exports were committed in commit `f1eb05d54cabff774fb29f36e33651461ddaceff`. The native/WASM CI job for run [53042317583](https://github.com/zharia/HyrxMQ/actions/runs/53042317583) completed successfully, including the HyrxWASM test suite, seeded fuzz campaigns, actual-WASM smoke, 250,000-cycle soak and bounded-memory exhaustion/recovery. The overall repository run was still in progress at the time of this update; do not record this as a full-repository green run until the Router/build job completes.
+
+This closes the two-queue topology tranche only. It does not exhaust three or more queues, multiple simultaneous exchanges, multiple keys or all exchange types. FSM-04 allocation-failure state-sequence exploration and the remaining ABI negative/lifecycle partitions remain open.
