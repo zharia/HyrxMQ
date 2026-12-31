@@ -423,6 +423,8 @@ const statPointers = statSizes.map(size => wasmExports.hyrx_alloc(size));
 assert.ok(statPointers.every(pointer => pointer > 0));
 for (let i = 0; i < statPointers.length; i++) {
   new Uint8Array(wasmExports.memory.buffer, statPointers[i], statSizes[i]).fill(0xa5);
+}
+for (let i = 0; i < statPointers.length; i++) {
   const args = [...statPointers];
   args[i] = 0;
   wasmExports.hyrx_stats(...args);
