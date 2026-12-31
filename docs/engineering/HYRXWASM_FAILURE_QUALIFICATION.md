@@ -131,3 +131,10 @@ The new tests exposed and fixed a JS facade defect: WebAssembly `i64` results ar
 This batch improves direct coverage but does not complete exhaustive argument/error qualification for all 35 exports. Remaining work: per-export allocation-failure and lifecycle-precedence tests; bounded exhaustive delivery/settlement/cancellation/topology model; browser compatibility; a deployment/session memory envelope; and final invariant-to-evidence review.
 
 Run 53035648013 also passed all six seeded fuzz campaigns (300,000 executions), native and sanitizer suites, 50,000-cycle smoke, 250,000-cycle soak and bounded-memory exhaustion/recovery. Memory remained stable at 1,900,544 bytes after warm-up; exhaustion/recovery passed at 15,990,784 bytes after 14 allocations and 7 reuse operations. Fuzz artifact: [18359081271](https://github.com/zharia/HyrxMQ/actions/runs/53035648013/artifacts/18359081271).
+
+
+## Bounded exhaustive model — first tranche passed
+
+The first bounded delivery-state model passed as part of full CI [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/53036653624). It exhaustively enumerates 1,555 action traces up to depth four for one queue (capacity two), one prefetch-one consumer and six operations: publish, register, next, ACK, reject and cancel. An independent model checks payload/message identity, FIFO order, redelivery count, queue depth, capacity, settlement, cancellation and accounting after every transition.
+
+The model's scope and explicit limitations are recorded in [HYRXWASM_EXHAUSTIVE_STATE_MODEL.md](HYRXWASM_EXHAUSTIVE_STATE_MODEL.md). This is bounded exhaustive evidence, not a proof. Two-consumer exploration, bounded topology exploration and deterministic allocation-failure transitions remain open (FSM-02 through FSM-04).
