@@ -5,6 +5,11 @@
 **Status:** HyrxWASM stabilisation is now the active prerequisite; network integration is deferred  
 **Scope:** First stabilise and qualify the existing embedded HyrxWASM engine and its public interfaces. Only after that gate passes may the separate AMQP 0-9-1 browser/network work for Chronos Aquarium begin.
 
+
+## Document status and precedence
+
+This plan is a chronological engineering record. Earlier milestone and progress sections preserve the outstanding gates as they stood at the time of each update; their historical references to pending work or remaining tasks are not the current status. The authoritative current qualification state is the **Final qualification update — six seeded campaigns passed** at the end of this document. It supersedes earlier snapshots. The latest completed full-repository evidence is CI run [53026183944](https://github.com/zharia/HyrxMQ/actions/runs/53026183944), source commit `2b937bbbb344de73c54c556968a403886c71a3fa`; all three jobs passed. Current remaining work is limited to deployment-envelope definition (if a longer allocator soak is required) and final release sign-off against the invariant-to-evidence matrix.
+
 ## Objective
 
 Use cross-simulation organism migration as a demanding, concrete browser/WASM workload for HyrxWASM. The preferred remote browser interconnection is **WSS carrying AMQP 0-9-1**: WebSocket is the secure, persistent browser-compatible carrier, while AMQP 0-9-1 remains the messaging protocol. Do not substitute a proprietary JSON-over-WebSocket protocol. Hyrx must remain a general messaging technology: no simulation-specific concepts, identity schemas, ownership state machines or biological policy belong in Hyrx Core, HyrxWASM's generic messaging contract or the AMQP adapter.
