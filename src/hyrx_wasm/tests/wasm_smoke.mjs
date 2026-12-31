@@ -52,7 +52,7 @@ recoveryEngine.shutdown();
 
 // The JS facade must never silently round a uint64 through Number.
 assert.equal(engine._toUint64(Number.MAX_SAFE_INTEGER, 'id'), BigInt(Number.MAX_SAFE_INTEGER));
-assert.equal(engine._toUint64(-1ffffffffn, 'id'), -1ffffffffn);
+assert.equal(engine._toUint64(0xffffffffffffffffn, 'id'), 0xffffffffffffffffn);
 assert.equal(engine._publicUint64(0x20000000000000n, 'id'), 0x20000000000000n);
 assert.equal(engine._publicUint64(-81985529216486896n, 'id'), 0xfedcba9876543210n,
   'signed WebAssembly i64 result was not restored to uint64');
@@ -502,7 +502,7 @@ assert.equal(allocation % 8, 0);
 wasmExports.hyrx_free(allocation);
 wasmExports.hyrx_free(allocation);
 wasmExports.hyrx_free(allocation + 8); // interior pointer
-wasmExports.hyrx_free(-1);    // outside managed heap
+wasmExports.hyrx_free(0xffffffff);    // outside managed heap
 
 // Deterministic fragmentation/reuse campaign with guards in every live block.
 const allocatorBlocks = [];
@@ -576,7 +576,7 @@ for (const allocatorSeed of [0x6d2b79f5, 0x243f6a88, 0xb7e15162, 0x9e3779b9]) {
 }
 
 // Reject an unrepresentable allocation size, then prove the allocator remains usable.
-assert.equal(wasmExports.hyrx_alloc(-1), 0);
+assert.equal(wasmExports.hyrx_alloc(0xffffffff), 0);
 const afterOverflow = wasmExports.hyrx_alloc(64);
 assert.ok(afterOverflow > 0);
 wasmExports.hyrx_free(afterOverflow);
