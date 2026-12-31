@@ -8,7 +8,7 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 HyrxWASM has passed the current stabilisation qualification tranche, including deterministic regression, native sanitizers, six seeded coverage-guided fuzz campaigns, actual-WASM lifecycle tests, allocator churn, bounded-memory exhaustion/recovery and an extended runtime soak. This is strong test evidence for the defined in-memory operating envelope; it is not a claim of formal verification, universal correctness, crash-free operation or financial-sector certification.
 
-**Latest full-repository qualification CI:** [run 53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936), source commit `f69ff69287bc811f1c43e54ab9e13c219357ba12`. All four jobs passed: HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, production broker image and Build/Router regression.
+**Latest full-repository qualification CI:** [run 53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414), source commit `178271039fb5efdc2be6399c6670ac172c8e3c36`. All four jobs passed: HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, production broker image and Build/Router regression.
 
 ### Qualification evidence
 
@@ -254,3 +254,8 @@ FSM-03 now passes: 2,801 traces up to depth four covering queue/exchange declara
 FSM-03B passes in full CI [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936): 16,105 traces up to depth four over two queues, one direct exchange, binding/unbinding, shared publish, capacity failure, queue deletion/redeclaration and exchange deletion/redeclaration. The test checks per-queue depth and atomic routing failure when either destination is full.
 
 Raw ABI allocation-failure injection also passes: each allocation position is failed for engine replacement, queue creation, exchange creation, the allocator export, and both direct-queue and exchange-routed metadata publish. Failure preserves the existing engine and all observable queue/publication state; subsequent successful operations prove recovery. The same run checks all 35 header-declared ABI exports are present in the built WASM module. Full qualification details and remaining per-export argument partitions are in the engineering matrices.
+
+
+### Raw ABI pointer-position qualification
+
+ABI-05 passed in full CI [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414). Direct WASM tests now reject NULL at each bind/unbind string position, deletion and lookup names, prefetch queue name, invalid zero consumer identities, route/payload/destination/header pointers in both metadata publish families, and NULL payload/header output buffers for valid deliveries. The tests assert exact error codes and preserve queue depth on rejected publishes. The ABI matrix records the remaining per-export partitions.

@@ -1,7 +1,7 @@
 # HyrxWASM Browser Compatibility
 
 **Current result:** browser qualification passed on all three Playwright-managed engines in two consecutive full-repository runs.  
-**Latest full CI run:** [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936). All four repository jobs passed, including this browser job.  
+**Latest full CI run:** [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414). All four repository jobs passed, including this browser job.  
 **Pinned automation runtime:** Playwright 1.66.1, Node.js 22, Ubuntu latest.
 
 ## Tested browser matrix
@@ -58,4 +58,4 @@ Until those decisions are made, the passing matrix establishes current desktop e
 
 ## Latest full-repository validation
 
-The same three browser builds passed again in full CI run [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936), which passed all four repository jobs. This confirms the browser job is part of the green full-repository workflow, rather than only an isolated passing job.
+The same three browser builds passed again in full CI run [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414), which passed all four repository jobs. This confirms the browser job is part of the green full-repository workflow, rather than only an isolated passing job.

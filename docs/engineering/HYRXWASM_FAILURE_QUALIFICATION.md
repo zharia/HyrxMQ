@@ -3,8 +3,8 @@
 **Repository:** `zharia/HyrxMQ`  
 **Component:** `src/hyrx_wasm`  
 **Status date:** 31 December 2026  
-**Latest passing qualification source commit:** `f69ff69287bc811f1c43e54ab9e13c219357ba12`.  
-**Latest full-repository CI:** [run 53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936) — all four jobs passed.
+**Latest passing qualification source commit:** `178271039fb5efdc2be6399c6670ac172c8e3c36`.  
+**Latest full-repository CI:** [run 53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414) — all four jobs passed.
 
 ## ABI inventory
 
@@ -179,3 +179,10 @@ The 250,000-cycle soak completed in 1,219.1 ms with stable post-warm-up linear m
 The raw ABI allocation-failure batch sweeps engine replacement (six allocation positions), queue creation (four), exchange creation, `hyrx_alloc`, and all six allocations in direct-queue and exchange-routed metadata publication. Failed operations preserve the live engine, topology, queue depth and published accounting; successful retries pass. This is deterministic allocation-site coverage, not a formal proof or exhaustive exploration of every internal operation sequence.
 
 Remaining work is narrower but material: residual per-export NULL/missing/lifecycle-precedence/error-code partitions; more than two queues, multiple exchanges and routing-key/exchange-type combinations in exhaustive topology exploration; broader allocation-failure state sequences; minimum browser-version and target-device policy; and deployment-specific session duration, memory, concurrency and worker/tab ownership decisions. The component remains in-memory and single-threaded; no persistence, replication or post-destruction recovery is promised.
+
+
+## ABI-05 raw pointer-position qualification — passed
+
+The actual-WASM smoke in full CI [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414) now exercises NULL at every string-pointer position for bind/unbind, NULL delete and lookup names, NULL queue in prefetch registration, invalid zero consumer identities for unregister/ACK/reject, NULL route/payload/destination/header pointers in both metadata publish exports, and NULL payload/header output buffers with valid deliveries. Each failure asserts the exact raw error code; publish failures also assert unchanged queue depth. The raw ABI test cases execute sequentially so that the error register is checked before subsequent inspection calls can overwrite it.
+
+The ABI matrix remains the authoritative per-export inventory. These cases narrow, but do not eliminate, the outstanding lifecycle, missing-entity and error-precedence partitions.

@@ -1,7 +1,7 @@
 # HyrxWASM Bounded Exhaustive State Model
 
 **Status:** FSM-01, FSM-02, FSM-03 and FSM-03B passed; selected FSM-04 allocation-site sweeps passed.  
-**Latest full-repository evidence:** CI [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936) — all four jobs passed.  
+**Latest full-repository evidence:** CI [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414) — all four jobs passed.  
 **Implementation:** `src/hyrx_wasm/tests/wasm_smoke.mjs` (bounded state models and ABI export-surface check) and `src/hyrx_wasm/src/test_hyrx.c` (raw ABI allocation-failure injection).
 
 ## Model boundary
@@ -82,9 +82,12 @@ A Playwright browser smoke harness exercises the ABI 1.2 message path in Chromiu
 
 ## Latest full CI result
 
-Full-repository CI [53040123936](https://github.com/zharia/HyrxMQ/actions/runs/53040123936) passed all four jobs: broker image, HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, and Build/Router regression. The HyrxWASM job passed FSM-01 (1,555 traces), FSM-02 (16,105 traces), FSM-03 (2,801 traces), and FSM-03B (16,105 traces), plus the raw ABI allocation-failure tests and 35-export surface assertion. The browser job passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2.
+Full-repository CI [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414) passed all four jobs: broker image, HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, and Build/Router regression. The HyrxWASM job passed FSM-01 (1,555 traces), FSM-02 (16,105 traces), FSM-03 (2,801 traces), and FSM-03B (16,105 traces), plus the raw ABI allocation-failure tests and 35-export surface assertion. The browser job passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2.
 
 
 ## FSM-03 passing evidence
 
 Full-repository CI [53038797163](https://github.com/zharia/HyrxMQ/actions/runs/53038797163) passed all four jobs, including FSM-01 (1,555 traces), FSM-02 (16,105 traces) and FSM-03 (2,801 traces). The same run passed native and sanitizer suites, six seeded fuzz campaigns (300,000 executions), actual WASM/JS smoke, browser compatibility, maximum topology, exact 16 MiB payload round-trip, 250,000-cycle soak and bounded-memory exhaustion/recovery. Fuzz corpus artifact: [18360108348](https://github.com/zharia/HyrxMQ/actions/runs/53038797163/artifacts/18360108348).
+
+
+The same full CI run [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414) passed ABI-05 raw pointer-position qualification in the actual-WASM smoke. The 35-export surface assertion, raw ABI allocation-site sweeps and all four bounded state models also remained green.
