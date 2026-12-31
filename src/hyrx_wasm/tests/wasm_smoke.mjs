@@ -8,7 +8,15 @@ globalThis.fetch = async () => new Response(wasmBytes, { status: 200 });
 const engine = new HyrxEngine();
 assert.equal(await engine.init(32, 'hyrx-wasm-smoke'), true);
 assert.equal(engine.ready, true);
-assert.equal(engine._exports().hyrx_abi_version(), 0x00010000);
+assert.equal(engine._exports().hyrx_abi_version(), 0x00010001);
+assert.equal(engine.getLastError().name, 'NONE');
+
+// A failed replacement artifact must not destroy the currently working instance.
+const workingFetch = globalThis.fetch;
+globalThis.fetch = async () => new Response(new Uint8Array([0, 1, 2, 3]), { status: 200 });
+await assert.rejects(engine.init(32, 'invalid-wasm'), /Unsupported HyrxWASM ABI version/);
+assert.equal(engine.ready, true);
+globalThis.fetch = workingFetch;
 
 // The JS facade must never silently round a uint64 through Number.
 assert.equal(engine._toUint64(Number.MAX_SAFE_INTEGER, 'id'), BigInt(Number.MAX_SAFE_INTEGER));
@@ -23,11 +31,20 @@ assert.equal(engine._encodePayload(new Uint8Array(16 * 1024 * 1024)).byteLength,
 assert.throws(() => engine._encodePayload(new Uint8Array(16 * 1024 * 1024 + 1)), /16 MiB/);
 
 assert.equal(engine.declareQueue('smoke'), 1);
+assert.equal(engine.getLastError().name, 'NONE');
+assert.equal(engine.declareQueue('smoke'), 0);
+assert.equal(engine.getLastError().name, 'ALREADY_EXISTS');
+assert.equal(engine.clearLastError(), true);
+assert.equal(engine.getLastError().name, 'NONE');
 assert.equal(engine.hasQueue('smoke'), 1);
 assert.deepEqual(engine.listQueues(), ['smoke']);
+assert.equal(engine.consume('missing-queue'), 0);
+assert.equal(engine.getLastError().name, 'NOT_FOUND');
 
 const consumer = engine.consume('smoke');
 assert.ok(consumer > 0);
+assert.equal(engine.nextMessage(consumer), 0);
+assert.equal(engine.getLastError().name, 'NO_MESSAGE');
 
 // Delivery tags start at one; zero is reserved for an empty queue.
 assert.equal(engine.publishToQueue('small', new TextEncoder().encode('hello'), 'smoke'), 1);
@@ -117,7 +134,9 @@ assert.equal(engine.publishToQueue('private', new TextEncoder().encode('owned'),
 const ownedTag = engine.nextMessage(replacement);
 assert.ok(ownedTag > 0);
 assert.throws(() => engine.readPayload(otherConsumer, ownedTag), /Invalid or unavailable delivery/);
+assert.equal(engine.getLastError().name, 'INVALID_DELIVERY');
 assert.equal(engine.acknowledge(otherConsumer, ownedTag), 0);
+assert.equal(engine.getLastError().name, 'INVALID_DELIVERY');
 assert.equal(engine.acknowledge(replacement, ownedTag), 1);
 assert.equal(engine.unregisterConsumer(otherConsumer), 1);
 

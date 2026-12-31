@@ -24,35 +24,73 @@ export class HyrxEngine {
     if (!Number.isInteger(queueCapacity) || queueCapacity < 0 || queueCapacity > 65536) {
       throw new RangeError('queueCapacity must be an integer between 0 and 65536');
     }
-    if (this._instance) this.shutdown();
-    this._ready = false;
-
+    const previousInstance = this._instance;
+    const previousReady = this._ready;
+    let candidateInstance = null;
     try {
       const response = await fetch(wasmUrl);
       if (!response.ok) throw new Error(`Unable to load HyrxWASM (${response.status})`);
       const bytes = await response.arrayBuffer();
       const memory = new WebAssembly.Memory({ initial: 256 });
-      const { instance } = await WebAssembly.instantiate(bytes, { env: { memory } });
-      if (typeof instance.exports.hyrx_abi_version !== 'function' ||
-          instance.exports.hyrx_abi_version() !== 0x00010000) {
-        throw new Error('Unsupported HyrxWASM ABI version (expected 1.0)');
+      const result = await WebAssembly.instantiate(bytes, { env: { memory } });
+      candidateInstance = result.instance;
+      if (typeof candidateInstance.exports.hyrx_abi_version !== 'function' ||
+          candidateInstance.exports.hyrx_abi_version() !== 0x00010001) {
+        throw new Error('Unsupported HyrxWASM ABI version (expected 1.1)');
       }
-      if (typeof instance.exports.hyrx_init !== 'function') {
+      if (typeof candidateInstance.exports.hyrx_init !== 'function') {
         throw new Error('HyrxWASM artifact is missing hyrx_init');
       }
-      if (!instance.exports.hyrx_init(queueCapacity)) {
+      if (!candidateInstance.exports.hyrx_init(queueCapacity)) {
         throw new Error('HyrxWASM engine initialisation failed');
       }
-      this._instance = instance;
+
+      // Commit replacement only after its own engine has initialised successfully.
+      this._instance = candidateInstance;
       this._ready = true;
+      if (previousInstance && previousReady) previousInstance.exports.hyrx_shutdown();
       return true;
     } catch (error) {
-      this._instance = null;
-      this._ready = false;
+      if (candidateInstance && candidateInstance !== previousInstance) {
+        try { candidateInstance.exports.hyrx_shutdown?.(); } catch { /* candidate is discarded */ }
+      }
+      this._instance = previousInstance;
+      this._ready = previousReady;
       throw error;
     }
   }
 
+  /// Return the last raw ABI status without consuming or clearing it.
+  /// Status is maintained per WASM instance; the current engine is single-threaded.
+  getLastError() {
+    const code = this._exports().hyrx_last_error();
+    const errors = {
+      0: ['NONE', 'No error'],
+      1: ['NOT_INITIALIZED', 'The engine is not initialized'],
+      2: ['INVALID_ARGUMENT', 'An argument is invalid'],
+      3: ['NOT_FOUND', 'A named resource or consumer was not found'],
+      4: ['ALREADY_EXISTS', 'The resource already exists'],
+      5: ['CAPACITY_EXCEEDED', 'A configured capacity or routing limit was reached'],
+      6: ['ALLOCATION_FAILED', 'Memory allocation failed'],
+      7: ['UNROUTABLE', 'No destination queue matched the message'],
+      8: ['INVALID_DELIVERY', 'The delivery is invalid or is not owned by this consumer'],
+      9: ['UNSUPPORTED', 'The requested feature is not supported'],
+      10: ['LIMIT_EXCEEDED', 'An input exceeded a supported limit'],
+      11: ['NO_MESSAGE', 'The consumer queue has no ready message'],
+      12: ['PREFETCH_LIMIT', 'The consumer has reached its outstanding-delivery limit'],
+      13: ['BUFFER_TOO_SMALL', 'The output buffer is too small'],
+      14: ['IDENTIFIER_EXHAUSTED', 'An unsigned identifier space is exhausted'],
+      15: ['INTERNAL', 'An internal invariant was not satisfied']
+    };
+    const [name, message] = errors[code] || ['UNKNOWN', 'Unrecognised HyrxWASM status code'];
+    return { code, name, message };
+  }
+
+  /// Explicitly clear the per-instance status register.
+  clearLastError() {
+    this._exports().hyrx_clear_error();
+    return true;
+  }
   /// Check if engine is initialized.
   get ready() {
     return this._ready;

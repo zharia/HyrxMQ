@@ -379,8 +379,23 @@ static void test_engine(void) {
 static void test_wasm_export_contract(void) {
     TEST("wasm ABI: metadata round-trip and malformed-input rejection");
     ASSERT(hyrx_abi_version() == HYRX_WASM_ABI_VERSION);
+    hyrx_clear_error();
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NONE);
     ASSERT(hyrx_init(8) == 1);
     ASSERT(hyrx_declare_queue("abi") == 1);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NONE);
+    ASSERT(hyrx_declare_queue("abi") == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_ALREADY_EXISTS);
+    ASSERT(hyrx_consume("missing") == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NOT_FOUND);
+    ASSERT(hyrx_declare_exchange("headers-not-supported", HYRX_EXCHANGE_HEADERS) == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_UNSUPPORTED);
+    ASSERT(hyrx_declare_queue("empty-abi") == 1);
+    uint64_t empty_consumer = hyrx_consume("empty-abi");
+    ASSERT(empty_consumer != 0);
+    ASSERT(hyrx_next_message(empty_consumer) == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NO_MESSAGE);
+    ASSERT(hyrx_unregister_consumer(empty_consumer) == 1);
 
     const uint8_t body[] = {0x00, 0x7f, 0x80, 0xff};
     const uint8_t headers[] = {
@@ -411,7 +426,13 @@ static void test_wasm_export_contract(void) {
     ASSERT(hyrx_read_payload(consumer, tag, decoded, sizeof(decoded)) == sizeof(body));
     ASSERT(memcmp(decoded, body, sizeof(body)) == 0);
     ASSERT(hyrx_read_payload(consumer, tag, NULL, sizeof(decoded)) == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_INVALID_ARGUMENT);
+    uint8_t too_small[2] = {0xaa, 0xbb};
+    ASSERT(hyrx_read_payload(consumer, tag, too_small, sizeof(too_small)) == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_BUFFER_TOO_SMALL);
+    ASSERT(too_small[0] == 0xaa && too_small[1] == 0xbb);
     ASSERT(hyrx_read_payload(consumer, tag, decoded, 0) == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_BUFFER_TOO_SMALL);
 
     // Incomplete NUL-pair encodings are rejected without enqueueing a message.
     const uint8_t malformed[] = {'b','a','d',0,'v','a','l'};
@@ -429,12 +450,20 @@ static void test_wasm_export_contract(void) {
     ASSERT(hyrx_get_queue_depth("abi") == 0);
 
     ASSERT(hyrx_acknowledge(consumer, tag) == 1);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NONE);
     ASSERT(hyrx_unregister_consumer(consumer) == 1);
     hyrx_stats(NULL, NULL, NULL, NULL, NULL, NULL); // Null output pointers are a no-op.
+    // Reinitialisation is transactional: invalid configuration preserves the live engine.
+    ASSERT(hyrx_init(HYRX_QUEUE_MAX_MESSAGES + 1u) == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_INVALID_ARGUMENT);
+    ASSERT(hyrx_has_queue("abi") == 1);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NONE);
     hyrx_shutdown();
     ASSERT(hyrx_delivery_message_id(consumer, tag) == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NOT_INITIALIZED);
     ASSERT(hyrx_delivery_headers_size(consumer, tag) == 0xffffffffu);
     ASSERT(hyrx_read_delivery_headers(consumer, tag, NULL, 0) == 0xffffffffu);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NOT_INITIALIZED);
     PASS();
 }
 

@@ -10,6 +10,7 @@
 CC := gcc
 WASM_CC := clang
 CFLAGS := -O2 -Wall -Wextra -Isrc
+SANITIZER_CFLAGS := -O1 -g -Wall -Wextra -Isrc -fsanitize=address,undefined -fno-omit-frame-pointer
 WASM_CFLAGS := --target=wasm32-wasip1 -O2 -Wall -Isrc -nostdlib \
                -Wl,--no-entry -Wl,--export-all -Wl,--allow-undefined
 
@@ -17,7 +18,9 @@ SRC_DIR := src
 BUILD_DIR := build
 DIST_DIR := dist
 
-.PHONY: native test test-wasm serve clean wasm
+SANITIZER_BIN := $(BUILD_DIR)/hyrx_test_sanitize
+
+.PHONY: native test test-wasm test-sanitize serve clean wasm
 
 native: $(BUILD_DIR)/hyrx_test
 
@@ -32,8 +35,15 @@ $(DIST_DIR)/hyrx.wasm: $(SRC_DIR)/hyrx_wasm.c $(SRC_DIR)/hyrx_wasm.h $(SRC_DIR)/
 	$(WASM_CC) $(WASM_CFLAGS) $(SRC_DIR)/hyrx_wasm.c -o $@
 	@echo "Built $@ ($(shell du -h $@ | cut -f1))"
 
+$(SANITIZER_BIN): $(SRC_DIR)/test_hyrx.c $(SRC_DIR)/hyrx_wasm.c $(SRC_DIR)/hyrx_wasm.h $(SRC_DIR)/engine.h $(SRC_DIR)/queue.h $(SRC_DIR)/exchange.h $(SRC_DIR)/message.h $(SRC_DIR)/buffer.h $(SRC_DIR)/pool.h $(SRC_DIR)/freestanding.h
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(SANITIZER_CFLAGS) $(SRC_DIR)/test_hyrx.c $(SRC_DIR)/hyrx_wasm.c -o $@
+
 test: native
 	$(BUILD_DIR)/hyrx_test
+
+test-sanitize: $(SANITIZER_BIN)
+	ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 $(SANITIZER_BIN)
 
 test-wasm: wasm
 	node tests/wasm_smoke.mjs

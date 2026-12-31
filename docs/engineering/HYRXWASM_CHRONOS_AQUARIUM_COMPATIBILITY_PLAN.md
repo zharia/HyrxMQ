@@ -72,6 +72,10 @@ Qualification work added:
 
 **Versioned C ABI and native-test integration (2026-12-31):** added `src/hyrx_wasm/src/hyrx_wasm.h` as the authoritative exported function declaration, with ABI version `1.0`. The JavaScript loader rejects incompatible artifacts before initialising the engine. The native test target now compiles `hyrx_wasm.c` as a separate translation unit and links it against the same public header. Run 52994287546 exposed the missing link step; the revised Makefile corrects this rather than including a C implementation file inside another C file. The implementation tree has been reconciled with the last verified revision so the metadata C exports, hardened allocator, consumer ownership logic and atomic routing code remain present.
 
+
+
+**ABI error and native sanitiser tranche (2026-12-31):** the raw ABI is bumped to 1.1 and exposes a per-instance last-error register while retaining prior return values. Status codes distinguish uninitialised engine, invalid argument, missing/duplicate resource, capacity/allocation failure, unroutable publish, invalid delivery, unsupported feature, input limit, empty queue, prefetch limit, short output buffer and identifier exhaustion. Engine reinitialisation now constructs a replacement before swapping it into service, so an invalid capacity or allocation failure cannot destroy the existing engine. Payload reads reject insufficient output capacity without partially copying a message. The native suite gains ASan/UBSan execution in CI. This tranche is implemented; the new CI run is the qualification gate.
+
 ### Stabilisation milestones
 
 - **HW-S0 — Baseline and contract:** identify the actual shipped artifact, compiler/runtime assumptions, exported symbols, WIT status, package entry points and existing test coverage. Capture reproducible baseline build/test results.

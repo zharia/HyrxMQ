@@ -5,11 +5,31 @@
 #ifndef HYRX_WASM_H
 #define HYRX_WASM_H
 #include "freestanding.h"
-#define HYRX_WASM_ABI_VERSION 0x00010000u
+#define HYRX_WASM_ABI_VERSION 0x00010001u
+typedef enum {
+    HYRX_WASM_ERROR_NONE = 0,
+    HYRX_WASM_ERROR_NOT_INITIALIZED = 1,
+    HYRX_WASM_ERROR_INVALID_ARGUMENT = 2,
+    HYRX_WASM_ERROR_NOT_FOUND = 3,
+    HYRX_WASM_ERROR_ALREADY_EXISTS = 4,
+    HYRX_WASM_ERROR_CAPACITY_EXCEEDED = 5,
+    HYRX_WASM_ERROR_ALLOCATION_FAILED = 6,
+    HYRX_WASM_ERROR_UNROUTABLE = 7,
+    HYRX_WASM_ERROR_INVALID_DELIVERY = 8,
+    HYRX_WASM_ERROR_UNSUPPORTED = 9,
+    HYRX_WASM_ERROR_LIMIT_EXCEEDED = 10,
+    HYRX_WASM_ERROR_NO_MESSAGE = 11,
+    HYRX_WASM_ERROR_PREFETCH_LIMIT = 12,
+    HYRX_WASM_ERROR_BUFFER_TOO_SMALL = 13,
+    HYRX_WASM_ERROR_IDENTIFIER_EXHAUSTED = 14,
+    HYRX_WASM_ERROR_INTERNAL = 15
+} hyrx_wasm_error_t;
 #ifdef __cplusplus
 extern "C" {
 #endif
 uint32_t hyrx_abi_version(void);
+uint32_t hyrx_last_error(void);
+void hyrx_clear_error(void);
 void *hyrx_alloc(uint32_t size);
 void hyrx_free(void *ptr);
 int hyrx_init(uint32_t queue_capacity);
