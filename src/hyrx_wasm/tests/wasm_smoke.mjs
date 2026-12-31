@@ -670,7 +670,7 @@ assert.equal(statsAfterSoak.rejected, statsBeforeSoak.rejected);
 assert.equal(statsAfterSoak.queues, statsBeforeSoak.queues);
 assert.equal(statsAfterSoak.consumers, statsBeforeSoak.consumers);
 assert.equal(engine.listQueues().includes('smoke'), true);
-assert.equal(statsAfterSoak.queues, 3); // smoke, prefetch and ABI-boundary queues
+assert.equal(statsAfterSoak.queues, 4); // smoke, prefetch, ABI-boundary and ABI-publish queues
 
 // Maximum configured topology: exact queue, exchange, binding and consumer
 // limits must be accepted; the first over-limit operation must fail closed.
