@@ -232,6 +232,40 @@ static inline char *strtok(char *str, const char *delim) {
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+
+#ifdef HYRX_TEST_ALLOCATOR
+// Native-test-only deterministic allocation failure injection. Production
+// native and WASM builds do not define this macro and retain libc allocation.
+static long _hyrx_test_allocations_before_failure = -1;
+
+static inline void hyrx_test_allocator_fail_after(long successful_allocations) {
+    _hyrx_test_allocations_before_failure = successful_allocations;
+}
+
+static inline void hyrx_test_allocator_reset(void) {
+    _hyrx_test_allocations_before_failure = -1;
+}
+
+static inline int hyrx_test_allocator_should_fail(void) {
+    if (_hyrx_test_allocations_before_failure < 0) return 0;
+    if (_hyrx_test_allocations_before_failure == 0) return 1;
+    _hyrx_test_allocations_before_failure--;
+    return 0;
+}
+
+static inline void *hyrx_test_malloc(size_t size) {
+    if (hyrx_test_allocator_should_fail()) return NULL;
+    return malloc(size);
+}
+
+static inline void *hyrx_test_calloc(size_t count, size_t size) {
+    if (hyrx_test_allocator_should_fail()) return NULL;
+    return calloc(count, size);
+}
+
+#define malloc(size) hyrx_test_malloc(size)
+#define calloc(count, size) hyrx_test_calloc(count, size)
+#endif
 #endif
 
 #endif // HYRX_RUNTIME_H
