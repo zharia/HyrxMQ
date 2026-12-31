@@ -164,6 +164,11 @@ static void test_engine_consumer_lifecycle(void) {
     ASSERT(second != 0 && second != first);
     uint64_t tag2 = hyrx_engine_next_message(e, second);
     ASSERT(tag2 == 2);
+    uint32_t foreign_len = 99;
+    ASSERT(hyrx_engine_read_payload(e, second, tag1, &foreign_len) == NULL);
+    ASSERT(foreign_len == 0); // cannot read another consumer's delivery
+    ASSERT(hyrx_engine_read_payload(e, first, tag2, &foreign_len) == NULL);
+    ASSERT(foreign_len == 0);
     ASSERT(!hyrx_engine_acknowledge(e, second, tag1)); // cannot ack another consumer's delivery
     ASSERT(!hyrx_engine_acknowledge(e, first, tag2));
 
