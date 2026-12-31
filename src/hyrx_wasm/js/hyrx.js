@@ -384,7 +384,7 @@ export class HyrxEngine {
     let total = 0;
     for (const [key, value] of entries) {
       if (typeof key !== 'string' || typeof value !== 'string' ||
-          key.includes('\\0') || value.includes('\\0')) {
+          key.includes('\0') || value.includes('\0')) {
         throw new TypeError('header keys and values must be strings without NUL characters');
       }
       const keyBytes = encoder.encode(key);
@@ -433,7 +433,7 @@ export class HyrxEngine {
     const { ptr } = this._allocString(str);
     try {
       const result = fn(ptr);
-      return typeof result === 'bigint' ? Number(result) : result;
+      return result;
     } finally {
       exp.hyrx_free(ptr);
     }

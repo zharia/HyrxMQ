@@ -13,6 +13,8 @@ assert.equal(engine.ready, true);
 assert.equal(engine._toUint64(Number.MAX_SAFE_INTEGER, 'id'), BigInt(Number.MAX_SAFE_INTEGER));
 assert.equal(engine._toUint64(0xffffffffffffffffn, 'id'), 0xffffffffffffffffn);
 assert.equal(engine._publicUint64(0x20000000000000n, 'id'), 0x20000000000000n);
+assert.equal(engine._writeString('uint64', () => 0x20000000000000n), 0x20000000000000n);
+assert.equal(engine._writeStrings(['uint64'], () => 0x20000000000000n), 0x20000000000000n);
 assert.throws(() => engine._toUint64(Number.MAX_SAFE_INTEGER + 1, 'id'), /safe integer/);
 assert.throws(() => engine._toUint64(-1, 'id'), /unsigned 64-bit range/);
 assert.throws(() => engine._safeNumber(0x20000000000000n, 'counter'), /safe integer range/);
@@ -65,6 +67,22 @@ assert.throws(() => engine.publishToQueue('bad-meta', new Uint8Array(1), 'smoke'
 assert.throws(() => engine.publishToQueue('bad-meta', new Uint8Array(1), 'smoke', {
   messageId: Number.MAX_SAFE_INTEGER + 1
 }), /safe integer/);
+assert.throws(() => engine.publishToQueue('bad-meta', new Uint8Array(1), 'smoke', {
+  headers: { ['bad\\0key']: 'value' }
+}), /without NUL/);
+assert.throws(() => engine.publishToQueue('bad-meta', new Uint8Array(1), 'smoke', {
+  headers: { key: 'bad\\0value' }
+}), /without NUL/);
+
+// Invalid pointers and duplicate frees must fail closed in the custom allocator.
+const wasmExports = engine._exports();
+wasmExports.hyrx_free(1);
+wasmExports.hyrx_free(0);
+const allocation = wasmExports.hyrx_alloc(96);
+assert.ok(allocation > 0);
+assert.equal(allocation % 8, 0);
+wasmExports.hyrx_free(allocation);
+wasmExports.hyrx_free(allocation);
 
 // Empty payloads are valid messages, not failed reads.
 assert.equal(engine.publishToQueue('empty', new Uint8Array(0), 'smoke'), 1);

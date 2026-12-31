@@ -417,6 +417,14 @@ static void test_wasm_export_contract(void) {
     ASSERT(hyrx_publish_to_queue_with_metadata(
         "wire", body, sizeof(body), "abi", 7, malformed, sizeof(malformed)
     ) == 0);
+    const uint8_t invalid_utf8[] = {'k',0,0xc0,0xaf,0};
+    ASSERT(hyrx_publish_to_queue_with_metadata(
+        "wire", body, sizeof(body), "abi", 8, invalid_utf8, sizeof(invalid_utf8)
+    ) == 0);
+    const uint8_t duplicate_keys[] = {'k',0,'1',0,'k',0,'2',0};
+    ASSERT(hyrx_publish_to_queue_with_metadata(
+        "wire", body, sizeof(body), "abi", 9, duplicate_keys, sizeof(duplicate_keys)
+    ) == 0);
     ASSERT(hyrx_get_queue_depth("abi") == 0);
 
     ASSERT(hyrx_acknowledge(consumer, tag) == 1);

@@ -83,6 +83,49 @@ int hyrx_has_exchange(const char *name) {
     return hyrx_engine_has_exchange(g_engine, name);
 }
 
+/// Validate canonical UTF-8 (reject overlong forms, surrogates and values above U+10FFFF).
+static int hyrx_wasm_valid_utf8(const uint8_t *bytes, uint32_t length) {
+    if (length > 0 && !bytes) return 0;
+    uint32_t i = 0;
+    while (i < length) {
+        uint8_t a = bytes[i++];
+        if (a <= 0x7fu) continue;
+        if (a >= 0xc2u && a <= 0xdfu) {
+            if (i >= length || (bytes[i++] & 0xc0u) != 0x80u) return 0;
+        } else if (a == 0xe0u) {
+            if (i + 1u >= length || bytes[i] < 0xa0u || bytes[i] > 0xbfu ||
+                (bytes[i + 1u] & 0xc0u) != 0x80u) return 0;
+            i += 2u;
+        } else if ((a >= 0xe1u && a <= 0xecu) || (a >= 0xeeu && a <= 0xefu)) {
+            if (i + 1u >= length || (bytes[i] & 0xc0u) != 0x80u ||
+                (bytes[i + 1u] & 0xc0u) != 0x80u) return 0;
+            i += 2u;
+        } else if (a == 0xedu) {
+            if (i + 1u >= length || bytes[i] < 0x80u || bytes[i] > 0x9fu ||
+                (bytes[i + 1u] & 0xc0u) != 0x80u) return 0;
+            i += 2u;
+        } else if (a == 0xf0u) {
+            if (i + 2u >= length || bytes[i] < 0x90u || bytes[i] > 0xbfu ||
+                (bytes[i + 1u] & 0xc0u) != 0x80u ||
+                (bytes[i + 2u] & 0xc0u) != 0x80u) return 0;
+            i += 3u;
+        } else if (a >= 0xf1u && a <= 0xf3u) {
+            if (i + 2u >= length || (bytes[i] & 0xc0u) != 0x80u ||
+                (bytes[i + 1u] & 0xc0u) != 0x80u ||
+                (bytes[i + 2u] & 0xc0u) != 0x80u) return 0;
+            i += 3u;
+        } else if (a == 0xf4u) {
+            if (i + 2u >= length || bytes[i] < 0x80u || bytes[i] > 0x8fu ||
+                (bytes[i + 1u] & 0xc0u) != 0x80u ||
+                (bytes[i + 2u] & 0xc0u) != 0x80u) return 0;
+            i += 3u;
+        } else {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 #define HYRX_WASM_MAX_HEADER_BLOB_BYTES (HYRX_MAX_HEADERS * (128u + 1u + 256u + 1u))
 
 /// Apply the stable WASM metadata wire representation:
@@ -109,7 +152,9 @@ static int hyrx_wasm_apply_metadata(
 
         if (key_len == 0 || key_len >= sizeof(msg->headers[0].key) ||
             value_len >= sizeof(msg->headers[0].value) ||
-            msg->header_count >= HYRX_MAX_HEADERS) return 0;
+            msg->header_count >= HYRX_MAX_HEADERS ||
+            !hyrx_wasm_valid_utf8(blob + key_start, key_len) ||
+            !hyrx_wasm_valid_utf8(blob + value_start, value_len)) return 0;
 
         char key[128];
         char value[256];
@@ -117,6 +162,9 @@ static int hyrx_wasm_apply_metadata(
         key[key_len] = 0;
         memcpy(value, blob + value_start, value_len);
         value[value_len] = 0;
+        for (uint32_t h = 0; h < msg->header_count; h++) {
+            if (strcmp(msg->headers[h].key, key) == 0) return 0;
+        }
         if (hyrx_message_set_header(msg, key, value) != 0) return 0;
     }
     return 1;
@@ -203,12 +251,14 @@ uint32_t hyrx_read_payload(uint64_t consumer_id, uint64_t delivery_tag, uint8_t 
 
 /// Return message ID for a valid consumer-owned delivery (zero is a valid ID).
 uint64_t hyrx_delivery_message_id(uint64_t consumer_id, uint64_t delivery_tag) {
+    if (!g_engine) return 0;
     const hyrx_message_t *message = hyrx_engine_get_delivery(g_engine, consumer_id, delivery_tag);
     return message ? message->message_id : 0;
 }
 
 /// Return encoded header byte length, or UINT32_MAX for an invalid delivery.
 uint32_t hyrx_delivery_headers_size(uint64_t consumer_id, uint64_t delivery_tag) {
+    if (!g_engine) return 0xffffffffu;
     const hyrx_message_t *message = hyrx_engine_get_delivery(g_engine, consumer_id, delivery_tag);
     if (!message) return 0xffffffffu;
     uint32_t total = 0;
@@ -227,6 +277,7 @@ uint32_t hyrx_delivery_headers_size(uint64_t consumer_id, uint64_t delivery_tag)
 uint32_t hyrx_read_delivery_headers(
     uint64_t consumer_id, uint64_t delivery_tag, uint8_t *out_buf, uint32_t buf_len
 ) {
+    if (!g_engine) return 0xffffffffu;
     const hyrx_message_t *message = hyrx_engine_get_delivery(g_engine, consumer_id, delivery_tag);
     if (!message) return 0xffffffffu;
     uint32_t required = hyrx_delivery_headers_size(consumer_id, delivery_tag);
