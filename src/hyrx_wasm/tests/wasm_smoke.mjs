@@ -141,16 +141,22 @@ assert.equal(largeTag, 4);
 assert.deepEqual(Buffer.from(engine.readPayload(consumer, largeTag)), Buffer.from(largePayload));
 assert.equal(engine.acknowledge(consumer, largeTag), 1);
 
-// Cancellation requeues the cancelled consumer's unacknowledged message.
-assert.equal(engine.publishToQueue('cancelled', new TextEncoder().encode('again'), 'smoke'), 1);
-const abandonedTag = engine.nextMessage(consumer);
-assert.equal(abandonedTag, 5);
+// Cancelling a consumer with several outstanding deliveries preserves their relative FIFO order.
+const abandonedPayloads = ['first', 'second', 'third'];
+for (const value of abandonedPayloads) {
+  assert.equal(engine.publishToQueue('cancelled', new TextEncoder().encode(value), 'smoke'), 1);
+}
+const abandonedTags = abandonedPayloads.map(() => engine.nextMessage(consumer));
+assert.deepEqual(abandonedTags, [5, 6, 7]);
 assert.equal(engine.unregisterConsumer(consumer), 1);
 const replacement = engine.consume('smoke');
-const redeliveredTag = engine.nextMessage(replacement);
-assert.equal(redeliveredTag, 6);
-assert.equal(Buffer.from(engine.readPayload(replacement, redeliveredTag)).toString(), 'again');
-assert.equal(engine.acknowledge(replacement, redeliveredTag), 1);
+for (let i = 0; i < abandonedPayloads.length; i++) {
+  const redeliveredTag = engine.nextMessage(replacement);
+  assert.equal(redeliveredTag, 8 + i);
+  assert.equal(Buffer.from(engine.readPayload(replacement, redeliveredTag)).toString(), abandonedPayloads[i]);
+  assert.equal(engine.readMetadata(replacement, redeliveredTag).deliveryCount, 2);
+  assert.equal(engine.acknowledge(replacement, redeliveredTag), 1);
+}
 
 // A consumer cannot inspect or settle another consumer's delivery by guessing its tag.
 const otherConsumer = engine.consume('smoke');

@@ -192,15 +192,18 @@ static inline int hyrx_queue_reject(hyrx_queue_t *q, uint64_t delivery_tag) {
 }
 
 /// Requeue every outstanding delivery owned by a consumer.
-/// Reverse traversal preserves the original FIFO order when messages are
-/// subsequently transferred from the inbox stack to the outbox.
+/// Preserve the relative delivery order while appending the redelivery batch
+/// to the inbox. Ready messages already waiting remain ahead of this batch.
 static inline uint32_t hyrx_queue_requeue_consumer(hyrx_queue_t *q, uint64_t consumer_id) {
     if (!q || consumer_id == 0) return 0;
     uint32_t requeued = 0;
-    uint32_t i = q->unacked_count;
-    while (i > 0) {
-        --i;
-        if (q->unacked[i].consumer_id != consumer_id) continue;
+    uint32_t i = 0;
+    while (i < q->unacked_count) {
+        if (q->unacked[i].consumer_id != consumer_id) {
+            i++;
+            continue;
+        }
+
         hyrx_message_t *msg = q->unacked[i].msg;
         for (uint32_t j = i; j < q->unacked_count - 1; j++) {
             q->unacked[j] = q->unacked[j + 1];
@@ -208,6 +211,7 @@ static inline uint32_t hyrx_queue_requeue_consumer(hyrx_queue_t *q, uint64_t con
         q->unacked_count--;
         q->inbox[q->inbox_count++] = msg;
         requeued++;
+        // Do not advance i: the next unacked entry shifted into this slot.
     }
     return requeued;
 }

@@ -198,6 +198,41 @@ static void test_engine_consumer_lifecycle(void) {
     ASSERT(hyrx_engine_acknowledge(e, second, tag3));
 
     ASSERT(!hyrx_engine_unregister_consumer(e, first));
+
+    // Cancelling a consumer with several deliveries preserves their relative FIFO order.
+    ASSERT(hyrx_engine_declare_queue(e, "cancel-order"));
+    const uint8_t order_payloads[3] = {'A', 'B', 'C'};
+    for (uint32_t i = 0; i < 3; i++) {
+        hyrx_message_t *ordered = hyrx_message_create("ordered", &order_payloads[i], 1);
+        ASSERT(ordered != NULL);
+        ASSERT(hyrx_engine_publish_to_queue(e, ordered, "cancel-order") == 1);
+        hyrx_message_destroy(ordered);
+    }
+    uint64_t cancelling = hyrx_engine_consume(e, "cancel-order");
+    ASSERT(cancelling != 0);
+    int cancelling_idx = hyrx_engine_find_consumer(e, cancelling);
+    ASSERT(cancelling_idx >= 0);
+    e->consumers[cancelling_idx].prefetch = 3;
+    for (uint32_t i = 0; i < 3; i++) {
+        ASSERT(hyrx_engine_next_message(e, cancelling) == (uint64_t)(i + 1));
+    }
+    ASSERT(hyrx_engine_unregister_consumer(e, cancelling));
+
+    uint64_t replacement = hyrx_engine_consume(e, "cancel-order");
+    ASSERT(replacement != 0);
+    for (uint32_t i = 0; i < 3; i++) {
+        uint64_t redelivery = hyrx_engine_next_message(e, replacement);
+        ASSERT(redelivery == (uint64_t)(i + 4));
+        uint32_t ordered_len = 0;
+        const uint8_t *ordered_payload = hyrx_engine_read_payload(e, replacement, redelivery, &ordered_len);
+        ASSERT(ordered_payload != NULL && ordered_len == 1);
+        ASSERT(ordered_payload[0] == order_payloads[i]);
+        const hyrx_message_t *ordered_message = hyrx_engine_get_delivery(e, replacement, redelivery);
+        ASSERT(ordered_message != NULL && ordered_message->delivery_count == 2);
+        ASSERT(hyrx_engine_acknowledge(e, replacement, redelivery));
+    }
+    ASSERT(hyrx_engine_unregister_consumer(e, replacement));
+
     hyrx_engine_destroy(e);
 
     // Consumer identifiers must fail closed rather than wrap through zero.
