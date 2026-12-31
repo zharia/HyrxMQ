@@ -73,7 +73,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
             consumer_id = engine->consumers[v[2] % engine->consumer_count].id;
         }
 
-        switch (v[0] % 12u) {
+        switch (v[0] % 13u) {
             case 0: { /* Publish with caller metadata and binary payload. */
                 uint8_t payload[3] = {v[1], v[2], v[3]};
                 hyrx_message_t *message = hyrx_message_create(
@@ -159,9 +159,22 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
                 (void)hyrx_engine_declare_exchange(engine, "fuzz.topic", HYRX_EXCHANGE_TOPIC);
                 (void)hyrx_engine_bind_queue(engine, queue_names[qi], "fuzz.topic", "event.#");
                 break;
-            case 11: { /* Delete/recreate exchange and verify stale bindings do not survive. */
+            case 11: { /* Delete/recreate a queue; cancellation and bindings must be cleaned up. */
+                if (hyrx_engine_delete_queue(engine, queue_names[qi]) >= 0) {
+                    if (!hyrx_engine_declare_queue(engine, queue_names[qi])) __builtin_trap();
+                    if (!hyrx_engine_bind_queue(engine, queue_names[qi], "fuzz.direct", "event") ||
+                        !hyrx_engine_bind_queue(engine, queue_names[qi], "fuzz.fanout", "")) __builtin_trap();
+                    if (hyrx_engine_has_exchange(engine, "fuzz.topic") &&
+                        !hyrx_engine_bind_queue(engine, queue_names[qi], "fuzz.topic", "event.#")) __builtin_trap();
+                }
+                break;
+            }
+            case 12: { /* Delete/recreate exchange and prove stale bindings do not survive. */
                 (void)hyrx_engine_delete_exchange(engine, "fuzz.topic");
-                (void)hyrx_engine_declare_exchange(engine, "fuzz.topic", HYRX_EXCHANGE_TOPIC);
+                if (!hyrx_engine_declare_exchange(engine, "fuzz.topic", HYRX_EXCHANGE_TOPIC)) __builtin_trap();
+                for (uint32_t index = 0; index < FUZZ_QUEUE_COUNT; index++) {
+                    if (!hyrx_engine_bind_queue(engine, queue_names[index], "fuzz.topic", "event.#")) __builtin_trap();
+                }
                 break;
             }
         }
