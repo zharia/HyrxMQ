@@ -384,3 +384,16 @@ A further targeted batch extends the state and lifecycle coverage:
 - Commits: queue/exchange state fuzz `6c8618ea0edb9e9bd5288701d73492cff7cb46c5`, settlement opcode correction `8ef794f01e8b9aba72792d55d628f70da4d2d2b1`, first-load lifecycle recovery `f051509de4bf3cd8850bc8d431dd35cbe69cb4d3`.
 
 **Verification pending:** [run 53019469529](https://github.com/zharia/HyrxMQ/actions/runs/53019469529) is queued for the final source commit. The previous 50,000-run engine-state campaign and 250,000-cycle soak passed run 53018527447, but these newly added topology and first-load lifecycle cases must pass their own CI before they are marked complete.
+
+
+### Verification result — topology mutation and first-load lifecycle recovery
+
+The HyrxWASM job in [run 53019469529](https://github.com/zharia/HyrxMQ/actions/runs/53019469529) passed with the expanded harness and lifecycle tests:
+
+- Engine-state fuzz: 50,000 runs, 1,038 coverage counters, 4,950 feature edges, 326-entry corpus (9,795 bytes), approximately 103 MiB RSS; no invariant trap, crash, ASan finding or UBSan finding.
+- The fuzzed operation set now includes queue deletion/recreation and binding reconstruction, as well as exchange deletion/recreation. The invariant checker remained clean across the campaign.
+- Fresh-instance failed HTTP load and malformed-module initialisation, followed by valid recovery, passed. Repeated shutdown and reinitialisation also passed; the active-engine failed-replacement checks remain green.
+- Both topic and engine-state corpora were uploaded in artifact [18351993880](https://github.com/zharia/HyrxMQ/actions/runs/53019469529/artifacts/18351993880), 30-day retention.
+- The 250,000-cycle soak passed again (1,700.6 ms; exact 250,000 publish/delivery/ACK deltas; 1,703,936-byte stable linear memory); bounded 16 MiB exhaustion/recovery also passed.
+
+The full-repository workflow's broker-image and Core/router jobs were still in progress when this HyrxWASM job evidence was recorded. The final workflow conclusion remains to be checked before recording an all-jobs pass.
