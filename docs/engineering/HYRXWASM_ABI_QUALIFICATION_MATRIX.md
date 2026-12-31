@@ -1,0 +1,76 @@
+# HyrxWASM Raw ABI Qualification Matrix
+
+**ABI:** 1.2 (`HYRX_WASM_ABI_VERSION = 0x00010002`)  
+**Source of truth:** `src/hyrx_wasm/src/hyrx_wasm.h` and `src/hyrx_wasm/src/hyrx_wasm.c`  
+**Inventory:** 35 public function declarations. `hyrx_alloc` is included despite its pointer return type.  
+**Status:** inventory complete; execution coverage is partial. A row marked *targeted* means the listed path has evidence, not that the function's complete argument/error matrix has passed.
+
+## Return and error conventions
+
+- Integer and unsigned-integer functions generally use zero as failure/no-result, with `hyrx_last_error()` distinguishing the condition. Exceptions are explicitly listed below.
+- `hyrx_delete_queue` and `hyrx_delete_exchange` return `-1` on failure.
+- `hyrx_payload_size` and `hyrx_delivery_headers_size` use `UINT32_MAX` for invalid delivery.
+- `hyrx_read_delivery_headers` returns `UINT32_MAX` for invalid delivery and the required byte count when capacity is insufficient.
+- `hyrx_stats` and `hyrx_free`/`hyrx_shutdown` are void; their effects and error register must be checked separately.
+- Raw pointer arguments require valid in-bounds WASM linear-memory addresses. This matrix does not imply hostile-pointer safety.
+
+## Export-by-export matrix
+
+| # | Export | Argument classes / boundary cases to qualify | Return and error contract | Current evidence | Remaining qualification |
+|---:|---|---|---|---|---|
+| 1 | `hyrx_abi_version` | No arguments; ABI constant | Exact ABI version | **Targeted:** actual WASM smoke checks 1.2 | Add ABI-version assertion to a generated export-surface test |
+| 2 | `hyrx_last_error` | No arguments; after success and each failure class | Current numeric error register | **Partial:** JS facade observes mapped errors throughout smoke | Raw numeric-code checks for every distinct error |
+| 3 | `hyrx_clear_error` | No arguments; clear nonzero and already-clear states | Void; next read is NONE | **Targeted:** facade clear path | Raw ABI clear/read pair and idempotence |
+| 4 | `hyrx_alloc` | Zero, ordinary, alignment, overflow, exhaustion, reuse | Pointer or NULL; allocation failure status | **Targeted:** alignment, overflow, churn, exhaustion/recovery | Zero-size contract; exact heap boundary and raw status assertions |
+| 5 | `hyrx_free` | NULL, valid, duplicate, interior, outside-heap pointer | Void; invalid frees must not corrupt allocator | **Targeted:** all listed invalid-free classes and guard checks | Raw error-register semantics; adversarial pointer corpus |
+| 6 | `hyrx_init` | Zero/max/over-max capacity; repeated init; allocation failure | 1 or 0 with INVALID_ARGUMENT/ALLOCATION_FAILED | **Targeted:** invalid replacement preserves live engine; lifecycle tests | Exact zero/max accepted capacities and injected create failure at raw ABI |
+| 7 | `hyrx_shutdown` | Initialized, uninitialized, repeated | Void; engine absent afterwards | **Targeted:** repeated shutdown/reinit | Raw ABI status and post-shutdown call matrix |
+| 8 | `hyrx_declare_exchange` | NULL/name; supported types 0–2; unsupported headers type 3; invalid type; duplicate; capacity | 1 or 0; INVALID_ARGUMENT, UNSUPPORTED, ALREADY_EXISTS, CAPACITY_EXCEEDED, ALLOCATION_FAILED | **Partial:** duplicate and capacity tested; built-ins counted | Direct raw tests for each type, NULL, unsupported and allocation failure |
+| 9 | `hyrx_declare_queue` | NULL/name; duplicate; capacity; allocation failure | 1 or 0; INVALID_ARGUMENT, ALREADY_EXISTS, CAPACITY_EXCEEDED, ALLOCATION_FAILED | **Partial:** duplicate, maximum count and overflow tested | NULL, allocation failure and post-failure state |
+| 10 | `hyrx_bind_queue` | NULL in each string; missing queue/exchange; duplicate; binding limit; allocation failure | 1 or 0; INVALID_ARGUMENT, NOT_FOUND, ALREADY_EXISTS, CAPACITY_EXCEEDED | **Partial:** topology model, duplicate semantics, binding capacity | Null/missing-entity ABI cases and injected allocation failure |
+| 11 | `hyrx_unbind_queue` | NULL in each string; missing exchange/queue/binding; repeated unbind | 1 or 0; INVALID_ARGUMENT/NOT_FOUND | **Partial:** topology fuzz exercises unbind | Direct ABI return/error assertions and no-op state preservation |
+| 12 | `hyrx_delete_queue` | NULL/name; missing; queue with ready and in-flight messages; bound queue; repeated delete | Message count or -1; INVALID_ARGUMENT/NOT_FOUND | **Partial:** topology model deletion/recreation | Exact returned count, in-flight cancellation/redelivery semantics and direct ABI errors |
+| 13 | `hyrx_delete_exchange` | NULL/name; missing; bound exchange; repeated delete | 0 or -1; INVALID_ARGUMENT/NOT_FOUND | **Partial:** topology model deletion/recreation | Direct ABI result/error assertions and stale-binding invariants |
+| 14 | `hyrx_has_queue` | NULL; existing/missing; before init/after shutdown | 1/0; errors distinguish invalid/uninitialised from absent | **Targeted:** existing and missing via facade | Raw NULL and lifecycle matrix |
+| 15 | `hyrx_has_exchange` | NULL; existing/missing; before init/after shutdown | 1/0; errors distinguish invalid/uninitialised from absent | **Partial:** exchange listing and routing imply existence | Direct raw positive/negative/NULL/lifecycle checks |
+| 16 | `hyrx_publish` | NULL route/payload/exchange; empty/maximum/over-limit payload; missing exchange; unroutable; full destination; allocation failure | Routed destination count or 0; INVALID_ARGUMENT, LIMIT_EXCEEDED, NOT_FOUND, UNROUTABLE, CAPACITY_EXCEEDED, ALLOCATION_FAILED | **Partial:** routing models, metadata paths, queue-capacity atomicity and payload round-trips | Exact direct-export negative matrix and allocation rollback for this wrapper |
+| 17 | `hyrx_publish_to_queue` | NULL route/payload/queue; empty/maximum/over-limit payload; missing/full queue; allocation failure | 1 or 0; INVALID_ARGUMENT, LIMIT_EXCEEDED, NOT_FOUND, CAPACITY_EXCEEDED, ALLOCATION_FAILED | **Targeted:** direct publish and queue capacity paths | Direct raw NULL/limit/allocation-failure matrix |
+| 18 | `hyrx_publish_with_metadata` | All publish cases plus malformed/truncated/duplicate/empty/oversized/non-UTF-8 headers and uint64 message ID | Routed count or 0; publish errors plus INVALID_ARGUMENT for malformed metadata | **Targeted:** malformed metadata rollback and metadata round-trip | Raw ABI boundary partitions and full failure-code mapping |
+| 19 | `hyrx_publish_to_queue_with_metadata` | All direct-publish cases plus metadata blob edge cases | 1 or 0; same metadata/direct-publish errors | **Targeted:** malformed metadata and NULL non-empty payload preserve depth | Header corpus across all malformed forms; allocation-failure rollback |
+| 20 | `hyrx_consume` | NULL/missing queue; consumer capacity; identifier exhaustion; allocation failure | uint64 ID or 0; INVALID_ARGUMENT, NOT_FOUND, CAPACITY_EXCEEDED, IDENTIFIER_EXHAUSTED, ALLOCATION_FAILED | **Partial:** 1,024-consumer boundary and queue-missing facade path | Raw NULL, identifier exhaustion and allocation failure |
+| 21 | `hyrx_consume_with_prefetch` | NULL/missing queue; prefetch 0, 1, max, max+1; consumer limit | uint64 ID or 0; INVALID_ARGUMENT/LIMIT_EXCEEDED plus consume errors | **Targeted:** prefetch 1, 0 and 65,537 via facade | Raw exact max and max+1; combined failure precedence |
+| 22 | `hyrx_next_message` | Unknown consumer; empty queue; prefetch reached; delivery-tag exhaustion | Tag or 0; NOT_FOUND, NO_MESSAGE, PREFETCH_LIMIT, IDENTIFIER_EXHAUSTED | **Targeted:** empty, FIFO, prefetch and delivery flow | Raw invalid consumer and identifier-exhaustion boundary |
+| 23 | `hyrx_payload_size` | Valid empty/nonempty delivery; invalid consumer/tag; uninitialised | Length or UINT32_MAX; INVALID_DELIVERY/NOT_INITIALIZED | **Partial:** wrapper reads payload and distinguishes empty | Direct raw size assertions for empty, valid and invalid deliveries |
+| 24 | `hyrx_read_payload` | Valid empty/nonempty; NULL output; short/exact/oversized buffer; invalid delivery | Bytes written or 0; INVALID_ARGUMENT, BUFFER_TOO_SMALL, INVALID_DELIVERY | **Targeted:** short buffer is retryable; empty and ordinary reads | NULL output, exact raw length, invalid delivery and no-write sentinel checks |
+| 25 | `hyrx_delivery_message_id` | Valid zero/nonzero uint64; invalid delivery; uninitialised | uint64 ID or 0; INVALID_DELIVERY/NOT_INITIALIZED | **Partial:** message ID round-trip through facade metadata | Direct raw 0 and UINT64_MAX values plus invalid delivery |
+| 26 | `hyrx_delivery_count` | First delivery, repeated reject/redelivery, saturation, invalid delivery | Count or 0; INVALID_DELIVERY/NOT_INITIALIZED | **Targeted:** first delivery and redelivery count 2 | Raw invalid delivery and saturation boundary |
+| 27 | `hyrx_delivery_headers_size` | No headers, max headers, valid delivery, invalid delivery | Encoded byte length or UINT32_MAX | **Targeted:** used to size output buffer | Direct zero-header, maximum-header and invalid-delivery tests |
+| 28 | `hyrx_read_delivery_headers` | NULL output; zero/nonzero headers; short/exact/oversized capacity; invalid delivery | Bytes written, required size, or UINT32_MAX; BUFFER_TOO_SMALL/INVALID_DELIVERY | **Targeted:** short-buffer required-size result and retry via facade | NULL/exact/oversized output and sentinel proving no partial write |
+| 29 | `hyrx_acknowledge` | Valid, repeated, wrong consumer, unknown consumer/tag, uninitialised | 1 or 0; INVALID_DELIVERY/NOT_INITIALIZED | **Targeted:** valid, repeated and wrong-owner settlement | Direct raw unknown IDs and all settlement state invariants |
+| 30 | `hyrx_reject` | Valid, repeated, wrong owner, unknown consumer/tag, uninitialised | 1 or 0; INVALID_DELIVERY/NOT_INITIALIZED | **Targeted:** requeue/redelivery and reject-after-ACK | Direct raw invalid IDs and accounting invariants |
+| 31 | `hyrx_unregister_consumer` | Valid, repeated, unknown ID, outstanding deliveries, uninitialised | 1 or 0; NOT_FOUND/NOT_INITIALIZED | **Targeted:** cancellation, outstanding requeue and repeated unregister | Direct raw unknown ID and exact stats/queue invariants |
+| 32 | `hyrx_stats` | Each output pointer NULL; all valid; uninitialised; counter saturation | Void; writes six fields or zeroes on uninitialised engine; INVALID_ARGUMENT/NOT_INITIALIZED | **Targeted:** NULL-pointer rejection and facade statistics | Six independently NULL pointer cases; sentinel/no-write and uninitialised outputs |
+| 33 | `hyrx_get_queue_depth` | NULL; existing/missing queue; before init/after shutdown | Depth or 0; INVALID_ARGUMENT/NOT_FOUND/NOT_INITIALIZED | **Targeted:** depth checks after malformed publish and capacity route | Direct raw NULL/missing/lifecycle assertions |
+| 34 | `hyrx_list_queues` | NULL/short/exact/oversized output; empty and maximum topology; uninitialised | Required bytes on short buffer; bytes written on success | **Targeted:** size query and exact retry | NULL vs short semantics, exact/oversized and output terminators |
+| 35 | `hyrx_list_exchanges` | NULL/short/exact/oversized output; built-ins/default exchange; maximum topology; uninitialised | Required bytes on short buffer; bytes written on success | **Partial:** maximum topology assertion uses named count (default exchange is unnamed) | Direct buffer-size and terminator tests; document visible-vs-total count |
+
+## Qualification method
+
+For every export, the executable test must:
+1. Invoke it with a valid baseline input and verify its successful return and output.
+2. Partition invalid inputs by argument position and boundary class; do not collapse distinct pointer/length pairs into one generic malformed case.
+3. Assert the exact last-error numeric value, not merely a truthy/falsy result.
+4. Snapshot all affected observable state before the call and prove failure did not mutate it.
+5. For output-buffer APIs, prefill memory with a sentinel and prove short-buffer failures write nothing.
+6. Exercise lifecycle boundaries (before init, after shutdown, repeated shutdown) where meaningful.
+7. Keep pointer validity separate from pointer-value validity: arbitrary out-of-bounds pointers are outside the trusted-host contract and must not be presented as safely parsed input.
+
+## Remaining implementation batches
+
+1. **ABI-01 — scalar and lifecycle exports:** versions, error register, allocator, init/shutdown, declaration, existence and deletion.
+2. **ABI-02 — topology and publish exports:** bind/unbind, both publish families, metadata blob parser, capacity/allocation rollback.
+3. **ABI-03 — delivery exports:** consumer registration, prefetch, next, payload/header read/size, identity/count, ACK/reject/unregister.
+4. **ABI-04 — output and accounting exports:** stats and both listing APIs, exact buffer contracts and no-partial-write checks.
+5. Generate or assert the export inventory against the header/build output so an added export cannot silently escape this matrix.
+
+The matrix is a test plan and evidence index, not a claim that all 35 exports have been exhaustively qualified. The maximum-capacity and exact 16 MiB round-trip tranche is separately pending green CI. Browser and long-duration deployment qualification remain gated on an explicitly selected support matrix, session lifetime and memory budget.
