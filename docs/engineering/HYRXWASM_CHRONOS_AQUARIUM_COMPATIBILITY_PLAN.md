@@ -43,7 +43,7 @@ The first implementation tranche has been committed to `main`. This is progress 
 Implemented in source:
 
 - Delivery tags now start at one; zero is the no-delivery sentinel.
-- Queue deliveries carry consumer ownership. ACK/reject validate the owning consumer, cancellation requeues that consumer's outstanding deliveries, and prefetch is enforced.
+- Queue deliveries carry consumer ownership. Payload reads and ACK/reject validate the owning consumer, cancellation requeues that consumer's outstanding deliveries, and prefetch is enforced. A follow-up audit found that payload reads had not yet applied the ownership check; the queue/engine path now enforces it, with native and WASM smoke regressions for cross-consumer reads and settlement.
 - Fan-out creates independent copies of the complete message envelope, including headers. The C engine no longer has ambiguous caller/queue ownership for publish operations.
 - Queue arrays are allocated to configured capacity; capacities above the physical maximum are rejected. Queue construction cleans up partial allocation failures.
 - Queue deletion removes its exchange bindings and consumers, preventing stale bindings from reactivating when a queue name is reused.
