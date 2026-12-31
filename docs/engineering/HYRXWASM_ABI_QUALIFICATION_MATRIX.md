@@ -96,3 +96,10 @@ This does **not** close every row's full argument/error partition. The outstandi
 ## Latest passing evidence
 
 Full-repository CI [53035648013](https://github.com/zharia/HyrxMQ/actions/runs/53035648013) passed all three jobs. HyrxWASM native and sanitizer suites, six seeded fuzz campaigns (300,000 total executions), actual WASM/JS smoke, maximum topology, exact 16 MiB payload round-trip, 250,000-cycle soak and bounded-memory exhaustion/recovery all passed. The 50,000-cycle smoke completed in 400.1 ms; the 250,000-cycle soak completed in 1,747.1 ms. Linear memory remained stable at 1,900,544 bytes after warm-up. Bounded exhaustion/recovery passed after 14 allocations with 7 reuse operations at 15,990,784 bytes. Corpus artifact: [18359081271](https://github.com/zharia/HyrxMQ/actions/runs/53035648013/artifacts/18359081271).
+
+
+## Bounded exhaustive state model
+
+The first bounded delivery-state model is now implemented and passed in full CI [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/53036653624). It enumerates 1,555 traces (all six-operation-alphabet sequences of lengths zero through four) for one queue of capacity two, one prefetch-one consumer and publish/consume/next/ACK/reject/cancel operations. After every transition it compares queue depth, message identity, payload, delivery count, accounting counters, consumer state, capacity rejection, prefetch and settlement outcomes against an independent reference model. See [HYRXWASM_EXHAUSTIVE_STATE_MODEL.md](HYRXWASM_EXHAUSTIVE_STATE_MODEL.md).
+
+This closes only the first bounded delivery-state tranche. FSM-02 (two consumers), FSM-03 (bounded routing topology) and FSM-04 (allocation-failure transitions) remain open. The per-export matrix still has residual negative-argument, lifecycle-precedence and allocation-failure partitions.
