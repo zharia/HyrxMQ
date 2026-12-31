@@ -128,6 +128,18 @@ static inline const uint8_t *hyrx_queue_read_payload(
     return hyrx_message_payload(q->unacked[idx].msg, out_len);
 }
 
+/// Read payload only when the delivery belongs to the requesting consumer.
+static inline const uint8_t *hyrx_queue_read_payload_for_consumer(
+    const hyrx_queue_t *q, uint64_t delivery_tag, uint64_t consumer_id, uint32_t *out_len
+) {
+    int idx = hyrx_queue_find_unacked(q, delivery_tag);
+    if (idx < 0 || q->unacked[idx].consumer_id != consumer_id) {
+        *out_len = 0;
+        return NULL;
+    }
+    return hyrx_message_payload(q->unacked[idx].msg, out_len);
+}
+
 /// Acknowledge a delivery. Returns 1 if found.
 static inline int hyrx_queue_acknowledge_for_consumer(hyrx_queue_t *q, uint64_t delivery_tag, uint64_t consumer_id) {
     int idx = hyrx_queue_find_unacked(q, delivery_tag);
