@@ -251,7 +251,7 @@ A dedicated 16 MiB-limited WASM build and actual runtime exhaustion test passed 
 
 A native-only deterministic allocator-failure hook (`HYRX_TEST_ALLOCATOR`) and rollback test now exercise every allocation position in engine construction, every allocation position in queue construction (record, inbox, outbox, unacked array), and exchange construction. The test asserts failed constructors leave counts and lookup state unchanged, and that later valid construction succeeds. The HyrxWASM job in [run 53014673761](https://github.com/zharia/HyrxMQ/actions/runs/53014673761) passed 14 native tests and 14 ASan/UBSan tests, the 50,000-cycle runtime smoke, the bounded-memory exhaustion/recovery test and WASM compilation. The allocation-failure test was then extended to inject failure at every allocation in a two-destination fan-out clone, asserting all-or-nothing queue state and a successful subsequent publish. The HyrxWASM job in [run 53015009358](https://github.com/zharia/HyrxMQ/actions/runs/53015009358) passed 14 native and 14 sanitizer tests, 50,000-cycle smoke and bounded-memory exhaustion/recovery. The allocation-failure matrix was then extended to the single-queue publish clone path (all three allocation failure points, no queue/counter mutation, successful recovery); the updated HyrxWASM job passed again in [run 53015846906](https://github.com/zharia/HyrxMQ/actions/runs/53015846906), with 14 native and 14 ASan/UBSan tests plus the WASM smoke and exhaustion campaign. Its full workflow was still running when this evidence was recorded.
 
-The weekly/manual qualification workflow now includes a 250,000-cycle actual-WASM soak using the same runtime smoke with a parameterised operation count. Its first execution is pending; the regular fast-CI smoke remains 50,000 cycles.
+The weekly/manual qualification workflow includes a 250,000-cycle actual-WASM soak using the same runtime smoke with a parameterised operation count. Its first completed execution is recorded in the final qualification update below; the regular fast-CI smoke remains 50,000 cycles.
 
 A coverage-guided libFuzzer target now differentially tests the topic matcher against an independent recursive oracle. The fixed CI campaign runs 50,000 inputs with seed `20261231`, AddressSanitizer and UndefinedBehaviorSanitizer; the latest HyrxWASM job [53016280557](https://github.com/zharia/HyrxMQ/actions/runs/53016280557) completed the campaign without a mismatch, sanitizer finding or crash (76 coverage counters, 358 feature edges, 86-entry transient corpus). This is routing-specific fuzz evidence, not yet broad engine-state fuzzing; the generated corpus is not currently retained as a release artifact.
 
@@ -460,7 +460,7 @@ The prior status snapshots above are superseded by the completed qualification e
 | Host load/instantiation and lifecycle recovery | `tests/wasm_smoke.mjs` |
 | Sustained in-memory accounting and memory stability | 50,000/250,000-cycle actual-WASM smoke and soak |
 
-### Remaining work — explicit exit gates
+### Remaining work — explicit exit gates (position at this historical tranche; superseded by the final qualification update below)
 
 1. Extend the independent reference model from one queue to multiple queues, with direct/topic/fanout routing, per-destination FIFO order and all-or-nothing fan-out publication.
 2. Run a longer multi-seed allocator churn/soak campaign and expose allocator statistics (live bytes, free bytes, largest free block, free-list block count and linear-memory high-water mark) so fragmentation trends can be assessed rather than inferred from a stable heap size alone.
@@ -473,7 +473,7 @@ The prior status snapshots above are superseded by the completed qualification e
 
 ## Qualification update — multi-queue oracle and multi-seed allocator campaign (31 December 2026)
 
-The next tranche is green in full-repository CI [run 53023543483](https://github.com/zharia/HyrxMQ/actions/runs/53023543483), source commit `912b223f9f6554d5139149bf731c4603a9da601b`. HyrxWASM, production broker image and Core/router regression all passed.
+That tranche was green in full-repository CI [run 53023543483](https://github.com/zharia/HyrxMQ/actions/runs/53023543483), source commit `912b223f9f6554d5139149bf731c4603a9da601b`. HyrxWASM, production broker image and Core/router regression all passed.
 
 ### New completed work
 
@@ -486,7 +486,7 @@ The next tranche is green in full-repository CI [run 53023543483](https://github
 - Actual-WASM soak: 250,000 cycles in 1,714.1 ms; stable linear memory 1,638,400 bytes. Bounded 16 MiB exhaustion/recovery passed (14 one-MiB allocations, seven reuse allocations, final linear memory 15,990,784 bytes).
 - Toolchain evidence remains recorded: Clang 21.1.8, LLD 21.1.8 and Node.js 22.24.0.
 
-### Current remaining gates
+### Current remaining gates (position at this historical tranche; superseded by the final qualification update below)
 
 1. Extend the independent multi-queue oracle to topic routing and dynamic bind/unbind/delete/recreate transitions, plus larger fan-out destination sets. The separate engine-state fuzzer already checks topology mutation structurally.
 2. Decide whether the four-seed, 32,768-operation allocator campaign per smoke is sufficient for the target browser-session lifetime. If a longer-lived deployment is intended, add a production-duration soak and explicit free-list telemetry (live bytes, free bytes, largest free block, free-list block count and linear-memory high-water mark).
@@ -542,7 +542,7 @@ The current evidence remains four deterministic allocator seeds (32,768 mixed-si
 4. **Release review — remaining:** reconcile the invariant-to-evidence matrix against the complete test suite, raw ABI trust boundary and ABI 1.x single-threaded contract. Production financial-workload sign-off remains separate from software test qualification and must not be inferred from a green CI run.
 
 
-The first CI attempt (run 53025046806) stopped before compiling HyrxWASM because the newly inserted Makefile recipes contained literal backslash-t characters instead of tab indentation. The job log confirmed GNU Make's `missing separator` at line 77; this was a build-file formatting defect, not a model finding or engine failure. The recipe indentation has been corrected in the follow-up commit, and the corrected CI result remains pending.
+The first CI attempt (run 53025046806) stopped before compiling HyrxWASM because the newly inserted Makefile recipes contained literal backslash-t characters instead of tab indentation. The job log confirmed GNU Make's `missing separator` at line 77; this was a build-file formatting defect, not a model finding or engine failure. The recipe indentation was corrected, and the final corrected source passed all three jobs in run 53026183944.
 
 The first completed topology-oracle run (CI run 53025408725) passed the existing five fuzz campaigns, then found a false positive in the new oracle at its post-operation binding-set assertion. The minimized input `wCUpKQ==` bound a fanout queue; the engine correctly treats fanout's empty routing key as one binding per queue, while the oracle initially compared that same empty key against four model pattern slots. The oracle now canonicalises fanout to one slot and checks that binding once. The minimized four-byte input is retained as a committed regression seed and will be replayed by every topology campaign. This was a model defect, not evidence of an engine routing defect.
 

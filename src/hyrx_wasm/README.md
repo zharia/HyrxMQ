@@ -8,35 +8,32 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 HyrxWASM has passed the current stabilisation qualification tranche, including deterministic regression, native sanitizers, six seeded coverage-guided fuzz campaigns, actual-WASM lifecycle tests, allocator churn, bounded-memory exhaustion/recovery and an extended runtime soak. This is strong test evidence for the defined in-memory operating envelope; it is not a claim of formal verification, universal correctness, crash-free operation or financial-sector certification.
 
-**Latest completed full-repository CI:** [run 53023543483](https://github.com/zharia/HyrxMQ/actions/runs/53023543483), source commit `912b223f9f6554d5139149bf731c4603a9da601b`. All three jobs passed: HyrxWASM native/module qualification, production broker image and Core/router regression.
+**Latest completed full-repository CI:** [run 53026183944](https://github.com/zharia/HyrxMQ/actions/runs/53026183944), source commit `2b937bbbb344de73c54c556968a403886c71a3fa`. All three jobs passed: HyrxWASM native/module qualification, production broker image and Core/router regression.
 
 ### Qualification evidence
 
 - **Native and sanitizers:** 14 native regression tests and 14 AddressSanitizer/UndefinedBehaviorSanitizer tests passed.
-- **Topic matcher fuzz:** 50,000 seeded cases; 76 coverage counters, 357 feature edges.
-- **Engine-state fuzz:** 50,000 seeded cases; 1,038 coverage counters, 5,049 feature edges. Generated topology, routing, ownership, prefetch, delivery, settlement, cancellation and queue/exchange deletion/recreation transitions; structural invariants were checked after each operation.
-- **Independent FIFO/reference-model fuzz:** 50,000 seeded cases; 731 coverage counters, 3,132 feature edges. The independent single-queue model predicts FIFO message identity/order, per-consumer prefetch/outstanding counts, delivery ownership, ACK/reject/requeue, cancellation and aggregate accounting after every operation.
-- **Independent multi-queue routing model:** 50,000 seeded cases; 829 coverage counters, 3,787 feature edges. Models two independent FIFO destinations, direct publication, atomic fan-out, per-queue delivery tags, consumers attached to separate queues, prefetch, settlement and cancellation.
-- **Raw ABI metadata fuzz:** 50,000 seeded cases; 654 coverage counters, 1,057 feature edges in the latest complete CI run. Exercises truncated NUL-pair encodings, malformed UTF-8, duplicate/empty/oversized keys and values, header-count and blob limits, message-ID preservation, exact accepted-input round trips and clean recovery after rejected input.
+- **Topic matcher fuzz:** 50,000 seeded cases; 76 coverage counters, 358 feature edges.
+- **Engine-state fuzz:** 50,000 seeded cases; 1,038 coverage counters, 4,968 feature edges. Generated topology, routing, ownership, prefetch, delivery, settlement, cancellation and queue/exchange deletion/recreation transitions; structural invariants were checked after each operation.
+- **Independent FIFO/reference-model fuzz:** 50,000 seeded cases; 731 coverage counters, 3,256 feature edges. The independent single-queue model predicts FIFO message identity/order, per-consumer prefetch/outstanding counts, delivery ownership, ACK/reject/requeue, cancellation and aggregate accounting after every operation.
+- **Independent multi-queue routing model:** 50,000 seeded cases; 829 coverage counters, 3,862 feature edges. Models two independent FIFO destinations, direct publication, atomic fan-out, per-queue delivery tags, consumers attached to separate queues, prefetch, settlement and cancellation.
+- **Raw ABI metadata fuzz:** 50,000 seeded cases; 655 coverage counters, 1,057 feature edges in the latest complete CI run. Exercises truncated NUL-pair encodings, malformed UTF-8, duplicate/empty/oversized keys and values, header-count and blob limits, message-ID preservation, exact accepted-input round trips and clean recovery after rejected input.
 - **Independent dynamic topology/routing model fuzz:** 50,000 seeded cases; 659 coverage counters, 3,438 feature edges and 341 corpus entries / 10,822 bytes. Models four queues, direct/topic/fanout routing, independent topic matching, mutable bindings, queue/exchange delete/recreate, deduplicated destinations and atomic capacity failure.
 - **Retained corpora:** all six fuzz corpora were uploaded in [CI artifact 18355640740](https://github.com/zharia/HyrxMQ/actions/runs/53026183944/artifacts/18355640740) (30-day retention; six corpora).
-- **Actual-WASM smoke and soak:** 50,000-cycle smoke passed in 380.2 ms; the 250,000-cycle soak passed in 1,714.1 ms. The soak verified exact 250,000-operation deltas for publish, delivery and acknowledgement, with no change to rejection, queue or consumer counts. Linear memory remained stable at 1,638,400 bytes after allocator warm-up.
+- **Actual-WASM smoke and soak:** 50,000-cycle smoke passed in 227.9 ms; the 250,000-cycle soak passed in 1,059.2 ms. The soak verified exact 250,000-operation deltas for publish, delivery and acknowledgement, with no change to rejection, queue or consumer counts. Linear memory remained stable at 1,638,400 bytes after allocator warm-up.
 - **Allocator qualification:** in addition to invalid/double/interior/out-of-range free checks, fragmentation, coalescing and reuse, each smoke execution performs four fixed-seed campaigns of 8,192 mixed-size allocate/free operations each (32,768 operations per smoke). Live allocation guards and overlap checks remained intact. The 16 MiB bounded module passed exhaustion and recovery (14 one-MiB allocations, seven reuse allocations; final linear memory 15,990,784 bytes).
 - **Lifecycle:** failed HTTP fetch, malformed module bytes and injected host-side `WebAssembly.instantiate` failure leave the existing engine intact; a first-time facade remains recoverable. Repeated shutdown/reinitialisation and failed replacement are covered.
 - **Reproducibility:** CI records Clang 21.1.8, LLD 21.1.8 and Node.js 22.24.0, alongside the exact source commit, fixed fuzz seeds and artifact identifiers.
 
-### Remaining qualification boundaries
+### Remaining boundaries and release gates
 
-The following are deliberately not represented as completed:
-
-1. The multi-queue reference model currently covers two-queue direct and fan-out publication. Extend the independent oracle to topic routing, dynamic bind/unbind/delete/recreate transitions and larger destination sets; structural engine-state fuzzing already covers topology mutation separately.
-2. The allocator campaign now covers four deterministic seeds and 32,768 mixed-size operations per smoke execution. A longer production-duration allocator soak with explicit free-list telemetry remains a prudent additional release gate if the target deployment requires long-lived browser sessions.
-3. The engine and allocator are single-threaded by contract. Shared-memory WASM, concurrent calls and cross-instance synchronisation are unsupported; do not enable them without a separate design and qualification programme.
-4. The raw C ABI is a trusted-host interface. The JavaScript facade validates its inputs, but direct C callers must provide valid pointers, lengths and memory lifetimes.
-5. The metadata contract is string headers and an opaque caller-supplied 64-bit message ID. HyrxWASM does not enforce uniqueness, idempotency, deduplication or external ledger transaction semantics.
-6. The component is in-memory only. Persistence, replication, remote networking, cross-instance transport and disaster recovery are outside this qualification boundary.
-7. Complete the topic/dynamic-topology model extension and final release-boundary review before describing HyrxWASM as fully qualified for production financial-message workloads.
-
+1. **Topology-model envelope:** the independent four-queue model now covers direct, topic and fanout routing, independent topic matching, bind/unbind, queue/exchange deletion and recreation, deduplicated destinations and atomic capacity failure. Its 50,000-run campaign passed. This is a bounded model, not exhaustive proof over the engine's 256-queue/256-exchange limits.
+2. **Deployment-duration allocator evidence:** the four-seed campaign performs 32,768 mixed-size operations per smoke; guard/overlap checking, bounded exhaustion/recovery and the 250,000-cycle operation soak all passed. A longer browser-session allocator soak with free-list telemetry is conditional on a defined deployment lifetime and memory budget.
+3. **Concurrency boundary:** ABI 1.x is explicitly single-threaded and per-instance. Shared-memory WASM, concurrent calls and cross-instance synchronisation are unsupported.
+4. **Raw ABI boundary:** the trust-boundary review is complete. The raw C ABI is trusted-host-only; the JavaScript facade is the supported application boundary.
+5. **Message identity:** the metadata contract uses string headers and an opaque caller-supplied 64-bit message ID. HyrxWASM does not enforce uniqueness, idempotency, deduplication or external ledger transaction semantics.
+6. **In-memory scope:** persistence, replication, remote networking, cross-instance transport and disaster recovery remain outside this component's reliability acceptance boundary.
+7. **Release sign-off:** reconcile the invariant-to-evidence matrix and exact supported envelope before declaring production financial-message suitability. A green CI run is not formal verification, financial-sector certification or application-level assurance.
 The evidence is scenario-specific and finite. It supports the tested behaviour and failure-containment envelope; it does not establish an absolute absence of defects or substitute for application-level financial controls.
 
 ### Public contract and known implementation limits
@@ -183,7 +180,7 @@ A second topology-oracle failure (CI run 53025860727) was likewise an oracle mis
 
 ### Qualification result — six-campaign suite complete (31 December 2026)
 
-<badge> <escape>PASS</escape> </badge> Full-repository CI run [53026183944](https://github.com/zharia/HyrxMQ/actions/runs/53026183944) passed all three jobs on source commit `2b937bbbb344de73c54c556968a403886c71a3fa`: HyrxWASM native/module qualification, production broker image, and Build/Router regression.
+**Qualification: PASS.** Full-repository CI run [53026183944](https://github.com/zharia/HyrxMQ/actions/runs/53026183944) passed all three jobs on source commit `2b937bbbb344de73c54c556968a403886c71a3fa`: HyrxWASM native/module qualification, production broker image, and Build/Router regression.
 
 - Six seeded ASan/UBSan fuzz campaigns × 50,000 executions = **300,000 seeded executions**. The new topology campaign completed with 659 coverage counters, 3,438 feature edges and 341 corpus entries / 10,822 bytes.
 - All six fuzz corpora retained in [artifact 18355640740](https://github.com/zharia/HyrxMQ/actions/runs/53026183944/artifacts/18355640740), 30-day retention.
