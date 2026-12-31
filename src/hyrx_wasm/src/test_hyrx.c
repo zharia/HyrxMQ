@@ -634,8 +634,10 @@ static uint32_t hyrx_test_prng_next(uint32_t *state) {
 typedef struct { uint64_t tag; uint32_t message_id; } hyrx_test_delivery_t;
 
 static void test_engine_deterministic_state_machine(void) {
-    TEST("engine: deterministic 4096-operation reference-model test");
+    TEST("engine: eight seeded 4096-operation reference-model traces");
     enum { CAPACITY = 16, PREFETCH = 4, OPERATIONS = 4096, MAX_IDS = 8192 };
+    const uint32_t seeds[] = {0x6d2b79f5u, 0x1u, 0x9e3779b9u, 0x243f6a88u, 0xb7e15162u, 0xdeadbeefu, 0xa5a5a5a5u, 0x31415926u};
+    for (uint32_t seed_index = 0; seed_index < sizeof(seeds) / sizeof(seeds[0]); seed_index++) {
     hyrx_engine_t *e = hyrx_engine_create_with_capacity(CAPACITY);
     ASSERT(e != NULL);
     ASSERT(hyrx_engine_declare_queue(e, "model"));
@@ -652,7 +654,7 @@ static void test_engine_deterministic_state_machine(void) {
     uint32_t outstanding_count = 0;
     uint32_t next_message_id = 1;
     uint64_t next_tag = 1;
-    uint32_t random_state = 0x6d2b79f5u;
+    uint32_t random_state = seeds[seed_index];
 
     for (uint32_t step = 0; step < OPERATIONS; step++) {
         uint32_t choice = hyrx_test_prng_next(&random_state) % 5u;
@@ -743,6 +745,7 @@ static void test_engine_deterministic_state_machine(void) {
     ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "model")]) == 0);
     ASSERT(hyrx_engine_unregister_consumer(e, consumer));
     hyrx_engine_destroy(e);
+    }
     PASS();
 }
 static void test_resource_limits_and_lifecycle(void) {
