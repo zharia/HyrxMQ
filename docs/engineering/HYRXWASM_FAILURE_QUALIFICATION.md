@@ -3,8 +3,8 @@
 **Repository:** `zharia/HyrxMQ`  
 **Component:** `src/hyrx_wasm`  
 **Status date:** 31 December 2026  
-**Latest passing qualification source commit:** `367ee498328dce4e49edd742897432a6240ceb6e`.  
-**Latest full-repository CI:** [run 53032013895](https://github.com/zharia/HyrxMQ/actions/runs/53032013895) — all three jobs passed.
+**Latest passing qualification source commit:** `62a4a823bf03ce4f42dd19ecd931e0177e88eee6`.  
+**Latest full-repository CI:** [run 53035648013](https://github.com/zharia/HyrxMQ/actions/runs/53035648013) — all three jobs passed.
 
 ## ABI inventory
 
@@ -120,3 +120,14 @@ Full-repository CI [53032013895](https://github.com/zharia/HyrxMQ/actions/runs/5
 Fuzz corpus artifact: [18356468338](https://github.com/zharia/HyrxMQ/actions/runs/53032013895/artifacts/18356468338) (30-day retention). The HyrxWASM job used Ubuntu Clang 21.1.8 and Node.js 22.24.0. The production broker image and Build/Router regression jobs also passed in the same run.
 
 This closes the maximum-topology and maximum-payload test gap. It does not close the per-export ABI matrix, bounded exhaustive state model, browser compatibility matrix or deployment-duration envelope. The ABI matrix remains the source of truth for per-export coverage and is intentionally explicit about partial evidence.
+
+
+## ABI batch result — 31 December 2026
+
+ABI-01 through ABI-04 now have direct raw-export tests in the actual-WASM smoke suite and passed [full CI run 53035648013](https://github.com/zharia/HyrxMQ/actions/runs/53035648013). The tests cover scalar/error/topology paths, both publish families and metadata, consumer/delivery/settlement paths, and stats/list output-buffer contracts. They include state-preservation checks, exact/short output buffers and a high-bit unsigned message ID regression.
+
+The new tests exposed and fixed a JS facade defect: WebAssembly `i64` results arrive as signed JavaScript BigInts even for C `uint64_t`; the facade now restores the unsigned bit pattern, while `readMetadata().messageId` retains the documented BigInt type. The raw `uint32_t` invalid-delivery sentinel `UINT32_MAX` appears as `-1` in JavaScript because WebAssembly `i32` results are signed. The ABI matrix documents both representation rules.
+
+This batch improves direct coverage but does not complete exhaustive argument/error qualification for all 35 exports. Remaining work: per-export allocation-failure and lifecycle-precedence tests; bounded exhaustive delivery/settlement/cancellation/topology model; browser compatibility; a deployment/session memory envelope; and final invariant-to-evidence review.
+
+Run 53035648013 also passed all six seeded fuzz campaigns (300,000 executions), native and sanitizer suites, 50,000-cycle smoke, 250,000-cycle soak and bounded-memory exhaustion/recovery. Memory remained stable at 1,900,544 bytes after warm-up; exhaustion/recovery passed at 15,990,784 bytes after 14 allocations and 7 reuse operations. Fuzz artifact: [18359081271](https://github.com/zharia/HyrxMQ/actions/runs/53035648013/artifacts/18359081271).
