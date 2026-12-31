@@ -372,3 +372,15 @@ At this point the HyrxWASM job was green, while the broker-image and Core/router
 ### Full-repository confirmation and published status
 
 Full-repository CI [run 53018527447](https://github.com/zharia/HyrxMQ/actions/runs/53018527447) completed successfully on `5bf0fde30c73ba2dc6209b2b7bd45eea1dfe38bb). All three jobs passed: HyrxWASM, production broker image, and Core/router regression. This confirms the 250,000-cycle soak assertions and the two fuzz campaigns within the same full-repository run. The README has been updated to make this the current completed CI reference and to distinguish the completed gates from the outstanding qualification work (documentation commit `efc4696de92890d1823ab5604458dfb37eb2aa73`).
+
+
+## Progress update — topology deletion and first-load lifecycle faults (31 December 2026)
+
+A further targeted batch extends the state and lifecycle coverage:
+
+- The engine-state fuzzer now includes queue deletion and recreation. It verifies that deleting a queue removes its consumer ownership and stale exchange bindings, then recreates the queue and explicitly rebinds it to the exchanges that still exist. The invariant checker runs after the transition.
+- Exchange deletion/recreation is now a separate fuzz operation that rebuilds topic bindings for all live queues. This distinguishes stale-binding cleanup from queue deletion and exercises both topology mutation directions.
+- The JavaScript/WASM smoke now tests failed first-time module loads (HTTP failure and malformed module bytes) on a fresh `HyrxEngine`, verifies that the facade remains uninitialised, and then proves successful recovery. It also exercises repeated shutdown and reinitialisation. The existing active-engine replacement test remains in place.
+- Commits: queue/exchange state fuzz `6c8618ea0edb9e9bd5288701d73492cff7cb46c5`, settlement opcode correction `8ef794f01e8b9aba72792d55d628f70da4d2d2b1`, first-load lifecycle recovery `f051509de4bf3cd8850bc8d431dd35cbe69cb4d3`.
+
+**Verification pending:** [run 53019469529](https://github.com/zharia/HyrxMQ/actions/runs/53019469529) is queued for the final source commit. The previous 50,000-run engine-state campaign and 250,000-cycle soak passed run 53018527447, but these newly added topology and first-load lifecycle cases must pass their own CI before they are marked complete.
