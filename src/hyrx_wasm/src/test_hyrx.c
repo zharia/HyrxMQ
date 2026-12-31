@@ -3,6 +3,7 @@
 /// Compile: gcc -Isrc -o hyrx_test src/test_hyrx.c && ./hyrx_test
 
 #include "engine.h"
+#include "hyrx_wasm.c"
 #include <stdio.h>
 #include <assert.h>
 #include <string.h>
@@ -375,6 +376,56 @@ static void test_engine(void) {
     PASS();
 }
 
+static void test_wasm_export_contract(void) {
+    TEST("wasm ABI: metadata round-trip and malformed-input rejection");
+    ASSERT(hyrx_init(8) == 1);
+    ASSERT(hyrx_declare_queue("abi") == 1);
+
+    const uint8_t body[] = {0x00, 0x7f, 0x80, 0xff};
+    const uint8_t headers[] = {
+        'c','o','n','t','e','n','t','-','t','y','p','e',0,
+        'a','p','p','l','i','c','a','t','i','o','n','/','o','c','t','e','t',0,
+        'c','o','r','r','e','l','a','t','i','o','n','-','i','d',0,
+        'p','a','y','m','e','n','t','=','z','a','-','0','0','0','0','4','2',0
+    };
+    ASSERT(hyrx_publish_to_queue_with_metadata(
+        "wire", body, sizeof(body), "abi",
+        0x123456789abcdef0ULL, headers, sizeof(headers)
+    ) == 1);
+
+    uint64_t consumer = hyrx_consume("abi");
+    ASSERT(consumer != 0);
+    uint64_t tag = hyrx_next_message(consumer);
+    ASSERT(tag != 0);
+    ASSERT(hyrx_delivery_message_id(consumer, tag) == 0x123456789abcdef0ULL);
+
+    uint32_t header_size = hyrx_delivery_headers_size(consumer, tag);
+    ASSERT(header_size == sizeof(headers));
+    uint8_t encoded[128];
+    ASSERT(header_size <= sizeof(encoded));
+    ASSERT(hyrx_read_delivery_headers(consumer, tag, encoded, sizeof(encoded)) == header_size);
+    ASSERT(memcmp(encoded, headers, sizeof(headers)) == 0);
+
+    uint8_t decoded[sizeof(body)];
+    ASSERT(hyrx_read_payload(consumer, tag, decoded, sizeof(decoded)) == sizeof(body));
+    ASSERT(memcmp(decoded, body, sizeof(body)) == 0);
+    ASSERT(hyrx_read_payload(consumer, tag, NULL, sizeof(decoded)) == 0);
+    ASSERT(hyrx_read_payload(consumer, tag, decoded, 0) == 0);
+
+    // Incomplete NUL-pair encodings are rejected without enqueueing a message.
+    const uint8_t malformed[] = {'b','a','d',0,'v','a','l'};
+    ASSERT(hyrx_publish_to_queue_with_metadata(
+        "wire", body, sizeof(body), "abi", 7, malformed, sizeof(malformed)
+    ) == 0);
+    ASSERT(hyrx_get_queue_depth("abi") == 0);
+
+    ASSERT(hyrx_acknowledge(consumer, tag) == 1);
+    ASSERT(hyrx_unregister_consumer(consumer) == 1);
+    hyrx_stats(NULL, NULL, NULL, NULL, NULL, NULL); // Null output pointers are a no-op.
+    hyrx_shutdown();
+    PASS();
+}
+
 int main(void) {
     printf("Hyrx WASM — Native Tests\n");
     printf("========================\n\n");
@@ -386,6 +437,7 @@ int main(void) {
     test_exchange();
     test_engine();
     test_engine_consumer_lifecycle();
+    test_wasm_export_contract();
 
     printf("\n========================\n");
     printf("Results: %d passed, %d failed\n", tests_passed, tests_failed);

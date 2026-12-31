@@ -8,14 +8,13 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 This package is undergoing a correctness and memory-safety stabilisation pass. Do not treat the current API as fully qualified for production use until the stabilisation exit criteria in [the engineering programme](../../docs/engineering/HYRXWASM_CHRONOS_AQUARIUM_COMPATIBILITY_PLAN.md) have passed.
 
-The initial stabilisation tranche has addressed the allocator, delivery-tag, consumer-cancellation, prefetch, payload-read, publish-ownership and queue-deletion defects identified in the source audit. Native regression tests and an actual WASM/JavaScript runtime smoke test have been added. **Verified in CI on 2026-12-31:** run [52981892291](https://github.com/zharia/HyrxMQ/actions/runs/52981892291) passed all three jobs: HyrxWASM native/module tests, the production broker image and persistence recovery tests, and the Core/router regression suite. The WASM job passed native regression tests, raw WASM compilation, JavaScript syntax validation and the actual WASM/JS smoke suite. A preceding exact test run reported 7 native tests passed and 10,000 repeated publish/read/ack cycles with stable 1,638,400-byte linear memory after warm-up. The ownership, integer-boundary and identifier-exhaustion follow-ups were included in that successful run. A subsequent routing-hardening commit [6174681](https://github.com/zharia/HyrxMQ/commit/6174681cbc083db7e16ec72aba7b762d9b875ff7) adds bounded topic matching and atomic fan-out; its CI run is pending. Passing CI is evidence for the exercised tests, not proof of long-lived production or financial-grade reliability.
+The initial stabilisation tranche has addressed the allocator, delivery-tag, consumer-cancellation, prefetch, payload-read, publish-ownership and queue-deletion defects identified in the source audit. Native regression tests and actual WASM/JavaScript runtime tests are in CI. **Verified CI baseline on 2026-12-31:** run [52981892291](https://github.com/zharia/HyrxMQ/actions/runs/52981892291) passed all three jobs: HyrxWASM native/module tests, production broker image and persistence recovery tests, and Core/router regressions. The WASM job passed native tests, raw WASM compilation, JavaScript syntax validation and the actual WASM/JS smoke suite. A preceding run recorded 7 native tests passed and 10,000 repeated publish/read/ack cycles with stable 1,638,400-byte linear memory after warm-up. Ownership, integer-boundary and identifier-exhaustion fixes were included. Subsequent routing hardening is in [6174681](https://github.com/zharia/HyrxMQ/commit/6174681cbc083db7e16ec72aba7b762d9b875ff7); the metadata ABI and expanded C export tests are in the current workstream. The latest combined CI run must complete before these latest changes are considered verified. Passing CI is evidence for exercised tests, not proof of long-lived production or financial-grade reliability.
 
 The remaining known limitations are:
 
 - The embedded C/WASM API currently supports direct, fanout and topic exchanges. Headers exchanges are deliberately rejected until their header-argument routing semantics are implemented.
 - The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact, and its declarations must not be assumed to be implemented by the C export ABI.
-- The JavaScript wrapper does not yet expose the full Hyrx message metadata/header contract.
-- Message metadata currently exists in the internal C message struct but is not fully exposed for publish/read through the public JS API. User-supplied message IDs and string header round-tripping remain outstanding.
+- The JavaScript wrapper exposes an intentionally limited metadata contract: caller-supplied 64-bit message IDs and up to 16 UTF-8 string headers. It does not expose full AMQP properties or typed field tables.
 - Fan-out is now all-or-nothing for the bounded destination set; the 64-destination ceiling fails closed instead of silently truncating. Topic wildcard matching is bounded by the protocol field sizes. These latest routing changes await CI.
 - Consumer ownership is enforced for payload reads as well as ACK/reject; a consumer cannot inspect another consumer's unacknowledged delivery by guessing its tag.
 - The JavaScript facade accepts safe integer Numbers or BigInts for 64-bit consumer/delivery identifiers. It rejects unsafe Number inputs and refuses to convert 64-bit counters to Number when precision would be lost. The raw WASM ABI retains its unsigned 64-bit BigInt values.
@@ -42,6 +41,28 @@ The native test binary is written to `src/hyrx_wasm/build/hyrx_test`; the raw We
 
 The WASM build requires a Clang toolchain with the `wasm32-wasip1` target and WebAssembly linker support. The current target is a raw WASM module, not a WASM Component Model package.
 
+## Message identity and headers
+
+Publish operations accept optional application metadata:
+
+```js
+engine.publishToQueue("payments.created", payload, "payments", {
+  messageId: 42n,
+  headers: new Map([
+    ["content-type", "application/json"],
+    ["correlation-id", "payment-request-42"],
+    ["idempotency-key", "ledger-entry-42"]
+  ])
+});
+
+const tag = engine.nextMessage(consumerId);
+const metadata = engine.readMetadata(consumerId, tag);
+// metadata.messageId is a BigInt; metadata.headers is a Map<string, string>.
+```
+
+Message IDs are caller-supplied unsigned 64-bit values. Header keys and values are UTF-8 strings; at most 16 headers are supported, with 127-byte key and 255-byte value limits. `readMetadata` returns the message ID as a BigInt and headers as a Map. Consumer IDs and delivery tags are returned as Numbers while safely representable, and as BigInts above JavaScript's safe-integer range; either representation may be passed back to the API.
+
+This is a limited embedded message envelope, not the complete AMQP 0-9-1 properties or typed field-table model. Header exchanges, arbitrary typed headers, content encoding semantics and full AMQP message-property parity remain unsupported.
 ## JavaScript API
 
 The package entry point is `js/hyrx.js` and exports `HyrxEngine` as both a named and default export.
