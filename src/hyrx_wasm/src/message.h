@@ -95,8 +95,10 @@ static inline int hyrx_message_set_header(hyrx_message_t *msg, const char *key, 
     if (strlen(key) >= sizeof(msg->headers[0].key) ||
         strlen(value) >= sizeof(msg->headers[0].value)) return -1;
     hyrx_header_t *h = &msg->headers[msg->header_count++];
-    strncpy(h->key, key, sizeof(h->key) - 1);
-    strncpy(h->value, value, sizeof(h->value) - 1);
+    size_t key_len = strlen(key);
+    size_t value_len = strlen(value);
+    memcpy(h->key, key, key_len + 1u);
+    memcpy(h->value, value, value_len + 1u);
     return 0;
 }
 
