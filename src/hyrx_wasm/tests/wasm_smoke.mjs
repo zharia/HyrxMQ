@@ -477,7 +477,7 @@ assert.equal(withCapacityStrings(['capacity-queue-0'],
   queue => capacityAbi.hyrx_consume(queue)), 0n);
 assert.equal(capacityEngine.getLastError().name, 'CAPACITY_EXCEEDED');
 assert.equal(capacityEngine.listQueues().length, 256);
-assert.equal(capacityEngine.listExchanges().length, 256);
+assert.equal(capacityEngine.listExchanges().length, 255, 'listing excludes the unnamed default exchange');
 assert.equal(capacityEngine.stats().consumers, 1024);
 capacityEngine.shutdown();
 
