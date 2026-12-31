@@ -232,3 +232,8 @@ The first finite delivery-state model now passes in CI: 1,555 traces up to depth
 A real browser smoke job now passes on Playwright-managed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. It covers browser-side module loading, high-bit unsigned message IDs, payload/header round-trip, ACK and stats. See [the browser matrix](../../docs/engineering/HYRXWASM_BROWSER_COMPATIBILITY.md).
 
 The deployment envelope is documented, including tested limits and decisions that remain application-specific: maximum session duration, per-instance memory budget, concurrent instances, queue/consumer targets and minimum browser versions. These values are intentionally not guessed; see [HYRXWASM_DEPLOYMENT_ENVELOPE.md](../../docs/engineering/HYRXWASM_DEPLOYMENT_ENVELOPE.md).
+
+
+FSM-02 extends the bounded exhaustive model to two consumers (16,105 traces, depth four), including cross-consumer settlement rejection and cancellation redelivery. Its result is pending CI run [53037985759](https://github.com/zharia/HyrxMQ/actions/runs/53037985759); do not treat the implementation commit as a passing qualification result.
+
+The Playwright browser smoke harness covers Chromium, Firefox and WebKit. Its dedicated job passed in run [53037491607](https://github.com/zharia/HyrxMQ/actions/runs/53037491607), although the overall workflow was cancelled in an unrelated regression job; repeat evidence is being collected in the current run.
