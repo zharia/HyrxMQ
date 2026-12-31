@@ -225,3 +225,10 @@ The JS facade now correctly normalizes unsigned WebAssembly `i64` results while 
 ### Bounded exhaustive state model
 
 The first finite delivery-state model now passes in CI: 1,555 traces up to depth four across publish, consume, next, ACK, reject and cancellation, with queue/message/accounting invariants checked after every transition. Scope and follow-on increments FSM-02 through FSM-04 are documented in [HYRXWASM_EXHAUSTIVE_STATE_MODEL.md](../../docs/engineering/HYRXWASM_EXHAUSTIVE_STATE_MODEL.md).
+
+
+### Browser and deployment qualification
+
+A real browser smoke job now passes on Playwright-managed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. It covers browser-side module loading, high-bit unsigned message IDs, payload/header round-trip, ACK and stats. See [the browser matrix](../../docs/engineering/HYRXWASM_BROWSER_COMPATIBILITY.md).
+
+The deployment envelope is documented, including tested limits and decisions that remain application-specific: maximum session duration, per-instance memory budget, concurrent instances, queue/consumer targets and minimum browser versions. These values are intentionally not guessed; see [HYRXWASM_DEPLOYMENT_ENVELOPE.md](../../docs/engineering/HYRXWASM_DEPLOYMENT_ENVELOPE.md).
