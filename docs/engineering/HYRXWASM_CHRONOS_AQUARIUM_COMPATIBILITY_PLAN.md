@@ -354,3 +354,16 @@ After the engine-state fuzz batch passed, the soak programme was strengthened ra
 - Test change commit: `a7ff33b975218f73ad56a7d27ca255725d453f5a`. CI workflow commit: `5bf0fde30c73ba2dc6209b2b7bd45eea1dfe38bb`.
 
 **Verification pending:** fast-CI run [53018527447](https://github.com/zharia/HyrxMQ/actions/runs/53018527447) was queued at the time of this update. The preceding full-repository run [53017837681](https://github.com/zharia/HyrxMQ/actions/runs/53017837681) completed successfully across all three jobs, validating the engine-state fuzzer and retained corpus upload, but predates these new soak assertions and the per-push 250,000-cycle step. No 250,000-cycle success is claimed until run 53018527447 completes and its logs are inspected.
+
+
+### Extended-soak execution result
+
+The HyrxWASM job in [run 53018527447](https://github.com/zharia/HyrxMQ/actions/runs/53018527447) passed the new 250,000-cycle extended soak and all other HyrxWASM checks:
+
+- 250,000 cycles completed in 1,458.9 ms.
+- Exact per-soak deltas: 250,000 published, 250,000 delivered and 250,000 acknowledged; rejected, queue count and consumer count were unchanged.
+- Linear memory was 1,703,936 bytes both after warm-up and after the soak.
+- The same job passed the 50,000-cycle smoke, both 50,000-run fuzz campaigns, corpus artifact upload, native tests, ASan/UBSan, raw WASM build and 16 MiB exhaustion/recovery.
+- Bounded-memory exhaustion remained contained: 14 one-MiB allocations, seven successful reuse allocations, final linear memory 15,990,784 bytes.
+
+At this point the HyrxWASM job was green, while the broker-image and Core/router jobs in run 53018527447 were still executing. Their result is deliberately not represented as green until GitHub reports completion.
