@@ -167,27 +167,29 @@ export class HyrxEngine {
   /// Register a consumer. Returns consumer id.
   consume(queueName) {
     return this._writeString(queueName, (ptr) => {
-      return Number(this._exports().hyrx_consume(ptr));
+      return this._safeNumber(this._exports().hyrx_consume(ptr), 'consumerId');
     });
   }
 
   /// Deliver next message for a consumer.
   /// Returns delivery tag, or 0 if none.
   nextMessage(consumerId) {
-    return Number(this._exports().hyrx_next_message(BigInt(consumerId)));
+    return this._safeNumber(this._exports().hyrx_next_message(this._toUint64(consumerId, 'consumerId')), 'deliveryTag');
   }
 
   /// Read payload of a delivered message. Returns Uint8Array.
   readPayload(consumerId, deliveryTag) {
     const exp = this._exports();
-    const size = exp.hyrx_payload_size(BigInt(consumerId), BigInt(deliveryTag));
+    const consumer = this._toUint64(consumerId, 'consumerId');
+    const tag = this._toUint64(deliveryTag, 'deliveryTag');
+    const size = exp.hyrx_payload_size(consumer, tag);
     if (size < 0) throw new Error('Invalid or unavailable delivery');
     if (size === 0) return new Uint8Array(0);
 
     const bufPtr = this._allocate(size);
     try {
       const len = exp.hyrx_read_payload(
-        BigInt(consumerId), BigInt(deliveryTag), bufPtr, size
+        consumer, tag, bufPtr, size
       );
       if (len !== size) throw new Error(`Incomplete payload read: expected ${size}, received ${len}`);
       return new Uint8Array(exp.memory.buffer.slice(bufPtr, bufPtr + len));
@@ -199,7 +201,7 @@ export class HyrxEngine {
   /// Acknowledge a delivery.
   acknowledge(consumerId, deliveryTag) {
     return this._exports().hyrx_acknowledge(
-      BigInt(consumerId), BigInt(deliveryTag)
+      this._toUint64(consumerId, 'consumerId'), this._toUint64(deliveryTag, 'deliveryTag')
     );
   }
 
@@ -212,7 +214,7 @@ export class HyrxEngine {
 
   /// Unregister a consumer.
   unregisterConsumer(consumerId) {
-    return this._exports().hyrx_unregister_consumer(BigInt(consumerId));
+    return this._exports().hyrx_unregister_consumer(this._toUint64(consumerId, 'consumerId'));
   }
 
   /// Get engine statistics.
@@ -227,10 +229,10 @@ export class HyrxEngine {
       exp.hyrx_stats(ptr, ptr + 8, ptr + 16, ptr + 24, ptr + 32, ptr + 40);
       const view = new DataView(exp.memory.buffer);
       return {
-        published: Number(view.getBigUint64(ptr, true)),
-        delivered: Number(view.getBigUint64(ptr + 8, true)),
-        acknowledged: Number(view.getBigUint64(ptr + 16, true)),
-        rejected: Number(view.getBigUint64(ptr + 24, true)),
+        published: this._safeNumber(view.getBigUint64(ptr, true), 'published'),
+        delivered: this._safeNumber(view.getBigUint64(ptr + 8, true), 'delivered'),
+        acknowledged: this._safeNumber(view.getBigUint64(ptr + 16, true), 'acknowledged'),
+        rejected: this._safeNumber(view.getBigUint64(ptr + 24, true), 'rejected'),
         queues: view.getUint32(ptr + 32, true),
         consumers: view.getUint32(ptr + 40, true),
       };
@@ -277,12 +279,37 @@ export class HyrxEngine {
   }
 
   _encodePayload(payload) {
-    if (typeof payload === 'string') return new TextEncoder().encode(payload);
-    if (payload instanceof ArrayBuffer) return new Uint8Array(payload);
-    if (ArrayBuffer.isView(payload)) {
-      return new Uint8Array(payload.buffer, payload.byteOffset, payload.byteLength);
+    let bytes;
+    if (typeof payload === 'string') bytes = new TextEncoder().encode(payload);
+    else if (payload instanceof ArrayBuffer) bytes = new Uint8Array(payload);
+    else if (ArrayBuffer.isView(payload)) {
+      bytes = new Uint8Array(payload.buffer, payload.byteOffset, payload.byteLength);
+    } else {
+      throw new TypeError('payload must be a string, ArrayBuffer, or typed-array view');
     }
-    throw new TypeError('payload must be a string, ArrayBuffer, or typed-array view');
+    if (bytes.byteLength > 16 * 1024 * 1024) {
+      throw new RangeError('payload exceeds the 16 MiB HyrxWASM limit');
+    }
+    return bytes;
+  }
+
+  _toUint64(value, label) {
+    let integer;
+    if (typeof value === 'bigint') integer = value;
+    else if (typeof value === 'number' && Number.isSafeInteger(value)) integer = BigInt(value);
+    else throw new TypeError(`${label} must be a BigInt or safe integer`);
+    if (integer < 0n || integer > 0xffffffffffffffffn) {
+      throw new RangeError(`${label} is outside the unsigned 64-bit range`);
+    }
+    return integer;
+  }
+
+  _safeNumber(value, label) {
+    const integer = typeof value === 'bigint' ? value : BigInt(value);
+    if (integer < BigInt(Number.MIN_SAFE_INTEGER) || integer > BigInt(Number.MAX_SAFE_INTEGER)) {
+      throw new RangeError(`${label} exceeds JavaScript's safe integer range; use the raw WASM BigInt ABI`);
+    }
+    return Number(integer);
   }
 
   _allocate(size) {
