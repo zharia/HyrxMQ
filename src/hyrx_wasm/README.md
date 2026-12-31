@@ -220,3 +220,8 @@ Full-repository CI [53032013895](https://github.com/zharia/HyrxMQ/actions/runs/5
 ABI-01 through ABI-04 direct test batches now pass in full CI [53035648013](https://github.com/zharia/HyrxMQ/actions/runs/53035648013). Coverage includes status/topology, exchange and direct-queue publishing, metadata and high-bit `uint64_t` message IDs, delivery inspection/settlement, all six stats pointers, and queue/exchange output-buffer contracts. The complete 35-export evidence and remaining partitions are in [HYRXWASM_ABI_QUALIFICATION_MATRIX.md](../../docs/engineering/HYRXWASM_ABI_QUALIFICATION_MATRIX.md). This is targeted raw ABI coverage, not exhaustive qualification of every invalid argument and allocation-failure path.
 
 The JS facade now correctly normalizes unsigned WebAssembly `i64` results while preserving `readMetadata().messageId` as a BigInt. In JavaScript, a raw `uint32_t` `UINT32_MAX` sentinel is observed as `-1`; the facade uses that signed result to detect invalid delivery.
+
+
+### Bounded exhaustive state model
+
+The first finite delivery-state model now passes in CI: 1,555 traces up to depth four across publish, consume, next, ACK, reject and cancellation, with queue/message/accounting invariants checked after every transition. Scope and follow-on increments FSM-02 through FSM-04 are documented in [HYRXWASM_EXHAUSTIVE_STATE_MODEL.md](../../docs/engineering/HYRXWASM_EXHAUSTIVE_STATE_MODEL.md).
