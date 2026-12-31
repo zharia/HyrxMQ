@@ -30,7 +30,9 @@ assert.equal(engine.publishToQueue('small', new TextEncoder().encode('hello'), '
 const firstTag = engine.nextMessage(consumer);
 assert.equal(firstTag, 1);
 assert.deepEqual(Buffer.from(engine.readPayload(consumer, firstTag)), Buffer.from('hello'));
-assert.equal(engine.acknowledge(consumer, firstTag), 1);
+assert.throws(() => engine.acknowledge(consumer, Number.MAX_SAFE_INTEGER + 1), /safe integer/);
+assert.throws(() => engine.reject(consumer, Number.MAX_SAFE_INTEGER + 1), /safe integer/);
+assert.equal(engine.acknowledge(BigInt(consumer), BigInt(firstTag)), 1);
 assert.equal(engine.nextMessage(consumer), 0);
 
 // Empty payloads are valid messages, not failed reads.
