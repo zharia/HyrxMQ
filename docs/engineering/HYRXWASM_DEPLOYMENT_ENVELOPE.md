@@ -1,0 +1,58 @@
+# HyrxWASM Deployment Envelope
+
+**Status:** technical limits documented; deployment-specific session and memory budgets remain undecided.  
+**Current CI evidence:** [53036653624](https://github.com/zharia/HyrxMQ/actions/runs/53036653624) for the complete native/WASM/fuzz/soak suite; browser engine results are in [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md).
+
+## Established component contract
+
+HyrxWASM is an in-memory, single-threaded, per-instance message engine. The following are not part of ABI 1.x and must not be inferred from its reliability tests:
+
+- Persistence or crash recovery after instance/process destruction.
+- Replication, cross-instance delivery or shared state.
+- Remote TCP, TLS, WebSocket or AMQP transport.
+- Shared-memory concurrency, thread safety or multi-tab coordination.
+
+The JavaScript facade is the supported application boundary. Raw C/WASM exports require trusted, valid, in-bounds linear-memory pointers.
+
+## Measured and tested boundaries
+
+| Dimension | Current evidence | Interpretation |
+|---|---|---|
+| Payload size | Exact 16 MiB payload round-trip passes | 16 MiB is the tested maximum payload boundary, not a recommended steady-state payload size |
+| Queue topology | 256 queues and 256 total exchanges pass | The unnamed default exchange occupies one of the 256 exchange slots |
+| Bindings | 1,024 bindings on one exchange pass | Fixed engine boundary exercised |
+| Consumers | 1,024 consumers pass | Fixed engine boundary exercised; this does not establish 1,024 consumers as a recommended deployment target |
+| Queue capacity | Capacity-one and capacity-two cases, including exhaustion, pass | Queue capacity is per queue and should be chosen from the application's back-pressure policy |
+| Soak | 250,000-cycle actual-WASM/JS soak passes | A finite cycle-count test, not a time-based session guarantee |
+| Memory recovery | Bounded 16 MiB exhaustion/recovery passes | Recovery after allocation pressure is tested within the same live instance; it does not imply recovery after instance destruction |
+| Browser | Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 pass | Headless Linux, Playwright-managed desktop builds only |
+
+The latest recorded 250,000-cycle soak completed in 1,747.1 ms with a stable reported linear-memory metric of 1,900,544 bytes after warm-up. The bounded-memory exhaustion/recovery test passed at 15,990,784 bytes after 14 allocations and 7 reuse operations. These figures describe the CI workload and allocator instrumentation; they are not a universal per-instance memory guarantee.
+
+## Deployment decisions still required
+
+A defensible deployment envelope needs application-level limits that the component cannot infer:
+
+| Decision | Why it matters | Current status |
+|---|---|---|
+| Maximum live instance/session duration | Determines whether cycle-count soak is sufficient and whether a time-based soak is needed | Open |
+| Per-instance memory budget | Determines allowed queue capacity, payload mix, header size and recovery headroom | Open |
+| Maximum concurrent instances | Each engine is isolated; total process/tab memory scales with instance count | Open |
+| Consumer and queue targets | Engine maxima are not necessarily sensible operational targets | Open |
+| Browser minimum-version policy | Current tests cover pinned latest Playwright engines only | Open |
+| Worker/tab ownership model | Defines who owns an instance and when it is shut down | Open |
+
+Do not invent these values or derive them from the 16 MiB payload limit. In particular, the reported stable-memory metric is workload-specific and cannot be used as the process memory budget.
+
+## Proposed qualification gates once deployment targets are set
+
+1. Parameterise the soak by both operation count and wall-clock duration.
+2. Run the selected maximum session duration with the target message-size distribution, queue capacity, consumer count and header distribution.
+3. Record allocator high-water mark, WASM linear-memory pages, allocation failures, recovery count and per-operation latency percentiles.
+4. Repeat the soak at the maximum supported number of concurrent instances.
+5. Exercise orderly shutdown and reinitialisation at session boundaries; do not claim state recovery across shutdown.
+6. Run the same profile on every browser/runtime version included in the support policy.
+
+## Explicit current disposition
+
+The component-level finite limits and current desktop browser compatibility are tested. A production deployment envelope is **not yet signed off** because the maximum session duration, memory budget, instance count and minimum browser versions have not been supplied or selected. This is a product/runtime decision, not a missing engine guarantee that can be responsibly guessed.
