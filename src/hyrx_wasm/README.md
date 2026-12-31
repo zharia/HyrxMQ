@@ -213,3 +213,10 @@ The maximum-topology and exact 16 MiB payload tests are implemented, but remain 
 ### Maximum-boundary qualification result
 
 Full-repository CI [53032013895](https://github.com/zharia/HyrxMQ/actions/runs/53032013895) passed all three jobs. Maximum topology (256 queues, 256 total exchanges including the unnamed default, 1,024 bindings and 1,024 consumers), exact 16 MiB payload round-trip, 50,000-cycle smoke, 250,000-cycle soak and bounded 16 MiB memory exhaustion/recovery all passed. The six seeded fuzz campaigns, native and sanitizer suites also passed. The retained corpus artifact is [18356468338](https://github.com/zharia/HyrxMQ/actions/runs/53032013895/artifacts/18356468338). Remaining work is tracked in the [35-export ABI matrix](../../docs/engineering/HYRXWASM_ABI_QUALIFICATION_MATRIX.md) and failure qualification record; this result is not a claim of exhaustive ABI or browser qualification.
+
+
+### Raw ABI implementation progress
+
+ABI-01 through ABI-04 direct test batches now pass in full CI [53035648013](https://github.com/zharia/HyrxMQ/actions/runs/53035648013). Coverage includes status/topology, exchange and direct-queue publishing, metadata and high-bit `uint64_t` message IDs, delivery inspection/settlement, all six stats pointers, and queue/exchange output-buffer contracts. The complete 35-export evidence and remaining partitions are in [HYRXWASM_ABI_QUALIFICATION_MATRIX.md](../../docs/engineering/HYRXWASM_ABI_QUALIFICATION_MATRIX.md). This is targeted raw ABI coverage, not exhaustive qualification of every invalid argument and allocation-failure path.
+
+The JS facade now correctly normalizes unsigned WebAssembly `i64` results while preserving `readMetadata().messageId` as a BigInt. In JavaScript, a raw `uint32_t` `UINT32_MAX` sentinel is observed as `-1`; the facade uses that signed result to detect invalid delivery.
