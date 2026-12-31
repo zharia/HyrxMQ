@@ -157,9 +157,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
                     engine->consumers[ci].prefetch = prefetch;
                     model.consumers[model.consumer_count++] =
                         (model_consumer_t){id, prefetch, 0};
-                } else if (hyrx_engine_consume(engine, "model-q") != 0u) {
-                    __builtin_trap();
-                }
+                } /* The model deliberately caps tracked consumers at four;
+                     * do not confuse that oracle bound with the engine's 1,024 limit. */
                 break;
             }
             case 2: { /* Deliver the exact head of the independent FIFO model. */
