@@ -153,6 +153,17 @@ assert.equal(engine.unregisterConsumer(prefetchConsumer), 1);
 // Invalid pointers, duplicate frees, fragmentation and reuse must fail safely.
 const wasmExports = engine._exports();
 
+// Keep the raw WASM export surface synchronized with the authoritative public
+// header and the 35-row ABI qualification matrix.
+const abiHeader = await readFile(new URL('../src/hyrx_wasm.h', import.meta.url), 'utf8');
+const declaredAbiExports = [...abiHeader.matchAll(/\\b(hyrx_[A-Za-z0-9_]+)\\s*\\(/g)].map(match => match[1]);
+assert.equal(declaredAbiExports.length, 35, 'Update the ABI qualification matrix when the public export inventory changes');
+assert.equal(new Set(declaredAbiExports).size, declaredAbiExports.length, 'duplicate public ABI declaration');
+const actualWasmExports = new Set(Object.keys(wasmExports));
+for (const name of declaredAbiExports) {
+  assert.ok(actualWasmExports.has(name), `public ABI declaration missing from WASM exports: ${name}`);
+}
+
 // Raw ABI boundary qualification: invalid scalar/pointer combinations must fail
 // without changing queue state, and undersized output buffers must be retryable.
 assert.equal(wasmExports.hyrx_init(65537), 0);
@@ -886,6 +897,149 @@ for (let traceIndex = 0; traceIndex < topologyTraces.length; traceIndex++) {
   }
 }
 topologyEngine.shutdown();
+
+// FSM-03B: two-queue fan-out topology. Enumerate every depth-four trace over
+// binding/unbinding for each queue, shared publication, independent queue
+// deletion/redeclaration and exchange deletion/redeclaration.
+const multiTopologyActions = ['B1', 'B2', 'U1', 'U2', 'P', 'D1', 'D2', 'Q1', 'Q2', 'DE', 'E'];
+const multiTopologyTraces = [[]];
+const extendMultiTopologyTraces = (prefix, remaining) => {
+  if (remaining === 0) return;
+  for (const action of multiTopologyActions) {
+    const trace = [...prefix, action];
+    multiTopologyTraces.push(trace);
+    extendMultiTopologyTraces(trace, remaining - 1);
+  }
+};
+extendMultiTopologyTraces([], 4);
+assert.equal(multiTopologyTraces.length, 16105);
+const multiTopologyEngine = new HyrxEngine();
+assert.equal(await multiTopologyEngine.init(2, 'hyrx-wasm-two-queue-topology-model'), true);
+for (let traceIndex = 0; traceIndex < multiTopologyTraces.length; traceIndex++) {
+  if (traceIndex > 0) {
+    multiTopologyEngine.shutdown();
+    assert.equal(await multiTopologyEngine.init(2, 'hyrx-wasm-two-queue-topology-reset'), true);
+  }
+  assert.equal(multiTopologyEngine.declareQueue('fanout-a'), 1);
+  assert.equal(multiTopologyEngine.declareQueue('fanout-b'), 1);
+  assert.equal(multiTopologyEngine.declareExchange('fanout-direct', 'direct'), 1);
+  const model = {
+    queues: [
+      { name: 'fanout-a', exists: true, messages: [], bound: false },
+      { name: 'fanout-b', exists: true, messages: [], bound: false }
+    ],
+    exchangeExists: true,
+    nextMessageId: 1,
+    published: 0
+  };
+  const trace = multiTopologyTraces[traceIndex];
+  for (const action of trace) {
+    if (action === 'B1' || action === 'B2') {
+      const index = action === 'B1' ? 0 : 1;
+      const queue = model.queues[index];
+      if (!queue.exists || !model.exchangeExists) {
+        assert.equal(multiTopologyEngine.bindQueue(queue.name, 'fanout-direct', 'shared'), 0);
+        assert.equal(multiTopologyEngine.getLastError().name, 'NOT_FOUND');
+      } else if (queue.bound) {
+        assert.equal(multiTopologyEngine.bindQueue(queue.name, 'fanout-direct', 'shared'), 0);
+        assert.equal(multiTopologyEngine.getLastError().name, 'ALREADY_EXISTS');
+      } else {
+        assert.equal(multiTopologyEngine.bindQueue(queue.name, 'fanout-direct', 'shared'), 1);
+        queue.bound = true;
+      }
+    } else if (action === 'U1' || action === 'U2') {
+      const index = action === 'U1' ? 0 : 1;
+      const queue = model.queues[index];
+      if (model.exchangeExists && queue.bound) {
+        assert.equal(multiTopologyEngine.unbindQueue(queue.name, 'fanout-direct', 'shared'), 1);
+        queue.bound = false;
+      } else {
+        assert.equal(multiTopologyEngine.unbindQueue(queue.name, 'fanout-direct', 'shared'), 0);
+        assert.equal(multiTopologyEngine.getLastError().name, 'NOT_FOUND');
+      }
+    } else if (action === 'P') {
+      const destinations = model.queues.filter(queue => queue.exists && queue.bound);
+      if (!model.exchangeExists) {
+        assert.equal(multiTopologyEngine.publish('shared', Uint8Array.of(model.nextMessageId), 'fanout-direct'), 0);
+        assert.equal(multiTopologyEngine.getLastError().name, 'NOT_FOUND');
+      } else if (destinations.length === 0) {
+        assert.equal(multiTopologyEngine.publish('shared', Uint8Array.of(model.nextMessageId), 'fanout-direct'), 0);
+        assert.equal(multiTopologyEngine.getLastError().name, 'UNROUTABLE');
+      } else if (destinations.some(queue => queue.messages.length >= 2)) {
+        assert.equal(multiTopologyEngine.publish('shared', Uint8Array.of(model.nextMessageId), 'fanout-direct'), 0);
+        assert.equal(multiTopologyEngine.getLastError().name, 'CAPACITY_EXCEEDED');
+      } else {
+        assert.equal(multiTopologyEngine.publish('shared', Uint8Array.of(model.nextMessageId), 'fanout-direct', {
+          messageId: BigInt(model.nextMessageId)
+        }), destinations.length);
+        for (const queue of destinations) queue.messages.push(model.nextMessageId);
+        model.nextMessageId++;
+        model.published++;
+      }
+    } else if (action === 'D1' || action === 'D2') {
+      const index = action === 'D1' ? 0 : 1;
+      const queue = model.queues[index];
+      if (queue.exists) {
+        assert.equal(multiTopologyEngine.deleteQueue(queue.name), queue.messages.length);
+        queue.exists = false;
+        queue.messages = [];
+        queue.bound = false;
+      } else {
+        assert.equal(multiTopologyEngine.deleteQueue(queue.name), -1);
+        assert.equal(multiTopologyEngine.getLastError().name, 'NOT_FOUND');
+      }
+    } else if (action === 'Q1' || action === 'Q2') {
+      const index = action === 'Q1' ? 0 : 1;
+      const queue = model.queues[index];
+      if (queue.exists) {
+        assert.equal(multiTopologyEngine.declareQueue(queue.name), 0);
+        assert.equal(multiTopologyEngine.getLastError().name, 'ALREADY_EXISTS');
+      } else {
+        assert.equal(multiTopologyEngine.declareQueue(queue.name), 1);
+        queue.exists = true;
+        queue.messages = [];
+        queue.bound = false;
+      }
+    } else if (action === 'DE') {
+      if (model.exchangeExists) {
+        assert.equal(multiTopologyEngine.deleteExchange('fanout-direct'), 0);
+        model.exchangeExists = false;
+        for (const queue of model.queues) queue.bound = false;
+      } else {
+        assert.equal(multiTopologyEngine.deleteExchange('fanout-direct'), -1);
+        assert.equal(multiTopologyEngine.getLastError().name, 'NOT_FOUND');
+      }
+    } else if (action === 'E') {
+      if (model.exchangeExists) {
+        assert.equal(multiTopologyEngine.declareExchange('fanout-direct', 'direct'), 0);
+        assert.equal(multiTopologyEngine.getLastError().name, 'ALREADY_EXISTS');
+      } else {
+        assert.equal(multiTopologyEngine.declareExchange('fanout-direct', 'direct'), 1);
+        model.exchangeExists = true;
+      }
+    }
+
+    const actualStats = multiTopologyEngine.stats();
+    assert.equal(actualStats.published, model.published,
+      `two-queue topology published mismatch after ${action} in ${trace.join('')}`);
+    assert.equal(actualStats.queues, model.queues.filter(queue => queue.exists).length);
+    assert.equal(actualStats.consumers, 0);
+    assert.equal(actualStats.delivered, 0);
+    assert.equal(actualStats.acknowledged, 0);
+    assert.equal(actualStats.rejected, 0);
+    assert.equal(multiTopologyEngine.hasExchange('fanout-direct'), model.exchangeExists ? 1 : 0);
+    const expectedNames = model.queues.filter(queue => queue.exists).map(queue => queue.name).sort();
+    assert.deepEqual(multiTopologyEngine.listQueues().sort(), expectedNames);
+    for (const queue of model.queues) {
+      assert.equal(multiTopologyEngine.hasQueue(queue.name), queue.exists ? 1 : 0);
+      if (queue.exists) {
+        assert.equal(multiTopologyEngine.getQueueDepth(queue.name), queue.messages.length,
+          `two-queue depth mismatch for ${queue.name} after ${action} in ${trace.join('')}`);
+      }
+    }
+  }
+}
+multiTopologyEngine.shutdown();
 wasmExports.hyrx_free(1);
 wasmExports.hyrx_free(0);
 const allocation = wasmExports.hyrx_alloc(96);
