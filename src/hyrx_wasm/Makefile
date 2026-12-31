@@ -79,6 +79,7 @@ $(BUILD_DIR)/topology_model_fuzz: tests/topology_model_fuzz.c $(SRC_DIR)/engine.
 
 test-fuzz-topology-model: $(BUILD_DIR)/topology_model_fuzz
 	@mkdir -p $(BUILD_DIR)/fuzz-corpus-topology-model
+	cp tests/corpus/topology-model/* $(BUILD_DIR)/fuzz-corpus-topology-model/
 	$(BUILD_DIR)/topology_model_fuzz -runs=50000 -max_len=1024 -timeout=5 -rss_limit_mb=1024 -seed=20261231 $(BUILD_DIR)/fuzz-corpus-topology-model
 
 test-fuzz-multi-queue-model: $(BUILD_DIR)/multi_queue_model_fuzz

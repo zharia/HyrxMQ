@@ -89,10 +89,11 @@ static int check_state(const hyrx_engine_t *e, const uint8_t bound[3][4][4],
         uint32_t expected_count = 0;
         for (uint32_t q = 0; q < TOPO_QUEUES; q++)
             for (uint32_t p = 0; p < TOPO_PATTERNS; p++)
-                expected_count += bound[ex][q][p] != 0;
+                if (ex != 2u || p == 0u) expected_count += bound[ex][q][p] != 0;
         if (actual->binding_count != expected_count) return 0;
         for (uint32_t q = 0; q < TOPO_QUEUES; q++) {
             for (uint32_t p = 0; p < TOPO_PATTERNS; p++) {
+                if (ex == 2u && p != 0u) continue; /* fanout key is always empty */
                 uint32_t found = 0;
                 for (uint32_t b = 0; b < actual->binding_count; b++) {
                     if (strcmp(actual->bindings[b].queue_name, queue_names[q]) == 0 &&
