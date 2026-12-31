@@ -873,6 +873,31 @@ static void test_allocation_failure_rollback(void) {
     ASSERT(!hyrx_engine_has_exchange(e, "fault-exchange"));
     ASSERT(hyrx_engine_declare_exchange(e, "fault-exchange", HYRX_EXCHANGE_DIRECT));
 
+    // Fan-out publish must be atomic when any allocation in either message
+    // clone fails. Each clone allocates its message, buffer and payload.
+    ASSERT(hyrx_engine_declare_queue(e, "fanout-a"));
+    ASSERT(hyrx_engine_declare_queue(e, "fanout-b"));
+    ASSERT(hyrx_engine_declare_exchange(e, "fanout-fault", HYRX_EXCHANGE_FANOUT));
+    ASSERT(hyrx_engine_bind_queue(e, "fanout-a", "fanout-fault", ""));
+    ASSERT(hyrx_engine_bind_queue(e, "fanout-b", "fanout-fault", ""));
+    const uint8_t payload[] = {0x10, 0x20, 0x30, 0x40};
+    hyrx_message_t *message = hyrx_message_create("", payload, sizeof(payload));
+    ASSERT(message != NULL);
+    message->message_id = 0x123456789abcdef0ULL;
+    ASSERT(hyrx_message_set_header(message, "idempotency-key", "allocation-failure") == 0);
+    for (long fail_after = 0; fail_after < 6; fail_after++) {
+        hyrx_test_allocator_fail_after(fail_after);
+        ASSERT(hyrx_engine_publish(e, message, "fanout-fault") == 0);
+        hyrx_test_allocator_reset();
+        ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "fanout-a")]) == 0);
+        ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "fanout-b")]) == 0);
+        ASSERT(e->messages_published == 0);
+    }
+    ASSERT(hyrx_engine_publish(e, message, "fanout-fault") == 2);
+    ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "fanout-a")]) == 1);
+    ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "fanout-b")]) == 1);
+    hyrx_message_destroy(message);
+
     hyrx_engine_destroy(e);
     hyrx_test_allocator_reset();
     PASS();
