@@ -8,18 +8,18 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 HyrxWASM has passed the current stabilisation qualification tranche, including deterministic regression, native sanitizers, four seeded coverage-guided fuzz campaigns, actual-WASM lifecycle tests, allocator churn, bounded-memory exhaustion/recovery and an extended runtime soak. This is strong test evidence for the defined in-memory operating envelope; it is not a claim of formal verification, universal correctness, crash-free operation or financial-sector certification.
 
-**Latest completed full-repository CI:** [run 53021968723](https://github.com/zharia/HyrxMQ/actions/runs/53021968723), source commit `1750e37fd2c664f45ec1c8e9557f0c5bf4bb8b1e`. All three jobs passed: HyrxWASM native/module qualification, production broker image and Core/router regression.
+**Latest completed full-repository CI:** [run 53023543483](https://github.com/zharia/HyrxMQ/actions/runs/53023543483), source commit `912b223f9f6554d5139149bf731c4603a9da601b`. All three jobs passed: HyrxWASM native/module qualification, production broker image and Core/router regression.
 
 ### Qualification evidence
 
 - **Native and sanitizers:** 14 native regression tests and 14 AddressSanitizer/UndefinedBehaviorSanitizer tests passed.
 - **Topic matcher fuzz:** 50,000 seeded cases; 76 coverage counters, 357 feature edges.
-- **Engine-state fuzz:** 50,000 seeded cases; 1,038 coverage counters, 5,158 feature edges. Generated topology, routing, ownership, prefetch, delivery, settlement, cancellation and queue/exchange deletion/recreation transitions; structural invariants were checked after each operation.
+- **Engine-state fuzz:** 50,000 seeded cases; 1,038 coverage counters, 5,049 feature edges. Generated topology, routing, ownership, prefetch, delivery, settlement, cancellation and queue/exchange deletion/recreation transitions; structural invariants were checked after each operation.
 - **Independent FIFO/reference-model fuzz:** 50,000 seeded cases; 731 coverage counters, 3,358 feature edges. The independent model predicts single-queue FIFO message identity, per-consumer prefetch/outstanding counts, delivery ownership, ACK/reject/requeue, cancellation and aggregate accounting after every operation.
-- **Raw ABI metadata fuzz:** 50,000 seeded cases; 670 coverage counters, 1,067 feature edges. Exercises truncated NUL-pair encodings, malformed UTF-8, duplicate/empty/oversized keys and values, header-count and blob limits, message-ID preservation, exact accepted-input round trips and clean recovery after rejected input.
-- **Retained corpora:** all four fuzz corpora were uploaded in [CI artifact 18351924287](https://github.com/zharia/HyrxMQ/actions/runs/53021968723/artifacts/18351924287) (30-day retention).
-- **Actual-WASM smoke and soak:** 50,000-cycle smoke passed in 376.0 ms; the 250,000-cycle soak passed in 1,840.7 ms. The soak verified exact 250,000-operation deltas for publish, delivery and acknowledgement, with no change to rejection, queue or consumer counts. Linear memory remained stable at 1,638,400 bytes after allocator warm-up.
-- **Allocator qualification:** in addition to invalid/double/interior/out-of-range free checks, fragmentation, coalescing and reuse, each smoke execution performs 8,192 deterministic mixed-size allocate/free operations. Live allocation guards and overlap checks remained intact. The 16 MiB bounded module passed exhaustion and recovery (14 one-MiB allocations, seven reuse allocations; final linear memory 15,990,784 bytes).
+- **Raw ABI metadata fuzz:** 50,000 seeded cases; 654 coverage counters, 1,031 feature edges. Exercises truncated NUL-pair encodings, malformed UTF-8, duplicate/empty/oversized keys and values, header-count and blob limits, message-ID preservation, exact accepted-input round trips and clean recovery after rejected input.
+- **Retained corpora:** all four fuzz corpora were uploaded in [CI artifact 18354820432](https://github.com/zharia/HyrxMQ/actions/runs/53023543483/artifacts/18354820432) (30-day retention).
+- **Actual-WASM smoke and soak:** 50,000-cycle smoke passed in 376.0 ms; the 250,000-cycle soak passed in 1,714.1 ms. The soak verified exact 250,000-operation deltas for publish, delivery and acknowledgement, with no change to rejection, queue or consumer counts. Linear memory remained stable at 1,638,400 bytes after allocator warm-up.
+- **Allocator qualification:** in addition to invalid/double/interior/out-of-range free checks, fragmentation, coalescing and reuse, each smoke execution performs four fixed-seed campaigns of 8,192 mixed-size allocate/free operations each (32,768 operations per smoke). Live allocation guards and overlap checks remained intact. The 16 MiB bounded module passed exhaustion and recovery (14 one-MiB allocations, seven reuse allocations; final linear memory 15,990,784 bytes).
 - **Lifecycle:** failed HTTP fetch, malformed module bytes and injected host-side `WebAssembly.instantiate` failure leave the existing engine intact; a first-time facade remains recoverable. Repeated shutdown/reinitialisation and failed replacement are covered.
 - **Reproducibility:** CI records Clang 21.1.8, LLD 21.1.8 and Node.js 22.24.0, alongside the exact source commit, fixed fuzz seeds and artifact identifiers.
 
@@ -27,13 +27,13 @@ HyrxWASM has passed the current stabilisation qualification tranche, including d
 
 The following are deliberately not represented as completed:
 
-1. The independent reference model currently predicts a single queue. Extend it to multiple queues and exchange routing, including fan-out atomicity and per-destination ordering.
-2. The allocator churn campaign is deterministic and bounded. Add a longer, multi-seed mixed-size WASM soak and record allocation/free-list statistics over time.
-3. The current allocator and engine are single-threaded. No concurrent access, shared-memory WASM or cross-instance synchronisation is qualified.
-4. The raw C ABI is a trusted-host interface. The JavaScript facade validates its inputs, but the raw ABI caller remains responsible for valid pointers, lengths and memory lifetime.
-5. The current metadata contract is string headers and an opaque caller-supplied 64-bit message ID. HyrxWASM does not enforce uniqueness, idempotency, deduplication or external ledger transaction semantics.
+1. The multi-queue reference model currently covers two-queue direct and fan-out publication. Extend the independent oracle to topic routing, dynamic bind/unbind/delete/recreate transitions and larger destination sets; structural engine-state fuzzing already covers topology mutation separately.
+2. The allocator campaign now covers four deterministic seeds and 32,768 mixed-size operations per smoke execution. A longer production-duration allocator soak with explicit free-list telemetry remains a prudent additional release gate if the target deployment requires long-lived browser sessions.
+3. The engine and allocator are single-threaded by contract. Shared-memory WASM, concurrent calls and cross-instance synchronisation are unsupported; do not enable them without a separate design and qualification programme.
+4. The raw C ABI is a trusted-host interface. The JavaScript facade validates its inputs, but direct C callers must provide valid pointers, lengths and memory lifetimes.
+5. The metadata contract is string headers and an opaque caller-supplied 64-bit message ID. HyrxWASM does not enforce uniqueness, idempotency, deduplication or external ledger transaction semantics.
 6. The component is in-memory only. Persistence, replication, remote networking, cross-instance transport and disaster recovery are outside this qualification boundary.
-7. Complete the final multi-queue model, longer allocator soak and release sign-off review before describing HyrxWASM as fully qualified for production financial-message workloads.
+7. Complete the topic/dynamic-topology model extension and final release-boundary review before describing HyrxWASM as fully qualified for production financial-message workloads.
 
 The evidence is scenario-specific and finite. It supports the tested behaviour and failure-containment envelope; it does not establish an absolute absence of defects or substitute for application-level financial controls.
 

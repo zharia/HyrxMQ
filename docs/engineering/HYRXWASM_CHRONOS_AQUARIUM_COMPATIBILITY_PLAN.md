@@ -469,3 +469,29 @@ The prior status snapshots above are superseded by the completed qualification e
 5. Conduct final release sign-off against the traceability matrix, including explicit non-goals: persistence, replication, remote transport, cross-instance delivery, idempotency/deduplication and external ledger commit semantics.
 
 **Qualification status:** the current stabilisation tranche is green and reproducible. Production financial-message deployment is not yet signed off; the remaining multi-queue model, longer allocator soak and release-boundary review are the outstanding gates.
+
+
+## Qualification update — multi-queue oracle and multi-seed allocator campaign (31 December 2026)
+
+The next tranche is green in full-repository CI [run 53023543483](https://github.com/zharia/HyrxMQ/actions/runs/53023543483), source commit `912b223f9f6554d5139149bf731c4603a9da601b`. HyrxWASM, production broker image and Core/router regression all passed.
+
+### New completed work
+
+- Added `tests/multi_queue_model_fuzz.c`: an independent two-queue oracle for direct publication, fan-out to both destinations, all-or-nothing fan-out rejection when either queue is full, independent FIFO order and delivery-tag sequences, consumers on different queues, prefetch, ACK/reject/requeue, cancellation and per-queue ownership/accounting.
+- Added `test-fuzz-multi-queue-model` to Makefile and CI, with its own retained corpus.
+- Multi-queue model campaign: 50,000 seeded ASan/UBSan runs, 829 coverage counters, 3,787 feature edges, 248 corpus entries / 9,923 bytes. No crash, model mismatch, invariant trap or sanitizer finding.
+- Expanded allocator churn from one fixed seed to four fixed seeds, each executing 8,192 mixed-size allocate/free operations. Each smoke invocation therefore exercises 32,768 allocator churn operations, with live-allocation guard checks and overlap detection. CI executes both the normal smoke and the 250,000-cycle soak invocation.
+- The updated allocator/lifecycle smoke passed, including injected `WebAssembly.instantiate` failure, old-instance preservation, first-load recovery, fragmentation/coalescing and bounded-memory exhaustion.
+- The four previous fuzz campaigns remain green. The new five-campaign suite completed 50,000 runs each; all five corpora are retained in [artifact 18354820432](https://github.com/zharia/HyrxMQ/actions/runs/53023543483/artifacts/18354820432) (30-day retention).
+- Actual-WASM soak: 250,000 cycles in 1,714.1 ms; stable linear memory 1,638,400 bytes. Bounded 16 MiB exhaustion/recovery passed (14 one-MiB allocations, seven reuse allocations, final linear memory 15,990,784 bytes).
+- Toolchain evidence remains recorded: Clang 21.1.8, LLD 21.1.8 and Node.js 22.24.0.
+
+### Current remaining gates
+
+1. Extend the independent multi-queue oracle to topic routing and dynamic bind/unbind/delete/recreate transitions, plus larger fan-out destination sets. The separate engine-state fuzzer already checks topology mutation structurally.
+2. Decide whether the four-seed, 32,768-operation allocator campaign per smoke is sufficient for the target browser-session lifetime. If a longer-lived deployment is intended, add a production-duration soak and explicit free-list telemetry (live bytes, free bytes, largest free block, free-list block count and linear-memory high-water mark).
+3. Preserve the single-threaded per-instance contract. Shared-memory WASM, concurrent callers and cross-instance synchronisation remain unsupported and require a separate design before introduction.
+4. Complete the raw ABI trust-boundary review. Direct C callers are trusted to supply valid pointers, lengths and memory lifetimes; the JS facade's validation does not harden arbitrary raw-ABI callers.
+5. Complete release sign-off against the invariant-to-evidence matrix, preserving explicit non-goals: persistence, replication, remote transport, cross-instance delivery, message-ID uniqueness/deduplication and external ledger commit semantics.
+
+**Status:** all five seeded fuzz campaigns and the current allocator/lifecycle/soak suite pass. The remaining work is now concentrated in broader independent topology modelling and release-boundary sign-off, not basic queue correctness or memory-safety regression.
