@@ -745,6 +745,65 @@ static void test_engine_deterministic_state_machine(void) {
     hyrx_engine_destroy(e);
     PASS();
 }
+static void test_resource_limits_and_lifecycle(void) {
+    TEST("engine: topology limits and repeated lifecycle");
+    hyrx_engine_t *e = hyrx_engine_create_with_capacity(1);
+    ASSERT(e != NULL);
+
+    // The four protocol/default exchanges are already installed.
+    for (uint32_t i = 4; i < HYRX_ENGINE_MAX_EXCHANGES; i++) {
+        char name[32];
+        snprintf(name, sizeof(name), "exchange-%u", i);
+        ASSERT(hyrx_engine_declare_exchange(e, name, HYRX_EXCHANGE_DIRECT));
+    }
+    ASSERT(e->exchange_count == HYRX_ENGINE_MAX_EXCHANGES);
+    ASSERT(!hyrx_engine_declare_exchange(e, "one-too-many", HYRX_EXCHANGE_DIRECT));
+    ASSERT(e->exchange_count == HYRX_ENGINE_MAX_EXCHANGES);
+
+    // Queue topology reaches its documented limit and then fails closed.
+    for (uint32_t i = 0; i < HYRX_ENGINE_MAX_QUEUES; i++) {
+        char name[32];
+        snprintf(name, sizeof(name), "queue-%u", i);
+        ASSERT(hyrx_engine_declare_queue(e, name));
+    }
+    ASSERT(e->queue_count == HYRX_ENGINE_MAX_QUEUES);
+    ASSERT(!hyrx_engine_declare_queue(e, "queue-overflow"));
+    ASSERT(e->queue_count == HYRX_ENGINE_MAX_QUEUES);
+
+    // Consumer exhaustion must not write beyond the fixed consumer array.
+    for (uint32_t i = 0; i < HYRX_ENGINE_MAX_CONSUMERS; i++) {
+        ASSERT(hyrx_engine_consume(e, "queue-0") != 0);
+    }
+    ASSERT(e->consumer_count == HYRX_ENGINE_MAX_CONSUMERS);
+    ASSERT(hyrx_engine_consume(e, "queue-0") == 0);
+    ASSERT(e->consumer_count == HYRX_ENGINE_MAX_CONSUMERS);
+    hyrx_engine_destroy(e);
+
+    // Binding capacity is independently bounded.
+    hyrx_exchange_t *exchange = hyrx_exchange_create("binding-limit", HYRX_EXCHANGE_DIRECT);
+    ASSERT(exchange != NULL);
+    for (uint32_t i = 0; i < HYRX_EXCHANGE_MAX_BINDINGS; i++) {
+        char key[32];
+        snprintf(key, sizeof(key), "key-%u", i);
+        ASSERT(hyrx_exchange_add_binding(exchange, "queue", key));
+    }
+    ASSERT(exchange->binding_count == HYRX_EXCHANGE_MAX_BINDINGS);
+    ASSERT(!hyrx_exchange_add_binding(exchange, "queue", "overflow"));
+    ASSERT(exchange->binding_count == HYRX_EXCHANGE_MAX_BINDINGS);
+    hyrx_exchange_destroy(exchange);
+
+    // Repeated C-ABI init/shutdown must not retain stale topology or state.
+    for (uint32_t cycle = 0; cycle < 128; cycle++) {
+        ASSERT(hyrx_init(2) == 1);
+        ASSERT(hyrx_declare_queue("lifecycle") == 1);
+        ASSERT(hyrx_get_queue_depth("lifecycle") == 0);
+        hyrx_shutdown();
+        ASSERT(hyrx_has_queue("lifecycle") == 0);
+        ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NOT_INITIALIZED);
+    }
+    PASS();
+}
+
 int main(void) {
     printf("Hyrx WASM — Native Tests\n");
     printf("========================\n\n");
@@ -760,6 +819,7 @@ int main(void) {
     test_interleaved_consumer_cancellation();
     test_engine_deterministic_state_machine();
     test_wasm_export_contract();
+    test_resource_limits_and_lifecycle();
 
     printf("\n========================\n");
     printf("Results: %d passed, %d failed\n", tests_passed, tests_failed);
