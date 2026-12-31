@@ -20,7 +20,7 @@ DIST_DIR := dist
 
 SANITIZER_BIN := $(BUILD_DIR)/hyrx_test_sanitize
 
-.PHONY: native test test-wasm test-sanitize test-fuzz test-wasm-exhaustion serve clean wasm
+.PHONY: native test test-wasm test-sanitize test-fuzz test-fuzz-engine test-wasm-exhaustion serve clean wasm
 
 native: $(BUILD_DIR)/hyrx_test
 
@@ -50,7 +50,16 @@ $(BUILD_DIR)/topic_match_fuzz: tests/topic_match_fuzz.c $(SRC_DIR)/exchange.h $(
 	$(WASM_CC) -O1 -g -Isrc -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer tests/topic_match_fuzz.c -o $@
 
 test-fuzz: $(BUILD_DIR)/topic_match_fuzz
-	$(BUILD_DIR)/topic_match_fuzz -runs=50000 -max_len=32 -timeout=5 -rss_limit_mb=512 -seed=20261231
+	@mkdir -p $(BUILD_DIR)/fuzz-corpus-topic
+	$(BUILD_DIR)/topic_match_fuzz -runs=50000 -max_len=32 -timeout=5 -rss_limit_mb=512 -seed=20261231 $(BUILD_DIR)/fuzz-corpus-topic
+
+$(BUILD_DIR)/engine_state_fuzz: tests/engine_state_fuzz.c $(SRC_DIR)/engine.h $(SRC_DIR)/queue.h $(SRC_DIR)/exchange.h $(SRC_DIR)/message.h $(SRC_DIR)/buffer.h $(SRC_DIR)/pool.h $(SRC_DIR)/freestanding.h
+	@mkdir -p $(BUILD_DIR)
+	$(WASM_CC) -O1 -g -Isrc -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer tests/engine_state_fuzz.c -o $@
+
+test-fuzz-engine: $(BUILD_DIR)/engine_state_fuzz
+	@mkdir -p $(BUILD_DIR)/fuzz-corpus-engine
+	$(BUILD_DIR)/engine_state_fuzz -runs=50000 -max_len=1024 -timeout=5 -rss_limit_mb=1024 -seed=20261231 $(BUILD_DIR)/fuzz-corpus-engine
 
 test-wasm: wasm
 	node tests/wasm_smoke.mjs
