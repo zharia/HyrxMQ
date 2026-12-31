@@ -368,8 +368,11 @@ assert.equal(wasmExports.hyrx_delivery_message_id(BigInt(abiConsumer), BigInt(ab
 assert.equal(wasmExports.hyrx_delivery_count(BigInt(abiConsumer), BigInt(abiTag)), 1);
 const tooSmallPayload = wasmExports.hyrx_alloc(1);
 assert.ok(tooSmallPayload > 0);
+new Uint8Array(wasmExports.memory.buffer, tooSmallPayload, 1)[0] = 0xa5;
 assert.equal(wasmExports.hyrx_read_payload(BigInt(abiConsumer), BigInt(abiTag), tooSmallPayload, 1), 0);
 assert.equal(engine.getLastError().name, 'BUFFER_TOO_SMALL');
+assert.equal(new Uint8Array(wasmExports.memory.buffer, tooSmallPayload, 1)[0], 0xa5,
+  'undersized payload read wrote partial output');
 assert.deepEqual(Array.from(engine.readPayload(abiConsumer, abiTag)), [0x42, 0x43],
   'undersized payload read consumed or corrupted the delivery');
 const headerBytesRequired = wasmExports.hyrx_delivery_headers_size(BigInt(abiConsumer), BigInt(abiTag));
@@ -386,6 +389,8 @@ new Uint8Array(wasmExports.memory.buffer, tooSmallPayload, 1)[0] = 0xa5;
 assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), BigInt(abiTag), tooSmallPayload, 1),
   headerBytesRequired);
 assert.equal(engine.getLastError().name, 'BUFFER_TOO_SMALL');
+assert.equal(new Uint8Array(wasmExports.memory.buffer, tooSmallPayload, 1)[0], 0xa5,
+  'undersized header read wrote partial output');
 assert.equal(engine.readMetadata(abiConsumer, abiTag).headers.get('content-type'),
   'application/octet-stream', 'undersized header read corrupted metadata');
 wasmExports.hyrx_free(tooSmallPayload);
