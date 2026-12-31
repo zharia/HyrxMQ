@@ -287,7 +287,9 @@ static inline const uint8_t *hyrx_engine_read_payload(
     if (c_idx < 0) { *out_len = 0; return NULL; }
     int q_idx = hyrx_engine_find_queue(e, e->consumers[c_idx].queue_name);
     if (q_idx < 0) { *out_len = 0; return NULL; }
-    return hyrx_queue_read_payload(e->queues[q_idx], delivery_tag, out_len);
+    return hyrx_queue_read_payload_for_consumer(
+        e->queues[q_idx], delivery_tag, consumer_id, out_len
+    );
 }
 
 static inline int hyrx_engine_acknowledge(hyrx_engine_t *e, uint64_t consumer_id, uint64_t delivery_tag) {
