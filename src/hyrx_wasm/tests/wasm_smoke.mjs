@@ -758,6 +758,134 @@ for (let traceIndex = 0; traceIndex < multiTraces.length; traceIndex++) {
   }
 }
 multiEngine.shutdown();
+
+// FSM-03: bounded queue/exchange topology exploration. The finite domain has
+// one queue, one direct exchange, one routing key and seven topology/routing
+// actions. Enumerate every trace up to depth four (2,801 traces).
+const topologyActions = ['Q', 'E', 'B', 'U', 'P', 'D', 'X'];
+const topologyTraces = [[]];
+const extendTopologyTraces = (prefix, remaining) => {
+  if (remaining === 0) return;
+  for (const action of topologyActions) {
+    const trace = [...prefix, action];
+    topologyTraces.push(trace);
+    extendTopologyTraces(trace, remaining - 1);
+  }
+};
+extendTopologyTraces([], 4);
+assert.equal(topologyTraces.length, 2801);
+const topologyEngine = new HyrxEngine();
+assert.equal(await topologyEngine.init(2, 'hyrx-wasm-topology-model'), true);
+const topologyExports = topologyEngine._exports();
+for (let traceIndex = 0; traceIndex < topologyTraces.length; traceIndex++) {
+  if (traceIndex > 0) {
+    topologyExports.hyrx_shutdown();
+    assert.equal(topologyExports.hyrx_init(2), 1);
+  }
+  const model = {
+    queueExists: false,
+    exchangeExists: false,
+    bindingExists: false,
+    depth: 0,
+    published: 0
+  };
+  for (const action of topologyTraces[traceIndex]) {
+    if (action === 'Q') {
+      const result = topologyEngine.declareQueue('topology-queue');
+      if (model.queueExists) {
+        assert.equal(result, 0);
+        assert.equal(topologyEngine.getLastError().name, 'ALREADY_EXISTS');
+      } else {
+        assert.equal(result, 1);
+        model.queueExists = true;
+        model.depth = 0;
+      }
+    } else if (action === 'E') {
+      const result = topologyEngine.declareExchange('topology-direct', 'direct');
+      if (model.exchangeExists) {
+        assert.equal(result, 0);
+        assert.equal(topologyEngine.getLastError().name, 'ALREADY_EXISTS');
+      } else {
+        assert.equal(result, 1);
+        model.exchangeExists = true;
+      }
+    } else if (action === 'B') {
+      const result = topologyEngine.bindQueue('topology-queue', 'topology-direct', 'topology.key');
+      if (!model.queueExists || !model.exchangeExists) {
+        assert.equal(result, 0);
+        assert.equal(topologyEngine.getLastError().name, 'NOT_FOUND');
+      } else if (model.bindingExists) {
+        assert.equal(result, 0);
+        assert.equal(topologyEngine.getLastError().name, 'ALREADY_EXISTS');
+      } else {
+        assert.equal(result, 1);
+        model.bindingExists = true;
+      }
+    } else if (action === 'U') {
+      const result = topologyEngine.unbindQueue('topology-queue', 'topology-direct', 'topology.key');
+      if (model.exchangeExists && model.bindingExists) {
+        assert.equal(result, 1);
+        model.bindingExists = false;
+      } else {
+        assert.equal(result, 0);
+        assert.equal(topologyEngine.getLastError().name, 'NOT_FOUND');
+      }
+    } else if (action === 'P') {
+      const payload = Uint8Array.of(model.published + 1);
+      const result = topologyEngine.publish('topology.key', payload, 'topology-direct', {
+        messageId: BigInt(model.published + 1)
+      });
+      if (!model.exchangeExists) {
+        assert.equal(result, 0);
+        assert.equal(topologyEngine.getLastError().name, 'NOT_FOUND');
+      } else if (!model.bindingExists) {
+        assert.equal(result, 0);
+        assert.equal(topologyEngine.getLastError().name, 'UNROUTABLE');
+      } else if (model.depth >= 2) {
+        assert.equal(result, 0);
+        assert.equal(topologyEngine.getLastError().name, 'CAPACITY_EXCEEDED');
+      } else {
+        assert.equal(result, 1);
+        model.depth++;
+        model.published++;
+      }
+    } else if (action === 'D') {
+      const result = topologyEngine.deleteQueue('topology-queue');
+      if (model.queueExists) {
+        assert.equal(result, model.depth);
+        model.queueExists = false;
+        model.bindingExists = false;
+        model.depth = 0;
+      } else {
+        assert.equal(result, -1);
+        assert.equal(topologyEngine.getLastError().name, 'NOT_FOUND');
+      }
+    } else if (action === 'X') {
+      const result = topologyEngine.deleteExchange('topology-direct');
+      if (model.exchangeExists) {
+        assert.equal(result, 0);
+        model.exchangeExists = false;
+        model.bindingExists = false;
+      } else {
+        assert.equal(result, -1);
+        assert.equal(topologyEngine.getLastError().name, 'NOT_FOUND');
+      }
+    }
+
+    assert.equal(topologyEngine.hasQueue('topology-queue'), model.queueExists ? 1 : 0);
+    assert.equal(topologyEngine.hasExchange('topology-direct'), model.exchangeExists ? 1 : 0);
+    assert.equal(topologyEngine.getQueueDepth('topology-queue'), model.queueExists ? model.depth : 0);
+    assert.equal(topologyEngine.getLastError().name, model.queueExists ? 'NONE' : 'NOT_FOUND');
+    const actualStats = topologyEngine.stats();
+    assert.equal(actualStats.published, model.published);
+    assert.equal(actualStats.queues, model.queueExists ? 1 : 0);
+    assert.equal(actualStats.consumers, 0);
+    assert.equal(actualStats.delivered, 0);
+    assert.equal(actualStats.acknowledged, 0);
+    assert.equal(actualStats.rejected, 0);
+  }
+}
+topologyEngine.shutdown();
 wasmExports.hyrx_free(1);
 wasmExports.hyrx_free(0);
 const allocation = wasmExports.hyrx_alloc(96);
