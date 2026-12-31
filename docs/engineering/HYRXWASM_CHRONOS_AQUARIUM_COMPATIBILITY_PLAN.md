@@ -243,14 +243,16 @@ The qualification programme must establish, with reproducible evidence, that Hyr
 
 The deterministic 4,096-operation reference-model test, interleaved-consumer cancellation, native ASan/UBSan, actual WASM/JS smoke, metadata/payload checks and 10,000-cycle allocation/delivery loop passed CI run 53001223394. That establishes only the tested envelope.
 
-A subsequent batch adds a deterministic 256-block allocator fragmentation/reuse campaign, verifies live-block guard patterns after churn, checks invalid/interior/out-of-range/double frees fail closed, and removes GCC truncation warnings from validated header copies. This batch is not qualified until its complete CI run passes.
+CI run [53003140844](https://github.com/zharia/HyrxMQ/actions/runs/53003140844) passed the HyrxWASM job with 11 native tests and 11 ASan/UBSan tests, WASM compilation, JS validation and actual runtime smoke. The 256-block allocator fragmentation/reuse campaign verified live-block contents after churn and invalid/interior/out-of-range/double frees; the two GCC header-copy truncation warnings were removed. The production broker image job also passed. The Core/router job was still in progress when this update was written, so the full workflow must not yet be represented as green.
+
+A new native test batch now exercises exact topology ceilings and fail-closed behaviour for 256 queues, 256 exchanges (including the four defaults), 1,024 consumers and 1,024 bindings, followed by 128 C-ABI init/shutdown cycles that assert no stale topology survives shutdown. This new batch is committed but its CI result is pending.
 
 Remaining gates:
 - Seeded property/fuzz campaigns with retained seeds and minimized regression cases.
-- Allocator stress across varied allocation sizes, fragmentation patterns, coalescing, exhaustion and repeated reuse.
-- Controlled queue, consumer, exchange, binding and memory exhaustion with defined error outcomes.
-- Repeated engine/module init/shutdown and failed-load recovery campaigns.
-- Longer soak tests with message-integrity, queue-accounting and memory-growth assertions.
+- Allocator stress across varied allocation sizes, fragmentation patterns, coalescing, controlled exhaustion and repeated reuse; the current 256-block churn test covers fragmentation/reuse but not yet full heap exhaustion or coalescing proof.
+- Controlled queue, consumer, exchange and binding exhaustion is now covered by a pending native test batch; raw WASM allocator exhaustion and defined error reporting under host memory limits remain outstanding.
+- 128 repeated C-ABI engine init/shutdown cycles are newly covered in a pending native batch; actual JavaScript loader/module lifecycle fault injection and failed-load recovery campaigns remain outstanding.
+- Longer soak tests with message-integrity, queue-accounting and memory-growth assertions, beyond the current 10,000-cycle smoke.
 - A published test matrix mapping each invariant and failure mode to a named test and exact CI result.
 - Review of every compiler warning and sanitizer finding; no unexplained warnings or suppressions in qualification builds.
 
