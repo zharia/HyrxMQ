@@ -230,6 +230,10 @@ static inline uint32_t hyrx_engine_publish(hyrx_engine_t *e, const hyrx_message_
     hyrx_queue_t *destinations[HYRX_EXCHANGE_MAX_RESULTS];
     hyrx_message_t *copies[HYRX_EXCHANGE_MAX_RESULTS];
     for (uint32_t i = 0; i < matched_count; i++) {
+        destinations[i] = NULL;
+        copies[i] = NULL;
+    }
+    for (uint32_t i = 0; i < matched_count; i++) {
         int q_idx = hyrx_engine_find_queue(e, matched[i]);
         if (q_idx < 0) goto rollback;
         destinations[i] = e->queues[q_idx];
@@ -270,6 +274,7 @@ static inline uint32_t hyrx_engine_publish_to_queue(
     if (!e || !msg || !queue_name) return 0;
     int q_idx = hyrx_engine_find_queue(e, queue_name);
     if (q_idx < 0) return 0;
+    if (hyrx_queue_total(e->queues[q_idx]) >= e->queues[q_idx]->capacity) return 0;
     hyrx_message_t *copy = hyrx_message_clone(msg);
     if (!copy) return 0;
     if (!hyrx_queue_enqueue(e->queues[q_idx], copy)) {

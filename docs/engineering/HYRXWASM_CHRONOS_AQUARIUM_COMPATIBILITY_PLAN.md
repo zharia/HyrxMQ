@@ -52,6 +52,7 @@ Implemented in source:
 - Queue/exchange name listing reports required buffer capacity, allowing the wrapper to retry rather than silently truncate.
 - JS initialisation, shutdown, input encoding and temporary allocation cleanup have been hardened.
 - The raw C/WASM ABI is the current operative interface. The WIT file is explicitly labelled a Component Model proposal, not an implemented component. Headers exchanges are rejected until their message-header binding semantics are implemented; the embedded API currently exposes direct, fanout and topic exchanges only.
+- Topic `*`/`#` matching now uses bounded dynamic programming rather than recursive backtracking. A destination-set overflow returns a failure sentinel; fan-out prepares all copies and validates all destinations before queue mutation, so capacity/allocation failure cannot silently produce a partial fan-out. The 64-destination ceiling is an explicit fail-closed limit.
 
 Qualification work added:
 
@@ -59,9 +60,13 @@ Qualification work added:
 - A Node-based smoke test that builds and exercises the actual WASM module, including a 96 KiB payload and 10,000 repeated allocate/deliver/read/ack cycles. It asserts that linear memory does not grow after warm-up.
 - A dedicated CI job for native tests, WASM compilation, JS syntax validation and the actual WASM/JS smoke test.
 
-**Verification state (2026-12-30):** CI run [52829613419](https://github.com/zharia/HyrxMQ/actions/runs/52829613419) completed. The `HyrxWASM native and module build` job passed: native regression suite 7/7, raw WASM build, JS syntax check and actual WASM/JS smoke test all passed. The smoke test completed 10,000 repeated 1 KiB publish/read/ack cycles and reported `memory_bytes=1638400` after warm-up. The `Build and Router regression` job also passed. The overall workflow is red only because the separate `Build persistent broker image` job failed before compilation: `pixi install` rejected workspace version `0.1.0-dev` (`'-' is not allowed in versions`). The workspace version has been corrected to the Conda-compatible development form `0.1.0.dev0`; the image build and its skipped persistence tests still require a rerun. The WASM test evidence is valid for the tested revision, but production qualification remains open.
+**Verification state (2026-12-31):** CI run [52981892291](https://github.com/zharia/HyrxMQ/actions/runs/52981892291), head commit `859e86f30a94315e7568f3604c45d744f7cb3cf5`, completed with overall **success**. All three jobs passed: (1) HyrxWASM native and module build, including native regressions, raw WASM build, JS syntax and runtime smoke; (2) production broker image, production credential rejection, authenticated AMQP, persistent-volume restart recovery and heartbeat expiry; and (3) Core/router build and regression, TLS/mTLS and WSS handshake tests, persistence and failure-containment checks. This run also verifies the Pixi workspace version correction and the previously added ownership/integer/identifier fixes. This evidence is limited to the specific CI scenarios; it is not financial-grade qualification or a long-duration soak result.
 
-**Follow-up hardening (2026-12-31):** the JS facade now validates unsigned 64-bit identifiers without lossy Number coercion, rejects payloads above 16 MiB before allocating WASM memory, and has boundary regression tests. A second ownership audit found that payload reads did not enforce consumer ownership even though ACK/reject did; `hyrx_queue_read_payload_for_consumer` now enforces the same ownership boundary, with native and WASM tests covering cross-consumer reads and settlement. The workspace version was corrected from `0.1.0-dev` to Pixi/Conda-compatible `0.1.0.dev0`. Follow-up CI run [52981758864](https://github.com/zharia/HyrxMQ/actions/runs/52981758864) is pending; none of these follow-up changes is marked CI-verified yet.
+**Follow-up hardening (2026-12-31):** the JS facade now validates unsigned 64-bit identifiers without lossy Number coercion, rejects payloads above 16 MiB before allocating WASM memory, and has boundary regression tests. A second ownership audit found that payload reads did not enforce consumer ownership even though ACK/reject did; `hyrx_queue_read_payload_for_consumer` now enforces the same ownership boundary, with native and WASM tests covering cross-consumer reads and settlement. The workspace version was corrected from `0.1.0-dev` to Pixi/Conda-compatible `0.1.0.dev0`. The follow-up identifier/ownership changes are included in successful CI run [52981892291](https://github.com/zharia/HyrxMQ/actions/runs/52981892291). The subsequent topic-matching/fan-out hardening in commit [6174681](https://github.com/zharia/HyrxMQ/commit/6174681cbc083db7e16ec72aba7b762d9b875ff7) is awaiting its own CI result.
+
+
+
+**Routing safety tranche (2026-12-31):** topic matching now uses bounded dynamic programming, avoiding exponential wildcard backtracking; exchange matching returns an explicit overflow sentinel rather than silently truncating the destination set; fan-out validates and allocates every destination copy before enqueue, with rollback protection. The 64-destination ceiling is deliberately fail-closed. Null-pointer guards were added at public buffer/message/queue/engine boundaries. The CI run for commit `6174681cbc083db7e16ec72aba7b762d9b875ff7` is pending, so this tranche is implemented but not yet verified.
 
 ### Stabilisation milestones
 
@@ -187,6 +192,22 @@ The existing WSS source documents an allow-all origin policy by default. For any
 - A single in-memory WASM instance is correctly distinguished from cross-context and remote broker topologies.
 - Browser-to-HyrxMQ communication uses AMQP 0-9-1 over WSS with a verified `amqp` WebSocket subprotocol handshake.
 - Existing Hyrx Core and HyrxMQ tests remain green; unrelated semantics are unchanged.
+
+## Financial-message suitability boundary
+
+**HyrxWASM is not qualified to carry financially consequential messages as a durable or authoritative transport.** The component is a volatile, in-memory queue engine scoped to one WASM instance. It has no disk journal, fsync guarantee, replication, crash recovery, authenticated remote channel, transaction coordinator, durable audit log, encryption-at-rest/key-management service or exactly-once processing guarantee. Instance/process/tab termination destroys enqueued and unacknowledged messages. Acknowledge is an in-memory state transition, not a durable commit.
+
+Accordingly, do not use this component as the sole carrier or system of record for payment instructions, settlement, ledger postings, balances or other financial events. It can serve as an ephemeral local staging/compute component only where message loss is explicitly tolerable and a durable authoritative copy already exists.
+
+A future financial deployment must be qualified end-to-end around the durable broker and application boundary. Required controls include:
+- Durable broker persistence with documented write/fsync semantics, crash consistency, backup/restore and disaster-recovery testing.
+- Transactional outbox/inbox patterns, stable business idempotency keys, replay-safe consumers and explicit duplicate/reordering semantics.
+- Authenticated TLS/mTLS, identity lifecycle and rotation, least-privilege permissions, secrets handling and network/origin controls.
+- Versioned schemas, strict validation, canonical encodings, bounded payloads and explicit rejection/dead-letter policy.
+- Tamper-evident audit records, observability, alerting, operational runbooks, retention and evidence capture.
+- Fault injection, sustained load/soak, process and host failure tests, recovery-point/recovery-time objectives and independent security review.
+
+The successful HyrxMQ CI run is useful engineering evidence, not a claim of financial-sector compliance or suitability. Financial business rules and ledger truth remain outside Hyrx's generic messaging engine.
 
 ## HyrxWASM implementation gate
 

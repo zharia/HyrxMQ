@@ -8,13 +8,15 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 This package is undergoing a correctness and memory-safety stabilisation pass. Do not treat the current API as fully qualified for production use until the stabilisation exit criteria in [the engineering programme](../../docs/engineering/HYRXWASM_CHRONOS_AQUARIUM_COMPATIBILITY_PLAN.md) have passed.
 
-The initial stabilisation tranche has addressed the allocator, delivery-tag, consumer-cancellation, prefetch, payload-read, publish-ownership and queue-deletion defects identified in the source audit. Native regression tests and an actual WASM/JavaScript runtime smoke test have been added. **Verified in CI on 2026-12-30:** the native regression suite passed (7 passed, 0 failed), the raw WASM module built, JavaScript syntax validation passed, and the actual WASM/JavaScript smoke test passed. The smoke test completed 10,000 repeated publish/read/ack cycles with linear memory at 1,638,400 bytes after warm-up. This verifies the current test envelope; it does not yet constitute long-lived production qualification. Follow-up changes now also enforce payload-read ownership and guard JavaScript integer/payload bounds; their CI qualification is pending.
+The initial stabilisation tranche has addressed the allocator, delivery-tag, consumer-cancellation, prefetch, payload-read, publish-ownership and queue-deletion defects identified in the source audit. Native regression tests and an actual WASM/JavaScript runtime smoke test have been added. **Verified in CI on 2026-12-31:** run [52981892291](https://github.com/zharia/HyrxMQ/actions/runs/52981892291) passed all three jobs: HyrxWASM native/module tests, the production broker image and persistence recovery tests, and the Core/router regression suite. The WASM job passed native regression tests, raw WASM compilation, JavaScript syntax validation and the actual WASM/JS smoke suite. A preceding exact test run reported 7 native tests passed and 10,000 repeated publish/read/ack cycles with stable 1,638,400-byte linear memory after warm-up. The ownership, integer-boundary and identifier-exhaustion follow-ups were included in that successful run. A subsequent routing-hardening commit [6174681](https://github.com/zharia/HyrxMQ/commit/6174681cbc083db7e16ec72aba7b762d9b875ff7) adds bounded topic matching and atomic fan-out; its CI run is pending. Passing CI is evidence for the exercised tests, not proof of long-lived production or financial-grade reliability.
 
 The remaining known limitations are:
 
 - The embedded C/WASM API currently supports direct, fanout and topic exchanges. Headers exchanges are deliberately rejected until their header-argument routing semantics are implemented.
 - The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact, and its declarations must not be assumed to be implemented by the C export ABI.
 - The JavaScript wrapper does not yet expose the full Hyrx message metadata/header contract.
+- Message metadata currently exists in the internal C message struct but is not fully exposed for publish/read through the public JS API. User-supplied message IDs and string header round-tripping remain outstanding.
+- Fan-out is now all-or-nothing for the bounded destination set; the 64-destination ceiling fails closed instead of silently truncating. Topic wildcard matching is bounded by the protocol field sizes. These latest routing changes await CI.
 - Consumer ownership is enforced for payload reads as well as ACK/reject; a consumer cannot inspect another consumer's unacknowledged delivery by guessing its tag.
 - The JavaScript facade accepts safe integer Numbers or BigInts for 64-bit consumer/delivery identifiers. It rejects unsafe Number inputs and refuses to convert 64-bit counters to Number when precision would be lost. The raw WASM ABI retains its unsigned 64-bit BigInt values.
 - The JavaScript facade rejects payloads larger than 16 MiB before allocating WASM memory; this matches the engine-side payload limit.
@@ -67,6 +69,14 @@ engine.shutdown();
 ```
 
 Delivery tags start at one; zero is reserved to indicate that no message is available. The example demonstrates the embedded API only, not remote broker connectivity.
+
+## Financial-message suitability
+
+**Not qualified for financial production use.** HyrxWASM is a volatile, single-instance, in-memory component. It has no durable journal, fsync boundary, replication, crash recovery, authenticated remote transport, transaction coordinator, tamper-evident audit log, encryption-at-rest facility or exactly-once processing guarantee. Destroying the WASM instance, browser tab or hosting process loses queued and unacknowledged messages. An ACK only changes in-memory delivery state; it is not a durable commit.
+
+Do not use HyrxWASM as the sole carrier or system of record for payment instructions, settlement messages, balances, ledger postings or other financially consequential events. It may be used for ephemeral local staging or computation only where loss is explicitly acceptable and the authoritative durable message is safely committed elsewhere.
+
+A financial deployment should use a separately qualified durable HyrxMQ broker path and application-level transactional outbox/inbox, stable idempotency keys, replay-safe consumers, authenticated TLS/mTLS, least-privilege identities, monitored backups and tested recovery. The broker's passing CI suite is useful evidence but does not, by itself, establish financial-sector compliance or production suitability. End-to-end qualification must include the actual deployment, data store, keys, identity controls, recovery objectives, audit requirements and operational procedures.
 
 ## Scope boundary
 
