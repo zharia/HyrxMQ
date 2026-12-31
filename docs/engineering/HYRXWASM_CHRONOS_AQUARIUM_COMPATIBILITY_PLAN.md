@@ -255,6 +255,8 @@ The weekly/manual qualification workflow now includes a 250,000-cycle actual-WAS
 
 A coverage-guided libFuzzer target now differentially tests the topic matcher against an independent recursive oracle. The fixed CI campaign runs 50,000 inputs with seed `20261231`, AddressSanitizer and UndefinedBehaviorSanitizer; the latest HyrxWASM job [53016280557](https://github.com/zharia/HyrxMQ/actions/runs/53016280557) completed the campaign without a mismatch, sanitizer finding or crash (76 coverage counters, 358 feature edges, 86-entry transient corpus). This is routing-specific fuzz evidence, not yet broad engine-state fuzzing; the generated corpus is not currently retained as a release artifact.
 
+Full-repository workflow [53016280557](https://github.com/zharia/HyrxMQ/actions/runs/53016280557) completed with all three jobs successful: HyrxWASM, production broker image and Core/router regression. This is the latest end-to-end CI confirmation for the routing fuzzer and single-queue/fan-out allocation rollback additions.
+
 ### Qualification matrix
 
 | Invariant / failure class | Evidence in completed CI | Remaining gap |
