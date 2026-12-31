@@ -658,3 +658,8 @@ The previous status summary above is historical and is superseded for the curren
 ### Maximum-boundary qualification passed — 31 December 2026
 
 Full-repository CI [53032013895](https://github.com/zharia/HyrxMQ/actions/runs/53032013895) passed all three jobs. HyrxWASM passed its native and sanitizer suites, six 50,000-execution fuzz campaigns, actual WASM/JS smoke, exact maximum topology and 16 MiB payload round-trip, 250,000-cycle soak and bounded-memory exhaustion/recovery. The Chronos Aquarium network integration gate remains closed pending the remaining ABI-01 through ABI-04 tests, bounded exhaustive state exploration, supported-browser selection/qualification and a deployment session/memory envelope. Refer to [the failure qualification record](HYRXWASM_FAILURE_QUALIFICATION.md) and [the ABI matrix](HYRXWASM_ABI_QUALIFICATION_MATRIX.md) for current evidence and remaining work.
+
+
+### Raw ABI batches passed — 31 December 2026
+
+The HyrxWASM prerequisite has advanced: ABI-01 through ABI-04 targeted raw-export test batches passed in full CI [53035648013](https://github.com/zharia/HyrxMQ/actions/runs/53035648013). The run also passed the native and sanitizer suites, six seeded fuzz campaigns (300,000 executions), actual WASM/JS smoke, maximum topology, exact 16 MiB payload round-trip, 250,000-cycle soak and bounded-memory exhaustion/recovery. The raw ABI matrix and failure record now document the direct evidence and remaining partitions. Chronos Aquarium integration remains gated on exhaustive state-space qualification, the residual per-export negative/allocation-failure cases, browser support selection and deployment session/memory envelope.
