@@ -223,3 +223,10 @@ The browser job passed the pinned Playwright-managed desktop builds: Chromium 16
 - Complete the invariant-to-evidence review and release disposition. Do not infer production or financial-workload suitability from this CI result.
 
 No persistence, replication, remote transport, concurrent/shared-memory calls or cross-instance delivery is introduced by this qualification.
+
+
+## ABI-07 — zero-size allocator contract added
+
+The raw actual-WASM smoke now verifies the allocator's defined zero-size behaviour: `hyrx_alloc(0)` returns a non-NULL freeable pointer, and the host can read/write the allocator's one-byte normalised region. This test is committed in `fc6b7faa28abb655464e79a3b4c5bb9107035212`. CI run [53043104449](https://github.com/zharia/HyrxMQ/actions/runs/53043104449) was queued when this record was updated; the test is not yet counted as passed. Repeated zero-size allocations and exhaustion interaction remain unqualified.
+
+The preceding ABI matrix was also reconciled against executable coverage: six independent NULL statistics-output cases and queue/exchange listing size-query, short-buffer sentinel and exact-size terminator checks are present in the actual-WASM smoke. This corrects stale residual descriptions; it does not expand the tested contract beyond those cases.
