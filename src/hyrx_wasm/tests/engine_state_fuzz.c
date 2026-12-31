@@ -119,7 +119,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
                     }
                 }
                 if (consumer_id) {
-                    if ((v[0] % 12u) == 4u) (void)hyrx_engine_acknowledge(engine, consumer_id, tag);
+                    if ((v[0] % 13u) == 4u) (void)hyrx_engine_acknowledge(engine, consumer_id, tag);
                     else (void)hyrx_engine_reject(engine, consumer_id, tag);
                 }
                 break;
