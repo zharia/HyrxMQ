@@ -3,8 +3,8 @@
 **Repository:** `zharia/HyrxMQ`  
 **Component:** `src/hyrx_wasm`  
 **Status date:** 31 December 2026  
-**Latest passing qualification source commit:** `62a4a823bf03ce4f42dd19ecd931e0177e88eee6`.  
-**Latest full-repository CI:** [run 53035648013](https://github.com/zharia/HyrxMQ/actions/runs/53035648013) — all three jobs passed.
+**Latest passing qualification source commit:** `0cdb761bb67c566dbf3c074c4a9c10f1f55e428b`.  
+**Latest full-repository CI:** [run 53038129209](https://github.com/zharia/HyrxMQ/actions/runs/53038129209) — all four jobs passed.
 
 ## ABI inventory
 
@@ -152,3 +152,12 @@ Browser qualification currently covers pinned Playwright-managed desktop engines
 A second bounded exhaustive model has been implemented in `wasm_smoke.mjs`: 16,105 traces up to depth four over 11 operations, two consumers, prefetch one each and shared queue capacity two. It checks capacity, FIFO, delivery identity/count, accounting, cancellation redelivery and cross-consumer ACK/reject ownership. Candidate commit `0cdb761bb67c566dbf3c074c4a9c10f1f55e428b`; CI run [53037985759](https://github.com/zharia/HyrxMQ/actions/runs/53037985759) is pending. The FSM-01 single-consumer model remains the latest passing exhaustive-model evidence until this run passes.
 
 The Chromium/Firefox/WebKit compatibility job passed in run [53037491607](https://github.com/zharia/HyrxMQ/actions/runs/53037491607). That workflow was cancelled in its unrelated repository-regression job after the browser job completed; the current CI run is repeating it alongside FSM-02.
+
+
+## FSM-02 and browser matrix — passed
+
+Full-repository CI [53038129209](https://github.com/zharia/HyrxMQ/actions/runs/53038129209) passed all four jobs. In addition to the prior 1,555-trace single-consumer model, the HyrxWASM job passed FSM-02: 16,105 traces up to depth four for two consumers, prefetch one each, shared queue capacity two, per-consumer delivery/settlement/cancellation and cross-consumer ownership rejection. The same run passed the Playwright-managed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2 browser matrix.
+
+The HyrxWASM job also passed six seeded fuzz campaigns (300,000 executions), native and sanitizer suites, actual WASM/JS smoke, maximum topology, exact 16 MiB payload, 250,000-cycle soak (1,773.0 ms; stable reported memory 1,900,544 bytes) and bounded-memory exhaustion/recovery (15,990,784 bytes; 14 allocations, 7 reuse operations). Corpus artifact: [18358953408](https://github.com/zharia/HyrxMQ/actions/runs/53038129209/artifacts/18358953408).
+
+Remaining qualification work is FSM-03 bounded topology exploration, FSM-04 deterministic allocation-failure state exploration, residual per-export error/argument partitions, minimum-browser-version selection and deployment-specific session/memory decisions.
