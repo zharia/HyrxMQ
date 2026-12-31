@@ -247,6 +247,91 @@ static void test_engine_consumer_lifecycle(void) {
     PASS();
 }
 
+static uint32_t hyrx_topic_test_random(uint32_t *state) {
+    uint32_t x = *state;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *state = x;
+    return x;
+}
+
+static uint32_t hyrx_topic_test_split(const char *input, char output[][8], uint32_t max_words) {
+    uint32_t count = 0;
+    const char *cursor = input;
+    while (*cursor) {
+        while (*cursor == '.') cursor++;
+        if (!*cursor) break;
+        if (count >= max_words) return max_words + 1u;
+        uint32_t length = 0;
+        while (cursor[length] && cursor[length] != '.') {
+            if (length >= 7u) return max_words + 1u;
+            output[count][length] = cursor[length];
+            length++;
+        }
+        output[count][length] = 0;
+        count++;
+        cursor += length;
+    }
+    return count;
+}
+
+static int hyrx_topic_reference_match_words(
+    char key[][8], uint32_t key_count,
+    char pattern[][8], uint32_t pattern_count,
+    uint32_t ki, uint32_t pi
+) {
+    if (pi == pattern_count) return ki == key_count;
+    if (strcmp(pattern[pi], "#") == 0) {
+        if (hyrx_topic_reference_match_words(key, key_count, pattern, pattern_count, ki, pi + 1u)) return 1;
+        return ki < key_count && hyrx_topic_reference_match_words(
+            key, key_count, pattern, pattern_count, ki + 1u, pi
+        );
+    }
+    return ki < key_count &&
+        (strcmp(pattern[pi], "*") == 0 || strcmp(pattern[pi], key[ki]) == 0) &&
+        hyrx_topic_reference_match_words(key, key_count, pattern, pattern_count, ki + 1u, pi + 1u);
+}
+
+static int hyrx_topic_reference_match(const char *key_text, const char *pattern_text) {
+    char key[8][8] = {{0}};
+    char pattern[8][8] = {{0}};
+    uint32_t key_count = hyrx_topic_test_split(key_text, key, 8);
+    uint32_t pattern_count = hyrx_topic_test_split(pattern_text, pattern, 8);
+    if (key_count > 8u || pattern_count > 8u) return 0;
+    return hyrx_topic_reference_match_words(key, key_count, pattern, pattern_count, 0, 0);
+}
+
+static void test_topic_matcher_differential(void) {
+    TEST("topic matcher: 40000 seeded differential cases");
+    const uint32_t seeds[] = {0x12345678u, 0x9e3779b9u, 0xdeadbeefu, 0x31415926u};
+    const char *key_words[] = {"a", "b", "c"};
+    const char *pattern_words[] = {"a", "b", "c", "*", "#"};
+    char key[64], pattern[64];
+    for (uint32_t seed = 0; seed < 4; seed++) {
+        uint32_t state = seeds[seed];
+        for (uint32_t sample = 0; sample < 10000; sample++) {
+            uint32_t key_count = 1u + hyrx_topic_test_random(&state) % 6u;
+            uint32_t pattern_count = 1u + hyrx_topic_test_random(&state) % 6u;
+            uint32_t key_used = 0, pattern_used = 0;
+            for (uint32_t i = 0; i < key_count; i++) {
+                const char *word = key_words[hyrx_topic_test_random(&state) % 3u];
+                int written = snprintf(key + key_used, sizeof(key) - key_used, "%s%s", i ? "." : "", word);
+                ASSERT(written > 0 && (uint32_t)written < sizeof(key) - key_used);
+                key_used += (uint32_t)written;
+            }
+            for (uint32_t i = 0; i < pattern_count; i++) {
+                const char *word = pattern_words[hyrx_topic_test_random(&state) % 5u];
+                int written = snprintf(pattern + pattern_used, sizeof(pattern) - pattern_used, "%s%s", i ? "." : "", word);
+                ASSERT(written > 0 && (uint32_t)written < sizeof(pattern) - pattern_used);
+                pattern_used += (uint32_t)written;
+            }
+            ASSERT(hyrx_topic_match(key, pattern) == hyrx_topic_reference_match(key, pattern));
+        }
+    }
+    PASS();
+}
+
 static void test_exchange(void) {
     TEST("exchange: direct/topic routing");
     hyrx_exchange_t *ex = hyrx_exchange_create("test-ex", HYRX_EXCHANGE_DIRECT);
@@ -816,6 +901,7 @@ int main(void) {
     test_message();
     test_queue();
     test_exchange();
+    test_topic_matcher_differential();
     test_engine();
     test_engine_consumer_lifecycle();
     test_engine_counter_saturation();
