@@ -15,6 +15,7 @@ The remaining known limitations are:
 - The embedded C/WASM API currently supports direct, fanout and topic exchanges. Headers exchanges are deliberately rejected until their header-argument routing semantics are implemented.
 - The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact, and its declarations must not be assumed to be implemented by the C export ABI.
 - The JavaScript wrapper does not yet expose the full Hyrx message metadata/header contract.
+- Consumer ownership is enforced for payload reads as well as ACK/reject; a consumer cannot inspect another consumer's unacknowledged delivery by guessing its tag.
 - The JavaScript facade accepts safe integer Numbers or BigInts for 64-bit consumer/delivery identifiers. It rejects unsafe Number inputs and refuses to convert 64-bit counters to Number when precision would be lost. The raw WASM ABI retains its unsigned 64-bit BigInt values.
 - The JavaScript facade rejects payloads larger than 16 MiB before allocating WASM memory; this matches the engine-side payload limit.
 - Queue capacity is limited to 65,536 messages; payloads are limited to 16 MiB; the engine supports up to 256 queues, 256 exchanges and 1,024 consumers. Fan-out matching is bounded to 64 destination queues.
