@@ -380,7 +380,7 @@ assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), BigInt(
   exactHeaderBuffer, headerBytesRequired), headerBytesRequired);
 assert.equal(engine.getLastError().name, 'NONE');
 assert.equal(Buffer.from(wasmExports.memory.buffer, exactHeaderBuffer, headerBytesRequired).toString('utf8'),
-  'content-type\\0application/octet-stream\\0');
+  'content-type\0application/octet-stream\0');
 wasmExports.hyrx_free(exactHeaderBuffer);
 new Uint8Array(wasmExports.memory.buffer, tooSmallPayload, 1)[0] = 0xa5;
 assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), BigInt(abiTag), tooSmallPayload, 1),
