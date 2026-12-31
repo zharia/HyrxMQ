@@ -399,7 +399,7 @@ assert.equal(statsAfterSoak.rejected, statsBeforeSoak.rejected);
 assert.equal(statsAfterSoak.queues, statsBeforeSoak.queues);
 assert.equal(statsAfterSoak.consumers, statsBeforeSoak.consumers);
 assert.equal(engine.listQueues().includes('smoke'), true);
-assert.equal(statsAfterSoak.queues, 2);
+assert.equal(statsAfterSoak.queues, 3); // smoke, prefetch and ABI-boundary queues
 
 engine.shutdown();
 engine.shutdown();
