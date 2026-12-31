@@ -135,6 +135,17 @@ static void test_queue(void) {
     ASSERT(hyrx_queue_depth(q) == 1); // requeued to inbox, outbox empty
 
     hyrx_queue_destroy(q);
+
+    // Exhaustion must not wrap the valid delivery-tag range through zero.
+    hyrx_queue_t *wrap = hyrx_queue_create("tag-wrap", 4);
+    ASSERT(wrap != NULL);
+    ASSERT(hyrx_queue_enqueue(wrap, hyrx_message_create("a", (const uint8_t *)"a", 1)));
+    ASSERT(hyrx_queue_enqueue(wrap, hyrx_message_create("b", (const uint8_t *)"b", 1)));
+    wrap->next_delivery_tag = UINT64_MAX;
+    ASSERT(hyrx_queue_dequeue(wrap) == UINT64_MAX);
+    ASSERT(hyrx_queue_dequeue(wrap) == 0);
+    ASSERT(hyrx_queue_depth(wrap) == 1); // message remains queued after exhaustion
+    hyrx_queue_destroy(wrap);
     PASS();
 }
 
@@ -186,6 +197,16 @@ static void test_engine_consumer_lifecycle(void) {
     ASSERT(hyrx_engine_acknowledge(e, second, tag3));
 
     ASSERT(!hyrx_engine_unregister_consumer(e, first));
+    hyrx_engine_destroy(e);
+
+    // Consumer identifiers must fail closed rather than wrap through zero.
+    e = hyrx_engine_create();
+    ASSERT(e != NULL);
+    ASSERT(hyrx_engine_declare_queue(e, "id-wrap"));
+    e->next_consumer_id = UINT64_MAX;
+    ASSERT(hyrx_engine_consume(e, "id-wrap") == UINT64_MAX);
+    ASSERT(hyrx_engine_consume(e, "id-wrap") == 0);
+    ASSERT(e->consumer_count == 1);
     hyrx_engine_destroy(e);
     PASS();
 }
