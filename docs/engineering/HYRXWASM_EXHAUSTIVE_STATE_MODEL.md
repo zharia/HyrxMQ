@@ -102,3 +102,12 @@ The independent model checks exact operation results and error classes for missi
 The implementation and a generated assertion tying the public header to all 35 raw WASM exports were committed in commit `f1eb05d54cabff774fb29f36e33651461ddaceff`. The native/WASM CI job for run [53042317583](https://github.com/zharia/HyrxMQ/actions/runs/53042317583) completed successfully, including the HyrxWASM test suite, seeded fuzz campaigns, actual-WASM smoke, 250,000-cycle soak and bounded-memory exhaustion/recovery. The overall repository run was still in progress at the time of this update; do not record this as a full-repository green run until the Router/build job completes.
 
 This closes the two-queue topology tranche only. It does not exhaust three or more queues, multiple simultaneous exchanges, multiple keys or all exchange types. FSM-04 allocation-failure state-sequence exploration and the remaining ABI negative/lifecycle partitions remain open.
+
+
+## Full-repository verification — CI run 53042317583
+
+The complete run [53042317583](https://github.com/zharia/HyrxMQ/actions/runs/53042317583) completed successfully on source commit `770263538d243a898519c70a67e1ef742834e134`; all four jobs passed: Build/Router regression, HyrxWASM native/module build, Chromium/Firefox/WebKit compatibility, and persistent broker image.
+
+The actual-WASM smoke passed at 50,000 cycles (244.2 ms) and 250,000 cycles (1,190.5 ms), with linear memory stable at **1,900,544 bytes** after warm-up. Bounded-memory exhaustion/recovery passed with 14 allocations and 7 reuse operations at 15,990,784 bytes. The six seeded fuzz campaigns each completed their 50,000-run budget; corpora were retained in [artifact 18361832715](https://github.com/zharia/HyrxMQ/actions/runs/53042317583/artifacts/18361832715). Browser smoke passed on Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2.
+
+This verifies the current two-queue topology and browser/runtime test envelope. It does not close FSM-04's broader allocation-failure state-sequence exploration, the remaining per-export ABI partitions, or deployment-specific session/memory qualification.
