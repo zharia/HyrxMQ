@@ -105,6 +105,10 @@ struct Queue:
     var _outbox: List[Message]
     var _unacked: Dict[UInt64, Message]
     var _unacked_tags: List[UInt64]
+    # Queue-scoped ownership for each in-flight delivery. A queue may have
+    # several consumers; unregistering one consumer must not requeue the
+    # outstanding deliveries currently owned by its siblings.
+    var _unacked_consumers: Dict[UInt64, UInt64]
     var _config: QueueConfig
     var _next_delivery_tag: UInt64
     # 0017 T3: messages reaped by the queue itself per AMQP declare-arg
@@ -120,6 +124,7 @@ struct Queue:
         self._outbox = List[Message]()
         self._unacked = Dict[UInt64, Message]()
         self._unacked_tags = List[UInt64]()
+        self._unacked_consumers = Dict[UInt64, UInt64]()
         self._config = config^
         self._next_delivery_tag = 0
         self._swept = List[Message]()
@@ -193,7 +198,7 @@ struct Queue:
         Router.queue_depth; this total feeds the x-max-length cap)."""
         return self._total_count()
 
-    def dequeue(mut self) -> Optional[Delivery]:
+    def dequeue(mut self, consumer_id: UInt64 = UInt64(0)) -> Optional[Delivery]:
         """Move next message to unacked, return delivery token.
 
         Returns None if no messages are available.
@@ -220,6 +225,7 @@ struct Queue:
                 self._next_delivery_tag += 1
                 self._unacked[tag] = msg^
                 self._unacked_tags.append(tag)
+                self._unacked_consumers[tag] = consumer_id
                 return Optional[Delivery](Delivery(tag))
         if len(self._outbox) == 0:
             self._transfer()
@@ -231,6 +237,7 @@ struct Queue:
         self._next_delivery_tag += 1
         self._unacked[tag] = msg^
         self._unacked_tags.append(tag)
+        self._unacked_consumers[tag] = consumer_id
         return Optional[Delivery](Delivery(tag))
 
     # ---- 0017 T3: swept-message reaping (dead-letter / drop by Router) ----
@@ -356,7 +363,9 @@ struct Queue:
         return False
 
     def _untrack_unacked(mut self, delivery_tag: UInt64):
-        """Remove a tag from the unacked-order list (find + index-pop)."""
+        """Remove a tag and its consumer owner from unacked bookkeeping."""
+        if delivery_tag in self._unacked_consumers:
+            _ = self._unacked_consumers.pop(delivery_tag)
         var i = 0
         while i < len(self._unacked_tags):
             if self._unacked_tags[i] == delivery_tag:
@@ -484,6 +493,8 @@ struct Queue:
             if t > delivery_tag:
                 break
             _ = self._unacked_tags.pop(i)
+            if t in self._unacked_consumers:
+                _ = self._unacked_consumers.pop(t)
             out.append(self._unacked.pop(t))
         return out^
 
@@ -503,6 +514,8 @@ struct Queue:
             if t > delivery_tag:
                 break
             _ = self._unacked_tags.pop(i)
+            if t in self._unacked_consumers:
+                _ = self._unacked_consumers.pop(t)
             var msg = self._unacked.pop(t)
             self._inbox.append(msg^)
             n += 1
@@ -559,6 +572,8 @@ struct Queue:
             out.append(self._inbox.pop())
         while len(self._unacked_tags) > 0:
             var t = self._unacked_tags.pop()
+            if t in self._unacked_consumers:
+                _ = self._unacked_consumers.pop(t)
             var m = self._unacked.pop(t)
             out.append(m^)
         return out^
@@ -576,10 +591,40 @@ struct Queue:
         var n = 0
         while len(self._unacked_tags) > 0:
             var t = self._unacked_tags.pop()
+            if t in self._unacked_consumers:
+                _ = self._unacked_consumers.pop(t)
             var m = self._unacked.pop(t)
             self._inbox.append(m^)
             n += 1
         return n
+
+    def requeue_unacked_for_consumer(
+        mut self, consumer_id: UInt64
+    ) raises -> List[Int]:
+        """Requeue only the outstanding deliveries owned by one consumer.
+
+        The queue's unacked set is shared by all registered consumers. A
+        consumer cancellation/disconnect must not move sibling consumers'
+        in-flight messages back to the ready set. Return the selected storage
+        sequence IDs so the Router can journal only those redelivery events.
+        """
+        var seqs = List[Int]()
+        var i = 0
+        while i < len(self._unacked_tags):
+            var tag = self._unacked_tags[i]
+            if (
+                tag in self._unacked_consumers
+                and self._unacked_consumers[tag] == consumer_id
+            ):
+                seqs.append(self._unacked[tag].storage_seq())
+                _ = self._unacked_tags.pop(i)
+                _ = self._unacked_consumers.pop(tag)
+                var msg = self._unacked.pop(tag)
+                self._inbox.append(msg^)
+                # Do not increment i: the next tag shifted into this index.
+            else:
+                i += 1
+        return seqs^
 
     def depth(ref self) -> Int:
         """Number of pending messages (not including unacked)."""
