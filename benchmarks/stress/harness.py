@@ -281,8 +281,25 @@ def main():
             url = containers.BrokerPair(hyrx_port=spec.amqp_port).hyrx_amqp_url()
 
         if not state.ready:
-            print(f'  {broker} not ready: {state.error}')
+            message = f'{broker} startup/readiness failure: {state.error}'
+            print(f'  {message}', file=sys.stderr)
+            suite_failures.append(message)
+            # Persist a machine-readable failure receipt even when the
+            # container never reaches AMQP readiness. Do not continue without
+            # producing the requested --output file.
             containers.stop_container(state)
+            result = build_result_json(
+                broker, {}, {'_startup': {'error': message}}, {}, sizes,
+                args.duration)
+            out_path = args.output
+            if not out_path:
+                out_dir = os.path.join(HERE, 'results')
+                os.makedirs(out_dir, exist_ok=True)
+                ts = time.strftime('%Y%m%d_%H%M%S')
+                out_path = os.path.join(out_dir, f'{broker}_stress_{ts}.json')
+            save_results(result, out_path)
+            all_results[broker] = result
+            print(f'  failure receipt saved to {out_path}')
             continue
 
         print(f'  {broker} ready at {url}')
