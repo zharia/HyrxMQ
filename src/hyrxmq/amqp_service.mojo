@@ -3992,8 +3992,7 @@ struct AMQPService:
             if rejected_tag.__bool__():
                 var nack_args = List[UInt8]()
                 write_u64(nack_args, rejected_tag.value())
-                nack_args.append(0)  # multiple = false
-                nack_args.append(0)  # requeue = false (publisher nack hint)
+                nack_args.append(0)  # bit field: multiple=0, requeue=0
                 var nack_frame = AMQPFrameCodec.encode_method_frame(
                     chan,
                     BASIC_NACK().class_id,
