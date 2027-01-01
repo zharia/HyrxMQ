@@ -363,8 +363,6 @@ def _run_config_validate() raises:
     var cfg = _build_config(True)
     if _admin_http_requested(cfg):
         _refuse_admin_http(cfg)
-    if cfg.wss_listen != 0 and cfg.wss_tls_mode == "none":
-        raise "config: wss_listen requires wss_tls_mode=path or injected"
     var source = "defaults+environment"
     if len(getenv("HYRXMQ_CONFIG_FILE", "").bytes()) > 0:
         source = "versioned-file+environment"
