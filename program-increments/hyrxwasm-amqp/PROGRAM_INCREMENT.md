@@ -529,7 +529,7 @@ The embedded channel now assigns channel-scoped delivery tags and maps them to e
 
 The WebSocket client now implements connection and channel negotiation plus exchange/queue declaration, binding/unbinding, queue purge/delete, Basic publish/get/consume, content-frame assembly, QoS, ack/reject/nack/recover and channel close. Consumer delivery is polled with nextDelivery(); unsolicited delivery events are not yet dispatched to independent per-channel queues. Mandatory returns, publisher confirms, transactions, heartbeat scheduling, multi-channel interleaving, and live broker/browser interoperability remain outstanding.
 
-### ABI 1.4 current state
+### ABI 1.4 historical state
 
 The current ABI is 1.4 with 40 exports. ABI 1.3/39-export entries above are historical milestones. ABI 1.4 adds hyrx_purge_queue; the 40-export matrix is authoritative. Native and actual-WASM tests have been extended for queue purge, but the complete CI run for the accumulated source changes remains pending. No CI pass is claimed.
 
