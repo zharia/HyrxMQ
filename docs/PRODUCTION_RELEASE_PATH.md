@@ -54,7 +54,7 @@ runtime, with which ports, security policy and operational limits.
   state, and no clustering or in-process admin HTTP promise.
 - [x] Requalify the production container, Service, probes and harness on AMQP
   port 5672; the developer host mapping remains 5673:5672 solely to avoid local
-  RabbitMQ port conflicts (DP-01). Verified in Kubernetes matrix [run #56](https://github.com/zharia/HyrxMQ/actions/runs/53184590859).
+  RabbitMQ port conflicts (DP-01). Verified in Kubernetes matrix [run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604).
 - [x] Pass kind lifecycle requalification with TCP socket probes against the
   AMQP listener in Kubernetes 1.36.8, 1.37.0 and 1.38.0 ([run #54](https://github.com/zharia/HyrxMQ/actions/runs/53184590859)). Semantic health remains a PR3 limitation.
 - [x] PVC/storage requirements excluded by product scope; no durable backend or persistent volume is required (DP-03/DP-05 superseded).
@@ -62,7 +62,7 @@ runtime, with which ports, security policy and operational limits.
   and the built-in `admin/password` credential (DP-04); reverified in
   [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600).
 - [x] Require immutable `image@sha256:<digest>` references in the release
-  renderer and reject mutable tags; verified in Kubernetes [run #56](https://github.com/zharia/HyrxMQ/actions/runs/53184590859).
+  renderer and reject mutable tags; verified in Kubernetes [run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604).
 - [ ] Build and publish the actual versioned application image digest with
   source-to-image provenance/attestation (PR6); renderer enforcement is not
   a published release identity (DP-07).
@@ -118,7 +118,7 @@ security posture.
   The Router regression explicitly proves cancelling one consumer leaves
   sibling in-flight deliveries acknowledgeable (fast CI #652).
 - [x] Run dependency/source and image vulnerability scans, generate CycloneDX
-  SBOMs and enforce no HIGH/CRITICAL findings in Kubernetes [run #56](https://github.com/zharia/HyrxMQ/actions/runs/53184590859).
+  SBOMs and enforce no HIGH/CRITICAL findings in Kubernetes [run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604).
 - [ ] Complete package/API reachability review and obtain owner disposition
   for residual scan findings. The image report contains 51 package-level
   occurrences across 18 unique CVEs (15 Medium, 3 Low); the source scan reports
