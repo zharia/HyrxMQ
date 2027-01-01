@@ -184,11 +184,7 @@ export class AMQPEmbeddedChannel {
 
   publish(exchange, routingKey, body, { mandatory = false, properties = {} } = {}) {
     return this._operation(() => {
-      if (mandatory) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Mandatory returns are not implemented by the embedded engine', 60, 40);
-      if (!properties || typeof properties !== 'object' || Array.isArray(properties) ||
-          (properties instanceof Map ? properties.size > 0 : Object.keys(properties).length > 0)) {
-        this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'AMQP content properties are not yet persisted by the WASM message ABI', 60, 40);
-      }
+      if (typeof mandatory !== 'boolean') this._fail(AMQP_REPLY.SYNTAX_ERROR, 'mandatory must be boolean', 60, 40);
       const canonical = message({ body, properties, routingKey, exchange });
       const contentProperties = encodeBasicContentHeader(canonical.properties, BigInt(canonical.body.byteLength));
       const metadata = { contentProperties };
