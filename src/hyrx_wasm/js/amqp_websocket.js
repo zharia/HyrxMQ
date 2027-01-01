@@ -79,11 +79,6 @@ export class AMQPWebSocketTransport {
   }
 
 
-  startHeartbeatMonitoring() {
-    this.monitorHeartbeats = this.heartbeatSeconds > 0;
-    this.lastReceivedAt = Date.now();
-  }
-
   onFrame(listener) {
     if (typeof listener !== 'function') throw new TypeError('frame listener must be a function');
     this.listeners.add(listener);
@@ -208,6 +203,11 @@ export class AMQPWebSocketFrameStream {
         catch (error) { this._fail(error); }
       }
     }, intervalMs);
+  }
+
+  startHeartbeatMonitoring() {
+    this.monitorHeartbeats = this.heartbeatSeconds > 0;
+    this.lastReceivedAt = Date.now();
   }
 
   onFrame(listener) {
