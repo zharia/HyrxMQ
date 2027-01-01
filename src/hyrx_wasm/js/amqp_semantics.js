@@ -3,7 +3,7 @@
  *
  * This module deliberately contains no socket or browser-network dependency.
  * It defines the canonical application-facing message and field-value model;
- * an embedded channel may bind it to HyrxEngine, while a future RFC 7395
+ * an embedded channel may bind it to HyrxEngine, while a future custom Hyrx AMQP 0-9-1 WebSocket
  * transport must preserve the same values and operation semantics.
  */
 
