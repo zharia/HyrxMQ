@@ -24,6 +24,8 @@ import (
 const (
 	exchangeName = "go-ex"
 	queueName    = "go-q"
+	getQueueName = "go-get-q"
+	getBody      = "go-basic-get-body"
 	routingKey   = "go-key"
 	unroutableRK = "go-no-route"
 	messageCount = 10
@@ -165,6 +167,35 @@ func run(ctx context.Context) error {
 		}
 	}
 	fmt.Printf("  consumed %d messages, bodies verified\n", len(received))
+
+	// ---- basic.get and get-empty on a queue without a consumer ----
+	if _, err := ch.QueueDeclare(getQueueName, false, true, true, false, nil); err != nil {
+		return fmt.Errorf("get queue.declare: %w", err)
+	}
+	if err := ch.PublishWithContext(ctx, "", getQueueName, false, false, amqp.Publishing{
+		Body: []byte(getBody),
+	}); err != nil {
+		return fmt.Errorf("get queue publish: %w", err)
+	}
+	got, ok, err := ch.Get(getQueueName, false)
+	if err != nil {
+		return fmt.Errorf("basic.get: %w", err)
+	}
+	if !ok {
+		return fmt.Errorf("basic.get returned empty after publish")
+	}
+	if string(got.Body) != getBody {
+		return fmt.Errorf("basic.get body mismatch: want %q, got %q", getBody, string(got.Body))
+	}
+	if err := got.Ack(false); err != nil {
+		return fmt.Errorf("basic.get ack: %w", err)
+	}
+	if _, ok, err := ch.Get(getQueueName, false); err != nil {
+		return fmt.Errorf("basic.get empty: %w", err)
+	} else if ok {
+		return fmt.Errorf("basic.get did not return empty after ack")
+	}
+	fmt.Println("  basic.get body verified, acked, then get-empty verified")
 
 	if err := ch.PublishWithContext(ctx, exchangeName, unroutableRK, true, false, amqp.Publishing{
 		Body: []byte("go-unroutable"),
