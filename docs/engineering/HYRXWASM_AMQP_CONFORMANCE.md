@@ -84,10 +84,15 @@ The canonical field-value and Basic content-header codecs are now connected to t
 
 ## Current implementation status — ABI 1.4
 
-The raw ABI is version 1.4 with 40 exports. Basic content-header bytes are preserved through publish, queue/fanout cloning and delivery. The embedded facade supports direct/fanout/topic routing plus headers exchanges with typed x-match=all/any binding arguments; Basic properties; mandatory returns; synchronous publisher confirms; channel-scoped delivery tags; basic.get; no-ack and exclusive consumers; per-consumer and global prefetch counts; multi-ack; basic.nack/requeue; basic.recover(requeue=true); and queue.purge.
+The raw ABI is version 1.5 with 41 exports. Basic content-header bytes are preserved through publish, queue/fanout cloning and delivery. The embedded facade supports direct/fanout/topic routing plus headers exchanges with typed x-match=all/any binding arguments; Basic properties; mandatory returns; synchronous publisher confirms; channel-scoped delivery tags; basic.get; no-ack and exclusive consumers; per-consumer and global prefetch counts; multi-ack; basic.nack/requeue; basic.recover(requeue=true); and queue.purge.
 
 The WebSocket client uses RFC 7395 binary frames and now performs AMQP connection negotiation, SASL PLAIN, tune/open/channel-open, heartbeat scheduling, exchange/queue declaration and binding, Basic publish/get/consume, content-frame assembly, QoS, ack/reject/nack/recover, publisher confirms and transactions. Delivery dispatch is currently polled; independent per-channel unsolicited frame dispatch is not complete.
 
 Remaining gaps include embedded transactions, remote mandatory returns, no-local consumers, byte-based QoS, complete queue/exchange argument equivalence, complete AMQP method preconditions/error choreography, unsolicited multi-channel interleaving, additional SASL mechanisms, durable recovery (excluded by volatile product scope), and live broker/browser interoperability. The method/field inventory is a source map, not proof that every normative field rule has passed.
 
 The XML/PDF source baseline is pinned to immutable upstream commit b8e975a762b8677263ebbbba1e70654b5263af81 with Git blob IDs and SHA-256 digests recorded in HYRXWASM_AMQP_SPEC_BASELINE.md. The artefacts are not vendored. CI for the accumulated ABI 1.4, embedded-semantic and WebSocket-client changes remains pending; no green result is claimed here.
+
+
+## ABI 1.5 settlement update
+
+ABI 1.5 adds hyrx_discard for reject/nack without requeue. The embedded facade now supports both requeue and discard settlement; the actual-WASM smoke verifies queue-depth removal and repeated-settlement rejection. The public ABI matrix now contains 41 exports.
