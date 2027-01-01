@@ -89,3 +89,8 @@ The full class/method/field inventory extracted from the pinned AMQP 0-9-1 XML r
 The canonical field-table model and Basic content-header codec are now connected to the WASM message lifecycle. The message stores opaque encoded Basic content-header bytes; queue/fanout clones copy them; the JavaScript facade reads them back and decodes all 14 Basic properties, including typed nested headers. The legacy string metadata header API remains for compatibility.
 
 This closes the prior gap where the field-table codec existed only as a standalone JavaScript utility. It does not yet expose typed field tables as queue/exchange/binding declaration arguments, nor does it implement headers-exchange routing. Those remain separate M2 acceptance items.
+
+
+## M2 queue purge implementation
+
+AMQP queue.purge is now available through the embedded facade and ABI 1.4. It removes ready messages from the queue's inbox/outbox while preserving in-flight deliveries. Queue/exchange declarations, routing, typed headers bindings, queue purge and deletion are now represented in the embedded API; durable recovery and unimplemented declaration flags remain excluded or incomplete.
