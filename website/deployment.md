@@ -22,6 +22,6 @@ The documented target environment is GNU/Linux with systemd integration. Service
 Containers can be used as packaging and isolation targets. Container orchestration is not an architectural dependency of Hyrx Core.
 
 ## Operational qualification
-Establish exact version, build, configuration, transport, authentication mode, persistence mode, resource limits and failure/recovery behaviour. Benchmark on representative hardware and record the host and software signature.
+Establish exact version, build, configuration, transport, authentication mode, volatile-state contract, resource limits and failure behaviour. Broker state is lost on process replacement; no persistent volume is required or supported. Benchmark on representative hardware and record the host and software signature.
 
 See [deployment](https://github.com/zharia/HyrxMQ/blob/main/docs/DEPLOYMENT.md), [systemd](https://github.com/zharia/HyrxMQ/blob/main/docs/SYSTEMD.md) and [configuration](https://github.com/zharia/HyrxMQ/blob/main/docs/CONFIGURATION.md).
