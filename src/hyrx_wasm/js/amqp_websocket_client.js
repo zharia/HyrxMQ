@@ -366,6 +366,78 @@ export class AMQPWebSocketChannel {
   }
 
 
+
+  async consume(queue, {
+    consumerTag = '',
+    noLocal = false,
+    noAck = false,
+    exclusive = false,
+    noWait = false,
+    arguments: argumentsTable = new Map()
+  } = {}) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 60, 20, writer => {
+      writer.shortstr(''); writer.shortstr(queue); writer.shortstr(consumerTag);
+      writer.u8((noLocal ? 1 : 0) | (noAck ? 2 : 0) | (exclusive ? 4 : 0) | (noWait ? 8 : 0));
+      writer.push(encodeFieldTable(argumentsTable));
+    });
+    if (noWait) return consumerTag;
+    const result = await this.client._expectMethod(60, 21, this.id);
+    const reader = new Reader(result.fields);
+    const tag = reader.shortstr();
+    if (reader.remaining !== 0) throw new TypeError('Trailing bytes in basic.consume-ok');
+    return tag;
+  }
+
+  async nextDelivery() {
+    this._assertOpen();
+    let deliveryFrame;
+    do {
+      deliveryFrame = await this.client._nextFrame();
+      if (deliveryFrame.type === AMQP_FRAME.HEARTBEAT) continue;
+      if (deliveryFrame.type !== AMQP_FRAME.METHOD || deliveryFrame.channel !== this.id || deliveryFrame.payload.length < 4) {
+        throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Unexpected frame while waiting for basic.deliver', 60, 60, 'channel');
+      }
+      const methodReader = new Reader(deliveryFrame.payload);
+      const classId = methodReader.u16();
+      const methodId = methodReader.u16();
+      if (classId !== 60 || methodId !== 60) {
+        throw new AMQPError(AMQP_REPLY.COMMAND_INVALID, `Expected basic.deliver, received ${classId}.${methodId}`, classId, methodId, 'channel');
+      }
+      const consumerTag = methodReader.shortstr();
+      const deliveryTag = methodReader.u64();
+      const redelivered = (methodReader.u8() & 1) !== 0;
+      const exchange = methodReader.shortstr();
+      const routingKey = methodReader.shortstr();
+      if (methodReader.remaining !== 0) throw new TypeError('Trailing bytes in basic.deliver');
+      let headerFrame;
+      do {
+        headerFrame = await this.client._nextFrame();
+        if (headerFrame.type === AMQP_FRAME.HEARTBEAT) continue;
+        if (headerFrame.type !== AMQP_FRAME.HEADER || headerFrame.channel !== this.id) {
+          throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected Basic content header after basic.deliver', 60, 60, 'channel');
+        }
+      } while (headerFrame.type === AMQP_FRAME.HEARTBEAT);
+      const header = decodeBasicContentHeader(headerFrame.payload);
+      if (header.bodySize > BigInt(this.client.maxMessageBytes)) {
+        throw new AMQPError(AMQP_REPLY.RESOURCE_ERROR, 'AMQP message body exceeds the configured client limit', 60, 60, 'channel');
+      }
+      const body = new Uint8Array(Number(header.bodySize));
+      let offset = 0;
+      while (offset < body.length) {
+        const frame = await this.client._nextFrame();
+        if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
+        if (frame.type !== AMQP_FRAME.BODY || frame.channel !== this.id) {
+          throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected Basic content body after basic.deliver', 60, 60, 'channel');
+        }
+        if (offset + frame.payload.length > body.length) throw new TypeError('AMQP body frames exceed declared body size');
+        body.set(frame.payload, offset);
+        offset += frame.payload.length;
+      }
+      return Object.freeze({ consumerTag, deliveryTag, redelivered, exchange, routingKey, body, properties: header.properties });
+    } while (deliveryFrame.type === AMQP_FRAME.HEARTBEAT);
+  }
+
   async get(queue, { noAck = false } = {}) {
     this._assertOpen();
     this.client._sendMethod(this.id, 60, 70, writer => {
