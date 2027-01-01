@@ -37,6 +37,14 @@ The principal current receipts are:
 - [Four-client interop #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710):
   Node, Java, Go and Pika mTLS, heartbeat, transaction, consumer, QoS,
   nack/reject, in-flight disconnect redelivery and lifecycle probes passed.
+- [Integrated four-client requalification #142](https://github.com/zharia/HyrxMQ/actions/runs/53188238517):
+  Pika lifecycle 25/25, Node/Java/Go three-cycle broker replacement,
+  connection-only in-flight redelivery for all four clients, and bounded
+  idle-TLS-peer process termination passed.
+- [Expiry-vector requalification #154](https://github.com/zharia/HyrxMQ/actions/runs/53190433807):
+  corrected expired client/server certificate fixtures are under test. The
+  run is pending; certificate-expiry qualification remains NOT PROVEN until
+  successful completion.
 - [Kubernetes lifecycle #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624):
   Kubernetes 1.36.8, 1.37.0 and 1.38.0 matrices passed, including image
   scanning, SBOM generation, manifest digest enforcement and lifecycle tests.
