@@ -54,10 +54,12 @@ boundaries, not merely described in documentation:
 - Kubernetes, getting-started, configuration, deployment and website
   documentation now describe the volatile-state contract.
 
-**Verification:** the code and CI changes are committed. The latest fast-CI
-run is being used to qualify the new startup guard and configuration regression;
-do not mark this correction fully verified until that run completes
-successfully. The legacy persistence FFI workflow is manual-only.
+**Verification:** startup-mode/path/checkpoint rejection, configuration
+validation, product-qualification filter syntax, Docker image build, production
+authentication, live AMQP identity, process-restart state loss and heartbeat
+qualification passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/runs/53119336407).
+The independent HyrxWASM soak portion of that overall run is still completing
+at this documentation revision. The legacy persistence FFI workflow is manual-only.
 
 ## Cost / risk legend
 
