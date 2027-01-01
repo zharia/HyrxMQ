@@ -176,6 +176,39 @@ jobs:
           RABBIT_PASS: ci-test-only-credential
         run: python scripts/interop/pika_inflight_disconnect.py
 
+      - name: Qualify Node in-flight unacknowledged delivery recovery
+        env:
+          HYRX_HOST: 127.0.0.1
+          HYRX_PORT: "5702"
+          HYRX_USER: admin
+          HYRX_PASS: ci-test-only-credential
+          NODE_PATH: /tmp/node-interop/node_modules
+        run: node scripts/interop/node_inflight_disconnect.js
+
+      - name: Compile and qualify Java in-flight unacknowledged delivery recovery
+        env:
+          HYRX_HOST: 127.0.0.1
+          HYRX_PORT: "5702"
+          HYRX_USER: admin
+          HYRX_PASS: ci-test-only-credential
+          JAVA_INTEROP_CACHE: /tmp/hyrxmq-java-interop
+        run: |
+          mkdir -p /tmp/hyrxmq-java-inflight
+          CP="${JAVA_INTEROP_CACHE}/amqp-client-5.21.0.jar:${JAVA_INTEROP_CACHE}/slf4j-api-1.7.36.jar"
+          javac -cp "${CP}" -d /tmp/hyrxmq-java-inflight scripts/interop/JavaInflightDisconnect.java
+          java -cp "/tmp/hyrxmq-java-inflight:${CP}" JavaInflightDisconnect
+
+      - name: Build and qualify Go in-flight unacknowledged delivery recovery
+        env:
+          HYRX_HOST: 127.0.0.1
+          HYRX_PORT: "5702"
+          HYRX_USER: admin
+          HYRX_PASS: ci-test-only-credential
+        working-directory: scripts/interop/go_interop
+        run: |
+          go build -trimpath -o /tmp/go_inflight_disconnect ./inflight
+          /tmp/go_inflight_disconnect
+
       - name: Stop lifecycle broker
         if: always()
         run: docker rm -f hyrxmq-pika-lifecycle || true
