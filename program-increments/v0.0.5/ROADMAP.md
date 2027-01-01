@@ -349,8 +349,8 @@ out of scope.
   explicitly transferred to a production-path gate with an accepted release
   disposition.
 - [ ] M6 client feature matrix and reconnect/churn evidence are complete.
-- [ ] Runtime volatile-only enforcement and product-qualification filtering
-  pass the latest CI run; the run is pending at this documentation revision.
+- [x] Runtime volatile-only enforcement and product-qualification filtering
+  passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/runs/53119336407).
 - [ ] Every completed item links reproducible evidence; remaining work is
   listed as FAIL or NOT PROVEN, not implied complete.
 - [ ] v0.0.5 engineering sign-off records remaining production blockers and
