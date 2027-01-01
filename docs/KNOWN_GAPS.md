@@ -22,7 +22,7 @@ A passing test is evidence only for the exact boundary exercised.
 | KG-007 | **Not proven — non-blocking absent an advertised guarantee** | Ordering under concurrent publishers and acknowledgement idempotence across ambiguous client disconnect windows have not been qualified as a system-wide guarantee. | Per-client nack/reject, QoS, transactions, multiple consumers and in-flight redelivery tests pass. | Document the current ordering/acknowledgement semantics. Add multi-publisher ordering and duplicate/ambiguous-ack probes before advertising stronger guarantees. |
 | KG-008 | **Supply-chain review required** | The CI scan threshold is enforced, but residual Medium/Low findings still require triage and an explicit remediation/exception record. | Kubernetes lifecycle run #45 passed source/image Trivy scans, CycloneDX SBOM generation and the no-HIGH/no-CRITICAL threshold on Kubernetes 1.36.8, 1.37.0 and 1.38.0. | Retain scan artefacts, identify runtime-reachable findings, remediate or record risk-owned exceptions, and repeat scans for the final release image. A passing threshold is not a claim of zero vulnerabilities. |
 | KG-009 | **Release engineering blocker** | No final, published versioned application image digest, source-to-image provenance/attestation, signed release decision or release-candidate bundle exists yet. | The renderer rejects mutable image tags and requires a sha256 digest; the base image is digest-pinned; CI retains build and SBOM evidence. | Build from a clean, pinned checkout; publish the image, digest, checksums, SBOM, provenance and release notes; qualify that exact digest and record the signed release decision. |
-| KG-010 | **Accepted limitation — operator responsibility** | Log collection and rotation are not broker-managed; structured JSON is emitted to stdout. | Runtime stdout, severity filtering, redaction, two-connection correlation and protocol method correlation passed interop run #119 (subject to final workflow receipt). | Configure container-runtime or journald collection, retention and access controls. HyrxMQ does not open or rotate log files. |
+| KG-010 | **Accepted limitation — operator responsibility** | Log collection and rotation are not broker-managed; structured JSON is emitted to stdout. | Runtime stdout, severity filtering, redaction, two-connection lifecycle/method/broker-operation correlation passed in [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475). | Configure container-runtime or journald collection, retention and access controls. HyrxMQ does not open or rotate log files; complete distributed tracing is not claimed. |
 
 ## Qualification status
 
@@ -40,10 +40,12 @@ The principal current receipts are:
 - [Kubernetes lifecycle #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566):
   Kubernetes 1.36.8, 1.37.0 and 1.38.0 matrices passed, including image
   scanning, SBOM generation, manifest digest enforcement and lifecycle tests.
-- The bounded slow-consumer/backpressure qualification is still being
-  corrected and rerun. Until a green run is recorded, do not claim the
-  consumer-storm, slow-consumer drain and malformed-frame live-network
-  scenarios as release-qualified.
+- [Bounded failure/backpressure run #21](https://github.com/zharia/HyrxMQ/actions/runs/53180640445)
+  passed the eight-consumer cancel scenario, exact per-message accounting,
+  slow-consumer drain, 100 rapid reconnects and 50 malformed-frame handshakes.
+  The consumer-cancellation ownership defect found during qualification is
+  fixed: only the cancelling consumer's unacknowledged deliveries are requeued.
+  Fast CI #652 includes the two-consumer Router regression.
 
 ## Explicit non-gaps
 
