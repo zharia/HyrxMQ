@@ -1,0 +1,124 @@
+/**
+ * RFC 7395 WebSocket byte transport for AMQP 0-9-1.
+ *
+ * This is deliberately only a byte transport: AMQP protocol header, frame
+ * codec, connection negotiation, channels and method sequencing belong to the
+ * protocol client above it. No JSON envelope is introduced.
+ */
+export class AMQPWebSocketTransport {
+  constructor(url, {
+    WebSocketImpl = globalThis.WebSocket,
+    allowInsecureLocalhost = false,
+    protocols = ['amqp']
+  } = {}) {
+    if (typeof url !== 'string') throw new TypeError('WebSocket URL must be a string');
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'wss:' &&
+        !(allowInsecureLocalhost && parsed.protocol === 'ws:' &&
+          ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname))) {
+      throw new TypeError('AMQP WebSocket transport requires wss:// (ws:// is permitted only for explicit localhost tests)');
+    }
+    if (typeof WebSocketImpl !== 'function') throw new TypeError('A WebSocket implementation is required');
+    if (!Array.isArray(protocols) || !protocols.includes('amqp')) {
+      throw new TypeError("RFC 7395 negotiation must offer the 'amqp' subprotocol");
+    }
+    this.url = parsed.href;
+    this.WebSocketImpl = WebSocketImpl;
+    this.protocols = [...protocols];
+    this.socket = null;
+    this.listeners = new Set();
+    this.closeListeners = new Set();
+    this.pending = null;
+    this.state = 'idle';
+  }
+
+  connect() {
+    if (this.state !== 'idle') return Promise.reject(new Error('Transport can only be connected once'));
+    this.state = 'connecting';
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const socket = new this.WebSocketImpl(this.url, this.protocols);
+      this.socket = socket;
+      socket.binaryType = 'arraybuffer';
+      socket.onopen = () => {
+        if (socket.protocol !== 'amqp') {
+          const error = new Error(`Server did not negotiate RFC 7395 amqp subprotocol (selected: ${socket.protocol || 'none'})`);
+          this.state = 'closed';
+          try { socket.close(1002, 'AMQP subprotocol required'); } catch {}
+          if (!settled) { settled = true; reject(error); }
+          return;
+        }
+        this.state = 'open';
+        if (!settled) { settled = true; resolve(this); }
+      };
+      socket.onmessage = event => { this._receive(event.data); };
+      socket.onerror = () => {
+        if (!settled) { settled = true; reject(new Error('AMQP WebSocket connection failed')); }
+      };
+      socket.onclose = event => {
+        const wasOpen = this.state === 'open';
+        this.state = 'closed';
+        const detail = Object.freeze({ code: event.code, reason: event.reason, wasClean: event.wasClean });
+        for (const listener of this.closeListeners) listener(detail);
+        if (!settled) {
+          settled = true;
+          reject(new Error(`AMQP WebSocket closed before opening (${event.code || 0})`));
+        } else if (wasOpen) {
+          for (const listener of this.listeners) listener(null, detail);
+        }
+      };
+    });
+  }
+
+  send(bytes) {
+    if (this.state !== 'open' || !this.socket || this.socket.readyState !== 1) {
+      throw new Error('AMQP WebSocket transport is not open');
+    }
+    if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) {
+      throw new TypeError('AMQP transport accepts binary frames only');
+    }
+    this.socket.send(bytes);
+  }
+
+  onFrame(listener) {
+    if (typeof listener !== 'function') throw new TypeError('frame listener must be a function');
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  onClose(listener) {
+    if (typeof listener !== 'function') throw new TypeError('close listener must be a function');
+    this.closeListeners.add(listener);
+    return () => this.closeListeners.delete(listener);
+  }
+
+  close(code = 1000, reason = 'normal closure') {
+    if (this.state === 'closed' || this.state === 'idle') {
+      this.state = 'closed';
+      return;
+    }
+    this.state = 'closing';
+    this.socket?.close(code, reason);
+  }
+
+  async _receive(data) {
+    if (typeof data === 'string') {
+      this.close(1003, 'binary AMQP frames required');
+      const error = new TypeError('RFC 7395 AMQP messages must be binary');
+      for (const listener of this.listeners) listener(null, { error });
+      return;
+    }
+    let bytes;
+    if (data instanceof ArrayBuffer) bytes = new Uint8Array(data);
+    else if (ArrayBuffer.isView(data)) bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice();
+    else if (typeof Blob !== 'undefined' && data instanceof Blob) bytes = new Uint8Array(await data.arrayBuffer());
+    else {
+      this.close(1003, 'unsupported AMQP message type');
+      const error = new TypeError('Unsupported WebSocket message type for AMQP');
+      for (const listener of this.listeners) listener(null, { error });
+      return;
+    }
+    const owned = bytes.slice();
+    for (const listener of this.listeners) listener(owned);
+  }
+}
