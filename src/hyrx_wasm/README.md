@@ -8,7 +8,7 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 HyrxWASM has passed the current stabilisation qualification tranche, including deterministic regression, native sanitizers, six seeded coverage-guided fuzz campaigns, actual-WASM lifecycle tests, allocator churn, bounded-memory exhaustion/recovery and an extended runtime soak. This is strong test evidence for the defined in-memory operating envelope; it is not a claim of formal verification, universal correctness, crash-free operation or financial-sector certification.
 
-**Latest full-repository qualification CI:** [run 53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414), source commit `178271039fb5efdc2be6399c6670ac172c8e3c36`. All four jobs passed: HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, production broker image and Build/Router regression.
+**Latest full-repository qualification CI:** [run #475 / 53106438681](https://github.com/zharia/HyrxMQ/actions/runs/53106438681), source commit `6b8dd22431713862f93162e50365ec619d3f7d37`. All four jobs passed: HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, production broker image and Build/Router regression. This run qualifies the direct and exchange-routed live-delivery allocation-failure sweeps.
 
 ### Qualification evidence
 
@@ -259,3 +259,15 @@ Raw ABI allocation-failure injection also passes: each allocation position is fa
 ### Raw ABI pointer-position qualification
 
 ABI-05 passed in full CI [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414). Direct WASM tests now reject NULL at each bind/unbind string position, deletion and lookup names, prefetch queue name, invalid zero consumer identities, route/payload/destination/header pointers in both metadata publish families, and NULL payload/header output buffers for valid deliveries. The tests assert exact error codes and preserve queue depth on rejected publishes. The ABI matrix records the remaining per-export partitions.
+
+
+## Current qualification records
+
+- [Raw ABI export-by-export matrix](../../docs/engineering/HYRXWASM_ABI_QUALIFICATION_MATRIX.md)
+- [Failure qualification and CI evidence](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md)
+- [Bounded state-model evidence](../../docs/engineering/HYRXWASM_EXHAUSTIVE_STATE_MODEL.md)
+- [Browser compatibility envelope](../../docs/engineering/HYRXWASM_BROWSER_COMPATIBILITY.md)
+- [Deployment envelope](../../docs/engineering/HYRXWASM_DEPLOYMENT_ENVELOPE.md)
+- [Release disposition](../../docs/engineering/HYRXWASM_RELEASE_DISPOSITION.md)
+
+**Latest source increment:** ABI-08 adds repeated zero-size allocator checks and invalid-delivery raw ABI sentinel checks; ABI-09 corrects lifecycle-first error precedence for hyrx_consume_with_prefetch. Source test commit 1aa534af07c718ac6564b44c42ce92cef72b09f3 is awaiting full-repository CI [#53107975750](https://github.com/zharia/HyrxMQ/actions/runs/53107975750). The new assertions must not be treated as qualified until that run passes.
