@@ -73,6 +73,65 @@ async function waitFor(predicate, ms, label) {
   throw new Error(`${label}: not satisfied within ${ms}ms`);
 }
 
+async function probeInFlightDisconnect() {
+  const queue = `node-inflight-${process.pid}-${Date.now()}`;
+  const body = Buffer.from('node-inflight-redelivery');
+  const first = await withTimeout(amqp.connect(URL, TLS_OPTIONS), 10000, 'in-flight first connect');
+  let firstCh = null;
+  try {
+    firstCh = await withTimeout(first.createChannel(), 10000, 'in-flight first channel');
+    await withTimeout(firstCh.assertQueue(queue, {
+      durable: false, exclusive: false, autoDelete: false,
+    }), 10000, 'in-flight queue declare');
+
+    let deliveredResolve;
+    const delivered = new Promise((resolve) => { deliveredResolve = resolve; });
+    await withTimeout(firstCh.consume(queue, (msg) => {
+      if (msg !== null) deliveredResolve(msg);
+    }, { noAck: false }), 10000, 'in-flight consume');
+    firstCh.sendToQueue(queue, body);
+    const unacked = await withTimeout(delivered, 10000, 'in-flight unacked delivery');
+    if (unacked.content.toString('utf8') !== body.toString('utf8')) {
+      throw new Error('first in-flight delivery body mismatch');
+    }
+
+    // Destroy the TCP/TLS stream without basic.ack or connection.close.
+    first.connection.stream.destroy();
+    await sleep(150);
+
+    const second = await withTimeout(amqp.connect(URL, TLS_OPTIONS), 10000, 'in-flight recovery connect');
+    try {
+      const secondCh = await withTimeout(second.createChannel(), 10000, 'in-flight recovery channel');
+      let recovered = false;
+      const deadline = Date.now() + 10000;
+      while (Date.now() < deadline && !recovered) {
+        const result = await withTimeout(secondCh.get(queue, { noAck: false }), 3000, 'in-flight redelivery get');
+        if (result !== false) {
+          if (result.content.toString('utf8') !== body.toString('utf8')) {
+            throw new Error('in-flight redelivery body mismatch');
+          }
+          if (!result.fields.redelivered) {
+            throw new Error('in-flight redelivery did not set redelivered=true');
+          }
+          secondCh.ack(result);
+          recovered = true;
+        } else {
+          await sleep(100);
+        }
+      }
+      if (!recovered) throw new Error('unacknowledged delivery was not requeued after connection loss');
+      await secondCh.deleteQueue(queue);
+      await secondCh.close();
+    } finally {
+      await second.close();
+    }
+  } finally {
+    try { if (firstCh && firstCh.close) await firstCh.close(); } catch (_) {}
+    try { if (first.connection.stream && !first.connection.stream.destroyed) first.connection.stream.destroy(); } catch (_) {}
+  }
+  note('in-flight disconnect PASS (unacked delivery requeued with redelivered=true after abrupt socket loss)');
+}
+
 async function main() {
   try {
     conn = await withTimeout(amqp.connect(URL, TLS_OPTIONS), 10000, 'connect');
@@ -304,6 +363,12 @@ async function main() {
         /* broker teardown is the runner's job; ignore close gaps */
       }
     }
+  }
+
+  try {
+    await probeInFlightDisconnect();
+  } catch (e) {
+    fail(`in-flight disconnect: ${e && e.message ? e.message : e}`);
   }
 
   for (const n of notes) console.log(`  ${n}`);
