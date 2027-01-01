@@ -1,0 +1,51 @@
+name: HyrxMQ Kubernetes lifecycle qualification
+
+on:
+  push:
+    paths:
+      - "src/**"
+      - "rust/**"
+      - "vendor/**"
+      - "Dockerfile"
+      - "pixi.toml"
+      - "pixi.lock"
+      - "k8s/**"
+      - "scripts/kind_e2e.sh"
+      - ".github/workflows/hyrx-k8s-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyrx-k8s-e2e-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  kind-lifecycle:
+    name: Build and qualify the production-shaped Kubernetes deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Create ephemeral kind cluster
+        uses: helm/kind-action@v1.15.2
+        with:
+          cluster_name: hyrxmq-e2e
+          wait: 120s
+
+      - name: Build commit-addressed test image
+        env:
+          IMAGE: hyrxmq:ci-${{ github.sha }}
+        run: docker build --pull --tag "${IMAGE}" .
+
+      - name: Validate kind lifecycle, AMQP port, resources and shutdown
+        env:
+          IMAGE: hyrxmq:ci-${{ github.sha }}
+          CLUSTER: hyrxmq-e2e
+          GRACE: "45"
+        run: bash scripts/kind_e2e.sh
