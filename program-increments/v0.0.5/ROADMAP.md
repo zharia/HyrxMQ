@@ -285,21 +285,20 @@ and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions
 - **Evidence:** [production release path, PR0 / PR3](../../docs/PRODUCTION_RELEASE_PATH.md).
 
 ### M5.2 Structured log sinks
-- **Status:** OPEN (unchanged by the current qualification pass).
-- **Gap:** `logging.mojo` renders JSON and filters severity, but has no sink or
-  rotation. The formatter accepts a correlation-ID field; no per-connection
-  ID is generated or propagated through frame, broker and lifecycle paths.
-  The observability documentation was reconciled against the actual exporter;
-  this does not close the sink or correlation implementation.
-- **Cost:** M · **Risk:** medium (file lifecycle, rotation boundaries and
-  secret-safe diagnostics).
-- **Acceptance:** configurable stdout/file sink; bounded size-based rotation
-  with safe rename/reopen behaviour; generated connection ID propagated to
-  every connection-scoped record; redaction regression tests; deterministic
-  shutdown flush.
-- **Evidence required:** unit tests for escaping/redaction/thresholds, file
-  rotation integration test, concurrent-connection correlation test and
-  operator configuration documentation.
+- **Status:** PARTIAL — runtime stdout, filtering, redaction and lifecycle correlation implemented; protocol/broker correlation remains open.
+- **Implementation:** `emit_log()` writes one redacted JSON record to stdout.
+  `HYRXMQ_LOG_LEVEL` accepts DEBUG/INFO/WARN/ERROR and is validated before
+  startup. Connection accepted/refused/closed events include the stable
+  connection ID. The runtime probe verifies JSON parsing, severity filtering,
+  redaction and accept/close correlation.
+- **Retention decision:** no broker-managed file sink or rotation is added.
+  Containers delegate collection/rotation/retention to the container runtime;
+  systemd delegates it to journald. This avoids a second file lifecycle in an
+  in-memory, container-first broker.
+- **Remaining gap:** propagate connection correlation through protocol and
+  broker-operation events, document the operator retention settings and test
+  multiple concurrent connection IDs in one run.
+- **Evidence:** focused runtime steps passed in interop [run #41](https://github.com/zharia/HyrxMQ/actions/runs/53146897758); fast CI [#551](https://github.com/zharia/HyrxMQ/actions/runs/53146897739) passed the full fast-CI workflow. Pika lifecycle in run #41 failed only on an overstrict Pika confirm return-value assertion, corrected in commit `63180d7` and under rerun.
 
 ---
 
@@ -403,8 +402,9 @@ out of scope.
   and qualified within the stated scope (M2.1–M2.3 evidence above).
 - [x] M3 protocol behaviour remains regression-clean within the supported
   protocol contract (M3.1–M3.3 evidence above).
-- [ ] M5.2 structured log sinks, rotation and end-to-end correlation are
-  implemented and qualified. M5.1 is explicitly deferred by first-release scope.
+- [ ] M5.2 stdout logging, redaction and connection-lifecycle correlation are
+  implemented; protocol/broker correlation and the operator retention profile
+  are still outstanding. M5.1 is explicitly deferred by first-release scope.
 - [ ] M6.1 client feature matrix is automated and complete.
 - [x] M6.2 Pika restart/reconnect churn workflow passes and report is retained;
   cross-client churn remains unproven.
