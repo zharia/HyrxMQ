@@ -31,7 +31,7 @@
     "latest_tls_blocked_read_shutdown": "https://github.com/zharia/HyrxMQ/actions/runs/53188238517",
     "latest_tls_blocked_read_shutdown_status": "pass_bounded_immediate_process_exit_under_2_seconds",
     "pending_fast_ci": "https://github.com/zharia/HyrxMQ/actions/runs/53192387402",
-    "pending_multi_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53191934522",
+    "pending_multi_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53192387407",
     "latest_multi_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53190937610",
     "latest_configuration_validation": "https://github.com/zharia/HyrxMQ/actions/runs/53191934523",
     "certificate_expiry_negative_probes": "https://github.com/zharia/HyrxMQ/actions/runs/53191934523",
