@@ -23,9 +23,9 @@ function method(classId, methodId, fields) {
 
 class BrokerSocket {
   static latest;
-  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false } = {}) {
+  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false, closeOnQueueDeclare = false } = {}) {
     this.url = url; this.protocols = protocols; this.protocol = '';
-    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
+    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.closeOnQueueDeclare = closeOnQueueDeclare; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
     BrokerSocket.latest = this;
   }
   open() { this.protocol = 'amqp'; this.readyState = 1; this.onopen?.(); }
@@ -97,9 +97,15 @@ class BrokerSocket {
     } else if (classId === 40 && methodId === 20) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(40, 21)));
     } else if (classId === 50 && methodId === 10) {
-      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(50, 11, w => {
-        w.shortstr('generated-q'); w.u32(0); w.u32(0);
-      })));
+      if (this.closeOnQueueDeclare) {
+        this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(20, 40, w => {
+          w.u16(404); w.shortstr('NOT_FOUND'); w.u16(50); w.u16(10);
+        })));
+      } else {
+        this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(50, 11, w => {
+          w.shortstr('generated-q'); w.u32(0); w.u32(0);
+        })));
+      }
     } else if (classId === 50 && methodId === 20) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(50, 21)));
     } else if (classId === 50 && methodId === 30) {
@@ -329,6 +335,29 @@ test('WebSocket channel returns mandatory unroutable publishes with original con
   assert.equal(new TextDecoder().decode(returned.body), 'hello');
   assert.equal(returned.properties.contentType, 'text/plain');
   await channel.close();
+  await client.close();
+});
+
+
+test('WebSocket client acknowledges broker channel.close and preserves channel error scope', async () => {
+  const ClosingBroker = class extends BrokerSocket {
+    constructor(url, protocols) { super(url, protocols, { closeOnQueueDeclare: true }); }
+  };
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: ClosingBroker });
+  const client = new AMQPWebSocketClient(transport, { username: 'guest', password: 'guest' });
+  const connecting = client.connect();
+  const socket = ClosingBroker.latest;
+  socket.open();
+  await connecting;
+  const channel = await client.openChannel(1);
+  await assert.rejects(channel.declareQueue('missing'), error => error.replyCode === 404 && error.scope === 'channel');
+  assert.equal(channel.state, 'closed');
+  assert.equal(client.state, 'open');
+  const closeOk = socket.sent.map(decodeFrame).some(frame =>
+    frame.type === AMQP_FRAME.METHOD && frame.channel === 1 &&
+    new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(0, false) === 20 &&
+    new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(2, false) === 41);
+  assert.equal(closeOk, true);
   await client.close();
 });
 
