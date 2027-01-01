@@ -349,8 +349,51 @@ struct WSSConnection(Movable, AMQPConn):
         - -1: the peer sent CLOSE — the connection is EOF (leftover
           ``_ready`` stays available; nothing further is read). The §5.5.1
           close echo belongs to the teardown (``close``), never here."""
-        if len(self._inbuf) == 0:
+        # WsFrame.decode_one intentionally rejects truncated input. A
+        # stream read is not a frame boundary, however: a legal WS frame may
+        # span several _read_raw calls (the normal 4 KiB read buffer is smaller
+        # than many valid payloads). Preflight the declared wire length here so
+        # an incomplete frame yields 0 and recv_bytes reads another chunk.
+        if len(self._inbuf) < 2:
             return 0
+        var length_code = Int(self._inbuf[1] & 0x7F)
+        var header_len = 2
+        var payload_len = 0
+        if length_code < 126:
+            payload_len = length_code
+        elif length_code == 126:
+            if len(self._inbuf) < 4:
+                return 0
+            payload_len = (
+                (Int(self._inbuf[2]) << 8) | Int(self._inbuf[3])
+            )
+            header_len = 4
+        else:
+            if len(self._inbuf) < 10:
+                return 0
+            if (self._inbuf[2] & 0x80) != 0:
+                raise "WSSConnection: 64-bit WS payload length MSB must be zero"
+            for i in range(2, 6):
+                if self._inbuf[i] != 0:
+                    raise "WSSConnection: WS payload exceeds the supported 32-bit length"
+            for i in range(6, 10):
+                payload_len = (payload_len << 8) | Int(self._inbuf[i])
+            header_len = 10
+
+        var opcode_hint = Int(self._inbuf[0] & 0x0F)
+        if payload_len > _MAX_WS_PAYLOAD():
+            raise (
+                "WSSConnection: declared WS payload exceeds the "
+                + String(_MAX_WS_PAYLOAD())
+                + "-byte cap"
+            )
+        if (opcode_hint & 0x8) != 0 and payload_len > 125:
+            raise "WSSConnection: control-frame payload exceeds 125 bytes"
+        if (self._inbuf[1] & 0x80) != 0:
+            header_len += 4
+        if len(self._inbuf) < header_len + payload_len:
+            return 0
+
         var dec = WsFrame.decode_one(Span[UInt8, _](self._inbuf))
         var consumed = dec.consumed
         var opcode = dec.frame.opcode
