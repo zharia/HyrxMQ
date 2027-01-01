@@ -108,7 +108,7 @@ function decodeValue(r, code) {
 
 /** Encode an AMQP 0-9-1 field table (uint32 byte length followed by entries). */
 export function encodeFieldTable(table) {
-  const entries = table instanceof Map ? table : fieldTable(table);
+  const entries = fieldTable(table);
   const body = new Writer();
   for (const [key, value] of entries) {
     body.shortstr(key);
