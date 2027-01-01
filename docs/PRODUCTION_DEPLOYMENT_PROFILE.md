@@ -147,7 +147,7 @@ probe or scrape endpoint that the production binary does not serve.
 | DP-03 | Inherited notes requested durable storage and an exclusive PVC | Superseded: persistence is out of scope; no PVC required | Closed by scope correction |
 | DP-04 | The broker retains a development default unless explicitly overridden | Docker image and Kubernetes ConfigMap now enable explicit-auth mode; listener rejects missing credentials and built-in `admin/password`; process-level regression passed fast CI run 48148851913, Docker-image negative checks await run 48149203236. Checked-in Secret remains qualification-only | PR0 / PR2 |
 | DP-05 | Legacy Docker/Kubernetes storage-mode mismatch | Not a product-contract issue; persistence implementation is historical and unsupported | Out of product scope |
-| DP-06 | The main listen entry point already rejects unknown storage modes during configuration validation | Process-level negative startup regression added; fast CI passed run 48146448084 | Closed |
+| DP-06 | Legacy storage modes were selectable through the broker startup environment | TCP, UDS and WSS startup now reject every non-`disabled` mode; config validation rejects non-volatile storage settings. Dedicated regression tests are wired into fast CI; latest run is pending. | In verification |
 | DP-07 | Kubernetes uses mutable `:latest` and `IfNotPresent` | Deploy immutable version/digest and record source provenance | PR0 / PR6 |
 | DP-08 | Kubernetes resource memory ceiling equals the 512Mi cgroup limit | Establish broker headroom from measured runtime overhead | PR0 / PR5 |
 | DP-09 | Supported Kubernetes versions are unspecified | Declare and test a bounded Kubernetes compatibility matrix; no storage/filesystem matrix is required | PR0 / PR6 |
