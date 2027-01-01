@@ -763,7 +763,11 @@ withRawStrings(['abi-boundary', 'abi-publish-direct', 'abi.pointer.route'], (que
       () => wasmExports.hyrx_publish_to_queue_with_metadata(0, payload, 2, queue, 1n, 0, 0),
       () => wasmExports.hyrx_publish_to_queue_with_metadata(route, 0, 2, queue, 1n, 0, 0),
       () => wasmExports.hyrx_publish_to_queue_with_metadata(route, payload, 2, 0, 1n, 0, 0),
-      () => wasmExports.hyrx_publish_to_queue_with_metadata(route, payload, 2, queue, 1n, 0, 1)
+      () => wasmExports.hyrx_publish_to_queue_with_metadata(route, payload, 2, queue, 1n, 0, 1),
+      () => wasmExports.hyrx_publish_with_envelope(0, payload, 2, exchange, 1n, 0, 0, 0, 0),
+      () => wasmExports.hyrx_publish_with_envelope(route, payload, 2, exchange, 1n, 0, 0, 0, 1),
+      () => wasmExports.hyrx_publish_to_queue_with_envelope(0, payload, 2, queue, 1n, 0, 0, 0, 0),
+      () => wasmExports.hyrx_publish_to_queue_with_envelope(route, payload, 2, queue, 1n, 0, 0, 0, 1)
     ];
     for (const call of invalidPublishCalls) {
       const result = call();
@@ -1701,6 +1705,10 @@ assert.equal(wasmExports.hyrx_last_error(), 1);
 assert.equal(wasmExports.hyrx_delivery_count(0n, 0n), 0);
 assert.equal(wasmExports.hyrx_last_error(), 1);
 assert.equal(wasmExports.hyrx_delivery_headers_size(0n, 0n), -1);
+assert.equal(wasmExports.hyrx_last_error(), 1);
+assert.equal(wasmExports.hyrx_delivery_content_properties_size(0n, 0n), -1);
+assert.equal(wasmExports.hyrx_last_error(), 1);
+assert.equal(wasmExports.hyrx_read_delivery_content_properties(0n, 0n, 0, 0), 0);
 assert.equal(wasmExports.hyrx_last_error(), 1);
 assert.equal(wasmExports.hyrx_read_payload(0n, 0n, 0, 0), 0);
 assert.equal(wasmExports.hyrx_last_error(), 1);
