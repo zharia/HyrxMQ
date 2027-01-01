@@ -216,6 +216,17 @@ static inline uint32_t hyrx_queue_requeue_consumer(hyrx_queue_t *q, uint64_t con
     return requeued;
 }
 
+/// Purge ready messages without touching deliveries already in flight.
+static inline uint32_t hyrx_queue_purge(hyrx_queue_t *q) {
+    if (!q) return 0;
+    uint32_t purged = q->inbox_count + q->outbox_count;
+    for (uint32_t i = 0; i < q->inbox_count; i++) hyrx_message_destroy(q->inbox[i]);
+    for (uint32_t i = 0; i < q->outbox_count; i++) hyrx_message_destroy(q->outbox[i]);
+    q->inbox_count = 0;
+    q->outbox_count = 0;
+    return purged;
+}
+
 /// Ready depth (inbox + outbox).
 static inline uint32_t hyrx_queue_depth(const hyrx_queue_t *q) {
     return q->inbox_count + q->outbox_count;
