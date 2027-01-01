@@ -7,14 +7,15 @@ sign-off remains open.
 
 | Field | Value |
 |---|---|
-| Workflow | [Kubernetes lifecycle qualification #56](https://github.com/zharia/HyrxMQ/actions/runs/53184590859) |
-| Source revision | `49a13dbf05ca79dd7239e59b0fd8bfb99b64adc6` |
+| Workflow | [Kubernetes lifecycle qualification #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386) |
+| Source revision | `bf3b9d995dc4ab079dea6cca25723a5b2e41acb6` |
 | Runtime image | Commit-addressed HyrxMQ test image, Ubuntu 26.04 |
+| Scanned image digest | `sha256:9e8f569bf777fad3cc9738d761f16427ec8bab2b8c8facaae6d2fc4e67494d1d` |
 | Scanner | Trivy 0.77.0 |
 | Image result | 51 package/CVE occurrences; 18 unique CVEs: 15 Medium, 3 Low |
 | Threshold | No High or Critical findings; CI threshold passed |
 | Source result | 9 scanned source/manifest/dependency targets; zero vulnerability or misconfiguration findings |
-| Retained report | CI artifact `hyrxmq-security-and-sbom-49a13dbf05ca79dd7239e59b0fd8bfb99b64adc6` (artifact ID 18420340988) |
+| Retained report | CI artifact `hyrxmq-security-and-sbom-bf3b9d995dc4ab079dea6cca25723a5b2e41acb6` (artifact ID 18423705230) |
 | SBOM | CycloneDX image SBOM included in the same artifact |
 
 The 51 occurrences are package matches, not 51 distinct vulnerabilities. The
