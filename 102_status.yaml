@@ -83,7 +83,7 @@ verification:
     includes: "Pixi runtime-library and obsolete-volume corrections; Node/Java/Go/Pika QoS and get probe updates."
     previous_successful_run: 53131110036
     previous_successful_run_number: 517
-  latest_fast_ci:
+  previous_fast_ci:
     workflow_run: 53141021196
     workflow_run_number: 535
     conclusion: success
@@ -93,6 +93,15 @@ verification:
     hyrxwasm_native_module_and_extended_soak: passed
     browser_compatibility_chromium_firefox_webkit: passed
     includes: "Cumulative Prometheus histogram bucket correction and regression test."
+  latest_fast_ci_attempt:
+    workflow_run: 53141815376
+    workflow_run_number: 536
+    status_at_update: in_progress
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53141815376
+    broker_build_and_router_regression_job: passed
+    metrics_export_regression: pass
+    structured_logging_redaction_regression: pass
+    other_fast_ci_jobs: in_progress
   latest_reconnect_churn:
     harness: scripts/interop/restart_reconnect_churn.py
     workflow: .github/workflows/hyrx-reconnect-churn.yml
