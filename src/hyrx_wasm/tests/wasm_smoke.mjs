@@ -485,18 +485,39 @@ assert.equal(new Uint8Array(wasmExports.memory.buffer, tooSmallPayload, 1)[0], 0
   'undersized payload read wrote partial output');
 assert.deepEqual(Array.from(engine.readPayload(abiConsumer, abiTag)), [0x42, 0x43],
   'undersized payload read consumed or corrupted the delivery');
+const exactPayloadBuffer = wasmExports.hyrx_alloc(10);
+assert.ok(exactPayloadBuffer > 0);
+new Uint8Array(wasmExports.memory.buffer, exactPayloadBuffer, 10).fill(0xa5);
+assert.equal(wasmExports.hyrx_read_payload(BigInt(abiConsumer), BigInt(abiTag), exactPayloadBuffer, 2), 2);
+assert.deepEqual(Array.from(new Uint8Array(wasmExports.memory.buffer, exactPayloadBuffer, 2)), [0x42, 0x43]);
+assert.ok(new Uint8Array(wasmExports.memory.buffer, exactPayloadBuffer + 2, 8)
+  .every(byte => byte === 0xa5), 'exact payload read wrote beyond the payload length');
+new Uint8Array(wasmExports.memory.buffer, exactPayloadBuffer, 10).fill(0xa5);
+assert.equal(wasmExports.hyrx_read_payload(BigInt(abiConsumer), BigInt(abiTag), exactPayloadBuffer, 10), 2);
+assert.deepEqual(Array.from(new Uint8Array(wasmExports.memory.buffer, exactPayloadBuffer, 2)), [0x42, 0x43]);
+assert.ok(new Uint8Array(wasmExports.memory.buffer, exactPayloadBuffer + 2, 8)
+  .every(byte => byte === 0xa5), 'oversized payload buffer was written beyond the payload length');
+wasmExports.hyrx_free(exactPayloadBuffer);
 const headerBytesRequired = wasmExports.hyrx_delivery_headers_size(BigInt(abiConsumer), BigInt(abiTag));
 assert.ok(headerBytesRequired > 0);
 assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), BigInt(abiTag), 0, headerBytesRequired), headerBytesRequired);
 assert.equal(wasmExports.hyrx_last_error(), 13); // NULL output with non-empty headers
 assert.ok(headerBytesRequired > 1);
-const exactHeaderBuffer = wasmExports.hyrx_alloc(headerBytesRequired);
+const exactHeaderBuffer = wasmExports.hyrx_alloc(headerBytesRequired + 8);
 assert.ok(exactHeaderBuffer > 0);
+new Uint8Array(wasmExports.memory.buffer, exactHeaderBuffer, headerBytesRequired + 8).fill(0xa5);
 assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), BigInt(abiTag),
   exactHeaderBuffer, headerBytesRequired), headerBytesRequired);
 assert.equal(engine.getLastError().name, 'NONE');
 assert.equal(Buffer.from(wasmExports.memory.buffer, exactHeaderBuffer, headerBytesRequired).toString('utf8'),
   'content-type\0application/octet-stream\0');
+assert.ok(new Uint8Array(wasmExports.memory.buffer, exactHeaderBuffer + headerBytesRequired, 8)
+  .every(byte => byte === 0xa5), 'exact header read wrote beyond the required length');
+new Uint8Array(wasmExports.memory.buffer, exactHeaderBuffer, headerBytesRequired + 8).fill(0xa5);
+assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), BigInt(abiTag),
+  exactHeaderBuffer, headerBytesRequired + 8), headerBytesRequired);
+assert.ok(new Uint8Array(wasmExports.memory.buffer, exactHeaderBuffer + headerBytesRequired, 8)
+  .every(byte => byte === 0xa5), 'oversized header buffer was written beyond the required length');
 wasmExports.hyrx_free(exactHeaderBuffer);
 new Uint8Array(wasmExports.memory.buffer, tooSmallPayload, 1)[0] = 0xa5;
 assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), BigInt(abiTag), tooSmallPayload, 1),
@@ -1207,6 +1228,22 @@ wasmExports.hyrx_free(allocation);
 wasmExports.hyrx_free(allocation + 8); // interior pointer
 wasmExports.hyrx_free(0xffffffff);    // outside managed heap
 
+// Invalid frees must be no-ops even when they point into a live allocation.
+// A duplicate free must not corrupt the free list or prevent later reuse.
+const invalidFreeGuard = wasmExports.hyrx_alloc(64);
+assert.ok(invalidFreeGuard > 0);
+new Uint8Array(wasmExports.memory.buffer, invalidFreeGuard, 64).fill(0x6d);
+wasmExports.hyrx_free(invalidFreeGuard + 8);
+wasmExports.hyrx_free(0xffffffff);
+wasmExports.hyrx_free(0);
+assert.ok(new Uint8Array(wasmExports.memory.buffer, invalidFreeGuard, 64)
+  .every(byte => byte === 0x6d), 'invalid free modified a live allocation');
+wasmExports.hyrx_free(invalidFreeGuard);
+wasmExports.hyrx_free(invalidFreeGuard);
+const afterInvalidFree = wasmExports.hyrx_alloc(64);
+assert.ok(afterInvalidFree > 0, 'allocator failed after invalid and duplicate frees');
+wasmExports.hyrx_free(afterInvalidFree);
+
 // Deterministic fragmentation/reuse campaign with guards in every live block.
 const allocatorBlocks = [];
 for (let i = 0; i < 256; i++) {
@@ -1307,6 +1344,12 @@ assert.equal(wasmExports.hyrx_payload_size(BigInt(consumer), BigInt(emptyTag)), 
 assert.equal(wasmExports.hyrx_delivery_message_id(BigInt(consumer), BigInt(emptyTag)), 0n);
 assert.equal(wasmExports.hyrx_delivery_count(BigInt(consumer), BigInt(emptyTag)), 1);
 assert.equal(wasmExports.hyrx_delivery_headers_size(BigInt(consumer), BigInt(emptyTag)), 0);
+assert.equal(wasmExports.hyrx_read_payload(BigInt(consumer), BigInt(emptyTag), 0, 0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 0,
+  'a valid empty payload must succeed without requiring an output buffer');
+assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(consumer), BigInt(emptyTag), 0, 0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 0,
+  'a valid empty header set must succeed without requiring an output buffer');
 assert.equal(engine.acknowledge(consumer, emptyTag), 1);
 
 // Payloads larger than the former 64 KiB wrapper limit round-trip intact.
@@ -1458,6 +1501,38 @@ assert.equal(capacityEngine.listQueues().length, 256);
 assert.equal(capacityEngine.listExchanges().length, 255, 'listing excludes the unnamed default exchange');
 assert.equal(capacityEngine.stats().consumers, 1024);
 capacityEngine.shutdown();
+
+// Empty-topology listing has a one-byte NUL contract for queues and retains
+// the four built-in exchange entries, including the unnamed default exchange.
+const emptyListEngine = new HyrxEngine();
+assert.equal(await emptyListEngine.init(0, 'hyrx-wasm-empty-listing'), true);
+const emptyListExports = emptyListEngine._exports();
+assert.equal(emptyListExports.hyrx_list_queues(0, 0), 1);
+assert.equal(emptyListExports.hyrx_last_error(), 13);
+const emptyQueueList = emptyListExports.hyrx_alloc(9);
+assert.ok(emptyQueueList > 0);
+new Uint8Array(emptyListExports.memory.buffer, emptyQueueList, 9).fill(0xa5);
+assert.equal(emptyListExports.hyrx_list_queues(emptyQueueList, 9), 0);
+assert.equal(emptyListExports.hyrx_last_error(), 0);
+assert.equal(new Uint8Array(emptyListExports.memory.buffer, emptyQueueList, 1)[0], 0);
+assert.ok(new Uint8Array(emptyListExports.memory.buffer, emptyQueueList + 1, 8)
+  .every(byte => byte === 0xa5), 'empty queue listing wrote beyond its terminator');
+emptyListExports.hyrx_free(emptyQueueList);
+const emptyExchangeRequired = emptyListExports.hyrx_list_exchanges(0, 0);
+assert.ok(emptyExchangeRequired > 1);
+const emptyExchangeList = emptyListExports.hyrx_alloc(emptyExchangeRequired + 8);
+assert.ok(emptyExchangeList > 0);
+new Uint8Array(emptyListExports.memory.buffer, emptyExchangeList, emptyExchangeRequired + 8).fill(0xa5);
+const emptyExchangeWritten = emptyListExports.hyrx_list_exchanges(emptyExchangeList, emptyExchangeRequired + 8);
+assert.equal(emptyExchangeWritten, emptyExchangeRequired - 1);
+assert.equal(emptyListExports.hyrx_last_error(), 0);
+const emptyExchangeBytes = new Uint8Array(emptyListExports.memory.buffer, emptyExchangeList, emptyExchangeRequired);
+assert.equal(emptyExchangeBytes[0], 0, 'default exchange must remain the first empty-name entry');
+assert.equal(emptyExchangeBytes[emptyExchangeRequired - 1], 0);
+assert.ok(new Uint8Array(emptyListExports.memory.buffer, emptyExchangeList + emptyExchangeRequired, 8)
+  .every(byte => byte === 0xa5), 'oversized exchange listing wrote beyond its terminator');
+emptyListExports.hyrx_free(emptyExchangeList);
+emptyListEngine.shutdown();
 
 // Exact maximum payload round-trip, not merely wrapper acceptance. Verify every
 // byte survives publish, queueing, delivery and readback.
