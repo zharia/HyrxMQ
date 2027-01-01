@@ -1,5 +1,6 @@
 import { HyrxEngine } from './hyrx.js';
-import { AMQPError, AMQP_REPLY, AMQPCapabilities, message } from './amqp_semantics.js';
+import { AMQPError, AMQP_REPLY, AMQPCapabilities, basicProperties, message } from './amqp_semantics.js';
+import { encodeBasicContentHeader, decodeBasicContentHeader } from './amqp_content_header.js';
 
 function hasUnsupportedArguments(value) {
   if (value === undefined || value === null) return false;
@@ -164,10 +165,12 @@ export class AMQPEmbeddedChannel {
           (properties instanceof Map ? properties.size > 0 : Object.keys(properties).length > 0)) {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'AMQP content properties are not yet persisted by the WASM message ABI', 60, 40);
       }
-      const canonical = message({ body, routingKey, exchange });
+      const canonical = message({ body, properties, routingKey, exchange });
+      const contentProperties = encodeBasicContentHeader(canonical.properties, BigInt(canonical.body.byteLength));
+      const metadata = { contentProperties };
       const count = exchange === ''
-        ? this.engine.publishToQueue(routingKey, canonical.body, routingKey)
-        : this.engine.publish(routingKey, canonical.body, exchange);
+        ? this.engine.publishToQueue(routingKey, canonical.body, routingKey, metadata)
+        : this.engine.publish(routingKey, canonical.body, exchange, metadata);
       // AMQP basic.publish silently discards an unroutable message unless mandatory is set.
       return { routed: count };
     });
@@ -194,11 +197,20 @@ export class AMQPEmbeddedChannel {
       if (!id) this._fail(AMQP_REPLY.NOT_FOUND, `Consumer ${consumerTag} does not exist`, 60, 60);
       const deliveryTag = this.engine.nextMessage(id);
       if (!deliveryTag) return null;
+      const body = this.engine.readPayload(id, deliveryTag);
+      const metadata = this.engine.readMetadata(id, deliveryTag);
+      const decodedHeader = metadata.contentProperties.length
+        ? decodeBasicContentHeader(metadata.contentProperties)
+        : null;
+      if (decodedHeader && decodedHeader.bodySize !== BigInt(body.byteLength)) {
+        this._fail(AMQP_REPLY.INTERNAL_ERROR, 'Stored AMQP body-size property does not match payload length', 60, 0);
+      }
       return Object.freeze({
         consumerTag,
         deliveryTag,
-        body: this.engine.readPayload(id, deliveryTag),
-        metadata: this.engine.readMetadata(id, deliveryTag),
+        body,
+        properties: decodedHeader?.properties ?? basicProperties(),
+        metadata,
         acknowledge: () => this.acknowledge(consumerTag, deliveryTag),
         reject: (requeue = true) => this.reject(consumerTag, deliveryTag, requeue)
       });
