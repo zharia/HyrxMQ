@@ -91,10 +91,10 @@ Status meanings:
 | queue | delete | if-empty | bit | IMPLEMENTED_SUBSET | Single-bit boolean; encode only 0 or 1 and validate flag combinations. | Embedded generated/volatile/exclusive/auto-delete queue lifecycle, bind/unbind/purge/delete; remote wire methods exist. Non-empty arguments and exhaustive broker equivalence remain open. |
 | queue | delete | no-wait | no-wait | PARTIAL | Single-bit boolean; encode only 0 or 1 and validate flag combinations. | Embedded generated/volatile/exclusive/auto-delete queue lifecycle, bind/unbind/purge/delete; remote wire methods exist. Non-empty arguments and exhaustive broker equivalence remain open. |
 | queue | delete-ok | message-count | message-count | IMPLEMENTED_SUBSET | Unsigned 32-bit integer; enforce 0..4294967295. | Embedded generated/volatile/exclusive/auto-delete queue lifecycle, bind/unbind/purge/delete; remote wire methods exist. Non-empty arguments and exhaustive broker equivalence remain open. |
-| basic | qos | prefetch-size | long | PARTIAL | Unsigned 32-bit integer; enforce 0..4294967295. | Count-based embedded QoS and size/count/global remote method encoding; byte-based embedded QoS remains open. |
+| basic | qos | prefetch-size | long | PARTIAL | Unsigned 32-bit integer; enforce 0..4294967295. | Embedded per-consumer/channel-global byte and count budgets are enforced; remote client encodes all three fields. |
 | basic | qos | prefetch-count | short | IMPLEMENTED_SUBSET | Unsigned 16-bit integer; enforce 0..65535. | Count-based embedded QoS and size/count/global remote method encoding; byte-based embedded QoS remains open. |
 | basic | qos | global | bit | IMPLEMENTED_SUBSET | Single-bit boolean; encode only 0 or 1 and validate flag combinations. | Count-based embedded QoS and size/count/global remote method encoding; byte-based embedded QoS remains open. |
-| basic | consume | reserved-1 | reserved | IMPLEMENTED_SUBSET | Reserved field: emit the protocol-defined zero/empty value; reject non-zero unexpected reserved values where applicable. | Consume is implemented; no-local and non-empty consumer arguments remain open in embedded mode. |
+| basic | consume | reserved-1 | reserved | IMPLEMENTED_SUBSET | Reserved field: emit the protocol-defined zero/empty value; reject non-zero unexpected reserved values where applicable. | Consume is implemented; no-local is an explicit embedded profile exclusion and non-empty consumer arguments remain unsupported. |
 | basic | consume | queue | queue-name | IMPLEMENTED_SUBSET | Short string: uint8 octet length (maximum 255); apply field-specific UTF-8 and identifier rules. | Consume is implemented; no-local and non-empty consumer arguments remain open in embedded mode. |
 | basic | consume | consumer-tag | consumer-tag | IMPLEMENTED_SUBSET | Short string: uint8 octet length (maximum 255); apply field-specific UTF-8 and identifier rules. | Consume is implemented; no-local and non-empty consumer arguments remain open in embedded mode. |
 | basic | consume | no-local | no-local | PROFILED | Single-bit boolean; encode only 0 or 1 and validate flag combinations. | Consume is implemented; no-local and non-empty consumer arguments remain open in embedded mode. |
@@ -134,7 +134,7 @@ Status meanings:
 | basic | reject | delivery-tag | delivery-tag | IMPLEMENTED_SUBSET | Unsigned 64-bit integer; preserve full uint64 range and channel scope. | Method is represented in the current embedded/remote subset; see requirements matrix for field-level limits and test evidence. |
 | basic | reject | requeue | bit | IMPLEMENTED_SUBSET | Single-bit boolean; encode only 0 or 1 and validate flag combinations. | Method is represented in the current embedded/remote subset; see requirements matrix for field-level limits and test evidence. |
 | basic | recover-async | requeue | bit | PROFILED | Single-bit boolean; encode only 0 or 1 and validate flag combinations. | Deprecated asynchronous recover method is not used; synchronous Basic.Recover 110/111 is used. |
-| basic | recover | requeue | bit | IMPLEMENTED_SUBSET | Single-bit boolean; encode only 0 or 1 and validate flag combinations. | Synchronous recover(true) embedded; remote sends Basic.Recover 110 and handles Recover-Ok. Embedded recover(false) original-recipient semantics remain open. |
+| basic | recover | requeue | bit | IMPLEMENTED_SUBSET | Single-bit boolean; encode only 0 or 1 and validate flag combinations. | Embedded recover(true) requeues; recover(false) redelivers to the original registered consumer with a new tag (Basic.Get deliveries are requeued). Remote sends Basic.Recover 110 and handles Recover-Ok. |
 
 ## Cross-cutting field rules
 
@@ -151,3 +151,7 @@ Status meanings:
 - Complete method-specific reserved-field, flag-combination and reply-code validation.
 - Complete differential comparison against RabbitMQ for fields whose interpretation is affected by the 0-9-1 errata.
 - Reconcile every OPEN/PROFILED field with an explicit programme acceptance decision before M6 can pass.
+
+## 2 January 2027 — updated semantic dispositions
+
+The Basic.QoS prefetch-size field now has an embedded enforcement path, not merely remote wire encoding. Basic.Recover(false) is implemented for registered consumers; Basic.Get deliveries are requeued because there is no original consumer to receive them. The no-local bit remains an explicit embedded profile exclusion: publisher connection identity is not yet part of the canonical message envelope. See [HYRXWASM_AMQP_PROFILE.md](HYRXWASM_AMQP_PROFILE.md).
