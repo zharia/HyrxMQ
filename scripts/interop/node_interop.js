@@ -76,7 +76,11 @@ async function waitFor(predicate, ms, label) {
 async function probeInFlightDisconnect() {
   const queue = `node-inflight-${process.pid}-${Date.now()}`;
   const body = Buffer.from('node-inflight-redelivery');
-  const first = await withTimeout(amqp.connect(URL, TLS_OPTIONS), 10000, 'in-flight first connect');
+  // Heartbeat is qualified independently above. Disable it for the deliberate
+  // socket-abort phase so the client's heartbeat watchdog does not race the
+  // expected transport destruction.
+  const disconnectURL = URL.replace("heartbeat=2", "heartbeat=0");
+  const first = await withTimeout(amqp.connect(disconnectURL, TLS_OPTIONS), 10000, 'in-flight first connect');
   let firstCh = null;
   let intentionalDisconnect = false;
   const onTransportError = (error) => {
@@ -109,7 +113,7 @@ async function probeInFlightDisconnect() {
     first.connection.stream.destroy();
     await sleep(150);
 
-    const second = await withTimeout(amqp.connect(URL, TLS_OPTIONS), 10000, 'in-flight recovery connect');
+    const second = await withTimeout(amqp.connect(disconnectURL, TLS_OPTIONS), 10000, 'in-flight recovery connect');
     try {
       const secondCh = await withTimeout(second.createChannel(), 10000, 'in-flight recovery channel');
       let recovered = false;
