@@ -72,7 +72,7 @@ verification:
     volatile_restart_state_reset: passed
     product_qualification_filter_syntax: passed
     hyrxwasm_extended_soak: passed
-  latest_fast_ci:
+  previous_fast_ci:
     workflow_run: 53131732676
     workflow_run_number: 521
     conclusion: success
