@@ -1243,6 +1243,8 @@ struct AMQPService:
     var _pending_bytes: Int
     var _max_memory_bytes: Int
     var _memory_rejections: Int
+    # Count publications rejected because one or more routed queues are full.
+    var _queue_rejections: Int
 
     def __init__(out self, var config: HyrxMQConfig):
         # Read frame_max + the T4 values (users table, heartbeat advertised)
@@ -1344,6 +1346,7 @@ struct AMQPService:
         self._pending_bytes = 0
         self._max_memory_bytes = max_memory
         self._memory_rejections = 0
+        self._queue_rejections = 0
 
     # ---- M2.1: sliding-window auth-failure limiter ----
 
@@ -1784,6 +1787,7 @@ struct AMQPService:
 
         s.auth_failures = self._auth_failures
         s.memory_rejections = self._memory_rejections
+        s.queue_rejections = self._queue_rejections
         return s^
 
     def node_name(mut self) -> String:
@@ -3974,6 +3978,24 @@ struct AMQPService:
             )
             if err.__bool__():
                 _concat(out, err.value().copy())
+            return False
+        if routed < 0:
+            # Router preflights every routed destination before enqueue. A
+            # negative result is therefore an atomic capacity rejection:
+            # none of the queues received the publish. Fail the channel with
+            # AMQP RESOURCE_ERROR (506); do not send basic.return (312, which
+            # means unroutable) or publisher-confirm ACK for the rejected
+            # message.
+            self._queue_rejections += 1
+            self._mark_channel_closed(conn_id, chan)
+            var qerr = self._channel_error(
+                chan,
+                REPLY_RESOURCE_ERROR(),
+                "RESOURCE_ERROR - one or more destination queues are full; publish rejected",
+                BASIC_PUBLISH(),
+            )
+            if qerr.__bool__():
+                _concat(out, qerr.value().copy())
             return False
         if do_echo and routed <= 0:
             # basic.return (60,50) args: reply-code(short)=312 + reply-text
