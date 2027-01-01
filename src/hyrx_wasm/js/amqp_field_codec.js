@@ -82,6 +82,7 @@ function decodeValue(r, code) {
   switch (code) {
     case 'b': return field('int8', r.i8());
     case 'B': return field('uint8', r.u8());
+    case 's': return field('int16', r.i16());
     case 'U': throw new TypeError('Non-RabbitMQ AMQP 0-9-1 field tag U is not enabled in the RabbitMQ interoperability profile');
     case 'u': return field('uint16', r.u16());
     case 'I': return field('int32', r.i32());
