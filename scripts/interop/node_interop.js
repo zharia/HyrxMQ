@@ -132,6 +132,31 @@ async function main() {
       else note('basic.get body verified, acked, then get-empty verified');
     }
 
+    // ---- basic.nack(requeue=true) and redelivery flag ----
+    const NACK_QUEUE = 'node-nack-q';
+    const NACK_BODY = 'node-nack-redelivery';
+    await withTimeout(ch.assertQueue(NACK_QUEUE, { durable: false, exclusive: true }), 10000, 'nack queue.declare');
+    await withTimeout(
+      new Promise((res, rej) => ch.sendToQueue(NACK_QUEUE, Buffer.from(NACK_BODY), {}, (err) => err ? rej(err) : res())),
+      10000, 'nack publish'
+    );
+    await withTimeout(ch.waitForConfirms(), 10000, 'nack publish confirm');
+    const firstNack = await withTimeout(ch.get(NACK_QUEUE, { noAck: false }), 10000, 'nack basic.get');
+    if (firstNack === false) {
+      fail('nack basic.get returned empty after publish');
+    } else {
+      ch.nack(firstNack, false, true);
+      const redelivery = await withTimeout(ch.get(NACK_QUEUE, { noAck: false }), 10000, 'nack redelivery get');
+      if (redelivery === false) {
+        fail('basic.nack(requeue=true) did not requeue message');
+      } else {
+        if (redelivery.content.toString('utf8') !== NACK_BODY) fail('nack redelivery body mismatch');
+        if (!redelivery.fields.redelivered) fail('nack redelivery flag was not set');
+        ch.ack(redelivery);
+        note('basic.nack(requeue=true) redelivered the same body with redelivered=true');
+      }
+    }
+
     // ---- basic.return for a mandatory unroutable publish ----
     let returned = null;
     ch.on('return', (msg) => { returned = msg; });
