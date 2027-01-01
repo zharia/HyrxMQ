@@ -7,7 +7,8 @@
   "exports": {
     ".": "./js/hyrx.js",
     "./amqp": "./js/amqp_semantics.js",
-    "./amqp/field-codec": "./js/amqp_field_codec.js"
+    "./amqp/field-codec": "./js/amqp_field_codec.js",
+    "./amqp/embedded": "./js/amqp_embedded.js"
   },
   "files": [
     "js/",
