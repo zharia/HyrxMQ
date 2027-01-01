@@ -132,7 +132,7 @@ export function decodeFieldTable(input) {
     const code = String.fromCharCode(body.u8());
     entries.set(key, decodeValue(body, code));
   }
-  return entries;
+  return fieldTable(entries);
 }
 
 /** Encode an AMQP field array (uint32 byte length followed by typed values). */
