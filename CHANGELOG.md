@@ -167,4 +167,6 @@ cells (tied 5, behind 25 — all ≤1.31×). Full report:
 
 ### WSS close-ordering regression (1 January 2027)
 
-Fast CI #719 passes compilation and the other WSS stages, but the close-code integration row fails because the client receives a non-binary WebSocket frame where the AMQP `connection.close-ok` binary message is expected. The required ordering—AMQP close-ok first, then WebSocket CLOSE code 1000—remains unproven. This is an open defect, not a completed qualification. [Run #719](https://github.com/zharia/HyrxMQ/actions/runs/53199432720).
+The failure in [fast CI #719](https://github.com/zharia/HyrxMQ/actions/runs/53199432720) was traced to the test fixture, not the production WSS close path. Its AMQP `connection.close` payload omitted the final two-byte failing-method identifier. The service correctly rejected the malformed frame, closed the connection and emitted the WebSocket close frame; the test then mistook that fail-closed response for a close-ordering defect.
+
+The fixture now writes both required 16-bit fields, and the bounded-dose assertion reflects the serving contract: the close frame is dispatched (and its `connection.close-ok` response is written) before the subsequent dose observes the closed slot. The corrected fixture is under requalification in [fast CI #720](https://github.com/zharia/HyrxMQ/actions/runs/53199939475). The normative wire ordering remains NOT PROVEN until that run passes.
