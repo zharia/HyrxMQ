@@ -94,6 +94,10 @@ public class JavaInterop {
     }
 
     static void probeInFlightDisconnect(ConnectionFactory factory) {
+        // Disable the Java client's default recovery for this probe: the test
+        // must observe broker-side requeue on a replacement connection, not
+        // have the original client silently restore its consumer first.
+        factory.setAutomaticRecoveryEnabled(false);
         Connection first = null;
         Connection second = null;
         try {
