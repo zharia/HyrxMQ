@@ -78,15 +78,16 @@ type WSTransport struct {
 	buf []byte // decoded WS payload bytes not yet copied to the caller
 }
 
-// DialWS performs the RFC 7395 upgrade: GET /ws with the REQUIRED
-// `Sec-WebSocket-Protocol: amqp` subprotocol. useTLS selects ws:// vs wss://.
+// DialWS performs the custom Hyrx AMQP 0-9-1 WebSocket upgrade: GET /ws
+// with Sec-WebSocket-Protocol: hyrx-amqp091. This is not RFC 7395 or AMQP 1.0.
+// useTLS selects ws:// vs wss://.
 func DialWS(addr string, useTLS, insecureSkipVerify bool) (*WSTransport, error) {
 	scheme := "ws"
 	if useTLS {
 		scheme = "wss"
 	}
 	dialer := websocket.Dialer{
-		Subprotocols:     []string{"amqp"},
+		Subprotocols:     []string{"hyrx-amqp091"},
 		HandshakeTimeout: 10 * time.Second,
 	}
 	if useTLS {
