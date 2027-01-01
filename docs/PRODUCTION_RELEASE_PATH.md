@@ -119,6 +119,10 @@ security posture.
   sibling in-flight deliveries acknowledgeable (fast CI #652).
 - [x] Run dependency/source and image vulnerability scans, generate CycloneDX
   SBOMs and enforce no HIGH/CRITICAL findings in Kubernetes [run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604).
+- [x] Verify the broker's runtime Flare TLS FFI resolves both
+  `libssl.so.3` and `libcrypto.so.3` from the copied Pixi libraries in
+  `/usr/local/lib`; the Dockerfile `ldd` assertion passed in
+  [fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430).
 - [ ] Complete package/API reachability review and obtain owner disposition
   for residual scan findings. The image report contains 51 package-level
   occurrences across 18 unique CVEs (15 Medium, 3 Low); the source scan reports
