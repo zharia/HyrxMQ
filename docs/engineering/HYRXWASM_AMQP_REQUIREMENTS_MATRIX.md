@@ -77,3 +77,8 @@ Status vocabulary:
 | Qualification | Native/WASM/browser regression | EXISTS_NOT_AMQP_VERIFIED | Existing test infrastructure; extend per requirement |
 | Qualification | Broker differential suite | MISSING | Build targeted parity harness |
 | Durability | Durable storage/recovery | PROFILE_DECISION | Explicitly excluded; durability flags must not imply persistence |
+
+
+## Normative method inventory
+
+The full class/method/field inventory extracted from the pinned AMQP 0-9-1 XML revision is maintained in [HYRXWASM_AMQP_METHOD_TRACEABILITY.md](HYRXWASM_AMQP_METHOD_TRACEABILITY.md). The inventory contains 6 classes, 53 methods and 122 declared method fields. It is a traceability index, not evidence of implementation or conformance; each row still requires an explicit profile disposition and executable test evidence.
