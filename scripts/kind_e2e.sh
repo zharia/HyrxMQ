@@ -188,6 +188,17 @@ SHUTDOWN_LOG="$(grep -F 'shutdown.completed' /tmp/kind_e2e_logs_before.txt /tmp/
 case "${EXIT_CODE}" in
   0|143) pass "graceful exit code=${EXIT_CODE} (SIGTERM honoured)" ;;
   137)   fail "exit code=137 (SIGKILL after grace period; SIGTERM not honoured)" ;;
+  none)
+    # A Deployment-managed Pod may be garbage-collected immediately after
+    # the container exits, before kubelet publishes the final terminated
+    # state snapshot. In that case require the explicit process shutdown
+    # completion record and successful Pod removal within the grace period.
+    if [ -n "${SHUTDOWN_LOG}" ] && [ "${ELAPSED}" -lt "${GRACE}" ]; then
+      pass "Pod removed after shutdown.completed; final exitCode snapshot reaped by controller"
+    else
+      fail "Pod disappeared without an observable exit code or shutdown.completed"
+    fi
+    ;;
   *)     fail "unexpected exit code=${EXIT_CODE:-unknown}" ;;
 esac
 [ "${ELAPSED}" -lt "${GRACE}" ] && pass "terminated in ${ELAPSED}s (< ${GRACE}s grace)" \
