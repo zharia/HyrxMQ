@@ -175,8 +175,13 @@ export class AMQPCapabilities {
       transactions: false,
       publisherConfirms: false,
       mandatoryReturns: false,
-      typedFieldTables: true,
+      typedFieldTables: false,
+      fieldTableCodec: true,
       contentProperties: false,
+      messageProperties: false,
+      headersExchange: false,
+      basicGet: false,
+      channelScopedDeliveryTags: false,
       ...values
     });
     Object.freeze(this);
