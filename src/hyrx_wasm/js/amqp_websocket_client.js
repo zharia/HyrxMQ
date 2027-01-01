@@ -377,13 +377,15 @@ export class AMQPWebSocketClient {
     });
   }
 
-  _isAsyncMethod(frame) {
-    if (frame.type !== AMQP_FRAME.METHOD || frame.payload.length < 4) return false;
+  _asyncMethodId(frame) {
+    if (frame.type !== AMQP_FRAME.METHOD || frame.payload.length < 4) return null;
     const view = new DataView(frame.payload.buffer, frame.payload.byteOffset, frame.payload.byteLength);
     const classId = view.getUint16(0, false);
     const methodId = view.getUint16(2, false);
-    return classId === 60 && [30, 50, 60, 80, 120].includes(methodId);
+    return classId === 60 && [30, 50, 60, 80, 120].includes(methodId) ? methodId : null;
   }
+
+  _isAsyncMethod(frame) { return this._asyncMethodId(frame) !== null; }
 
   async _expectMethod(classId, methodId, channel) {
     while (true) {
@@ -921,6 +923,20 @@ export class AMQPWebSocketChannel {
     this.client._sendMethod(this.id, 60, 90, writer => {
       writer.u64(deliveryTag); writer.u8(requeue ? 1 : 0);
     });
+  }
+
+  async nextCancel() {
+    this._assertOpen();
+    const frame = await this.client._nextEventFrame(this.id, item => this.client._asyncMethodId(item) === 30);
+    const reader = new Reader(frame.payload);
+    const classId = reader.u16();
+    const methodId = reader.u16();
+    if (classId !== 60 || methodId !== 30) throw new AMQPError(AMQP_REPLY.COMMAND_INVALID, 'Expected broker basic.cancel', classId, methodId, 'channel');
+    const consumerTag = reader.shortstr();
+    const noWait = (reader.u8() & 1) !== 0;
+    if (reader.remaining !== 0) throw new TypeError('Trailing bytes in broker basic.cancel');
+    this.consumerTags.delete(consumerTag);
+    return Object.freeze({ consumerTag, noWait });
   }
 
   async cancel(consumerTag, noWait = false) {
