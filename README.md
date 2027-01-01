@@ -138,20 +138,33 @@ The figures above are **measured historical baselines**, not release guarantees.
 ## Current development status (v0.0.5)
 
 - **Baseline:** v0.0.4 is signed off. The v0.0.5 work-in-progress is tracked in the roadmap below; CI evidence is linked per completed milestone.
-- **External interop baseline:** Pika, Node `amqplib`, RabbitMQ Java and Go
-  `amqp091-go` pass handshake, publish/consume/ack, basic.get/get-empty and
-  QoS method acceptance. Node/Java/Go also pass publisher confirms and
-  mandatory return; Pika passes asynchronous consumer push and multi-frame
-  body checks. Prefetch enforcement remains unproven. See the
+- **External interop:** Pika, Node `amqplib`, RabbitMQ Java and Go
+  `amqp091-go` pass the advertised first-release feature subset, including
+  publish/consume/get/ack, QoS/prefetch, multiple consumers, nack/reject
+  requeue, transactions, publisher confirms/mandatory returns where
+  supported, heartbeat liveness, TLS/mTLS and in-flight redelivery after
+  connection loss. See the
   [M6.1 client matrix report](program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md)
   and [machine-readable feature matrix](program-increments/v0.0.5/reports/interop_client_feature_matrix.json).
-- **Restart/reconnect churn:** Docker/Pika qualification #1 passed ten broker
-  restarts, verified volatile topology loss on every replacement and resumed
-  publish/get/ack after reconnect. Cross-client churn remains part of M6.1;
-  see `program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md`.
-- **TCP TLS/mTLS:** TLS 1.3 + AMQP `connection.start` over TLS; OpenSSL-backed client-certificate chain validation rejects missing and untrusted certificates and accepts an explicitly trusted certificate. HyrxMQ contains no custom certificate verifier. TLS connections use the serial TCP serving path; plaintext TCP remains event-driven.
-- **TLS performance:** paired plaintext-vs-TLS HyrxMQ benchmark is implemented in `scripts/interop/tls_perf.py`; it reports throughput and p50/p95 latency deltas. CI qualification is pending.
-- **Heartbeat liveness:** event-driven TCP and UDS close negotiated silent peers after two heartbeat intervals; live Docker qualification passed in development fast CI.
+- **Restart/reconnect:** Pika passed ten broker-replacement cycles; Node,
+  Java and Go each passed three. All four clients also passed connection-only
+  loss with unacknowledged delivery redelivery. Automatic client-library
+  recovery, concurrent-publisher global ordering and ambiguous-ack
+  idempotence remain NOT PROVEN and are not advertised. See the
+  [M6.2 report](program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md)
+  and [multi-client run #142](https://github.com/zharia/HyrxMQ/actions/runs/53188238517).
+- **TCP TLS/mTLS:** TLS 1.3 and AMQP over TLS are qualified. OpenSSL-backed
+  verification rejects missing, untrusted and expired client certificates;
+  client-side server-certificate tests cover hostname, issuer and expiry
+  rejection. HyrxMQ contains no custom certificate verifier. TLS connections
+  use the serial TCP serving path; plaintext TCP remains event-driven.
+- **TLS performance:** paired plaintext/TLS measurements report throughput
+  and p50/p95 latency deltas. The recorded hosted-runner sample measured
+  22.20% lower TLS throughput and 37.04% higher p50 latency; this is a
+  bounded baseline, not a production-host capacity claim.
+- **Heartbeat liveness:** event-driven TCP and UDS close negotiated silent
+  peers after two heartbeat intervals; live Docker qualification is recorded
+  in the v0.0.5 reports.
 - **Product state model:** messages and broker topology are volatile and exist only for the running process. Persistence, WAL/journal storage, checkpointing and restart recovery are explicitly outside product scope; legacy persistence experiments are not supported product features.
 - **Performance:** see the benchmark dashboard above for separate Hyrx Core and HyrxMQ results, methodology and limitations.
 - **Kubernetes:** manifests validated live on kind (probes, rollout,
@@ -206,17 +219,18 @@ measurement remain a separate performance qualification activity.
   failure rate limiting, OpenSSL-backed TLS/mTLS via Flare, `HYRXMQ_USERS` configuration
 - Transports: TCP (+ optional TLS), UDS (incl. abstract namespace), WSS
 - In-memory state only: queues, exchanges, messages and delivery state are volatile and process-lifetime-bound. No persistence or restart recovery is promised.
-- Operations: Prometheus/JSON snapshot exporters and a graceful-shutdown seam.
-  Structured JSON record formatting and severity filtering are implemented,
-  but built-in log sinks, rotation and end-to-end connection correlation are
-  not. The first-release profile does not expose an in-process admin HTTP API.
+- Operations: Prometheus/JSON snapshot exporters, fixed-bucket latency
+  histograms, structured JSON stdout logging, severity filtering, conservative
+  secret redaction and connection-scoped correlation across lifecycle,
+  protocol-method and selected broker-operation records. Container runtime or
+  journald owns log retention/rotation. The first-release profile does not
+  expose an in-process admin HTTP API.
 - Resource governance: message/queue/exchange/channel/connection/memory limits,
   connection idle timeout, per-connection backpressure
 
 ## What HyrxMQ does NOT implement
 
 - TLS serving through the event-driven reactor (TLS currently uses the serial TCP path)
-- Expiry-specific TLS certificate vectors have not been separately qualified
 - Concurrent transport tiers in one process (UDS *or* TCP at a time)
 - Distributed clustering (explicit non-goal; Kubernetes is the orchestration substrate)
 
