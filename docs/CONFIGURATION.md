@@ -51,10 +51,10 @@ state only; non-disabled storage modes, storage paths and checkpoint settings
 are rejected before listener startup. Diagnostics identify the failing setting
 without disclosing credential values.
 
-The end-to-end acceptance probe is wired into fast CI. The current qualification
-run is recorded in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523);
-retain the production-release checklist as NOT PROVEN until that run completes
-successfully.
+The end-to-end acceptance probe passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523),
+including file/environment precedence, malformed values, effective resource
+limits and the AMQP frame minimum. TLS certificate-expiry probes remain a
+separate security qualification.
 
 ## Version 1 file schema and environment overrides
 
