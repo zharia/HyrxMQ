@@ -59,7 +59,9 @@ func main() {
 func run(ctx context.Context) error {
 	host := getenv("HYRX_HOST", "127.0.0.1")
 	port := getenv("HYRX_PORT", "5698")
-	url := fmt.Sprintf("amqp://admin:password@%s:%s/", host, port)
+	user := getenv("HYRX_USER", "admin")
+	password := getenv("HYRX_PASS", "password")
+	url := fmt.Sprintf("amqp://%s:%s@%s:%s/", user, password, host, port)
 
 	dialer := &net.Dialer{Timeout: 10 * time.Second}
 	cfg := amqp.Config{
