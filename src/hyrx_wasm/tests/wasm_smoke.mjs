@@ -200,6 +200,9 @@ assert.equal(wasmExports.hyrx_abi_version(), 0x00010002);
 assert.equal(wasmExports.hyrx_last_error(), 0);
 assert.equal(wasmExports.hyrx_clear_error(), undefined);
 assert.equal(wasmExports.hyrx_last_error(), 0);
+// Clearing an already-clear error register is idempotent.
+assert.equal(wasmExports.hyrx_clear_error(), undefined);
+assert.equal(wasmExports.hyrx_last_error(), 0);
 assert.equal(wasmExports.hyrx_declare_queue(0), 0);
 assert.equal(wasmExports.hyrx_last_error(), 2); // INVALID_ARGUMENT
 assert.equal(wasmExports.hyrx_clear_error(), undefined);
