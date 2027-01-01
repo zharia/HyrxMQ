@@ -381,7 +381,10 @@ export class AMQPWebSocketChannel {
       writer.u8((noLocal ? 1 : 0) | (noAck ? 2 : 0) | (exclusive ? 4 : 0) | (noWait ? 8 : 0));
       writer.push(encodeFieldTable(argumentsTable));
     });
-    if (noWait) return consumerTag;
+    if (noWait) {
+      if (!consumerTag) throw new TypeError('noWait consume requires a caller-supplied consumerTag');
+      return consumerTag;
+    }
     const result = await this.client._expectMethod(60, 21, this.id);
     const reader = new Reader(result.fields);
     const tag = reader.shortstr();
@@ -511,6 +514,32 @@ export class AMQPWebSocketChannel {
       this.client.stream.sendFrame(AMQP_FRAME.BODY, this.id, payload.subarray(offset, Math.min(offset + maximum, payload.length)));
     }
     return Object.freeze({ sent: true, bytes: payload.byteLength });
+  }
+
+
+  async qos({ prefetchSize = 0, prefetchCount = 0, global = false } = {}) {
+    this._assertOpen();
+    if (!Number.isInteger(prefetchSize) || prefetchSize < 0 || prefetchSize > 0xffffffff) throw new RangeError('prefetchSize must be uint32');
+    if (!Number.isInteger(prefetchCount) || prefetchCount < 0 || prefetchCount > 0xffff) throw new RangeError('prefetchCount must be uint16');
+    this.client._sendMethod(this.id, 60, 10, writer => {
+      writer.u32(prefetchSize); writer.u16(prefetchCount); writer.u8(global ? 1 : 0);
+    });
+    await this.client._expectMethod(60, 11, this.id);
+    return true;
+  }
+
+  async recover(requeue = true) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 60, 100, writer => writer.u8(requeue ? 1 : 0));
+    await this.client._expectMethod(60, 101, this.id);
+    return true;
+  }
+
+  negativeAcknowledge(deliveryTag, { multiple = false, requeue = true } = {}) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 60, 120, writer => {
+      writer.u64(deliveryTag); writer.u8((multiple ? 1 : 0) | (requeue ? 2 : 0));
+    });
   }
 
   acknowledge(deliveryTag, multiple = false) {
