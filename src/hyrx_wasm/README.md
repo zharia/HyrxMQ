@@ -343,6 +343,10 @@ transport.send(new Uint8Array([/* encoded AMQP frame bytes */]));
 The transport negotiates the custom `hyrx-amqp091` subprotocol and carries binary AMQP 0-9-1 byte-stream chunks. The protocol header, frame/method codec, connection/channel state machine, heartbeats, publisher confirms, mandatory returns and transactions are implemented by the client layer. The binding is custom—not RFC 7395 or the OASIS AMQP 1.0 WebSocket binding—and live broker/browser interoperability remains to be qualified. See the [binding specification](../../docs/engineering/HYRXWASM_AMQP_WEBSOCKET_BINDING.md).
 
 
+### AMQP product profile
+
+The supported embedded and WebSocket capability boundaries, including explicit exclusions and non-claims, are defined in [HYRXWASM_AMQP_PROFILE.md](../../docs/engineering/HYRXWASM_AMQP_PROFILE.md). The implementation is not a blanket AMQP 0-9-1 conformance claim.
+
 ### ABI 1.6 and AMQP integration status
 
 The raw WASM ABI is version 1.6 with 42 exports. ABI 1.5 added hyrx_discard, distinct from hyrx_reject: reject requeues an in-flight message, while discard destroys it without requeueing and releases consumer prefetch accounting. ABI 1.6 adds hyrx_publish_to_queues_with_envelope for atomic multi-queue routing; HyrxEngine exposes publishToQueues(routingKey, payload, queueNames, metadata).
