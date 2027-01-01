@@ -303,33 +303,6 @@ export class AMQPWebSocketClient {
       if (receivedClass === classId && receivedMethod === methodId) {
         return { fields: reader.take(reader.remaining), frame };
       }
-      if (receivedClass === 10 && receivedMethod === 50 && channel === 0) {
-        const replyCode = reader.u16();
-        const replyText = reader.shortstr();
-        const failedClass = reader.u16();
-        const failedMethod = reader.u16();
-        const error = new AMQPError(replyCode, replyText, failedClass, failedMethod, 'connection');
-        this._sendMethod(0, 10, 51);
-        this.state = 'closed';
-        for (const item of this.channelObjects.values()) item.state = 'closed';
-        this.channelObjects.clear();
-        this.channels.clear();
-        this.stream.close(1002, 'AMQP connection closed by broker');
-        throw error;
-      }
-      if (receivedClass === 20 && receivedMethod === 40 && channel !== 0) {
-        const replyCode = reader.u16();
-        const replyText = reader.shortstr();
-        const failedClass = reader.u16();
-        const failedMethod = reader.u16();
-        const error = new AMQPError(replyCode, replyText, failedClass, failedMethod, 'channel');
-        this._sendMethod(channel, 20, 41);
-        const item = this.channelObjects.get(channel);
-        if (item) item.state = 'closed';
-        this.channelObjects.delete(channel);
-        this.channels.delete(channel);
-        throw error;
-      }
       throw new AMQPError(AMQP_REPLY.COMMAND_INVALID,
         `Expected AMQP method ${classId}.${methodId}, received ${receivedClass}.${receivedMethod}`,
         receivedClass, receivedMethod, channel === 0 ? 'connection' : 'channel');
