@@ -1771,10 +1771,16 @@ struct AMQPService:
         # Per-connection maps are the authoritative live sets for channel and
         # outstanding-unacked gauges.
         for conn_id in self._open_channels.keys():
-            s.channels += len(self._open_channels[conn_id])
+            try:
+                s.channels += len(self._open_channels[conn_id])
+            except:
+                continue
 
         for conn_id in self._unacked_counts.keys():
-            s.messages_unacked += self._unacked_counts[conn_id]
+            try:
+                s.messages_unacked += self._unacked_counts[conn_id]
+            except:
+                continue
 
         s.auth_failures = self._auth_failures
         s.memory_rejections = self._memory_rejections
