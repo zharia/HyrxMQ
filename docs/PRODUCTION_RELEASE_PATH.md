@@ -433,3 +433,6 @@ The first production release may be signed off when:
 Production means **fit for the declared operating envelope**, not feature
 parity with every broker, universal high availability or victory in every
 benchmark.
+### WSS close-ordering qualification — OPEN
+
+[Fast CI #718](https://github.com/zharia/HyrxMQ/actions/runs/53198579679) fails in the WSS close-code integration row: the expected AMQP `connection.close-ok` binary WebSocket message is not observed before the WebSocket CLOSE frame. The normative close ordering is therefore NOT PROVEN. Keep PR4 open; do not sign off WSS close semantics until the defect is fixed and the full WSS/TLS integration job passes.
