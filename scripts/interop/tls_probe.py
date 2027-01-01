@@ -458,9 +458,12 @@ def main():
                     and payload[0:4] == b"\x00\x0a\x00\x0a"
                 )
                 detail = "no AMQP connection.start received" if rejected else "server accepted expired client certificate"
-            except (ssl.SSLError, OSError, socket.timeout) as exc:
-                rejected = True
+            except ssl.SSLError as exc:
                 detail = str(exc)
+                rejected = "certificate expired" in detail.lower() or "certificate has expired" in detail.lower()
+            except (OSError, socket.timeout) as exc:
+                rejected = False
+                detail = "transport failure does not prove certificate-time rejection: " + str(exc)
             finally:
                 if expired_sock is not None:
                     expired_sock.close()
