@@ -3980,22 +3980,39 @@ struct AMQPService:
                 _concat(out, err.value().copy())
             return False
         if routed < 0:
-            # Router preflights every routed destination before enqueue. A
-            # negative result is therefore an atomic capacity rejection:
-            # none of the queues received the publish. Fail the channel with
-            # AMQP RESOURCE_ERROR (506); do not send basic.return (312, which
-            # means unroutable) or publisher-confirm ACK for the rejected
-            # message.
+            # The Router preflights every destination before enqueue. A
+            # negative result is an atomic queue-capacity rejection: no
+            # destination accepted a partial copy.
             self._queue_rejections += 1
-            self._mark_channel_closed(conn_id, chan)
-            var qerr = self._channel_error(
-                chan,
-                REPLY_RESOURCE_ERROR(),
+
+            # RESOURCE_ERROR (506) is connection-level. For a publisher in
+            # confirm mode, report this one publication with basic.nack and
+            # keep unrelated channels on the connection usable.
+            var rejected_tag = self._confirm_next_tag(conn_id, chan)
+            if rejected_tag.__bool__():
+                var nack_args = List[UInt8]()
+                write_u64(nack_args, rejected_tag.value())
+                nack_args.append(0)  # multiple = false
+                nack_args.append(0)  # requeue = false (publisher nack hint)
+                var nack_frame = AMQPFrameCodec.encode_method_frame(
+                    chan,
+                    BASIC_NACK().class_id,
+                    BASIC_NACK().method_id,
+                    nack_args^,
+                )
+                _concat(out, nack_frame^)
+                return True
+
+            # Without publisher confirms, close the connection with the
+            # protocol's connection-level RESOURCE_ERROR reply. The listener
+            # sends this frame before tearing down the failed connection.
+            var capacity_error = self._connection_close_error(
+                REPLY_RESOURCE_ERROR_CODE(),
                 "RESOURCE_ERROR - one or more destination queues are full; publish rejected",
                 BASIC_PUBLISH(),
             )
-            if qerr.__bool__():
-                _concat(out, qerr.value().copy())
+            if capacity_error.__bool__():
+                _concat(out, capacity_error.value().copy())
             return False
         if do_echo and routed <= 0:
             # basic.return (60,50) args: reply-code(short)=312 + reply-text
