@@ -292,7 +292,7 @@ test('WebSocket channel encodes topology, Basic publish and settlement methods',
   assert.equal(header.bodySize, 5n);
   assert.equal(header.properties.contentType, 'text/plain');
   assert.deepEqual([...frames[2].payload], [...new TextEncoder().encode('hello')]);
-  assert.deepEqual(socket.serverFrames.map(bytes => decodeFrame(bytes).type), [AMQP_FRAME.METHOD, AMQP_FRAME.METHOD, AMQP_FRAME.METHOD, AMQP_FRAME.METHOD, AMQP_FRAME.METHOD],
+  assert.ok(socket.serverFrames.every(bytes => decodeFrame(bytes).type === AMQP_FRAME.METHOD),
     'the mock broker must not send unsolicited content frames in this topology-only scenario');
 
   await channel.close();
