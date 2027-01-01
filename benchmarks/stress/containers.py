@@ -60,7 +60,13 @@ def _run(cmd, check=True, capture=True, timeout=30):
         return ''
     except subprocess.CalledProcessError as e:
         if check:
-            raise
+            stdout = e.stdout.decode(errors='replace').strip() if e.stdout else ''
+            stderr = e.stderr.decode(errors='replace').strip() if e.stderr else ''
+            raise RuntimeError(
+                f"command failed rc={e.returncode}: {cmd}\n"
+                f"stdout: {stdout or '<empty>'}\n"
+                f"stderr: {stderr or '<empty>'}"
+            ) from e
         return e.stdout.decode().strip() if e.stdout else ''
 
 
@@ -152,6 +158,14 @@ def start_container(spec: ContainerSpec) -> ContainerState:
     except Exception as e:
         state.error = str(e)
         state.running = False
+        # Preserve diagnostics if Docker created a container before reporting
+        # a launch failure; this makes exit 125 actionable in CI.
+        details = _run(f'docker inspect {spec.name}', check=False, timeout=5)
+        logs = _run(f'docker logs {spec.name}', check=False, timeout=5)
+        if details:
+            state.error += f"\ncontainer inspect: {details[:4000]}"
+        if logs:
+            state.error += f"\ncontainer logs: {logs[-8000:]}"
 
     return state
 
