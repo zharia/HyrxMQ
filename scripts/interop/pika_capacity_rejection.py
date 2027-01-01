@@ -64,7 +64,9 @@ def run_case(use_confirms: bool) -> None:
         )
         if use_confirms:
             ch.confirm_delivery()
-            assert ch.basic_publish("", queue, accepted, mandatory=False) is True
+            # Pika's blocking confirm API returns None on a positive ACK and
+            # raises NackError/UnroutableError only on a negative outcome.
+            ch.basic_publish("", queue, accepted, mandatory=False)
         else:
             ch.basic_publish("", queue, accepted, mandatory=False)
 
