@@ -40,9 +40,9 @@ The evidence is scenario-specific and finite. It supports the tested behaviour a
 
 ### Public contract and known implementation limits
 
-- The embedded C/WASM API currently exposes direct, fanout and topic exchanges. The exchange enum reserves a headers type, but the WASM matcher explicitly does not match headers because the binding ABI carries no argument table. The native Hyrx core and AMQP adapter already provide headers matching and binding arguments; this is a reuse candidate, not existing WASM support.
+- The raw engine ABI exposes direct, fanout and topic routing primitives. The AMQP semantic facade additionally implements headers-exchange routing with typed x-match binding arguments in JavaScript over the same engine queues; the ABI does not expose a general arbitrary binding-argument table.
 - The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact. The operative raw ABI is declared in `src/hyrx_wasm/src/hyrx_wasm.h` and reports ABI version 1.5 at runtime.
-- The JavaScript wrapper exposes caller-supplied 64-bit message IDs and up to 16 UTF-8 string headers. It does not expose full AMQP properties or typed field tables.
+- The low-level legacy metadata API retains caller-supplied 64-bit message IDs and up to 16 UTF-8 string headers. The separate AMQP semantic envelope supports all 14 Basic content properties and a typed RabbitMQ field-table profile; do not confuse the legacy metadata limit with the semantic API.
 - Fan-out is all-or-nothing for the bounded destination set; the 64-destination ceiling fails closed rather than silently truncating. Topic wildcard matching is bounded by protocol field sizes.
 - Consumer ownership is enforced for payload and metadata reads as well as ACK/reject. Cancelling a consumer requeues its outstanding deliveries in their original relative order, behind messages already waiting.
 - The JavaScript facade accepts safe integer Numbers or BigInts for 64-bit identifiers and preserves BigInt results above the safe Number range. Unsafe Number inputs are rejected.
@@ -97,7 +97,7 @@ const metadata = engine.readMetadata(consumerId, tag);
 
 Message IDs are caller-supplied unsigned 64-bit values. Header keys and values are UTF-8 strings; at most 16 headers are supported, with 127-byte key and 255-byte value limits. `readMetadata` returns the message ID as a BigInt, a saturating `deliveryCount`, and headers as a Map. The ID is application-supplied and is not checked for uniqueness; an `idempotency-key` header is just a header. Duplicate publishes and re-deliveries are possible, so business-level idempotency must be enforced by the consumer at its durable transaction boundary. Consumer IDs and delivery tags are returned as Numbers while safely representable, and as BigInts above JavaScript's safe-integer range; either representation may be passed back to the API.
 
-ABI 1.4 adds opaque Basic content-header bytes to the message envelope. The JavaScript facade encodes and decodes Basic properties and typed field-table headers, and the WASM message clone/read path preserves those bytes. Header exchanges, queue/binding argument tables, publisher confirms, transactions and full AMQP method semantics remain incomplete.
+ABI 1.3 added opaque Basic content-header bytes to the message envelope; ABI 1.4 added queue purge; ABI 1.5 added discard settlement. The JavaScript facade encodes and decodes Basic properties and typed field-table headers, and the WASM message clone/read path preserves those bytes. Headers exchanges, mandatory returns, publisher confirms, channel-scoped delivery, basic.get, QoS and reject/nack requeue/discard are now implemented in the embedded subset. Embedded atomic transactions, general queue/exchange argument tables and full AMQP method equivalence remain incomplete.
 ## Consumer flow control
 
 `consume(queueName)` retains the historical prefetch of 256. Supply an explicit bound when the workload requires tighter or looser in-flight limits:
@@ -325,7 +325,7 @@ connection.close();
 This is an offline, in-process API. It implements a deliberately bounded subset over the current WASM engine. Unsupported protocol flags and operations fail with AMQP reply errors; consult PI-HW-AMQP-001 for the precise profile and remaining conformance work. In particular, this facade does not claim full AMQP 0-9-1 conformance or remote WebSocket transport.
 
 
-### custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket transport
+### Hyrx AMQP 0-9-1 WebSocket binding
 
 The transport substrate is exported as `hyrx-wasm/amqp/websocket`:
 
@@ -340,7 +340,7 @@ transport.onFrame(bytes => {
 transport.send(new Uint8Array([/* encoded AMQP frame bytes */]));
 ```
 
-The transport negotiates the `hyrx-amqp091` WebSocket subprotocol and carries binary messages only. It is not itself the AMQP connection protocol: the AMQP protocol header, frame/method codec, session state machine, heartbeats and broker interoperability qualification remain separate work.
+The transport negotiates the custom `hyrx-amqp091` subprotocol and carries binary AMQP 0-9-1 byte-stream chunks. The protocol header, frame/method codec, connection/channel state machine, heartbeats, publisher confirms, mandatory returns and transactions are implemented by the client layer. The binding is custom—not RFC 7395 or the OASIS AMQP 1.0 WebSocket binding—and live broker/browser interoperability remains to be qualified. See the [binding specification](../../docs/engineering/HYRXWASM_AMQP_WEBSOCKET_BINDING.md).
 
 
 ### ABI 1.5 and AMQP integration status
@@ -368,11 +368,11 @@ This is a volatile in-process profile, not a durable broker. Durable flags are m
 
 Unsupported flags fail explicitly rather than being silently ignored. Durable flags must never be interpreted as a persistence guarantee.
 
-#### custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket client profile
+#### Hyrx AMQP 0-9-1 WebSocket client profile
 
-The remote client carries binary AMQP 0-9-1 frames over custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket and negotiates the amqp subprotocol. It implements protocol header, connection.start/start-ok with SASL PLAIN, tune/tune-ok, connection.open/open-ok, channel open/close, negotiated frame/channel/heartbeat limits, heartbeat transmission and monitoring, exchange/queue declarations and bindings, Basic publish/get/consume, content-frame assembly, acknowledgements/rejections/nacks/recover, mandatory returns, publisher confirms, transactions and per-channel asynchronous event dispatch.
+The remote client carries AMQP 0-9-1 bytes over the custom Hyrx WebSocket binding and negotiates the `hyrx-amqp091` subprotocol. It implements protocol header, connection.start/start-ok with SASL PLAIN, tune/tune-ok, connection.open/open-ok, channel open/close, negotiated frame/channel/heartbeat limits, heartbeat transmission and monitoring, exchange/queue declarations and bindings, Basic publish/get/consume, content-frame assembly, acknowledgements/rejections/nacks/recover, mandatory returns, publisher confirms, transactions and per-channel asynchronous event dispatch.
 
-The current remote client is a subset, not a complete general-purpose AMQP client. Additional SASL mechanisms, exhaustive method/field conformance, a deployed WSS endpoint, and live browser-to-RabbitMQ interoperability remain unqualified. Mock-broker tests establish protocol encoding/state-machine behaviour only; they do not substitute for a real broker/browser test.
+The current remote client is a subset, not a complete general-purpose AMQP client. Additional SASL mechanisms, exhaustive method/field conformance, and live browser-to-broker interoperability remain unqualified. Mock-broker tests establish protocol encoding/state-machine behaviour only; they do not substitute for a real broker/browser test.
 
 #### Qualification and source records
 
