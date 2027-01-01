@@ -33,9 +33,9 @@
     "pending_fast_ci": "https://github.com/zharia/HyrxMQ/actions/runs/53192893430",
     "pending_multi_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53192604975",
     "latest_multi_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53190937610",
-    "latest_configuration_validation": "https://github.com/zharia/HyrxMQ/actions/runs/53191934523",
+    "latest_configuration_validation": "https://github.com/zharia/HyrxMQ/actions/runs/53192893430",
     "certificate_expiry_negative_probes": "https://github.com/zharia/HyrxMQ/actions/runs/53191934523",
-    "pending_configuration_precedence": "https://github.com/zharia/HyrxMQ/actions/runs/53192893430"
+    "latest_configuration_precedence": "https://github.com/zharia/HyrxMQ/actions/runs/53192893430"
   },
   "clients": {
     "pika_1_4_4": {
