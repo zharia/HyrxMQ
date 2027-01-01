@@ -17,17 +17,19 @@
     "pika_lifecycle_heartbeat_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53149984731",
     "four_client_mtls_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53152524580",
     "runtime_protocol_correlation_and_mtls_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53152524580",
-    "latest_four_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53184590968",
-    "latest_four_client_qualification_head": "49a13dbf05ca79dd7239e59b0fd8bfb99b64adc6",
-    "latest_runtime_logging_and_broker_correlation": "https://github.com/zharia/HyrxMQ/actions/runs/53184590968",
-    "latest_fast_ci": "https://github.com/zharia/HyrxMQ/actions/runs/53183536600",
+    "latest_four_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53188238517",
+    "latest_four_client_qualification_head": "c2d2205b19f2f92b9acd5433ffc5a29ea59499bf",
+    "latest_runtime_logging_and_broker_correlation": "https://github.com/zharia/HyrxMQ/actions/runs/53188238517",
+    "latest_fast_ci": "https://github.com/zharia/HyrxMQ/actions/runs/53188238502",
     "latest_bounded_failure_and_backpressure": "https://github.com/zharia/HyrxMQ/actions/runs/53184591031",
     "latest_bounded_failure_and_backpressure_artifact": 18415674989,
     "latest_bounded_failure_and_backpressure_head": "49a13dbf05ca79dd7239e59b0fd8bfb99b64adc6",
     "latest_reconnect_churn": "https://github.com/zharia/HyrxMQ/actions/runs/53184590944",
     "latest_kubernetes_lifecycle": "https://github.com/zharia/HyrxMQ/actions/runs/53184590859",
-    "latest_fast_ci_head": "0d034f33acfc9425449fe332067fb2c94c8673c7",
-    "bulk_ack_nack_prefetch_regression": "tests/phase2/router_test.mojo::test_bulk_ack_nack_release_full_prefetch_window"
+    "latest_fast_ci_head": "c2d2205b19f2f92b9acd5433ffc5a29ea59499bf",
+    "bulk_ack_nack_prefetch_regression": "tests/phase2/router_test.mojo::test_bulk_ack_nack_release_full_prefetch_window",
+    "latest_tls_blocked_read_shutdown": "https://github.com/zharia/HyrxMQ/actions/runs/53188238517",
+    "latest_tls_blocked_read_shutdown_status": "pass_bounded_immediate_process_exit_under_2_seconds"
   },
   "clients": {
     "pika_1_4_4": {
@@ -126,14 +128,15 @@
       "cross_node_replication",
       "distributed_failover"
     ],
-    "latest_expanded_run": "PASS: multi-client workflow #133 completed all steps successfully on commit 49a13dbf05ca79dd7239e59b0fd8bfb99b64adc6. Pika, Node amqplib, RabbitMQ Java client 5.21.0 and Go amqp091-go 1.10.0 passed the advertised plaintext and AMQPS/mTLS client suites, required server-certificate validation/client-certificate presentation, 2s negotiated heartbeat with 5.5s idle, QoS prefetch enforcement, nack/reject requeue, transactions, multiple consumers, publisher confirms/mandatory returns, queue-capacity fail-closed behaviour, in-flight unacknowledged delivery requeue after connection-only loss with redelivered=true, three Node/Java/Go process-replacement cycles, Pika lifecycle 25/25, Pika content/push, two-session structured logging and correlation, secret redaction and bounded plaintext TCP shutdown. Stress #27 passed eight-consumer ownership/cancellation, exact 200-message accounting, slow-consumer drain, 100 reconnects and 50 malformed-frame handshakes. Kubernetes #56 passed Kubernetes 1.36.8/1.37.0/1.38.0 lifecycle, security scan/SBOM and termination gates. Automatic client-library recovery remains NOT PROVEN. Bulk ACK/NACK prefetch slot accounting is separately guarded by tests/phase2/router_test.mojo and is awaiting fast CI #663.",
-    "scope_boundary": "The first-release client matrix is complete for the explicitly advertised subset. Every unclaimed capability remains not_proven and is not implied by a baseline client PASS.",
+    "latest_expanded_run": "PASS: multi-client workflow #142 completed every step successfully on commit c2d2205b19f2f92b9acd5433ffc5a29ea59499bf. Runtime structured logging and selected broker-operation correlation passed with two sessions; bounded active plaintext TCP shutdown and bounded blocked-TLS-read SIGTERM exit passed. Pika, Node amqplib, RabbitMQ Java client 5.21.0 and Go amqp091-go 1.10.0 passed the advertised plaintext and AMQPS/mTLS client suites, including server validation and required client certificates. Heartbeat 2s/5.5s idle, QoS, nack/reject requeue, transactions, multiple consumers, publisher confirms/mandatory returns, queue capacity rejection, Pika lifecycle 25/25, content/push, three Node/Java/Go broker replacement cycles, and in-flight unacked redelivery after connection-only loss with redelivered=true for all four clients passed. TLS blocked-read shutdown is a bounded immediate process exit, not TLS close_notify or message drain. Fast CI #674 passed the complete Build/Router, image, WASM and browser jobs.",
+    "scope_boundary": "The first-release client matrix is complete for the explicitly advertised subset. Every unclaimed capability remains not_proven and is not implied by a baseline client PASS. TLS termination while blocked in SSL_read is bounded by immediate process exit; graceful TLS close_notify is not promised.",
     "not_proven_guarantees": [
       "automatic_client_connection_or_topology_recovery",
       "global_ordering_under_concurrent_publishers",
       "acknowledgement_idempotence_across_ambiguous_network_failures",
-      "certificate_expiry_revocation_renewal_and_rotation_policy",
-      "bounded_shutdown_while_tls_read_is_blocked"
+      "certificate_revocation_checking_crl_or_ocsp",
+      "certificate_expiry_specific_negative_probe_pending_fast_ci_685",
+      "production_capacity_envelope_and_host_rss_headroom"
     ]
   }
 }
