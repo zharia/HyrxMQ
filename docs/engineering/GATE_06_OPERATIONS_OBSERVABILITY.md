@@ -65,7 +65,7 @@ The JSON and Prometheus exporters are pure formatters. There is no HTTP
 | Conservative sensitive-field redaction | TESTED | `redact_fields_json()`; runtime probe confirms probe secret absent |
 | Connection lifecycle correlation | TESTED | accept/refuse/close records carry stable `conn_id`; runtime probe checks accept/close continuity |
 | Container/systemd rotation and retention | OPERATOR RESPONSIBILITY | stdout/stderr are collected by container runtime or journald; no broker file rotation |
-| Protocol/broker operation correlation | OPEN | These paths do not yet emit connection-scoped structured records |
+| Protocol/broker operation correlation | TESTED for selected events | Queue declaration, publish routed/rejected and acknowledgement-request records carry the same connection correlation ID; two concurrent sessions are verified in [interop #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475) |
 
 **Assessment:** the runtime sink and lifecycle correlation are implemented and
 the workflow's focused probes passed in [interop run #41](https://github.com/zharia/HyrxMQ/actions/runs/53146897758). The workflow later failed in a separate Pika publisher-confirm assertion; that assertion has been corrected in commit `63180d7` and rerun. M5.2 is PARTIAL until protocol/broker events are correlated and the operator retention profile is documented.
