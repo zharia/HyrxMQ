@@ -115,8 +115,15 @@ configuration and stop the broker predictably.
   the bounded profile promises one AMQP TCP serving tier only. UDS, WSS and
   admin HTTP are not promised to coexist in one process (DP-10). Reopen only
   if a later release profile advertises multi-tier operation.
+- [x] Structured JSON record formatting, severity filtering, escaping
+  and conservative secret redaction are implemented and regression-tested
+  ([fast CI #536](https://github.com/zharia/HyrxMQ/actions/runs/53141815376)).
 - [ ] Complete structured log sinks and rotation, with per-connection
   correlation propagated through protocol and broker execution paths.
+- [x] Basic Prometheus and JSON status formatters expose broker health,
+  queue/consumer counts, message counters, listener connection/error counters,
+  buffer-pool statistics and publish/consume fixed-bucket histograms. The
+  Prometheus cumulative-bucket contract is regression-tested in fast CI #536.
 - [ ] Verify metrics cover broker health, connections, channels, queues,
   consumers, message rates, unacked/delayed messages, resource pressure,
   in-memory resource pressure, lifecycle events and protocol errors.
