@@ -75,6 +75,32 @@ test('AMQP frame stream schedules heartbeat frames at half the negotiated interv
 });
 
 
+
+test('custom binding treats WebSocket message boundaries as arbitrary AMQP byte chunks', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
+  const stream = new AMQPWebSocketFrameStream(transport);
+  const connected = stream.connect();
+  const socket = FakeWebSocket.latest;
+  socket.open(HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL);
+  await connected;
+  const received = [];
+  stream.onFrame(frame => received.push(frame));
+  const first = encodeFrame(AMQP_FRAME.METHOD, 1, new Uint8Array([0, 10, 0, 10]));
+  const second = encodeFrame(AMQP_FRAME.HEARTBEAT, 0);
+  socket.receive(first.slice(0, 3).buffer);
+  socket.receive(first.slice(3).buffer);
+  const combined = new Uint8Array(second.length + first.length);
+  combined.set(second, 0);
+  combined.set(first, second.length);
+  socket.receive(combined.buffer);
+  assert.equal(received.length, 4);
+  assert.equal(received[0].type, AMQP_FRAME.METHOD);
+  assert.equal(received[1].type, AMQP_FRAME.HEARTBEAT);
+  assert.equal(received[2].type, AMQP_FRAME.METHOD);
+  assert.deepEqual([...received[2].payload], [0, 10, 0, 10]);
+  stream.close();
+});
+
 test('AMQP heartbeat monitoring begins only after connection.open-ok', async () => {
   const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
   const stream = new AMQPWebSocketFrameStream(transport);
