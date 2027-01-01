@@ -876,6 +876,7 @@ struct AMQPConnServing[Conn: AMQPConn]:
             is_tune_ok = MethodID(method_class, method_number) == CONNECTION_TUNE_OK()
 
         var conn_id = self._conns[slot].value().conn_id()
+        var method_channel = frame.value().channel
         var resp = self._service._handle_frame_owned(conn_id, frame.take())
         if method_number > 0:
             # Connection-scoped protocol trace, DEBUG-only: connection ID is
@@ -883,7 +884,7 @@ struct AMQPConnServing[Conn: AMQPConn]:
             # INFO remains the production default to avoid per-method log tax.
             emit_log(
                 "DEBUG", "amqp", "amqp.method.dispatched",
-                "\"channel\":" + String(frame.value().channel)
+                "\"channel\":" + String(method_channel)
                 + ",\"class_id\":" + String(method_class)
                 + ",\"method_id\":" + String(method_number),
                 String(conn_id),
