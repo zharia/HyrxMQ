@@ -44,27 +44,34 @@ def run_case(
         text=True,
     )
     try:
+        # Use the first authenticated AMQP connection as the readiness
+        # check itself. A throwaway TCP probe would create a third accepted
+        # connection and distort the exact two-client correlation assertion.
+        connections = []
         deadline = time.monotonic() + 15
-        listening = False
-        while time.monotonic() < deadline:
+        while time.monotonic() < deadline and not connections:
             if proc.poll() is not None:
                 raise RuntimeError(f"broker exited during startup: {proc.stdout.read()}")
             try:
-                with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                    listening = True
-                break
-            except OSError:
+                connection = pika.BlockingConnection(pika.ConnectionParameters(
+                    host="127.0.0.1",
+                    port=port,
+                    credentials=pika.PlainCredentials("logging-probe", "probe-secret"),
+                    heartbeat=0,
+                    connection_attempts=1,
+                    socket_timeout=4,
+                ))
+                connections.append(connection)
+            except Exception:
                 time.sleep(0.1)
-        if not listening:
-            raise TimeoutError("broker did not bind its listener")
+        if not connections:
+            raise TimeoutError("broker did not accept an authenticated AMQP connection")
 
-        # Hold multiple real AMQP connections open concurrently, then
-        # interleave protocol operations. The log check below proves that
-        # lifecycle and method-dispatch records retain distinct connection
-        # identities rather than sharing a process-global correlation value.
-        connections = []
+        # Hold two real AMQP connections open concurrently, then interleave
+        # protocol operations. The log check proves lifecycle and
+        # method-dispatch records retain distinct per-connection identities.
         try:
-            for index in range(2):
+            for index in range(1, 2):
                 connection = pika.BlockingConnection(pika.ConnectionParameters(
                     host="127.0.0.1",
                     port=port,
