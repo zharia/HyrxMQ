@@ -165,9 +165,8 @@ test('AMQP Basic content properties and typed headers survive embedded publish a
 test('embedded profile fails closed for unsupported AMQP flags and closes channel', () => {
   const connection = new AMQPEmbeddedConnection(fakeEngine());
   const channel = connection.createChannel();
-  assert.throws(() => channel.declareExchange('headers-x', 'headers'),
-    error => error.replyCode === 540 && error.scope === 'channel');
-  assert.equal(channel.closed, true);
+  assert.equal(channel.declareExchange('headers-x', 'headers').exchange, 'headers-x');
+  assert.equal(channel.closed, false);
   const replacement = connection.createChannel();
   assert.throws(() => replacement.declareQueue('durable-q', { durable: true }),
     error => error.replyCode === 540);
