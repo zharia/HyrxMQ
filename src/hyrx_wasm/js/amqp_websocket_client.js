@@ -877,12 +877,14 @@ export class AMQPWebSocketChannel {
     if (payload.byteLength > this.client.maxMessageBytes) {
       throw new AMQPError(AMQP_REPLY.RESOURCE_ERROR, 'AMQP message body exceeds the configured client limit', 60, 40, 'channel');
     }
+    // Validate and encode all content properties before emitting Basic.Publish:
+    // once the method frame is sent, AMQP requires the matching header/body.
+    const contentHeader = encodeBasicContentHeader(properties, BigInt(payload.byteLength));
     this.client._sendMethod(this.id, 60, 40, writer => {
       writer.u16(0); writer.shortstr(exchange); writer.shortstr(routingKey); writer.u8(mandatory ? 1 : 0);
     });
     const sequence = this.confirmMode ? ++this.publishSequence : null;
-    this.client.stream.sendFrame(AMQP_FRAME.HEADER, this.id,
-      encodeBasicContentHeader(properties, BigInt(payload.byteLength)));
+    this.client.stream.sendFrame(AMQP_FRAME.HEADER, this.id, contentHeader);
     const maximum = this.client.frameMax === 0 ? 65536 : this.client.frameMax - 8;
     for (let offset = 0; offset < payload.length; offset += maximum) {
       this.client.stream.sendFrame(AMQP_FRAME.BODY, this.id, payload.subarray(offset, Math.min(offset + maximum, payload.length)));
