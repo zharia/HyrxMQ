@@ -127,6 +127,8 @@ export class AMQPWebSocketClient {
     this.channelObjects = new Map();
     this.frameQueues = new Map();
     this.asyncFrames = new Map();
+    this.pendingErrors = new Map();
+    this.connectionError = null;
     this.waiters = [];
     this.eventWaiters = [];
     this.stream.onFrame(frame => this._dispatchFrame(frame));
@@ -137,6 +139,7 @@ export class AMQPWebSocketClient {
       this.channels.clear();
       this.frameQueues.clear();
       this.asyncFrames.clear();
+      this.pendingErrors.clear();
       while (this.waiters.length) this.waiters.shift().reject(new Error('AMQP WebSocket session closed'));
       while (this.eventWaiters.length) this.eventWaiters.shift().reject(new Error('AMQP WebSocket session closed'));
       this.closeDetail = detail;
