@@ -29,9 +29,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # These are the three minor branches currently maintained by the
-        # Kubernetes project (checked 1 January 2027).
-        kubernetes_version: ["v1.36.8", "v1.37.4", "v1.38.0"]
+        # Use published kind node images pinned to upstream digests. At
+        # present kind publishes v1.36.4 and v1.37.0 node images; Kubernetes
+        # 1.38 has no kindest/node image yet, so 1.38 is not claimed tested.
+        include:
+          - kubernetes_version: "1.36"
+            kubectl_version: "v1.36.8"
+            node_image: "kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed"
+          - kubernetes_version: "1.37"
+            kubectl_version: "v1.37.4"
+            node_image: "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5"
     steps:
       - name: Check out repository and submodules
         uses: actions/checkout@v5
@@ -42,8 +49,8 @@ jobs:
         uses: helm/kind-action@v1.15.2
         with:
           cluster_name: hyrxmq-${{ matrix.kubernetes_version }}
-          node_image: kindest/node:${{ matrix.kubernetes_version }}
-          kubectl_version: ${{ matrix.kubernetes_version }}
+          node_image: ${{ matrix.node_image }}
+          kubectl_version: ${{ matrix.kubectl_version }}
           wait: 120s
 
       - name: Build commit-addressed test image
