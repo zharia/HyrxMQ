@@ -537,3 +537,8 @@ The current ABI is 1.4 with 40 exports. ABI 1.3/39-export entries above are hist
 ### M7 publisher-confirm and transaction methods
 
 The remote WebSocket channel now implements confirm.select/confirm.select-ok, sequence assignment, individual and cumulative Basic ack/nack confirm processing, waitForConfirm/waitForConfirms, and tx.select/commit/rollback with protocol mutual-exclusion checks. The mock broker test covers successful confirms, wait semantics and transaction methods. Mandatory-return processing, heartbeat scheduling and interleaved multi-channel event dispatch remain outstanding.
+
+
+### M7 negotiated heartbeat support
+
+The RFC 7395 frame stream now schedules heartbeat frames at half the negotiated interval and closes the stream if no inbound AMQP frame arrives within two heartbeat intervals. The heartbeat timer is cleared on normal close and protocol failure. A timed mock-transport test verifies heartbeat emission. Mandatory returns, unsolicited multi-channel dispatch, broker authentication variants and live broker/browser interoperability remain outstanding.
