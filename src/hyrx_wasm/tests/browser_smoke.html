@@ -27,7 +27,7 @@
       try {
         await engine.init(8, '../dist/hyrx.wasm');
         result.abiVersion = engine._exports().hyrx_abi_version();
-        if (result.abiVersion !== 0x00010002) throw new Error('Unexpected ABI version');
+        if (result.abiVersion !== 0x00010006) throw new Error('Unexpected ABI version');
         if (engine.declareQueue('browser-smoke') !== 1) throw new Error('Queue declaration failed');
 
         const payload = new Uint8Array([0x42, 0x52, 0x4f, 0x57, 0x53, 0x45, 0x52]);
