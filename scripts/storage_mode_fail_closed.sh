@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify the listen binary rejects invalid persistence modes before binding.
+# Verify the listen binary rejects every storage mode except the in-memory default before binding.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,7 +10,7 @@ if [[ ! -x "$BIN" ]]; then
   exit 127
 fi
 
-for mode in invalid typo rustwal; do
+for mode in memory file rust-wal invalid typo rustwal; do
   output_file="$(mktemp)"
   set +e
   HYRXMQ_STORAGE_MODE="$mode" HYRXMQ_PORT=5672 timeout 10s "$BIN" >"$output_file" 2>&1
@@ -24,7 +24,7 @@ for mode in invalid typo rustwal; do
     exit 1
   fi
 
-  if ! grep -Fq "invalid HYRXMQ_STORAGE_MODE '$mode'" "$output_file"; then
+  if ! grep -Fq "unsupported HYRXMQ_STORAGE_MODE '$mode'" "$output_file"; then
     cat "$output_file" >&2
     rm -f "$output_file"
     echo "FAIL: invalid storage mode '$mode' did not produce the expected validation error" >&2
