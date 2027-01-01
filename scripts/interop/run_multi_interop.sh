@@ -103,6 +103,7 @@ else
     if [ -d "$NODE_TMP/node_modules/amqplib" ]; then
         NODE_PATH="$NODE_TMP/node_modules" \
         HYRX_HOST=127.0.0.1 HYRX_PORT="$PORT" \
+        HYRX_SKIP_INFLIGHT_DISCONNECT="${HYRX_SKIP_INFLIGHT_DISCONNECT:-0}" \
             timeout "$CLIENT_TIMEOUT" node "$INTEROP/node_interop.js"
         NODE_RC=$?
     fi
@@ -138,6 +139,7 @@ else
         JAVA_BUILD="$(mktemp -d)"
         if javac -cp "$CP" -d "$JAVA_BUILD" "$INTEROP/JavaInterop.java"; then
             HYRX_HOST=127.0.0.1 HYRX_PORT="$PORT" \
+            HYRX_SKIP_INFLIGHT_DISCONNECT="${HYRX_SKIP_INFLIGHT_DISCONNECT:-0}" \
                 timeout "$CLIENT_TIMEOUT" java -cp "$JAVA_BUILD:$CP" JavaInterop
             JAVA_RC=$?
         else
@@ -156,6 +158,7 @@ if [ ! -x "$GO_BIN" ]; then
     GO_RC=127
 else
     HYRX_HOST=127.0.0.1 HYRX_PORT="$PORT" \
+    HYRX_SKIP_INFLIGHT_DISCONNECT="${HYRX_SKIP_INFLIGHT_DISCONNECT:-0}" \
         timeout "$CLIENT_TIMEOUT" "$GO_BIN"
     GO_RC=$?
 fi
