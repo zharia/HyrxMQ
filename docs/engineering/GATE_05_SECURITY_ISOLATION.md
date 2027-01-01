@@ -14,21 +14,21 @@ The normative current assessment is [SECURITY.md](../SECURITY.md).
 
 Current qualification receipts:
 
-- [Fast CI #652](https://github.com/zharia/HyrxMQ/actions/runs/53180640511)
+- [Fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600)
   passed the production authentication guard, authenticated identity,
   per-user virtual-host ACL checks, authentication-rate limiting, TLS/mTLS
   enforcement, cumulative metric/logging regressions and deterministic AMQP
   frame, field-table, stateful-method and full service fuzz suites.
-- [Multi-client interop #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475)
+- [Multi-client interop #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710)
   passed validated AMQPS/mTLS for Pika, Node, Java and Go; runtime secret
   redaction and per-connection lifecycle, method and selected broker-operation
   correlation; bounded plaintext peer shutdown; and in-flight unacknowledged
   delivery requeue/redelivery after connection-only loss for all four clients.
-- [Bounded stress #21](https://github.com/zharia/HyrxMQ/actions/runs/53180640445)
+- [Bounded stress #25](https://github.com/zharia/HyrxMQ/actions/runs/53183536643)
   passed eight-consumer cancellation with isolated unacked ownership,
   exact 200-message accounting, slow-consumer drain, 100 reconnects and
   50 malformed-frame connections followed by a successful AMQP handshake.
-- [Kubernetes qualification #50](https://github.com/zharia/HyrxMQ/actions/runs/53180640527)
+- [Kubernetes qualification #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624)
   passed the 1.36.8, 1.37.0 and 1.38.0 matrix, Trivy source/image scans,
   CycloneDX SBOM generation and the no-HIGH/no-CRITICAL threshold.
 
