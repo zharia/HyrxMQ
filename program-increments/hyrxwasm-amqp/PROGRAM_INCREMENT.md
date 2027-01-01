@@ -339,7 +339,8 @@ The earlier HyrxWASM assessment and package documentation must be reconciled as 
 - [x] Added the [initial AMQP semantic requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
 
 **Not yet complete:**
-- [ ] Pin the normative AMQP 0-9-1 specification artefact, edition, source hash and licensing record.
+- [x] Select the normative AMQP 0-9-1 edition (original 13 November 2008 specification) and document source/licensing references in [HYRXWASM_AMQP_SPEC_BASELINE.md](../../docs/engineering/HYRXWASM_AMQP_SPEC_BASELINE.md).
+- [ ] Vendor or immutably pin the PDF/XML artefacts with SHA-256 and exact XML revision; record the applicable errata set.
 - [ ] Expand the initial domain-level matrix into a method/field-level traceability matrix for every in-scope class and method.
 - [ ] Verify the WSS endpoint's deployed RFC 7395 negotiation and browser CORS/origin/authentication behaviour against source and live integration tests.
 - [ ] Finalise the exact embedded profile and extension policy with explicit dispositions for all optional, deprecated and broker-specific methods.
