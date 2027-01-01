@@ -58,26 +58,38 @@ def run_case(
         if not listening:
             raise TimeoutError("broker did not bind its listener")
 
-        # Drive a real AMQP handshake and basic queue operation so DEBUG
-        # records prove method dispatch is correlated to the accepted session.
-        connection = pika.BlockingConnection(pika.ConnectionParameters(
-            host="127.0.0.1",
-            port=port,
-            credentials=pika.PlainCredentials("logging-probe", "probe-secret"),
-            heartbeat=0,
-            connection_attempts=1,
-            socket_timeout=4,
-        ))
+        # Hold multiple real AMQP connections open concurrently, then
+        # interleave protocol operations. The log check below proves that
+        # lifecycle and method-dispatch records retain distinct connection
+        # identities rather than sharing a process-global correlation value.
+        connections = []
         try:
-            channel = connection.channel()
-            queue = "logging-probe-" + level.lower()
-            channel.queue_declare(queue=queue, exclusive=True, auto_delete=True)
-            channel.basic_publish("", queue, b"logging-probe-body")
-            method, _properties, body = channel.basic_get(queue=queue, auto_ack=False)
-            assert method is not None and body == b"logging-probe-body"
-            channel.basic_ack(method.delivery_tag)
+            for index in range(2):
+                connection = pika.BlockingConnection(pika.ConnectionParameters(
+                    host="127.0.0.1",
+                    port=port,
+                    credentials=pika.PlainCredentials("logging-probe", "probe-secret"),
+                    heartbeat=0,
+                    connection_attempts=1,
+                    socket_timeout=4,
+                ))
+                connections.append(connection)
+
+            for index, connection in enumerate(connections):
+                channel = connection.channel()
+                queue = f"logging-probe-{level.lower()}-{index}"
+                channel.queue_declare(queue=queue, exclusive=True, auto_delete=True)
+                channel.basic_publish("", queue, f"logging-probe-body-{index}".encode())
+                method, _properties, body = channel.basic_get(queue=queue, auto_ack=False)
+                assert method is not None
+                assert body == f"logging-probe-body-{index}".encode()
+                channel.basic_ack(method.delivery_tag)
         finally:
-            connection.close()
+            for connection in reversed(connections):
+                try:
+                    connection.close()
+                except Exception:
+                    pass
     finally:
         if proc.poll() is None:
             proc.send_signal(signal.SIGTERM)
@@ -103,12 +115,13 @@ def run_case(
     if expect_connection_records:
         accepted = [r for r in connection_records if r["message"] == "connection.accepted"]
         closed = [r for r in connection_records if r["message"] == "connection.closed"]
-        assert accepted, f"missing connection.accepted record; output={output!r}"
-        assert closed, f"missing connection.closed record; output={output!r}"
+        assert len(accepted) >= 2, f"expected two accepted connections; output={output!r}"
+        assert len(closed) >= 2, f"expected two closed connections; output={output!r}"
         accepted_ids = {r.get("correlation_id") for r in accepted}
         closed_ids = {r.get("correlation_id") for r in closed}
+        assert len(accepted_ids) == 2, f"connection correlation IDs were not unique: {accepted_ids}"
         assert "" not in accepted_ids and None not in accepted_ids
-        assert accepted_ids & closed_ids, "connection ID did not correlate accept and close"
+        assert accepted_ids <= closed_ids, "connection IDs did not correlate each accept with its close"
         assert not any("probe-secret" in json.dumps(r) for r in records)
     else:
         assert not connection_records, f"{level} threshold failed to filter INFO events"
@@ -120,7 +133,9 @@ def run_case(
             if r.get("message") == "connection.accepted"
         }
         method_ids = {r.get("correlation_id") for r in method_records}
-        assert accepted_ids & method_ids, "protocol method events lost connection correlation"
+        assert accepted_ids <= method_ids, (
+            "one or more concurrent connections lost protocol method correlation"
+        )
         assert all(
             "class_id" in r.get("fields", {}) and "method_id" in r.get("fields", {})
             for r in method_records
