@@ -239,6 +239,16 @@ export class AMQPEmbeddedConnection {
     if (bindings.length === 0) this._deleteExchangeInternal(name);
   }
 
+  _exchangeReachable(start, target, visited = new Set()) {
+    if (start === target) return true;
+    if (visited.has(start)) return false;
+    visited.add(start);
+    for (const binding of this.exchangeBindings.get(start) ?? []) {
+      if (binding.kind === 'exchange' && this._exchangeReachable(binding.destination, target, visited)) return true;
+    }
+    return false;
+  }
+
   _resolveExchange(exchange, routingKey, headers, visited = new Set()) {
     if (visited.has(exchange)) return new Set();
     visited.add(exchange);
@@ -389,6 +399,42 @@ export class AMQPEmbeddedChannel {
         });
       }
       return { queue: name, messageCount: this.engine.getQueueDepth(name), consumerCount: this.connection.queueConsumers.get(name)?.size ?? 0 };
+    });
+  }
+
+  bindExchange(destination, source, routingKey = '', options = {}) {
+    return this._operation(() => {
+      this._assertOptions(options, ['noWait', 'arguments']);
+      if (typeof destination !== 'string' || typeof source !== 'string' || !destination || !source) {
+        this._fail(AMQP_REPLY.SYNTAX_ERROR, 'Exchange names must be non-empty strings', 40, 30);
+      }
+      if (!this.exchangeTypes.has(destination) || !this.exchangeTypes.has(source)) {
+        this._fail(AMQP_REPLY.NOT_FOUND, 'Destination or source exchange does not exist', 40, 30);
+      }
+      const args = fieldTable(options.arguments ?? new Map());
+      if (args.size) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Exchange binding arguments are not yet supported', 40, 30);
+      if (destination === source || this.connection._exchangeReachable(destination, source)) {
+        this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Exchange-to-exchange binding would create a routing cycle', 40, 30);
+      }
+      const bindings = this.connection.exchangeBindings.get(source) ?? [];
+      if (bindings.some(item => item.kind === 'exchange' && item.destination === destination && item.routingKey === routingKey)) return true;
+      bindings.push({ kind: 'exchange', destination, routingKey, arguments: args });
+      this.connection.exchangeBindings.set(source, bindings);
+      const metadata = this.connection.exchangeMetadata.get(source);
+      if (metadata) metadata.hadBinding = true;
+      return true;
+    });
+  }
+
+  unbindExchange(destination, source, routingKey = '', options = {}) {
+    return this._operation(() => {
+      this._assertOptions(options, ['arguments']);
+      const bindings = this.connection.exchangeBindings.get(source) ?? [];
+      const index = bindings.findIndex(item => item.kind === 'exchange' && item.destination === destination && item.routingKey === routingKey);
+      if (index < 0) this._fail(AMQP_REPLY.NOT_FOUND, 'Exchange binding does not exist', 40, 40);
+      bindings.splice(index, 1);
+      this.connection._maybeAutoDeleteExchange(source);
+      return true;
     });
   }
 
@@ -543,17 +589,11 @@ export class AMQPEmbeddedChannel {
       let count = 0;
       if (exchange === '') {
         count = this.engine.publishToQueue(routingKey, canonical.body, routingKey, metadata);
-      } else if (this.exchangeTypes.get(exchange) === 'headers') {
-        const headers = canonical.properties.headers;
-        const destinations = new Set();
-        for (const binding of this.headersBindings.get(exchange) ?? []) {
-          if (headerBindingMatches(binding, headers)) destinations.add(binding.queue);
-        }
+      } else {
+        const destinations = this.connection._resolveExchange(exchange, routingKey, canonical.properties.headers);
         count = destinations.size
           ? this.engine.publishToQueues(routingKey, canonical.body, [...destinations], metadata)
           : 0;
-      } else {
-        count = this.engine.publish(routingKey, canonical.body, exchange, metadata);
       }
       // AMQP basic.publish silently discards an unroutable message unless mandatory is set.
       const returned = mandatory && count === 0 ? Object.freeze({
