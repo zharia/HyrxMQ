@@ -20,7 +20,7 @@ The original PI baseline overstated some missing implementation and understated 
 | Native AMQP field table is only partial | `src/hyrx/amqp/field_table.mojo` currently exposes string, integer and bool constructors/serialization paths in inspected source | Cannot treat it as a complete AMQP field-table implementation |
 | Native broker has byte-faithful content-property support in its adapter | `src/hyrx/amqp/adapter.mojo` `publish_with_props` carries property flags and raw property bytes | Reusable semantic/representation precedent; not a WASM feature |
 | Native adapter maps headers exchange and binding arguments | `src/hyrx/amqp/adapter.mojo`, `HeaderArgs`, `publish_with_headers` | Reusable semantic precedent; must not be confused with WASM support |
-| Go benchmark client has TCP and RFC 7395 WebSocket transport | `benchmarks/interfaces/go/transport.go`; requests `/ws`, offers `amqp` subprotocol, adapts WS messages to a byte stream | Protocol/transport precedent only; not browser JS/WASM client |
+| Go benchmark client has TCP and custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket transport | `benchmarks/interfaces/go/transport.go`; requests `/ws`, offers `hyrx-amqp091` subprotocol, adapts WS messages to a byte stream | Protocol/transport precedent only; not browser JS/WASM client |
 | Current WIT is a proposal, not the raw WASM ABI | `src/hyrx_wasm/wit/world.wit` | Do not claim Component Model implementation |
 
 ## 2. ABI and execution boundary
@@ -40,7 +40,7 @@ The repository contains native AMQP code which can inform the semantic design:
 - `src/hyrx/core/message.mojo` / `src/hyrx/core/queue.mojo` carry message and delivery state.
 - The AMQP adapter has a `publish_with_props` path that carries property flags and raw property bytes. The ordinary `publish` path is explicitly documented as not carrying content properties.
 - `src/hyrx/amqp/field_table.mojo` is not yet a full AMQP field-value algebra; its inspected implementation covers a limited set of types. It must be extended and tested before it can be used as a complete source of truth.
-- `benchmarks/interfaces/go/transport.go` demonstrates a transport-independent AMQP client over TCP and RFC 7395 WebSocket. The WebSocket dialer offers the `amqp` subprotocol and uses `/ws`; its transport reassembles WebSocket payloads into a byte stream.
+- `benchmarks/interfaces/go/transport.go` demonstrates a transport-independent AMQP client over TCP and custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket. The WebSocket dialer offers the `hyrx-amqp091` subprotocol and uses `/ws`; its transport reassembles WebSocket payloads into a byte stream.
 
 Reuse must occur through explicit contracts and portable semantic code, not by importing broker-only Mojo code into the freestanding C/WASM target.
 
@@ -60,9 +60,9 @@ Reuse must occur through explicit contracts and portable semantic code, not by i
 
 ### ADR-HW-003 — WebSocket is an AMQP wire client transport, not a second local engine
 
-**Decision:** the WSS milestone is a browser-compatible AMQP 0-9-1 client connection to an AMQP endpoint. The existing broker-side WSS endpoint and Go RFC 7395 client are precedents. Embedded mode remains offline-capable and does not proxy through WSS.
+**Decision:** the WSS milestone is a browser-compatible AMQP 0-9-1 client connection to an AMQP endpoint. The existing broker-side WSS endpoint and Go custom Hyrx AMQP 0-9-1 WebSocket binding client are precedents. Embedded mode remains offline-capable and does not proxy through WSS.
 
-**Transport profile:** RFC 7395 WebSocket binding, `amqp` subprotocol and repository endpoint path `/ws`, subject to confirmation against the actual deployed server and independent client interoperability. A byte-stream adapter must not assume one WebSocket message equals one AMQP frame.
+**Transport profile:** custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket binding, `hyrx-amqp091` subprotocol and repository endpoint path `/ws`, subject to confirmation against the actual deployed server and independent client interoperability. A byte-stream adapter must not assume one WebSocket message equals one AMQP frame.
 
 ### ADR-HW-004 — Volatile semantics for durability flags
 
