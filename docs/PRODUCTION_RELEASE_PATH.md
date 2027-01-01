@@ -198,6 +198,11 @@ AMQP contract, including failure and reconnect.
 - [x] Pika baseline: ten Docker broker restart/reconnect cycles passed,
   including volatile-topology loss and post-reconnect publish/get/ack
   ([M6.2 run #2](https://github.com/zharia/HyrxMQ/actions/runs/53140267137)).
+- [x] Node, Java and Go fresh-connection restart/reconnect each passed three
+  broker replacements, topology-loss (404) assertions and their full client
+  interop suite after each replacement ([run #54](https://github.com/zharia/HyrxMQ/actions/runs/53149984731)).
+- [x] Pika, Node, Java and Go negotiated-heartbeat liveness passed at 2 seconds
+  with a 5.5-second idle interval and a subsequent AMQP operation (run #54).
 - [x] Extend restart/reconnect churn to Node, Java and Go clients; three
   process-replacement cycles per client, with volatile topology reset and
   complete fresh-connection client suites, passed in [run #53](https://github.com/zharia/HyrxMQ/actions/runs/53148907270).
