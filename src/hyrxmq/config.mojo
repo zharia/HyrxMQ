@@ -622,13 +622,13 @@ struct HyrxMQConfig:
         for i in range(len(self.users)):
             if len(self.users[i].username.bytes()) == 0:
                 raise "config: user entry has an empty username"
-        # 0018: storage invariants (the disabled tier MUST stay fs-free).
-        if self.storage_mode == "file" or self.storage_mode == "rust-wal":
-            if len(self.storage_path.strip().bytes()) == 0:
-                raise "config: persistent storage_mode requires a non-empty storage_path"
-        else:
-            if len(self.storage_path.strip().bytes()) != 0:
-                raise "config: storage_path must be empty in the '" + self.storage_mode + "' storage_mode"
+        # HyrxMQ is a volatile in-memory broker. Storage backends retained
+        # elsewhere in the repository are historical research, not runtime
+        # configuration or supported product capabilities.
+        if self.storage_mode != "disabled":
+            raise "config: HyrxMQ supports only volatile in-memory state; storage backends are out of scope"
+        if len(self.storage_path.strip().bytes()) != 0:
+            raise "config: storage_path is unsupported for the in-memory broker"
         # TCP-tier TLS invariants: tls_enabled=True requires both cert and key;
         # tls_enabled=False requires both paths empty. Certificate-validation
         # policy: allowing self-signed certs is only meaningful while peer
