@@ -378,7 +378,7 @@ uint32_t hyrx_publish_to_queues_with_envelope(
             hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT);
             return 0;
         }
-        if (strlen(queue_names[i]) >= HYRX_MAX_QUEUE_NAME) {
+        if (strlen(queue_names[i]) >= HYRX_ENGINE_MAX_NAME) {
             hyrx_set_error(HYRX_WASM_ERROR_LIMIT_EXCEEDED);
             return 0;
         }
