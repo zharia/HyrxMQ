@@ -311,7 +311,10 @@ export class AMQPEmbeddedChannel {
     this.nextConsumerTag = 1;
     this.nextDeliveryTag = 1n;
     this.consumerPrefetchCount = 256;
+    this.consumerPrefetchSize = 0;
     this.globalPrefetchCount = 0;
+    this.globalPrefetchSize = 0;
+    this.redeliveryQueue = [];
     this.exchangeTypes = connection.exchangeTypes;
     this.headersBindings = connection.headersBindings;
     this.confirmMode = false;
@@ -560,17 +563,36 @@ export class AMQPEmbeddedChannel {
 
   qos({ prefetchSize = 0, prefetchCount = 0, global = false } = {}) {
     return this._operation(() => {
-      if (prefetchSize !== 0) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Byte-based QoS is not implemented by the embedded profile', 60, 10);
-      if (!Number.isInteger(prefetchCount) || prefetchCount < 0 || prefetchCount > 65536) {
-        this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'prefetchCount must be between 0 and 65536', 60, 10);
+      if (!Number.isSafeInteger(prefetchSize) || prefetchSize < 0 || prefetchSize > 0xffffffff) {
+        this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'prefetchSize must be uint32', 60, 10);
       }
-      if (global) this.globalPrefetchCount = prefetchCount;
-      else {
+      if (!Number.isInteger(prefetchCount) || prefetchCount < 0 || prefetchCount > 0xffff) {
+        this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'prefetchCount must be uint16', 60, 10);
+      }
+      if (global) {
+        this.globalPrefetchCount = prefetchCount;
+        this.globalPrefetchSize = prefetchSize;
+      } else {
         this.consumerPrefetchCount = prefetchCount;
-        for (const consumer of this.consumers.values()) consumer.prefetch = prefetchCount;
+        this.consumerPrefetchSize = prefetchSize;
+        for (const consumer of this.consumers.values()) {
+          consumer.prefetch = prefetchCount;
+          consumer.prefetchSize = prefetchSize;
+        }
       }
       return true;
     });
+  }
+
+  _outstandingBytes(consumerTag = null) {
+    let total = 0;
+    for (const item of this.pendingDeliveries.values()) {
+      if (consumerTag === null || item.consumerTag === consumerTag) total += item.bodySize ?? 0;
+    }
+    for (const item of this.redeliveryQueue) {
+      if (consumerTag === null || item.consumerTag === consumerTag) total += item.bodySize ?? 0;
+    }
+    return total;
   }
 
   confirmSelect() {
@@ -637,8 +659,8 @@ export class AMQPEmbeddedChannel {
   consume(queue, options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['prefetch', 'noAck', 'exclusive', 'noLocal', 'arguments']);
-      const { prefetch = this.consumerPrefetchCount, noAck = false, exclusive = false, noLocal = false, arguments: args = {} } = options;
-      if (!Number.isInteger(prefetch) || prefetch < 0 || prefetch > 65536) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'prefetch must be between 0 and 65536', 60, 20);
+      const { prefetch = this.consumerPrefetchCount, prefetchSize = this.consumerPrefetchSize, noAck = false, exclusive = false, noLocal = false, arguments: args = {} } = options;
+      if (!Number.isInteger(prefetch) || prefetch < 0 || prefetch > 65535 || !Number.isSafeInteger(prefetchSize) || prefetchSize < 0 || prefetchSize > 0xffffffff) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'prefetch count/size is outside its AMQP field range', 60, 20);
       if (noLocal || hasUnsupportedArguments(args)) {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'no-local and consumer arguments are outside the embedded profile', 60, 20);
       }
@@ -657,7 +679,7 @@ export class AMQPEmbeddedChannel {
       if (!id) this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Consumer registration failed', 60, 20);
       const tag = `hyrx-${this.id}-${this.nextConsumerTag++}`;
       const owner = `${this.connection.connectionId}:${this.id}:${tag}`;
-      const consumer = { id, queue, owner, noAck, exclusive, prefetch };
+      const consumer = { id, queue, owner, noAck, exclusive, prefetch, prefetchSize };
       this.consumers.set(tag, consumer);
       active.add(owner);
       this.connection.queueConsumers.set(queue, active);
@@ -671,13 +693,26 @@ export class AMQPEmbeddedChannel {
     return this._operation(() => {
       const consumer = this.consumers.get(consumerTag);
       if (!consumer) this._fail(AMQP_REPLY.NOT_FOUND, `Consumer ${consumerTag} does not exist`, 60, 60);
-      const consumerOutstanding = [...this.pendingDeliveries.values()].filter(item => item.consumerTag === consumerTag).length;
+      const consumerOutstanding = [...this.pendingDeliveries.values()].filter(item => item.consumerTag === consumerTag).length +
+        this.redeliveryQueue.filter(item => item.consumerTag === consumerTag).length;
       if ((consumer.prefetch > 0 && consumerOutstanding >= consumer.prefetch) ||
-          (this.globalPrefetchCount > 0 && this.pendingDeliveries.size >= this.globalPrefetchCount)) return null;
-      const engineTag = this.engine.nextMessage(consumer.id);
-      if (!engineTag) return null;
-      const body = this.engine.readPayload(consumer.id, engineTag);
-      const metadata = this.engine.readMetadata(consumer.id, engineTag);
+          (this.globalPrefetchCount > 0 && this.pendingDeliveries.size + this.redeliveryQueue.length >= this.globalPrefetchCount)) return null;
+
+      const redeliveryIndex = this.redeliveryQueue.findIndex(item => item.consumerTag === consumerTag);
+      let engineTag, body, metadata, redelivered = false, prior = null;
+      if (redeliveryIndex >= 0) {
+        [prior] = this.redeliveryQueue.splice(redeliveryIndex, 1);
+        engineTag = prior.engineTag;
+        body = this.engine.readPayload(consumer.id, engineTag);
+        metadata = this.engine.readMetadata(consumer.id, engineTag);
+        redelivered = true;
+      } else {
+        engineTag = this.engine.nextMessage(consumer.id);
+        if (!engineTag) return null;
+        body = this.engine.readPayload(consumer.id, engineTag);
+        metadata = this.engine.readMetadata(consumer.id, engineTag);
+      }
+      const bodySize = body.byteLength;
       const decodedHeader = metadata.contentProperties.length
         ? decodeBasicContentHeader(metadata.contentProperties)
         : null;
@@ -685,19 +720,26 @@ export class AMQPEmbeddedChannel {
         this._fail(AMQP_REPLY.INTERNAL_ERROR, 'Stored AMQP body-size property does not match payload length', 60, 0);
       }
       const deliveryTag = this.nextDeliveryTag++;
+      const consumerBytes = this._outstandingBytes(consumerTag);
+      const globalBytes = this._outstandingBytes();
+      if (!consumer.noAck && !prior && ((consumer.prefetchSize > 0 && consumerBytes > 0 && consumerBytes + bodySize > consumer.prefetchSize) ||
+          (this.globalPrefetchSize > 0 && globalBytes > 0 && globalBytes + bodySize > this.globalPrefetchSize))) {
+        if (!this.engine.reject(consumer.id, engineTag)) this._fail(AMQP_REPLY.INTERNAL_ERROR, 'QoS size deferral could not requeue the message', 60, 80);
+        return null;
+      }
       if (consumer.noAck) {
         if (!this.engine.acknowledge(consumer.id, engineTag)) {
           this._fail(AMQP_REPLY.INTERNAL_ERROR, 'Automatic no-ack settlement failed', 60, 80);
         }
       } else {
         this.pendingDeliveries.set(deliveryTag, {
-          consumerId: consumer.id, engineTag, consumerTag, queue: consumer.queue, autoCancel: false
+          consumerId: consumer.id, engineTag, consumerTag, queue: consumer.queue, autoCancel: false, bodySize
         });
       }
       return Object.freeze({
         consumerTag,
         deliveryTag,
-        redelivered: metadata.deliveryCount > 1,
+        redelivered: redelivered || metadata.deliveryCount > 1,
         body,
         properties: decodedHeader?.properties ?? basicProperties(),
         metadata,
@@ -816,13 +858,17 @@ export class AMQPEmbeddedChannel {
 
   recover(requeue = true) {
     return this._operation(() => {
-      if (!requeue) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'basic.recover(requeue=false) is outside the embedded profile', 60, 100);
-      for (const [tag, item] of this.pendingDeliveries) {
-        if (!this.engine.reject(item.consumerId, item.engineTag)) {
-          this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Engine could not requeue a recovered delivery', 60, 100);
-        }
+      if (typeof requeue !== 'boolean') this._fail(AMQP_REPLY.SYNTAX_ERROR, 'requeue must be boolean', 60, 100);
+      for (const [tag, item] of [...this.pendingDeliveries]) {
         this.pendingDeliveries.delete(tag);
-        this._finishAutoCancel(item);
+        if (requeue) {
+          if (!this.engine.reject(item.consumerId, item.engineTag)) {
+            this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Engine could not requeue a recovered delivery', 60, 100);
+          }
+          this._finishAutoCancel(item);
+        } else {
+          this.redeliveryQueue.push({ ...item, redelivered: true });
+        }
       }
       return true;
     });
@@ -835,6 +881,7 @@ export class AMQPEmbeddedChannel {
       this.engine.unregisterConsumer(consumer.id);
       this._releaseConsumer(consumerTag, consumer);
       for (const [tag, item] of this.pendingDeliveries) if (item.consumerTag === consumerTag) this.pendingDeliveries.delete(tag);
+      this.redeliveryQueue = this.redeliveryQueue.filter(item => item.consumerTag !== consumerTag);
       return true;
     });
   }
@@ -867,6 +914,7 @@ export class AMQPEmbeddedChannel {
     for (const consumerId of this.temporaryConsumers) this.engine.unregisterConsumer(consumerId);
     this.temporaryConsumers.clear();
     this.pendingDeliveries.clear();
+    this.redeliveryQueue.length = 0;
     this.closed = true;
     this.connection.channels.delete(this.id);
     this.connection.shared.channels.delete(this);
