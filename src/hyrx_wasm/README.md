@@ -208,7 +208,7 @@ The topology-oracle campaign is no longer an outstanding test gate. The raw ABI 
 
 ## ABI and failure qualification tracking
 
-The export-by-export raw C/WASM ABI inventory is maintained in [the 35-export qualification matrix](../../docs/engineering/HYRXWASM_ABI_QUALIFICATION_MATRIX.md). It distinguishes directly exercised raw exports from wrapper-only or partial evidence and enumerates the remaining ABI-01 through ABI-04 test batches. The authoritative failure-qualification status and CI evidence are in [HYRXWASM_FAILURE_QUALIFICATION.md](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md).
+The export-by-export raw C/WASM ABI inventory is maintained in [the 39-export qualification matrix](../../docs/engineering/HYRXWASM_ABI_QUALIFICATION_MATRIX.md). It distinguishes directly exercised raw exports from wrapper-only or partial evidence and enumerates the remaining ABI-01 through ABI-04 test batches. The authoritative failure-qualification status and CI evidence are in [HYRXWASM_FAILURE_QUALIFICATION.md](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md).
 
 The maximum-topology and exact 16 MiB payload tests are implemented, but remain unqualified until the corrected CI run passes. In particular, the exchange engine limit counts the unnamed default exchange while `listExchanges()` reports only named exchanges (255 visible entries at the 256-slot limit).
 
