@@ -218,8 +218,8 @@ export class AMQPWebSocketClient {
         knownHosts: this.knownHosts
       });
     } catch (error) {
-      this.state = 'failed';
       this.stream.close(1002, 'AMQP connection negotiation failed');
+      this.state = 'failed';
       throw error;
     }
   }
@@ -231,6 +231,9 @@ export class AMQPWebSocketClient {
       throw new AMQPError(AMQP_REPLY.CHANNEL_ERROR, 'Channel exceeds negotiated channel-max', 20, 10, 'connection');
     }
     if (this.channels.has(channelId)) throw new AMQPError(AMQP_REPLY.RESOURCE_LOCKED, 'Channel is already open', 20, 10, 'connection');
+    this.pendingErrors.delete(channelId);
+    this.frameQueues.delete(channelId);
+    this.asyncFrames.delete(channelId);
     this._sendMethod(channelId, 20, 10, writer => writer.shortstr(''));
     const opened = await this._expectMethod(20, 11, channelId);
     const reader = new Reader(opened.fields);
@@ -388,7 +391,9 @@ export class AMQPWebSocketClient {
     const view = new DataView(frame.payload.buffer, frame.payload.byteOffset, frame.payload.byteLength);
     const classId = view.getUint16(0, false);
     const methodId = view.getUint16(2, false);
-    return classId === 60 && [30, 50, 60, 80, 120].includes(methodId) ? methodId : null;
+    if (classId === 60 && [30, 50, 60].includes(methodId)) return methodId;
+    if (classId === 85 && [80, 120].includes(methodId)) return methodId;
+    return null;
   }
 
   _isAsyncMethod(frame) { return this._asyncMethodId(frame) !== null; }
@@ -795,6 +800,7 @@ export class AMQPWebSocketChannel {
       if (frame.type !== AMQP_FRAME.BODY || frame.channel !== this.id) {
         throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected Basic content body after content header', 60, 71, 'channel');
       }
+      if (frame.payload.length === 0) throw new TypeError('Empty AMQP body frame cannot advance a non-empty message');
       if (offset + frame.payload.length > body.length) throw new TypeError('AMQP body frames exceed declared body size');
       body.set(frame.payload, offset);
       offset += frame.payload.length;
