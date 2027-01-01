@@ -8,13 +8,13 @@ The service should support:
 
 - deterministic startup
 - readiness signaling
-- graceful shutdown
 - restart policy
-- dedicated user/group
-- journal logging (stdout/stderr)
+- dedicated non-root user/group
+- journal logging via stdout/stderr
 - runtime directory for optional UDS sockets
 - configuration validation before start
 - safe credential reload where supported
+- bounded process termination for the supported plaintext TCP serving path
 
 Broker state is volatile and process-lifetime-bound. No data directory,
 persistent volume, durable-state recovery or broker-state migration is part
@@ -45,35 +45,40 @@ A release candidate must:
 3. become ready
 4. pass health checks
 5. survive controlled restart and start with empty broker topology
-6. stop cleanly
+6. stop cleanly within the declared timeout
 7. emit useful journal output
 
-## Graceful shutdown (verified)
+## Shutdown semantics
 
-`build/hyrxmq-listen` installs real SIGTERM/SIGINT handlers. Mojo 1.0 has no
+`build/hyrxmq-listen` installs SIGTERM/SIGINT handlers. Mojo 1.0 has no
 signal module and no module-level mutable globals, so the async-signal-safe
-flag lives in a small C shim (`src/hyrxmq/shutdown_shim.c`, a
-`volatile sig_atomic_t` written by a `signal(2)` handler). The serving loop
-polls `hyrxmq_shutdown_requested()` on its ~100 ms poll cadence, calls
-`begin_shutdown()`, then the volatile-mode shutdown path (`flush_storage()` is a
-no-op with no journal attached) + `stop()` before exiting 0.
+flag lives in `src/hyrxmq/shutdown_shim.c` (`volatile sig_atomic_t` written
+by a `signal(2)` handler). The event-driven plaintext TCP/UDS serving loop
+checks the flag on its approximately 100 ms poll cadence.
 
-The shim is compiled and linked by the pixi `hyrxmq-listen` task:
+When shutdown is requested, the loop finishes the current bounded serving
+dose, stops accepting new peers, closes every remaining connection, releases
+its AMQP consumer/session state, then returns to the entry point, which stops
+the listener and exits. This is bounded connection teardown; it does not drain
+queued messages or preserve unacknowledged deliveries. Broker state is
+volatile and is discarded at process exit.
 
-```
-cp vendor/libflare_tls.so build/libflare_tls.so
-clang -O2 -c src/hyrxmq/shutdown_shim.c -o build/shutdown_shim.o
-mojo build -I src -I vendor/flare -Xlinker build/shutdown_shim.o \
-    src/hyrxmq/main_listen.mojo -o build/hyrxmq-listen
-```
+The integration probe `scripts/interop/shutdown_probe.py` sends an AMQP
+protocol header, leaves the connection active, sends SIGTERM and requires
+both peer EOF and process exit within three seconds. The corresponding
+`HYRXMQ-client-interop` workflow runs the probe against the built listener.
 
-`mojo run` (JIT) cannot link the object, so unit tests cover only the pure-Mojo
-`ShutdownState` / listener-flag seam
-(`tests/phase10/graceful_shutdown_test.mojo`). The end-to-end signal path is
-verified on the built executable: `kill -TERM <pid>` (and `kill -INT`) while
-idle returns exit code 0 in <10 ms and prints `shut down cleanly`.
+## TLS limitation
 
-Limitation (HONEST): in the legacy serial loop, a connection being served
-blocks the OS-signal poll until it finishes; the event-driven loop
-(`event_driven_serving()` True) rotates doses so the poll stays responsive
-during active traffic.
+TLS currently uses a serial blocking read path because the event-driven reader
+does not yet perform TLS-aware nonblocking reads. A TLS peer stalled part-way
+through a read can therefore delay shutdown beyond the plaintext TCP bound.
+The production profile must either exclude TLS from the first-release bounded
+shutdown promise or close this gap before advertising the same guarantee for
+TLS.
+
+## Logging
+
+The broker writes structured JSON events to stdout. systemd captures stdout
+and stderr in journald; configure journal retention and size limits at the
+host level. HyrxMQ does not create or rotate a broker log file.
