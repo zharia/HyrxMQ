@@ -569,6 +569,9 @@ export class AMQPWebSocketChannel {
   } = {}) {
     this._assertOpen();
     if (noWait && !consumerTag) throw new TypeError('basic.consume no-wait requires a caller-supplied consumerTag');
+    if (consumerTag && this.consumerTags.has(consumerTag)) {
+      throw new AMQPError(AMQP_REPLY.PRECONDITION_FAILED, 'Consumer tag is already in use on this channel', 60, 20, 'channel');
+    }
     this.client._sendMethod(this.id, 60, 20, writer => {
       writer.shortstr(''); writer.shortstr(queue); writer.shortstr(consumerTag);
       writer.u8((noLocal ? 1 : 0) | (noAck ? 2 : 0) | (exclusive ? 4 : 0) | (noWait ? 8 : 0));
@@ -583,6 +586,9 @@ export class AMQPWebSocketChannel {
     const reader = new Reader(result.fields);
     const tag = reader.shortstr();
     if (reader.remaining !== 0) throw new TypeError('Trailing bytes in basic.consume-ok');
+    if (!tag || this.consumerTags.has(tag)) {
+      throw new AMQPError(AMQP_REPLY.PRECONDITION_FAILED, 'Broker returned an empty or duplicate consumer tag', 60, 21, 'channel');
+    }
     this.consumerTags.add(tag);
     return tag;
   }
