@@ -70,6 +70,14 @@ class BrokerSocket {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(50, 31, w => w.u32(0))));
     } else if (classId === 50 && methodId === 40) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(50, 41, w => w.u32(0))));
+    } else if (classId === 60 && methodId === 20) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 21, w => w.shortstr('consumer-1'))));
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 60, w => {
+        w.shortstr('consumer-1'); w.u64(9n); w.u8(1); w.shortstr('events'); w.shortstr('events.created');
+      })));
+      this.serverSend(encodeFrame(AMQP_FRAME.HEADER, frame.channel,
+        encodeBasicContentHeader({ contentType: 'text/plain' }, 5n)));
+      this.serverSend(encodeFrame(AMQP_FRAME.BODY, frame.channel, new TextEncoder().encode('hello')));
     } else if (classId === 60 && methodId === 30) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 31, w => w.shortstr('consumer-1'))));
     } else if (classId === 60 && methodId === 70) {
@@ -193,6 +201,30 @@ test('WebSocket basic.get returns null for basic.get-empty', async () => {
   await connecting;
   const channel = await client.openChannel(1);
   assert.equal(await channel.get('empty-q'), null);
+  await channel.close();
+  await client.close();
+});
+
+
+test('WebSocket channel registers consumers and assembles basic.deliver frames', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: BrokerSocket });
+  const client = new AMQPWebSocketClient(transport, { username: 'guest', password: 'guest' });
+  const connecting = client.connect();
+  const socket = BrokerSocket.latest;
+  socket.open();
+  await connecting;
+  const channel = await client.openChannel(1);
+  assert.equal(await channel.consume('jobs'), 'consumer-1');
+  const delivery = await channel.nextDelivery();
+  assert.equal(delivery.consumerTag, 'consumer-1');
+  assert.equal(delivery.deliveryTag, 9n);
+  assert.equal(delivery.redelivered, true);
+  assert.equal(delivery.exchange, 'events');
+  assert.equal(delivery.routingKey, 'events.created');
+  assert.equal(delivery.properties.contentType, 'text/plain');
+  assert.equal(new TextDecoder().decode(delivery.body), 'hello');
+  channel.acknowledge(delivery.deliveryTag);
+  await channel.cancel('consumer-1');
   await channel.close();
   await client.close();
 });
