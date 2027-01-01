@@ -174,6 +174,7 @@ def emit_log(
     """
     var minimum = getenv("HYRXMQ_LOG_LEVEL", "INFO")
     if should_log(minimum, level):
+        var safe_fields = fields_json.copy()
         print(log_json_redacted(
-            level, component, message, fields_json^, correlation_id
+            level, component, message, safe_fields^, correlation_id
         ))
