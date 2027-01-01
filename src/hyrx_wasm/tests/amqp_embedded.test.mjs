@@ -217,6 +217,17 @@ test('embedded basic.recover(false) redelivers to the original consumer with a n
 });
 
 
+
+test('embedded transaction methods fail closed and match the advertised capability', () => {
+  const connection = new AMQPEmbeddedConnection(fakeEngine());
+  assert.equal(connection.capabilities.transactions, false);
+  const channel = connection.createChannel();
+  assert.throws(() => channel.txSelect(), error =>
+    error.replyCode === 540 && error.classId === 90 && error.methodId === 10);
+  assert.equal(channel.closed, true);
+  connection.close();
+});
+
 test('embedded no-local is explicitly rejected instead of silently ignored', () => {
   const connection = new AMQPEmbeddedConnection(fakeEngine());
   const channel = connection.createChannel();
