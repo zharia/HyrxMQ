@@ -19,7 +19,7 @@
 
 | # | Export | Argument classes / boundary cases to qualify | Return and error contract | Current evidence | Remaining qualification |
 |---:|---|---|---|---|---|
-| 1 | `hyrx_abi_version` | No arguments; ABI constant | Exact ABI version | **Targeted:** raw actual-WASM export assertion checks ABI 1.5 | None for the constant/version value; keep the assertion tied to the export inventory |
+| 1 | `hyrx_abi_version` | No arguments; ABI constant | Exact ABI version | **Targeted:** raw actual-WASM export assertion checks ABI 1.6 | None for the constant/version value; keep the assertion tied to the export inventory |
 | 2 | `hyrx_last_error` | No arguments; after success and each failure class | Current numeric error register | **Targeted:** raw actual-WASM assertions check exact codes for INVALID_ARGUMENT, ALREADY_EXISTS, NOT_FOUND, UNSUPPORTED, LIMIT_EXCEEDED, PREFETCH_LIMIT and INVALID_DELIVERY, plus NONE after success/clear | Raw numeric-code checks for every remaining distinct error and precedence pair |
 | 3 | `hyrx_clear_error` | No arguments; clear nonzero and already-clear states | Void; next read is NONE | **Targeted:** raw actual-WASM clear/read after initial NONE and INVALID_ARGUMENT; repeated clear while already clear verifies idempotence | None for basic clear/idempotence; error-register interaction after every distinct failure remains part of row 2 |
 | 4 | `hyrx_alloc` | Zero, ordinary, alignment, overflow, exhaustion, reuse | Pointer or NULL; allocation failure status | **ABI-12 (CI #531133):** normal and repeated zero-size allocations; exact full 16 MiB bounded-heap exhaustion using 14 one-MiB plus 33,957 minimum-sized allocations; zero-size allocation returns ALLOCATION_FAILED at exhaustion and succeeds after release; allocator reuse and engine recovery pass | 32-bit address-space ceiling beyond the bounded 16 MiB exhaustion module is not exercised |
@@ -55,12 +55,10 @@
 | 34 | `hyrx_list_queues` | NULL/short/exact/oversized output; empty and maximum topology; uninitialised | Required bytes on short buffer; bytes written on success | **ABI-11 (CI #531116):** empty queue list returns a one-byte NUL contract; oversized buffer leaves trailing sentinel bytes unchanged; existing short/exact and maximum-topology cases remain green | None for tested empty/short/exact/oversized contracts; lifecycle matrix remains shared |
 | 35 | `hyrx_list_exchanges` | NULL/short/exact/oversized output; built-ins/default exchange; maximum topology; uninitialised | Required bytes on short buffer; bytes written on success | **ABI-11 (CI #531116):** no user-declared exchanges retains the built-in/unnamed default entries; oversized buffer leaves trailing sentinel bytes unchanged; existing short/exact and maximum-topology cases remain green | None for tested empty-user-topology/short/exact/oversized contracts; lifecycle matrix remains shared |
 
-
 | 36 | `hyrx_publish_with_envelope` | Exchange publish arguments plus opaque AMQP content-property bytes and length; NULL/length, 1 MiB limit, payload/metadata failures | Routed count or 0; same publish errors plus INVALID_ARGUMENT/LIMIT_EXCEEDED | **Implemented:** content-property bytes are copied into the message envelope before routing and survive queue cloning; actual-WASM smoke and C tests now cover byte-exact delivery readback | Await ABI-13 full CI; full malformed pointer/limit/allocation-failure matrix |
 | 37 | `hyrx_publish_to_queue_with_envelope` | Direct queue publish arguments plus opaque AMQP content-property bytes and length; NULL/length, 1 MiB limit | 1 or 0; same direct-publish errors plus INVALID_ARGUMENT/LIMIT_EXCEEDED | **Implemented:** byte-exact content-property envelope stored and read back through actual WASM; C tests cover message clone preservation | Await ABI-13 full CI; full malformed pointer/limit/allocation-failure matrix |
 | 38 | `hyrx_delivery_content_properties_size` | Valid/empty delivery; invalid consumer/tag; uninitialised | Byte length or UINT32_MAX; INVALID_DELIVERY/NOT_INITIALIZED | **Implemented:** exact size and invalid-delivery/lifecycle assertions added to actual-WASM smoke | Await ABI-13 full CI; empty-property and all lifecycle combinations |
 | 39 | `hyrx_read_delivery_content_properties` | NULL output; empty/nonempty properties; short/exact/oversized capacity; invalid delivery | Bytes written or 0; INVALID_ARGUMENT, BUFFER_TOO_SMALL, INVALID_DELIVERY | **Implemented:** byte-exact content-property readback added to actual-WASM smoke and C tests | Await ABI-13 full CI; short/exact/oversized no-partial-write partitions |
-
 | 40 | `hyrx_purge_queue` | Existing queue name; ready and in-flight messages; missing queue; uninitialised engine | Number of ready messages purged or UINT32_MAX; NOT_FOUND/NOT_INITIALIZED | **Implemented:** purge destroys ready inbox/outbox messages but leaves in-flight deliveries intact; native queue/engine tests and actual-WASM smoke cover counts, invalid lifecycle and in-flight preservation | Await full CI; mixed inbox/outbox partition coverage remains |
 | 41 | `hyrx_discard` | Valid in-flight delivery; repeated/unknown tag; wrong consumer; uninitialised engine | 1 or 0; INVALID_DELIVERY/NOT_INITIALIZED | **Implemented:** native queue/engine and actual-WASM smoke cover discard-without-requeue, queue-depth removal, outstanding-count release and invalid repeat | Await full CI; wrong-owner and raw lifecycle precedence partitions |
 
@@ -75,16 +73,14 @@ For every export, the executable test must:
 6. Exercise lifecycle boundaries (before init, after shutdown, repeated shutdown) where meaningful.
 7. Keep pointer validity separate from pointer-value validity: arbitrary out-of-bounds pointers are outside the trusted-host contract and must not be presented as safely parsed input.
 
-## Remaining implementation batches
+## Remaining qualification batches
 
-1. **ABI-01 — scalar and lifecycle exports:** versions, error register, allocator, init/shutdown, declaration, existence and deletion.
-2. **ABI-02 — topology and publish exports:** bind/unbind, both publish families, metadata blob parser, capacity/allocation rollback.
-3. **ABI-03 — delivery exports:** consumer registration, prefetch, next, payload/header read/size, identity/count, ACK/reject/unregister.
-4. **ABI-04 — output and accounting exports:** stats and both listing APIs, exact buffer contracts and no-partial-write checks.
-5. Generate or assert the export inventory against the header/build output so an added export cannot silently escape this matrix.
+1. **ABI-13/14 — additive exports:** qualify ABI 1.5 discard and ABI 1.6 atomic multi-queue publish against all valid, invalid, capacity, wrong-owner, duplicate and allocation-failure partitions.
+2. **Cross-export invariants:** prove message metadata/content-property ownership survives every route/clone/delivery path, and failure never mutates any destination or consumer accounting.
+3. **Boundary and lifecycle completion:** finish the raw pointer/length, zero-size, UINT64, maximum topology, shutdown/reinitialisation and error-precedence partitions not yet covered by rows 1–42.
+4. **AMQP protocol conformance:** keep the 53-method/122-field normative traceability and broker differential suites separate from raw ABI qualification; passing this matrix alone does not complete PI-HW-AMQP-001.
 
-The matrix is a test plan and evidence index, not a claim that all 35 exports have been exhaustively qualified. The maximum-capacity and exact 16 MiB round-trip tranche passed full CI [53032013895](https://github.com/zharia/HyrxMQ/actions/runs/53032013895). Browser and long-duration deployment qualification remain gated on an explicitly selected support matrix, session lifetime and memory budget.
-
+The 35-export and ABI-11/12 CI links below are historical evidence for those earlier revisions. ABI 1.6 rows 36–42 require a new stable full CI run and are not qualified by the historical runs.
 
 ## Passed maximum-boundary tranche
 
