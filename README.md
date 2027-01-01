@@ -141,6 +141,10 @@ The figures above are **measured historical baselines**, not release guarantees.
 - **External interop:** pika 1.4.4, Node `amqplib`, RabbitMQ Java client and
   Go `amqp091-go` all complete handshake/publish/consume/get/ack
   (`MULTI_INTEROP=PASS`)
+- **Restart/reconnect churn:** a new Docker/Pika qualification exercises ten
+  broker restarts, verifies volatile topology loss on every replacement and
+  resumes publish/get/ack after reconnect. Its first CI run is pending; see
+  `scripts/interop/restart_reconnect_churn.py`.
 - **TCP TLS/mTLS:** TLS 1.3 + AMQP `connection.start` over TLS; OpenSSL-backed client-certificate chain validation rejects missing and untrusted certificates and accepts an explicitly trusted certificate. HyrxMQ contains no custom certificate verifier. TLS connections use the serial TCP serving path; plaintext TCP remains event-driven.
 - **TLS performance:** paired plaintext-vs-TLS HyrxMQ benchmark is implemented in `scripts/interop/tls_perf.py`; it reports throughput and p50/p95 latency deltas. CI qualification is pending.
 - **Heartbeat liveness:** event-driven TCP and UDS close negotiated silent peers after two heartbeat intervals; live Docker qualification passed in development fast CI.
