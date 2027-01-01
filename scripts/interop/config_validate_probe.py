@@ -80,9 +80,11 @@ def check_listener_port_precedence(
     with tempfile.TemporaryDirectory(prefix="hyrxmq-port-config-") as temp:
         config_path = Path(temp) / "hyrxmq.conf"
         config_path.write_text(
-            "config_version = 1\\n"
-            "listen_host = 127.0.0.1\\n"
-            f"port = {config_port}\\n",
+            chr(10).join([
+                "config_version = 1",
+                "listen_host = 127.0.0.1",
+                f"port = {config_port}",
+            ]) + chr(10),
             encoding="utf-8",
         )
         env = os.environ.copy()
