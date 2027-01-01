@@ -25,7 +25,15 @@ export class AMQPEmbeddedConnection {
     this.exchangeTypes = new Map([['', 'direct'], ['amq.direct', 'direct'], ['amq.fanout', 'fanout'], ['amq.topic', 'topic']]);
     this.nextChannelId = 1;
     this.closed = false;
-    this.capabilities = new AMQPCapabilities();
+    this.capabilities = new AMQPCapabilities({
+      typedFieldTables: true,
+      contentProperties: true,
+      messageProperties: true,
+      messageHeadersFieldTable: true,
+      queueArguments: false,
+      bindingArguments: false,
+      exchangeArguments: false
+    });
   }
 
   static async create({ queueCapacity = 1024, wasmUrl = 'hyrx.wasm' } = {}) {
