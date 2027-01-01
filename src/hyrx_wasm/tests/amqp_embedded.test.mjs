@@ -48,6 +48,16 @@ test('embedded connection exposes offline channels and core topology operations'
   assert.equal(connection.closed, true);
 });
 
+test('non-mandatory unroutable publish is silently discarded', () => {
+  const engine = fakeEngine();
+  engine.publish = () => 0;
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  assert.deepEqual(channel.publish('events', 'unroutable.key', 'body'), { routed: 0 });
+  assert.equal(channel.closed, false);
+  connection.close();
+});
+
 test('embedded profile fails closed for unsupported AMQP flags and closes channel', () => {
   const connection = new AMQPEmbeddedConnection(fakeEngine());
   const channel = connection.createChannel();
