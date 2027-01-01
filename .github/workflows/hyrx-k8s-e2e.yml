@@ -29,9 +29,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Use published kind node images pinned to upstream digests. At
-        # present kind publishes v1.36.4 and v1.37.0 node images; Kubernetes
-        # 1.38 has no kindest/node image yet, so 1.38 is not claimed tested.
+        # Test all three upstream-maintained minors. Existing node images
+        # are digest-pinned; for 1.38, build the kind node image directly from
+        # the official Kubernetes v1.38.0 release tarball and pin the resulting
+        # image to the job's matrix-local tag.
         include:
           - kubernetes_version: "v1.36.8"
             kubectl_version: "v1.36.8"
