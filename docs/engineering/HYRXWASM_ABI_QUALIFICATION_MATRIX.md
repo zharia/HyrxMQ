@@ -1,8 +1,8 @@
 # HyrxWASM Raw ABI Qualification Matrix
 
-**ABI:** 1.4 (`HYRX_WASM_ABI_VERSION = 0x00010004`)  
+**ABI:** 1.5 (`HYRX_WASM_ABI_VERSION = 0x00010005`)  
 **Source of truth:** `src/hyrx_wasm/src/hyrx_wasm.h` and `src/hyrx_wasm/src/hyrx_wasm.c`  
-**Inventory:** 40 public function declarations. `hyrx_alloc` is included despite its pointer return type.  
+**Inventory:** 41 public function declarations. `hyrx_alloc` is included despite its pointer return type.  
 **Status:** inventory complete; execution coverage is targeted/partial by row. ABI-12 zero-size allocation failure/recovery at full bounded-memory exhaustion passed full CI [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/53113366185), following ABI-11 raw allocator, output-buffer, empty-topology and deletion qualification. The final documentation reconciliation was verified by CI [53113890729](https://github.com/zharia/HyrxMQ/actions/runs/53113890729), all four jobs passed. A row marked *targeted* means the listed path has evidence, not that the function's complete argument/error matrix has passed.
 
 ## Return and error conventions
@@ -19,7 +19,7 @@
 
 | # | Export | Argument classes / boundary cases to qualify | Return and error contract | Current evidence | Remaining qualification |
 |---:|---|---|---|---|---|
-| 1 | `hyrx_abi_version` | No arguments; ABI constant | Exact ABI version | **Targeted:** raw actual-WASM export assertion checks ABI 1.2 | None for the constant/version value; keep the assertion tied to the export inventory |
+| 1 | `hyrx_abi_version` | No arguments; ABI constant | Exact ABI version | **Targeted:** raw actual-WASM export assertion checks ABI 1.5 | None for the constant/version value; keep the assertion tied to the export inventory |
 | 2 | `hyrx_last_error` | No arguments; after success and each failure class | Current numeric error register | **Targeted:** raw actual-WASM assertions check exact codes for INVALID_ARGUMENT, ALREADY_EXISTS, NOT_FOUND, UNSUPPORTED, LIMIT_EXCEEDED, PREFETCH_LIMIT and INVALID_DELIVERY, plus NONE after success/clear | Raw numeric-code checks for every remaining distinct error and precedence pair |
 | 3 | `hyrx_clear_error` | No arguments; clear nonzero and already-clear states | Void; next read is NONE | **Targeted:** raw actual-WASM clear/read after initial NONE and INVALID_ARGUMENT; repeated clear while already clear verifies idempotence | None for basic clear/idempotence; error-register interaction after every distinct failure remains part of row 2 |
 | 4 | `hyrx_alloc` | Zero, ordinary, alignment, overflow, exhaustion, reuse | Pointer or NULL; allocation failure status | **ABI-12 (CI #531133):** normal and repeated zero-size allocations; exact full 16 MiB bounded-heap exhaustion using 14 one-MiB plus 33,957 minimum-sized allocations; zero-size allocation returns ALLOCATION_FAILED at exhaustion and succeeds after release; allocator reuse and engine recovery pass | 32-bit address-space ceiling beyond the bounded 16 MiB exhaustion module is not exercised |
@@ -62,6 +62,7 @@
 | 39 | `hyrx_read_delivery_content_properties` | NULL output; empty/nonempty properties; short/exact/oversized capacity; invalid delivery | Bytes written or 0; INVALID_ARGUMENT, BUFFER_TOO_SMALL, INVALID_DELIVERY | **Implemented:** byte-exact content-property readback added to actual-WASM smoke and C tests | Await ABI-13 full CI; short/exact/oversized no-partial-write partitions |
 
 | 40 | `hyrx_purge_queue` | Existing queue name; ready and in-flight messages; missing queue; uninitialised engine | Number of ready messages purged or UINT32_MAX; NOT_FOUND/NOT_INITIALIZED | **Implemented:** purge destroys ready inbox/outbox messages but leaves in-flight deliveries intact; native queue/engine tests and actual-WASM smoke cover counts, invalid lifecycle and in-flight preservation | Await full CI; mixed inbox/outbox partition coverage remains |
+| 41 | `hyrx_discard` | Valid in-flight delivery; repeated/unknown tag; wrong consumer; uninitialised engine | 1 or 0; INVALID_DELIVERY/NOT_INITIALIZED | **Implemented:** native queue/engine and actual-WASM smoke cover discard-without-requeue, queue-depth removal, outstanding-count release and invalid repeat | Await full CI; wrong-owner and raw lifecycle precedence partitions |
 
 ## Qualification method
 
@@ -233,3 +234,10 @@ The 39-export inventory assertion now derives its count from `hyrx_wasm.h`. Actu
 ## ABI-14 — ready-message queue purge
 
 ABI 1.4 adds `hyrx_purge_queue`. It removes ready messages from both queue-ready stores and reports the number removed; in-flight deliveries are not purged. The embedded facade exposes this as `purgeQueue` / AMQP `queue.purge`. The export inventory is now 40 functions. Native queue/engine tests and actual-WASM smoke cover basic purge counts, empty depth and missing/uninitialised error paths. A live in-flight preservation partition remains to be added; CI qualification is pending.
+
+
+## ABI-15 — delivery discard for AMQP reject/requeue=false
+
+ABI 1.5 adds the additive export `hyrx_discard(consumer_id, delivery_tag)`. Unlike the existing `hyrx_reject` requeue operation, discard destroys the unacknowledged message, removes it from the queue's in-flight store, decrements the owning consumer's outstanding count and increments the rejected counter. This implements the AMQP profile's valid discard outcome when Basic.Reject or RabbitMQ Basic.Nack has `requeue=false` and no dead-letter exchange is configured.
+
+The JavaScript engine facade exposes `discard`; the embedded AMQP facade now maps Basic.Reject and Basic.Nack to requeue or discard according to the boolean flag. Native queue/engine tests, raw C ABI tests, embedded semantic tests and actual-WASM smoke cover the new path. CI qualification is pending.
