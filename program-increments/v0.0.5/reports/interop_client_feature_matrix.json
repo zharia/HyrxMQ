@@ -9,7 +9,9 @@
     "baseline_report": "program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md",
     "pika_lifecycle_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53140220248",
     "multi_client_nack_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53140405339",
-    "multi_client_extended_feature_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53141021246"
+    "multi_client_extended_feature_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53141021246",
+    "multi_client_expanded_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53147456628",
+    "runtime_logging_and_shutdown_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53147456628"
   },
   "clients": {
     "pika_1_4_4": {
@@ -20,13 +22,13 @@
       "ack": "pass",
       "multi_frame_body_9000_bytes": "pass",
       "async_consumer_push": "pass",
-      "publisher_confirms": "not_proven",
-      "mandatory_return": "not_proven",
+      "publisher_confirms": "pass",
+      "mandatory_return": "pass",
       "qos_prefetch_method": "pass",
       "qos_prefetch_enforcement": "pass",
       "nack_reject_requeue": "pass",
-      "multiple_consumers": "not_proven",
-      "transactions": "not_proven",
+      "multiple_consumers": "pass",
+      "transactions": "pass",
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "not_proven",
       "broker_restart_reconnect": "pass_pika_ten_cycles",
@@ -45,8 +47,8 @@
       "qos_prefetch_enforcement": "pass",
       "basic_get": "pass",
       "nack_reject_requeue": "pass",
-      "multiple_consumers": "not_proven",
-      "transactions": "not_proven",
+      "multiple_consumers": "pass",
+      "transactions": "pass",
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "not_proven",
       "broker_restart_reconnect": "not_proven",
@@ -65,8 +67,8 @@
       "qos_prefetch_enforcement": "pass",
       "basic_get": "pass",
       "nack_reject_requeue": "pass",
-      "multiple_consumers": "not_proven",
-      "transactions": "not_proven",
+      "multiple_consumers": "pass",
+      "transactions": "pass",
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "not_proven",
       "broker_restart_reconnect": "not_proven",
@@ -85,8 +87,8 @@
       "qos_prefetch_enforcement": "pass",
       "basic_get": "pass",
       "nack_reject_requeue": "pass",
-      "multiple_consumers": "not_proven",
-      "transactions": "not_proven",
+      "multiple_consumers": "pass",
+      "transactions": "pass",
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "not_proven",
       "broker_restart_reconnect": "not_proven",
@@ -103,6 +105,7 @@
       "broker_clustering",
       "cross_node_replication",
       "distributed_failover"
-    ]
+    ],
+    "latest_expanded_run": "PASS: Pika lifecycle 24/24; Pika confirms and mandatory basic.return; transactions and multiple consumers for all four clients; runtime structured logging and bounded plaintext TCP shutdown probes."
   }
 }
