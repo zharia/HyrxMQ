@@ -1,12 +1,12 @@
 # HyrxWASM AMQP Semantics and WebSocket Integration
 
 **Programme ID:** PI-HW-AMQP-001  
-**Status:** Draft — approved scope definition pending implementation  
+**Status:** Active — implementation and qualification in progress  
 **Owner:** Hyrx / HyrxMQ engineering  
 **Target component:** `src/hyrx_wasm` and its shared semantic implementation  
 **Normative protocol target:** AMQP 0-9-1, with explicitly selected and documented extensions  
 **Delivery model:** embedded/in-process first; optional AMQP-over-WebSocket transport thereafter  
-**Baseline:** current `main` at programme commencement; record the exact implementation commit when M0 begins
+**Baseline:** programme commencement source snapshot and audit are recorded in `docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md`; implementation continues directly on `main`
 
 ---
 
