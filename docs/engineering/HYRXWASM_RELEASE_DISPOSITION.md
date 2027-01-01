@@ -37,7 +37,7 @@ Source commits:
 - Lifecycle precedence fix: 6add07343791ebc116db470ba44fcb8852c4e46a
 - Lifecycle precedence tests: 1aa534af07c718ac6564b44c42ce92cef72b09f3
 
-The current full-repository CI run is [#53107975750](https://github.com/zharia/HyrxMQ/actions/runs/53107975750), queued at the time of this assessment. Do not promote these new assertions to qualified until that run completes successfully. Earlier superseded runs #53107808521 and #53107970915 were cancelled and are not qualification passes.
+Full-repository CI [#53108101320](https://github.com/zharia/HyrxMQ/actions/runs/53108101320) passed all four jobs on main head `ae6ebe99c341822fa40d933dd459144f43607b27`. The new ABI-08 and ABI-09 assertions are qualified by this run. Earlier superseded runs #53107808521, #53107970915 and #53107975750 were cancelled and are not qualification passes.
 
 ## Release-blocking deployment decisions
 
@@ -62,8 +62,15 @@ Headers exchanges are deliberately rejected. Caller-supplied message IDs are opa
 ## Final disposition
 
 - **Component-level finite qualification:** substantially evidenced; the latest direct and exchange-routed live-delivery allocation-failure sequences passed full CI #475.
-- **Latest ABI-08/ABI-09 increment:** pending full CI #53107975750.
+- **Latest ABI-08/ABI-09 increment:** passed full CI #53108101320.
 - **Production deployment approval:** **not approved** until the target deployment envelope is explicitly selected and its additional qualification gates pass.
 - **Financial workload suitability:** not certified; application-level controls, persistence/durability requirements, operational controls and independent assurance are outside this component qualification.
 
 The outstanding items are split between (a) a CI gate for the latest code increment and (b) deployment/product decisions requiring owner input. No test-only change can legitimately close the latter.
+
+
+## Updated disposition after CI #531081
+
+The ABI-08/09 source increment is now fully green across all four repository jobs. Native regression and ASan/UBSan each report 15 passing tests. The 50,000-cycle smoke and 250,000-cycle soak both pass; the 250,000-cycle soak took 1,885.0 ms with 1,900,544 bytes stable post-warm-up linear memory. Bounded 16 MiB exhaustion/recovery passed with 14 allocations and 7 reuse operations at 15,990,784 bytes. Browser builds passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. The Router and persistent broker-image jobs passed.
+
+The remaining component work is now deliberately narrower: close selected per-export ABI edge partitions where the contract warrants them, decide whether a bounded FSM-04 sequence model adds value beyond the complete public allocation-site sweeps, and retain the explicit two-queue exhaustive topology bound rather than expanding it without a concrete need. Production deployment approval remains withheld pending the application/browser/session/memory/concurrency inputs listed above.
