@@ -47,6 +47,9 @@ jobs:
       - name: Install pinned Pika
         run: python -m pip install "pika==1.4.4"
 
+      - name: Qualify runtime structured logging and connection correlation
+        run: python scripts/interop/logging_probe.py
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
