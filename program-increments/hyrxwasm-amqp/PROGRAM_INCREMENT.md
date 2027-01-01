@@ -390,3 +390,18 @@ This is a canonical JavaScript semantic model, not yet a complete AMQP wire fiel
 ### Execution evidence
 
 The CI workflow definition now invokes the new Node test file. No GitHub Actions run was returned for the workflow-update commit at the time this checkpoint was written; therefore the new tests are **not reported as executed or passing**. The implementation is committed to `main`, but M1–M8 remain open and the PI is not complete.
+
+### M1 implementation batch 2: normative field-table and field-array codec
+
+Added `src/hyrx_wasm/js/amqp_field_codec.js`, implementing AMQP 0-9-1 field-table and field-array length framing and scalar/compound field encodings for signed and unsigned integer widths, float32/float64, boolean, short string, long string, byte array, decimal, timestamp, void, nested arrays and nested tables. Decoding rejects truncated entries, unknown type tags, invalid boolean encodings, duplicate keys and trailing bytes. Extended the semantic value algebra with finite floating-point values and defensive-copied byte arrays.
+
+Added `src/hyrx_wasm/tests/amqp_field_codec.test.mjs` with nested/scalar round-trip vectors and malformed-input rejection cases. Exported the codec as `hyrx-wasm/amqp/field-codec` and added both semantic and codec suites to the HyrxWASM CI job.
+
+Commits:
+- `be9a9c4926709370187ae40c99a7b8727f6c27ae` — float and byte field values
+- `911e80f6b0f2506c59de225be68c7bba83936d76` — field-table/array codec
+- `2846c0c6f650ad3dea9c1b61440ba89af6afb451` — codec tests
+- `0da005e4ca249e87a85bffd7867257c7571977b3` — truncated-entry rejection
+- `73b942744155372b10ab8d3a0aacf0021edc7e67` — CI executes both suites
+
+**M1 remains IN PROGRESS.** The new codec has not yet been executed in a CI run, and its byte vectors still require cross-checking against the pinned normative source and an independent AMQP implementation. The typed model/codec also remains to be wired through the WASM message storage and delivery ABI so properties and non-string headers survive a publish/consume round trip.
