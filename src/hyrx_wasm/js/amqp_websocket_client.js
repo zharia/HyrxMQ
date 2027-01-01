@@ -173,6 +173,7 @@ export class AMQPWebSocketClient {
       this.frameMax = minNonZero(this.requested.frameMax, serverFrameMax);
       this.heartbeat = minNonZero(this.requested.heartbeat, serverHeartbeat);
       this.stream.parser.frameMax = this.frameMax;
+      this.stream.startHeartbeat(this.heartbeat);
       this._sendMethod(0, 10, 31, writer => {
         writer.u16(this.requested.channelMax);
         writer.u32(this.requested.frameMax);
