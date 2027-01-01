@@ -321,3 +321,49 @@ At M0, pin the exact specification edition and licence notices in the repository
 All milestones are **NOT STARTED** pending M0 baseline verification. Existing HyrxWASM implementation and test evidence is retained as baseline evidence only; it is not retroactively promoted to AMQP semantic conformance.
 
 The earlier HyrxWASM assessment and package documentation must be reconciled as part of this programme so they no longer state that AMQP semantics are out of scope. The absence of a TCP client in embedded mode remains a deliberate property, not a gap.
+
+
+## 12. Execution log and corrected baseline
+
+### 2027-01-01 — M0 source audit batch
+
+**Completed:**
+- [x] Inspected the operative raw WASM ABI and confirmed ABI 1.2 / 35 declared public exports.
+- [x] Inspected the JS facade and confirmed it currently exposes engine primitives rather than logical AMQP connection/channel objects.
+- [x] Inspected the WASM exchange matcher and confirmed that the headers enum exists but the matcher explicitly does not match headers because binding arguments are not represented.
+- [x] Inspected the native Hyrx AMQP adapter and core: headers exchange and binding-argument semantics already exist there as a reuse candidate.
+- [x] Inspected native message/property handling: `publish_with_props` carries property flags and raw bytes, while ordinary publish documents the incomplete content-property path.
+- [x] Inspected the field-table implementation and confirmed it is a limited subset, not a complete AMQP field-value algebra.
+- [x] Inspected the Go benchmark transport seam: TCP and RFC 7395 WebSocket with `amqp` subprotocol and `/ws` endpoint precedent exists, but no browser JS/WASM client is established by that code.
+- [x] Added [M0 source audit and architecture decisions](../../docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md).
+- [x] Added the [initial AMQP semantic requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
+
+**Not yet complete:**
+- [ ] Pin the normative AMQP 0-9-1 specification artefact, edition, source hash and licensing record.
+- [ ] Expand the initial domain-level matrix into a method/field-level traceability matrix for every in-scope class and method.
+- [ ] Verify the WSS endpoint's deployed RFC 7395 negotiation and browser CORS/origin/authentication behaviour against source and live integration tests.
+- [ ] Finalise the exact embedded profile and extension policy with explicit dispositions for all optional, deprecated and broker-specific methods.
+
+**Corrected baseline facts:**
+- Headers exchange is not wholly absent from the repository: canonical Hyrx core routing supports it, but the WASM exchange matcher and public ABI do not yet expose header binding arguments or matching.
+- Native AMQP property-byte preservation exists in the adapter path; it is not currently exposed as a complete typed WASM message model.
+- A Go RFC 7395 transport example exists; it is not a browser-ready HyrxWASM client and does not complete M7.
+- The existing HyrxWASM qualification evidence validates engine-level scenarios, not the normative AMQP requirements in the new matrix.
+
+**Milestone disposition:** M0 is IN PROGRESS. M1–M8 remain NOT STARTED. No later milestone is marked complete by virtue of pre-existing broker or benchmark code.
+
+### Current completion accounting
+
+| Milestone | Status | Evidence |
+|---|---|---|
+| M0 — Source inventory, normative baseline and architecture decision | IN PROGRESS | Source audit and initial matrix added; normative artefact pinning and exhaustive method traceability remain |
+| M1 — Canonical AMQP message and field-value model | NOT STARTED | Existing native property-byte path is a reuse candidate only |
+| M2 — Exchange, queue and binding semantics | NOT STARTED | Native headers core is a reuse candidate; WASM ABI gap confirmed |
+| M3 — Consumer, delivery, QoS and settlement semantics | NOT STARTED | Existing engine primitives only; AMQP channel scope absent |
+| M4 — Publish outcomes, confirms and transactions | NOT STARTED | No embedded confirms/transactions implementation found |
+| M5 — AMQP operation facade and semantic error contract | NOT STARTED | Current JS facade is engine-level |
+| M6 — Normative conformance and differential qualification | NOT STARTED | Existing tests are not yet normative AMQP oracles |
+| M7 — AMQP 0-9-1 over WebSocket transport | NOT STARTED | Go benchmark transport precedent only |
+| M8 — Documentation, release qualification and handover | NOT STARTED | Documentation is being corrected incrementally |
+
+The PI is not complete. Work must continue in dependency order; no milestone may be closed without its acceptance evidence.
