@@ -63,3 +63,15 @@ AMQP 0-9-1 over WebSocket requires an explicit, tested byte-stream/subprotocol p
 **HyrxWASM is an intended embedded AMQP-semantic implementation, but its current implementation is only a partial foundation. Full AMQP 0-9-1 semantic conformance is NOT YET ESTABLISHED.** This is not a statement that embedded mode requires TCP. It does not.
 
 The programme of record is [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md). The package guide describes the present implementation envelope; this assessment must be updated as the requirement matrix and qualification evidence advance.
+
+
+## M0 source-audit refinement
+
+The source audit and initial requirement classification are recorded in [HYRXWASM_PI_M0_SOURCE_AUDIT.md](HYRXWASM_PI_M0_SOURCE_AUDIT.md) and [HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md](HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md). The audit refines the earlier gap list:
+
+- The WASM exchange enum includes a headers value, but `hyrx_exchange_match` explicitly returns no match for it; the binding representation has no argument table and the public declaration rejects the type. Native Hyrx core routing and the AMQP adapter already support header arguments and x-match semantics. Treat this as a port/API integration task, not as completed WASM functionality.
+- Native AMQP adapter code has a byte-faithful content-property path (`publish_with_props`), but ordinary publish is documented as not carrying properties. WASM currently carries only bounded string headers and an opaque caller ID.
+- The native field-table implementation is a subset, not a complete AMQP field-value algebra. It must not be represented as full typed-field support.
+- A Go benchmark client implements a TCP/WebSocket transport seam with RFC 7395 `amqp` subprotocol and `/ws` path. It is not a browser client and does not qualify the WSS milestone.
+
+The current ABI 1.2 and engine-level tests remain the embedded baseline. The requirements matrix now classifies the major semantic domains. M0 remains open until the exact normative artefact is pinned and the matrix is expanded to method/field-level traceability.
