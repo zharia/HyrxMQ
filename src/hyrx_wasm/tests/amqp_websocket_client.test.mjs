@@ -44,11 +44,11 @@ class BrokerSocket {
   static latest;
   constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false, closeOnQueueDeclare = false, dispatchToChannel2 = false, sendCancelOnConsume = false, malformedStartTable = false, ignoreNoWait = false } = {}) {
     this.url = url; this.protocols = protocols; this.protocol = '';
-    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.closeOnQueueDeclare = closeOnQueueDeclare; this.dispatchToChannel2 = dispatchToChannel2; this.sendCancelOnConsume = sendCancelOnConsume; this.malformedStartTable = malformedStartTable; this.ignoreNoWait = ignoreNoWait; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
+    this.readyState = 0; this.sent = []; this.serverFrames = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.closeOnQueueDeclare = closeOnQueueDeclare; this.dispatchToChannel2 = dispatchToChannel2; this.sendCancelOnConsume = sendCancelOnConsume; this.malformedStartTable = malformedStartTable; this.ignoreNoWait = ignoreNoWait; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
     BrokerSocket.latest = this;
   }
   open() { this.protocol = HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL; this.readyState = 1; this.onopen?.(); }
-  serverSend(frame) { this.onmessage?.({ data: frame.buffer.slice(frame.byteOffset, frame.byteOffset + frame.byteLength) }); }
+  serverSend(frame) { this.serverFrames.push(frame.slice()); this.onmessage?.({ data: frame.buffer.slice(frame.byteOffset, frame.byteOffset + frame.byteLength) }); }
   send(data) {
     const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
     this.sent.push(bytes.slice());
@@ -292,6 +292,8 @@ test('WebSocket channel encodes topology, Basic publish and settlement methods',
   assert.equal(header.bodySize, 5n);
   assert.equal(header.properties.contentType, 'text/plain');
   assert.deepEqual([...frames[2].payload], [...new TextEncoder().encode('hello')]);
+  assert.deepEqual(socket.serverFrames.map(bytes => decodeFrame(bytes).type), [AMQP_FRAME.METHOD, AMQP_FRAME.METHOD, AMQP_FRAME.METHOD, AMQP_FRAME.METHOD, AMQP_FRAME.METHOD],
+    'the mock broker must not send unsolicited content frames in this topology-only scenario');
 
   await channel.close();
   await client.close();
