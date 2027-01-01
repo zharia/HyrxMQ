@@ -12,7 +12,9 @@
     "multi_client_extended_feature_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53141021246",
     "multi_client_expanded_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53147456628",
     "runtime_logging_and_shutdown_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53147456628",
-    "multi_client_heartbeat_and_cross_client_churn": "https://github.com/zharia/HyrxMQ/actions/runs/53148907270"
+    "multi_client_heartbeat_and_cross_client_churn": "https://github.com/zharia/HyrxMQ/actions/runs/53148907270",
+    "runtime_logging_shutdown_heartbeat_and_client_churn_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53149984731",
+    "pika_lifecycle_heartbeat_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53149984731"
   },
   "clients": {
     "pika_1_4_4": {
@@ -52,7 +54,7 @@
       "transactions": "pass",
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "pass_2s_negotiated_5_5s_idle",
-      "broker_restart_reconnect": "pass_three_manual_reconnect_cycles",
+      "broker_restart_reconnect": "pass_three_cycles",
       "automatic_client_recovery": "not_proven",
       "basic_nack_requeue": "pass",
       "basic_reject_requeue": "pass"
@@ -72,7 +74,7 @@
       "transactions": "pass",
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "pass_2s_negotiated_5_5s_idle",
-      "broker_restart_reconnect": "pass_three_manual_reconnect_cycles",
+      "broker_restart_reconnect": "pass_three_cycles",
       "automatic_client_recovery": "not_proven",
       "basic_nack_requeue": "pass",
       "basic_reject_requeue": "pass"
@@ -92,7 +94,7 @@
       "transactions": "pass",
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "pass_2s_negotiated_5_5s_idle",
-      "broker_restart_reconnect": "pass_three_manual_reconnect_cycles",
+      "broker_restart_reconnect": "pass_three_cycles",
       "automatic_client_recovery": "not_proven",
       "basic_nack_requeue": "pass",
       "basic_reject_requeue": "pass"
@@ -107,6 +109,6 @@
       "cross_node_replication",
       "distributed_failover"
     ],
-    "latest_expanded_run": "PASS: workflow #53 passed all four clients' 2s heartbeat/5.5s idle probes; Node/Java/Go passed three manual reconnect cycles after broker replacement with volatile topology loss. Pika lifecycle 25/25. TLS/mTLS client matrix and automatic recovery remain NOT PROVEN."
+    "latest_expanded_run": "PASS: all four clients passed 2s negotiated heartbeat with 5.5s idle and a subsequent AMQP operation; all four passed transactions and multiple consumers; Pika publisher confirms and mandatory basic.return passed; Node/Java/Go each passed three broker replacement cycles with volatile topology reset and full post-reconnect interop suite; Pika lifecycle 25/25; runtime logging/redaction and bounded plaintext TCP shutdown probes passed."
   }
 }
