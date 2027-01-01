@@ -22,7 +22,7 @@
 
 ## Pinning status
 
-The specification edition/date and source URLs are selected. The PDF and XML bytes have **not yet been vendored or hash-pinned** in this audit batch. M0 remains open until the XML revision and checksum, PDF checksum, licence notices and applicable errata set are committed as reproducible source artefacts. Do not call this an immutable artefact pin yet.
+The source artefacts are pinned to upstream repository commit b8e975a762b8677263ebbbba1e70654b5263af81. The XML and PDF Git blob identities, SHA-256 digests and byte lengths are recorded below. The files are not vendored into this repository; the immutable upstream commit plus independently recorded digests provide the reproducible source identity. Preserve the original AMQP and RabbitMQ source licence notices if the artefacts are later vendored.
 
 ## Field-value errata profile
 
@@ -41,7 +41,7 @@ The field-table codec targets the RabbitMQ interoperability interpretation of AM
 | Byte array | `x` | uint32 length + raw octets |
 | Array / timestamp / table / void | `A` / `T` / `F` / `V` | compound / uint64 / compound / zero octets |
 
-The codec does not emit the incompatible final-spec alternatives `U` for signed 16-bit, `L` for signed 64-bit, or a field-value unsigned-64 tag. The timestamp remains an unsigned 64-bit POSIX timestamp. The RabbitMQ `x` byte-array tag is treated as part of the explicit interoperability profile. Short strings are used for field names; field names are validated against the 0-9-1 grammar (ASCII letter, `$` or `#` initially; then letters, digits, underscore, `$` or `#`; maximum 128 characters).
+The codec does not emit the incompatible final-spec alternatives `U` for signed 16-bit, `L` for signed 64-bit, or a field-value unsigned-64 tag. The timestamp remains an unsigned 64-bit POSIX timestamp. The RabbitMQ `x` byte-array tag is treated as part of the explicit interoperability profile. Field-table keys are short strings: the codec enforces the uint8 length limit of 255 octets and preserves embedded NUL octets; it imposes no narrower identifier grammar.
 
 This is an explicit compatibility choice and must remain visible in future source pinning and differential tests. The baseline remains AMQP 0-9-1; this does not imply AMQP 1.0 compatibility.
 
