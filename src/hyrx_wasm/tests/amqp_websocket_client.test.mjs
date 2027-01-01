@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AMQPWebSocketTransport } from '../js/amqp_websocket.js';
+import { AMQPWebSocketTransport, HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL } from '../js/amqp_websocket.js';
 import { AMQPWebSocketClient } from '../js/amqp_websocket_client.js';
 import { AMQP_FRAME, encodeFrame, decodeFrame } from '../js/amqp_frame_codec.js';
 import { encodeFieldTable } from '../js/amqp_field_codec.js';
@@ -28,7 +28,7 @@ class BrokerSocket {
     this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.closeOnQueueDeclare = closeOnQueueDeclare; this.dispatchToChannel2 = dispatchToChannel2; this.sendCancelOnConsume = sendCancelOnConsume; this.malformedStartTable = malformedStartTable; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
     BrokerSocket.latest = this;
   }
-  open() { this.protocol = 'amqp'; this.readyState = 1; this.onopen?.(); }
+  open() { this.protocol = HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL; this.readyState = 1; this.onopen?.(); }
   serverSend(frame) { this.onmessage?.({ data: frame.buffer.slice(frame.byteOffset, frame.byteOffset + frame.byteLength) }); }
   send(data) {
     const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
