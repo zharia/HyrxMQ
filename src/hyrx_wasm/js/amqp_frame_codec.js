@@ -33,8 +33,8 @@ export function encodeFrame(type, channel, payload = new Uint8Array(0), frameMax
   validateType(type);
   const body = bytesOf(payload);
   if (!Number.isInteger(channel) || channel < 0 || channel > 0xffff) throw new RangeError('AMQP channel must be uint16');
-  if (!Number.isInteger(frameMax) || frameMax < 8) throw new RangeError('frameMax must be at least 8 bytes');
-  if (body.length > 0xffffffff || body.length + 8 > frameMax) throw new RangeError('AMQP frame exceeds negotiated frame-max');
+  if (!Number.isInteger(frameMax) || frameMax < 0 || (frameMax !== 0 && frameMax < 8)) throw new RangeError('frameMax must be zero (unlimited) or at least 8 bytes');
+  if (body.length > 0xffffffff || (frameMax !== 0 && body.length + 8 > frameMax)) throw new RangeError('AMQP frame exceeds negotiated frame-max');
   if (type === AMQP_FRAME.HEARTBEAT && (channel !== 0 || body.length !== 0)) {
     throw new TypeError('AMQP heartbeat frames must use channel 0 and an empty payload');
   }
@@ -57,7 +57,7 @@ export function decodeFrame(input, frameMax = 131072) {
   validateType(type);
   const channel = view.getUint16(1, false);
   const size = view.getUint32(3, false);
-  if (size + 8 > frameMax) throw new RangeError('AMQP frame exceeds negotiated frame-max');
+  if (frameMax !== 0 && size + 8 > frameMax) throw new RangeError('AMQP frame exceeds negotiated frame-max');
   if (bytes.length !== size + 8) throw new RangeError(bytes.length < size + 8 ? 'Truncated AMQP frame payload' : 'Trailing bytes after AMQP frame');
   if (bytes[bytes.length - 1] !== AMQP_FRAME_END) throw new TypeError('Invalid AMQP frame-end octet');
   const payload = bytes.slice(7, 7 + size);
@@ -70,7 +70,7 @@ export function decodeFrame(input, frameMax = 131072) {
 /** Incremental parser for fragmented WebSocket messages and coalesced frames. */
 export class AMQPFrameParser {
   constructor({ frameMax = 131072 } = {}) {
-    if (!Number.isInteger(frameMax) || frameMax < 8) throw new RangeError('frameMax must be at least 8 bytes');
+    if (!Number.isInteger(frameMax) || frameMax < 0 || (frameMax !== 0 && frameMax < 8)) throw new RangeError('frameMax must be zero (unlimited) or at least 8 bytes');
     this.frameMax = frameMax;
     this.buffer = new Uint8Array(0);
     this.closed = false;
@@ -92,7 +92,7 @@ export class AMQPFrameParser {
       validateType(type);
       const size = view.getUint32(3, false);
       const total = size + 8;
-      if (total > this.frameMax) {
+      if (this.frameMax !== 0 && total > this.frameMax) {
         this.closed = true;
         this.buffer = new Uint8Array(0);
         throw new RangeError('AMQP frame exceeds negotiated frame-max');
