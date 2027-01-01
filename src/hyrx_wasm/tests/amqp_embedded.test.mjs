@@ -243,7 +243,8 @@ test('embedded queue declaration equivalence and delete preconditions are enforc
 
   const empty = connection.createChannel();
   empty.declareQueue('empty-check');
-  engine.publishToQueue('r', new Uint8Array([1]), 'empty-check');
+  const emptyConsumer = empty.consume('empty-check').consumerTag;
+  empty.nextDelivery(emptyConsumer);
   assert.throws(() => empty.deleteQueue('empty-check', { ifEmpty: true }),
     error => error.replyCode === 406);
   assert.equal(engine.hasQueue('empty-check'), true);
