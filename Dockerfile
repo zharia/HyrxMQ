@@ -50,7 +50,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libgomp1 ca-certificates bash && \
     rm -rf /var/lib/apt/lists/*
 
-RUN groupadd -r hyrx && useradd -r -g hyrx -d /app -s /sbin/nologin hyrx
+RUN groupadd --gid 10001 hyrx && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /app --shell /usr/sbin/nologin hyrx
 
 WORKDIR /app
 COPY --from=build /app/build/hyrxmq-listen /app/build/hyrxmq-listen
@@ -69,5 +69,5 @@ ENV LD_LIBRARY_PATH=/usr/local/lib:/app/build
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
   CMD bash -c '</dev/tcp/127.0.0.1/5672' || exit 1
 
-USER hyrx
+USER 10001:10001
 CMD ["/app/build/hyrxmq-listen"]
