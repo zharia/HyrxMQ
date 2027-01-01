@@ -9,6 +9,24 @@ HyrxMQ distinguishes:
 
 A feature is never labelled "compatible" merely because it appears implemented.
 
+## Component boundaries
+
+AMQP compatibility claims apply to the HyrxMQ network broker and its protocol
+adapter/transport. They do not automatically apply to Hyrx Core, embedded
+bindings, or HyrxWASM.
+
+HyrxWASM ABI 1.2 is a direct embedded-engine interface, not an AMQP wire
+protocol implementation or AMQP client. It has no AMQP framing, connection or
+channel state machine, method dispatcher, negotiation, authentication, or
+network transport. Its AMQP 0-9-1 status is therefore
+**INTENTIONALLY_UNSUPPORTED / NOT_APPLICABLE**, not SUPPORTED or PARTIAL.
+Its engine-level routing and delivery operations must not be counted as AMQP
+method conformance. See the [HyrxWASM AMQP conformance assessment](engineering/HYRXWASM_AMQP_CONFORMANCE.md).
+
+Likewise, passing HyrxWASM native/WASM/browser qualification does not establish
+AMQP conformance. Broker-side AMQP interoperability tests do not establish
+HyrxWASM protocol support.
+
 ## Status vocabulary
 
 - `SUPPORTED` — implemented and tested.
