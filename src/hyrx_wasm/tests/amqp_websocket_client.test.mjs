@@ -25,7 +25,7 @@ class BrokerSocket {
   static latest;
   constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false } = {}) {
     this.url = url; this.protocols = protocols; this.protocol = '';
-    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty;
+    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.pendingConfirm = false;
     BrokerSocket.latest = this;
   }
   open() { this.protocol = 'amqp'; this.readyState = 1; this.onopen?.(); }
@@ -42,10 +42,25 @@ class BrokerSocket {
       return;
     }
     const frame = decodeFrame(bytes);
+    if (frame.type === AMQP_FRAME.BODY && this.pendingConfirm) {
+      this.pendingConfirm = false;
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 80, w => { w.u64(1n); w.u8(0); })));
+      return;
+    }
     if (frame.type !== AMQP_FRAME.METHOD) return;
     const view = new DataView(frame.payload.buffer, frame.payload.byteOffset, frame.payload.byteLength);
     const classId = view.getUint16(0, false);
     const methodId = view.getUint16(2, false);
+    if (classId === 85 && methodId === 10) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(85, 11)));
+    } else if (classId === 90 && methodId === 10) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(90, 11)));
+    } else if (classId === 90 && methodId === 20) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(90, 21)));
+    } else if (classId === 90 && methodId === 30) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(90, 31)));
+    } else if (classId === 60 && methodId === 40) {
+      this.pendingConfirm = true;
     if (classId === 10 && methodId === 11) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, 0, method(10, 30, w => {
         w.u16(16); w.u32(131072); w.u16(30);
@@ -237,6 +252,38 @@ test('WebSocket channel registers consumers and assembles basic.deliver frames',
   await channel.cancel('consumer-1');
   await channel.close();
   await client.close();
+});
+
+
+test('WebSocket channel supports publisher confirms and AMQP transactions', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: BrokerSocket });
+  const client = new AMQPWebSocketClient(transport, { username: 'guest', password: 'guest' });
+  const connecting = client.connect();
+  const socket = BrokerSocket.latest;
+  socket.open();
+  await connecting;
+  const channel = await client.openChannel(1);
+  await channel.confirmSelect();
+  const published = channel.publish('events', 'events.confirmed', 'hello');
+  assert.equal(published.sequence, 1n);
+  assert.equal(await channel.waitForConfirm(published.sequence), true);
+  assert.equal(await channel.waitForConfirms(), true);
+  await assert.rejects(channel.txSelect(), /mutually exclusive/);
+  await channel.close();
+  await client.close();
+
+  const txTransport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: BrokerSocket });
+  const txClient = new AMQPWebSocketClient(txTransport, { username: 'guest', password: 'guest' });
+  const txConnecting = txClient.connect();
+  BrokerSocket.latest.open();
+  await txConnecting;
+  const txChannel = await txClient.openChannel(1);
+  await txChannel.txSelect();
+  await assert.rejects(txChannel.confirmSelect(), /mutually exclusive/);
+  await txChannel.txCommit();
+  await txChannel.txRollback();
+  await txChannel.close();
+  await txClient.close();
 });
 
 test('WebSocket client refuses a server without SASL PLAIN', async () => {
