@@ -23,7 +23,7 @@ qualification.
 | Heartbeat and idle-peer expiry | IMPLEMENTED | Negotiated heartbeat expiry and idle connection checks; live silent-peer qualification passed in fast CI #535. |
 | Secret-field log redaction | IMPLEMENTED | Conservative redaction regression and runtime logging probe; no secret may be emitted in structured event fields. |
 | Parser fuzz / adversarial qualification | PARTIAL | Deterministic malformed-frame/fuzz regressions exist; sustained externally reachable parser fuzzing and release security review remain open. |
-| Dependency and container vulnerability scans | NOT PROVEN | No retained release scan/SBOM receipt yet. |
+| Dependency and container vulnerability scans | IMPLEMENTED IN CI; TRIAGE OPEN | Trivy source/image scans and CycloneDX SBOM are retained as workflow artifacts. Runtime Rustls and AMQP client dependencies have been updated; benchmark-only fixture directories are excluded from the product scan. Remaining Ubuntu medium/low findings are under remediation/exception review. |
 
 ## Network security
 
@@ -82,3 +82,29 @@ poll cadence and closes active peer sockets and per-connection state before
 exiting. The TLS listener currently uses a serial blocking read path because
 the event-driven reader is not TLS-aware; bounded active-peer shutdown during
 a blocked TLS read is not proven and remains a release qualification item.
+
+
+## Automated supply-chain qualification
+
+The Kubernetes lifecycle workflow runs Trivy source and built-image scans and
+retains both JSON reports plus a CycloneDX image SBOM as a 30-day Actions
+artifact. The source scan excludes `benchmarks/` and
+`vendor/flare/benchmark/`: those Cargo lockfiles are historical comparative
+fixtures, not build inputs for the broker or runtime image. Their advisories
+remain visible in the benchmark source tree and are not represented as
+runtime dependencies.
+
+The production TLS FFI dependency is pinned through the Flare submodule at a
+commit that updates the runtime lockfile to rustls 0.23.49, rustls-pki-types
+1.16.0 and rustls-webpki 0.103.17. The source scan must pass on the resulting
+submodule SHA before this is considered closed. The first image scan found no
+Critical or High OS-package advisories, but did report Medium/Low Ubuntu 22.04
+packages. Dockerfile stages now upgrade base packages during the build; the
+next scan determines the residual set. Do not equate a successful report
+upload with zero vulnerabilities.
+
+The deployment manifest uses the project-owned GHCR namespace and is a
+release template. `scripts/render_k8s_release.sh` requires a fully qualified
+sha256 image digest and rejects mutable tags. The Trivy KSV-0125 registry
+allowlist match is a reviewed exception for the project's own GHCR namespace,
+not a general waiver for arbitrary registries.
