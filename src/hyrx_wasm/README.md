@@ -293,7 +293,7 @@ Full-repository CI [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/5
 
 ## AMQP semantic programme status
 
-The embedded AMQP semantic objective is first-class product scope; no TCP or network dependency is required for embedded operation. The current ABI 1.5 API is an embedded AMQP operation facade over the Hyrx engine. It now preserves Basic properties, supports headers-exchange routing with typed binding arguments, publisher confirms, mandatory returns, channel-scoped delivery tags, basic.get, no-ack/exclusive consumers, QoS count limits, multi-ack, recover and queue.purge. Embedded transactions, byte-based QoS, no-local consumers, queue/exchange argument tables and complete normative AMQP method equivalence remain incomplete. See [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md), the [M0 source audit](../../docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md) and the [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
+The embedded AMQP semantic objective is first-class product scope; no TCP or network dependency is required for embedded operation. The current ABI 1.6 API is an embedded AMQP operation facade over the Hyrx engine. It now preserves Basic properties, supports headers-exchange routing with typed binding arguments, publisher confirms, mandatory returns, channel-scoped delivery tags, basic.get, no-ack/exclusive consumers, QoS count limits, multi-ack, recover and queue.purge. Embedded transactions, byte-based QoS, no-local consumers, queue/exchange argument tables and complete normative AMQP method equivalence remain incomplete. See [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md), the [M0 source audit](../../docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md) and the [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
 
 
 ## Embedded AMQP semantic modules
@@ -343,9 +343,9 @@ transport.send(new Uint8Array([/* encoded AMQP frame bytes */]));
 The transport negotiates the custom `hyrx-amqp091` subprotocol and carries binary AMQP 0-9-1 byte-stream chunks. The protocol header, frame/method codec, connection/channel state machine, heartbeats, publisher confirms, mandatory returns and transactions are implemented by the client layer. The binding is custom—not RFC 7395 or the OASIS AMQP 1.0 WebSocket binding—and live broker/browser interoperability remains to be qualified. See the [binding specification](../../docs/engineering/HYRXWASM_AMQP_WEBSOCKET_BINDING.md).
 
 
-### ABI 1.5 and AMQP integration status
+### ABI 1.6 and AMQP integration status
 
-The raw WASM ABI is version 1.6 with 42 exports. ABI 1.5 adds hyrx_discard, distinct from hyrx_reject: reject requeues an in-flight message, while discard destroys it without requeueing and releases consumer prefetch accounting. The JavaScript HyrxEngine facade exposes discard(consumerId, deliveryTag).
+The raw WASM ABI is version 1.6 with 42 exports. ABI 1.5 added hyrx_discard, distinct from hyrx_reject: reject requeues an in-flight message, while discard destroys it without requeueing and releases consumer prefetch accounting. ABI 1.6 adds hyrx_publish_to_queues_with_envelope for atomic multi-queue routing; HyrxEngine exposes publishToQueues(routingKey, payload, queueNames, metadata).
 
 The package exports:
 - hyrx-wasm/amqp — typed AMQP field values/tables, Basic properties, message envelope validation, reply errors and capability declarations.
@@ -378,4 +378,4 @@ The current remote client is a subset, not a complete general-purpose AMQP clien
 
 The PI acceptance record is [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md). The [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md), [53-method/122-field traceability inventory](../../docs/engineering/HYRXWASM_AMQP_METHOD_TRACEABILITY.md), [normative source baseline](../../docs/engineering/HYRXWASM_AMQP_SPEC_BASELINE.md) and [30-item errata crosswalk](../../docs/engineering/HYRXWASM_AMQP_ERRATA_CROSSWALK.md) are the authoritative engineering records.
 
-ABI 1.5 and the accumulated semantic/transport changes still require a stable full CI pass and normative/broker differential qualification. No full PI completion or live broker/browser conformance is claimed.
+ABI 1.6 and the accumulated semantic/transport changes still require a stable full CI pass and normative/broker differential qualification. No full PI completion or live broker/browser conformance is claimed.
