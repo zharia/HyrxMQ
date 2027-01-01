@@ -277,3 +277,8 @@ Commit `62e2383ed03c7dca251a010dea96e01f17b02795` adds repeated zero-size alloca
 - Expand topology only where the finite state space and trace bound can be stated and exhaustively enumerated.
 - Select deployment browser versions, device targets, session duration, per-instance memory budget, concurrency and worker/tab lifecycle before asserting a production deployment envelope.
 - Complete invariant-to-evidence review and release disposition. Component qualification does not certify a production or financial workload.
+
+
+## ABI-09 — lifecycle-first prefetch validation correction
+
+A source review identified an error-precedence inconsistency in `hyrx_consume_with_prefetch`: unlike the other engine-bound exports, it validated prefetch before checking engine initialisation. The implementation now returns `NOT_INITIALIZED` first. Raw actual-WASM assertions cover invalid and valid prefetch values against a shut-down engine. Source commits: implementation `6add07343791ebc116db470ba44fcb8852c4e46a`; test `1aa534af07c718ac6564b44c42ce92cef72b09f3`. The corresponding full CI result is pending.
