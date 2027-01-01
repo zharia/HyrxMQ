@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import time
+import socket
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -177,8 +178,12 @@ def hyrxmq_spec(name='bench-hyrx', amqp_port=5673, web_port=8081):
         image=HYRXMQ_IMAGE,
         amqp_port=amqp_port,
         web_port=web_port,
-        env={'HYRXMQ_HOST': '0.0.0.0'},
-        health_cmd='echo ready',
+        env={
+            'HYRXMQ_HOST': '0.0.0.0',
+            'HYRXMQ_USERS': 'stress:stress-test-only-credential',
+            'HYRXMQ_REQUIRE_EXPLICIT_AUTH': 'true',
+        },
+        health_cmd='',
         health_retries=10,
         health_interval=0.5,
     )
@@ -237,7 +242,7 @@ class BrokerPair:
         return f'amqp://guest:guest@127.0.0.1:{self.rabbit.amqp_port}/'
 
     def hyrx_amqp_url(self):
-        return f'amqp://guest:guest@127.0.0.1:{self.hyrx.amqp_port}/'
+        return f'amqp://stress:stress-test-only-credential@127.0.0.1:{self.hyrx.amqp_port}/'
 
     def cleanup(self):
         self.stop()
