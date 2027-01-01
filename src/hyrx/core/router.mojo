@@ -1125,9 +1125,11 @@ struct Router:
         msg.set_enqueue_ns(stamp_ns)
         for i in range(len(queue_names)):
             var qname = queue_names[i]
-            # Preflight capacity so we never acquire a pooled buffer for a
-            # destination that would drop it (a full destination is silently
-            # skipped here, matching the old enqueue-returns-False outcome).
+            # Global preflight above guarantees this destination has capacity
+            # before the first enqueue. Keep the local check as a defensive
+            # invariant guard; a failure here would indicate an internal
+            # single-threaded routing invariant violation, not a publisher
+            # capacity rejection.
             if qname in self._queues and self._queues[qname].has_capacity():
                 var env = Envelope(
                     msg.message_id(), msg.routing_key(), msg.headers()
