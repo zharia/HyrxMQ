@@ -172,8 +172,8 @@ The figures above are **measured historical baselines**, not release guarantees.
   configuration acceptance, including live-listener port precedence, passed in
   [fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430).
   The versioned file overrides a positional port, while explicit
-  `HYRXMQ_PORT` overrides both. A harness robustness refinement is being
-  requalified in [fast CI #707](https://github.com/zharia/HyrxMQ/actions/runs/53193330768).
+  `HYRXMQ_PORT` overrides both. The refined regression harness also passed in
+  [fast CI #707](https://github.com/zharia/HyrxMQ/actions/runs/53193330768).
 - **Product state model:** messages and broker topology are volatile and exist only for the running process. Persistence, WAL/journal storage, checkpointing and restart recovery are explicitly outside product scope; legacy persistence experiments are not supported product features.
 - **Performance:** see the benchmark dashboard above for separate Hyrx Core and HyrxMQ results, methodology and limitations.
 - **Kubernetes:** manifests validated live on kind (probes, rollout,
