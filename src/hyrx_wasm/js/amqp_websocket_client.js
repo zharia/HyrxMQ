@@ -245,6 +245,37 @@ export class AMQPWebSocketClient {
   }
 
   _dispatchFrame(frame) {
+    if (frame.type === AMQP_FRAME.METHOD && frame.channel === 0 && frame.payload.length >= 4) {
+      const view = new DataView(frame.payload.buffer, frame.payload.byteOffset, frame.payload.byteLength);
+      if (view.getUint16(0, false) === 10 && view.getUint16(2, false) === 50) {
+        const reader = new Reader(frame.payload.subarray(4));
+        const error = new AMQPError(reader.u16(), reader.shortstr(), reader.u16(), reader.u16(), 'connection');
+        this._sendMethod(0, 10, 51);
+        this.state = 'closed';
+        for (const channel of this.channelObjects.values()) channel.state = 'closed';
+        this.channelObjects.clear();
+        this.channels.clear();
+        while (this.waiters.length) this.waiters.shift().reject(error);
+        this.stream.close(1002, 'AMQP connection closed by broker');
+        return;
+      }
+    }
+    if (frame.type === AMQP_FRAME.METHOD && frame.channel !== 0 && frame.payload.length >= 4) {
+      const view = new DataView(frame.payload.buffer, frame.payload.byteOffset, frame.payload.byteLength);
+      if (view.getUint16(0, false) === 20 && view.getUint16(2, false) === 40) {
+        const reader = new Reader(frame.payload.subarray(4));
+        const error = new AMQPError(reader.u16(), reader.shortstr(), reader.u16(), reader.u16(), 'channel');
+        this._sendMethod(frame.channel, 20, 41);
+        const channel = this.channelObjects.get(frame.channel);
+        if (channel) channel.state = 'closed';
+        this.channelObjects.delete(frame.channel);
+        this.channels.delete(frame.channel);
+        for (let i = this.waiters.length - 1; i >= 0; i--) {
+          if (this.waiters[i].channel === frame.channel) this.waiters.splice(i, 1)[0].reject(error);
+        }
+        return;
+      }
+    }
     const index = this.waiters.findIndex(waiter => waiter.channel === frame.channel);
     if (index >= 0) {
       const [waiter] = this.waiters.splice(index, 1);
@@ -517,7 +548,7 @@ export class AMQPWebSocketChannel {
       if (methodReader.remaining !== 0) throw new TypeError('Trailing bytes in basic.deliver');
       let headerFrame;
       do {
-        headerFrame = await this.client._nextFrame();
+        headerFrame = await this.client._nextFrame(this.id);
         if (headerFrame.type === AMQP_FRAME.HEARTBEAT) continue;
         if (headerFrame.type !== AMQP_FRAME.HEADER || headerFrame.channel !== this.id) {
           throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected Basic content header after basic.deliver', 60, 60, 'channel');
@@ -530,7 +561,7 @@ export class AMQPWebSocketChannel {
       const body = new Uint8Array(Number(header.bodySize));
       let offset = 0;
       while (offset < body.length) {
-        const frame = await this.client._nextFrame();
+        const frame = await this.client._nextFrame(this.id);
         if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
         if (frame.type !== AMQP_FRAME.BODY || frame.channel !== this.id) {
           throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected Basic content body after basic.deliver', 60, 60, 'channel');
@@ -547,7 +578,7 @@ export class AMQPWebSocketChannel {
   async nextReturn() {
     this._assertOpen();
     if (this.returnedMessages.length) return this.returnedMessages.shift();
-    const response = await this.client._nextFrame();
+    const response = await this.client._nextEventFrame(this.id);
     if (response.type !== AMQP_FRAME.METHOD || response.channel !== this.id || response.payload.length < 4) {
       throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Unexpected frame while waiting for basic.return', 60, 50, 'channel');
     }
@@ -564,7 +595,7 @@ export class AMQPWebSocketChannel {
     if (reader.remaining !== 0) throw new TypeError('Trailing bytes in basic.return');
     let headerFrame;
     do {
-      headerFrame = await this.client._nextFrame();
+      headerFrame = await this.client._nextFrame(this.id);
       if (headerFrame.type === AMQP_FRAME.HEARTBEAT) continue;
       if (headerFrame.type !== AMQP_FRAME.HEADER || headerFrame.channel !== this.id) {
         throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected content header after basic.return', 60, 50, 'channel');
@@ -577,7 +608,7 @@ export class AMQPWebSocketChannel {
     const body = new Uint8Array(Number(header.bodySize));
     let offset = 0;
     while (offset < body.length) {
-      const frame = await this.client._nextFrame();
+      const frame = await this.client._nextFrame(this.id);
       if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
       if (frame.type !== AMQP_FRAME.BODY || frame.channel !== this.id) {
         throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected content body after basic.return', 60, 50, 'channel');
@@ -594,7 +625,16 @@ export class AMQPWebSocketChannel {
     this.client._sendMethod(this.id, 60, 70, writer => {
       writer.shortstr(''); writer.shortstr(queue); writer.u8(noAck ? 1 : 0);
     });
-    const response = await this.client._nextFrame();
+    let response;
+    do {
+      response = await this.client._nextFrame(this.id);
+      if (response.type === AMQP_FRAME.HEARTBEAT) continue;
+      if (this.client._isAsyncMethod(response)) {
+        this.client._queueAsyncFrame(this.id, response);
+        continue;
+      }
+      break;
+    } while (true);
     if (response.type !== AMQP_FRAME.METHOD || response.channel !== this.id || response.payload.length < 4) {
       throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Unexpected frame during basic.get', 60, 70, 'channel');
     }
@@ -617,7 +657,7 @@ export class AMQPWebSocketChannel {
     if (reader.remaining !== 0) throw new TypeError('Trailing bytes in basic.get-ok');
     let headerFrame;
     do {
-      headerFrame = await this.client._nextFrame();
+      headerFrame = await this.client._nextFrame(this.id);
       if (headerFrame.type === AMQP_FRAME.HEARTBEAT) continue;
       if (headerFrame.type !== AMQP_FRAME.HEADER || headerFrame.channel !== this.id) {
         throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected Basic content header after basic.get-ok', 60, 71, 'channel');
@@ -630,7 +670,7 @@ export class AMQPWebSocketChannel {
     const body = new Uint8Array(Number(header.bodySize));
     let offset = 0;
     while (offset < body.length) {
-      const frame = await this.client._nextFrame();
+      const frame = await this.client._nextFrame(this.id);
       if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
       if (frame.type !== AMQP_FRAME.BODY || frame.channel !== this.id) {
         throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected Basic content body after content header', 60, 71, 'channel');
@@ -660,7 +700,7 @@ export class AMQPWebSocketChannel {
       throw new RangeError('No publisher-confirm sequence is outstanding');
     }
     while (true) {
-      const frame = await this.client._nextFrame();
+      const frame = await this.client._nextEventFrame(this.id);
       if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
       if (frame.type !== AMQP_FRAME.METHOD || frame.channel !== this.id) {
         throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Unexpected frame while waiting for publisher confirm', 60, 80, 'channel');
