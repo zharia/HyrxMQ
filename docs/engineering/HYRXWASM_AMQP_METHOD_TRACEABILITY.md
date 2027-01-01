@@ -113,9 +113,9 @@ The following dispositions describe the current product profile. IMPLEMENTED_SUB
 | queue | purge-ok (31) | 1 | 1 | — | IMPLEMENTED_SUBSET | Embedded generated/volatile/exclusive/auto-delete queue lifecycle, bind/unbind/purge/delete; remote wire methods exist. Non-empty arguments remain open. |
 | queue | delete (40) | 1 | 5 | `delete-ok` | IMPLEMENTED_SUBSET | Embedded generated/volatile/exclusive/auto-delete queue lifecycle, bind/unbind/purge/delete; remote wire methods exist. Non-empty arguments remain open. |
 | queue | delete-ok (41) | 1 | 1 | — | IMPLEMENTED_SUBSET | Embedded generated/volatile/exclusive/auto-delete queue lifecycle, bind/unbind/purge/delete; remote wire methods exist. Non-empty arguments remain open. |
-| basic | qos (10) | 1 | 3 | `qos-ok` | IMPLEMENTED_SUBSET | Embedded count-based QoS and remote size/count/global encoding; embedded byte-based enforcement remains open. |
+| basic | qos (10) | 1 | 3 | `qos-ok` | IMPLEMENTED_SUBSET | Embedded per-consumer/channel-global byte and count budgets; remote size/count/global encoding. |
 | basic | qos-ok (11) | 1 | 0 | — | IMPLEMENTED_SUBSET | Embedded count-based QoS and remote size/count/global encoding; embedded byte-based enforcement remains open. |
-| basic | consume (20) | 1 | 8 | `consume-ok` | IMPLEMENTED_SUBSET | Consume/delivery is implemented; embedded no-local and non-empty consumer arguments remain open. |
+| basic | consume (20) | 1 | 8 | `consume-ok` | IMPLEMENTED_SUBSET | Consume/delivery is implemented; no-local is an explicit embedded profile exclusion and non-empty consumer arguments remain unsupported. |
 | basic | consume-ok (21) | 1 | 1 | — | IMPLEMENTED_SUBSET | Consume/delivery is implemented; embedded no-local and non-empty consumer arguments remain open. |
 | basic | cancel (30) | 1 | 2 | `cancel-ok` | IMPLEMENTED_SUBSET | Client and broker-initiated cancellation are handled; no-wait partitions remain to be qualified. |
 | basic | cancel-ok (31) | 1 | 1 | — | IMPLEMENTED_SUBSET | Client and broker-initiated cancellation are handled; no-wait partitions remain to be qualified. |
@@ -128,11 +128,15 @@ The following dispositions describe the current product profile. IMPLEMENTED_SUB
 | basic | ack (80) | — | 2 | — | IMPLEMENTED_SUBSET | Implemented in the current embedded/remote subset; see field matrix for field-specific restrictions. |
 | basic | reject (90) | — | 2 | — | IMPLEMENTED_SUBSET | Implemented in the current embedded/remote subset; see field matrix for field-specific restrictions. |
 | basic | recover-async (100) | — | 1 | — | PROFILED | Deprecated asynchronous recover is not used; synchronous Basic.Recover 110/111 is selected. |
-| basic | recover (110) | — | 1 | — | IMPLEMENTED_SUBSET | Embedded recover(true); remote synchronous Basic.Recover 110/111. Embedded recover(false) original-recipient semantics remain open. |
+| basic | recover (110) | — | 1 | — | IMPLEMENTED_SUBSET | Embedded recover(true) requeues and recover(false) re-delivers to original consumer; remote synchronous Basic.Recover 110/111. |
 | basic | recover-ok (111) | 1 | 0 | — | IMPLEMENTED_SUBSET | Embedded recover(true); remote synchronous Basic.Recover 110/111. Embedded recover(false) original-recipient semantics remain open. |
-| tx | select (10) | 1 | 0 | `select-ok` | IMPLEMENTED_SUBSET | Remote transaction methods are implemented; embedded atomic transactions remain open. |
+| tx | select (10) | 1 | 0 | `select-ok` | IMPLEMENTED_SUBSET | Remote broker-managed transaction methods are implemented; embedded transactions are explicitly excluded pending an atomic native transaction primitive. |
 | tx | select-ok (11) | 1 | 0 | — | IMPLEMENTED_SUBSET | Remote transaction methods are implemented; embedded atomic transactions remain open. |
 | tx | commit (20) | 1 | 0 | `commit-ok` | IMPLEMENTED_SUBSET | Remote transaction methods are implemented; embedded atomic transactions remain open. |
 | tx | commit-ok (21) | 1 | 0 | — | IMPLEMENTED_SUBSET | Remote transaction methods are implemented; embedded atomic transactions remain open. |
 | tx | rollback (30) | 1 | 0 | `rollback-ok` | IMPLEMENTED_SUBSET | Remote transaction methods are implemented; embedded atomic transactions remain open. |
 | tx | rollback-ok (31) | 1 | 0 | — | IMPLEMENTED_SUBSET | Remote transaction methods are implemented; embedded atomic transactions remain open. |
+
+## Extension method disposition
+
+The RabbitMQ publisher-confirm extension (confirm.select/ack/nack) and Basic.Nack extension are implemented in the remote client; the embedded API exposes synchronous in-process confirms and negative settlement. RabbitMQ exchange.bind/exchange.unbind methods are implemented in the remote client and embedded routing graph. These extension methods are intentionally separate from the 53-method core AMQP 0-9-1 inventory above. Non-empty exchange-binding arguments remain unsupported in embedded mode.
