@@ -74,7 +74,7 @@ The source audit and initial requirement classification are recorded in [HYRXWAS
 - The native field-table implementation is a subset, not a complete AMQP field-value algebra. It must not be represented as full typed-field support.
 - A Go benchmark client implements a TCP/WebSocket transport seam with custom Hyrx AMQP 0-9-1 WebSocket binding `hyrx-amqp091` subprotocol and `/ws` path. It is not a browser client and does not qualify the WSS milestone.
 
-ABI 1.4 is the current baseline. It preserves AMQP Basic content-header bytes through the WASM message envelope and exposes queue purge; the embedded facade and WebSocket client implement substantial semantic subsets but are not full protocol conformance. The requirements matrix now classifies the major semantic domains. M0 has immutable XML/PDF pins, SHA-256 checksums and a 6-class/53-method/122-field inventory; method/field implementation disposition, final errata crosswalk and deployed WSS verification remain open.
+ABI 1.5 is the current baseline. It preserves AMQP Basic content-header bytes through the WASM message envelope and exposes queue purge; the embedded facade and WebSocket client implement substantial semantic subsets but are not full protocol conformance. The requirements matrix now classifies the major semantic domains. M0 has immutable XML/PDF pins, SHA-256 checksums and a 6-class/53-method/122-field inventory; method/field implementation disposition, final errata crosswalk and deployed WSS verification remain open.
 
 
 ## ABI 1.3 message-envelope evidence
@@ -96,3 +96,8 @@ The XML/PDF source baseline is pinned to immutable upstream commit b8e975a762b86
 ## ABI 1.5 settlement update
 
 ABI 1.5 adds hyrx_discard for reject/nack without requeue. The embedded facade now supports both requeue and discard settlement; the actual-WASM smoke verifies queue-depth removal and repeated-settlement rejection. The public ABI matrix now contains 41 exports.
+
+
+## Custom WebSocket binding correction
+
+The WSS carrier in this repository transports AMQP 0-9-1, not AMQP 1.0. RFC 7395 is XMPP over WebSocket; the OASIS AMQP WebSocket Binding is for AMQP 1.0. The repository therefore defines a custom binding using the `hyrx-amqp091` subprotocol and `/ws` endpoint. Its byte-stream contract and conformance obligations are specified in [HYRXWASM_AMQP_WEBSOCKET_BINDING.md](HYRXWASM_AMQP_WEBSOCKET_BINDING.md). The former `amqp` subprotocol claim was incorrect and has been removed from the active client/server code.
