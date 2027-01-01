@@ -19,7 +19,7 @@ test('nested field tables and arrays retain typed values', () => {
   const table = fieldTable({
     count: field('uint16', 7),
     nested: field('table', nested),
-    values: field('array', [field('string', 'x'), field('void', null)])
+    values: field('array', [field('longstr', 'x'), field('void', null)])
   });
   assert.equal(table.get('count').type, 'uint16');
   assert.equal(table.get('nested').value.get('enabled').value, true);
