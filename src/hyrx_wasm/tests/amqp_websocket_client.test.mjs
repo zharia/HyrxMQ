@@ -23,9 +23,9 @@ function method(classId, methodId, fields) {
 
 class BrokerSocket {
   static latest;
-  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false, closeOnQueueDeclare = false } = {}) {
+  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false, closeOnQueueDeclare = false, dispatchToChannel2 = false } = {}) {
     this.url = url; this.protocols = protocols; this.protocol = '';
-    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.closeOnQueueDeclare = closeOnQueueDeclare; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
+    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.closeOnQueueDeclare = closeOnQueueDeclare; this.dispatchToChannel2 = dispatchToChannel2; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
     BrokerSocket.latest = this;
   }
   open() { this.protocol = 'amqp'; this.readyState = 1; this.onopen?.(); }
@@ -93,6 +93,13 @@ class BrokerSocket {
     } else if (classId === 20 && methodId === 40) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(20, 41)));
     } else if (classId === 40 && methodId === 10) {
+      if (this.dispatchToChannel2 && frame.channel === 1) {
+        this.serverSend(encodeFrame(AMQP_FRAME.METHOD, 2, method(60, 60, w => {
+          w.shortstr('consumer-2'); w.u64(22n); w.u8(0); w.shortstr('events'); w.shortstr('interleaved');
+        })));
+        this.serverSend(encodeFrame(AMQP_FRAME.HEADER, 2, encodeBasicContentHeader({ contentType: 'text/plain' }, 5n)));
+        this.serverSend(encodeFrame(AMQP_FRAME.BODY, 2, new TextEncoder().encode('other')));
+      }
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(40, 11)));
     } else if (classId === 40 && methodId === 20) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(40, 21)));
@@ -358,6 +365,30 @@ test('WebSocket client acknowledges broker channel.close and preserves channel e
     new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(0, false) === 20 &&
     new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(2, false) === 41);
   assert.equal(closeOk, true);
+  await client.close();
+});
+
+
+test('WebSocket client isolates interleaved asynchronous frames by channel', async () => {
+  const InterleavingBroker = class extends BrokerSocket {
+    constructor(url, protocols) { super(url, protocols, { dispatchToChannel2: true }); }
+  };
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: InterleavingBroker });
+  const client = new AMQPWebSocketClient(transport, { username: 'guest', password: 'guest' });
+  const connecting = client.connect();
+  const socket = InterleavingBroker.latest;
+  socket.open();
+  await connecting;
+  const first = await client.openChannel(1);
+  const second = await client.openChannel(2);
+  await first.declareExchange('events', 'topic');
+  const delivery = await second.nextDelivery();
+  assert.equal(delivery.consumerTag, 'consumer-2');
+  assert.equal(delivery.deliveryTag, 22n);
+  assert.equal(delivery.routingKey, 'interleaved');
+  assert.equal(new TextDecoder().decode(delivery.body), 'other');
+  await second.close();
+  await first.close();
   await client.close();
 });
 
