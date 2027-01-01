@@ -8,7 +8,7 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 HyrxWASM has passed the current stabilisation qualification tranche, including deterministic regression, native sanitizers, six seeded coverage-guided fuzz campaigns, actual-WASM lifecycle tests, allocator churn, bounded-memory exhaustion/recovery and an extended runtime soak. This is strong test evidence for the defined in-memory operating envelope; it is not a claim of formal verification, universal correctness, crash-free operation or financial-sector certification.
 
-**Latest full-repository qualification CI:** [run #531081 / 53108101320](https://github.com/zharia/HyrxMQ/actions/runs/53108101320), main head `ae6ebe99c341822fa40d933dd459144f43607b27`. All four jobs passed: HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, production broker image and Build/Router regression. This run qualifies ABI-08 repeated zero-size allocator checks, invalid-delivery sentinels and ABI-09 lifecycle-first prefetch precedence, in addition to the earlier direct and exchange-routed live-delivery allocation-failure sweeps.
+**Latest full-repository qualification CI:** [run #531091 / 53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585), main head `ae6ebe99c341822fa40d933dd459144f43607b27`. All four jobs passed: HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, production broker image and Build/Router regression. This run qualifies ABI-10 exact maximum prefetch, unknown nonzero consumer ownership, UINT64_MAX message identity and 16/17-header boundary tests, in addition to the earlier ABI-08/09 checks and direct/routed live-delivery allocation-failure sweeps.
 
 ### Qualification evidence
 
@@ -270,4 +270,4 @@ ABI-05 passed in full CI [53041410414](https://github.com/zharia/HyrxMQ/actions/
 - [Deployment envelope](../../docs/engineering/HYRXWASM_DEPLOYMENT_ENVELOPE.md)
 - [Release disposition](../../docs/engineering/HYRXWASM_RELEASE_DISPOSITION.md)
 
-**Latest source increment:** ABI-08 adds repeated zero-size allocator checks and invalid-delivery raw ABI sentinel checks; ABI-09 corrects lifecycle-first error precedence for hyrx_consume_with_prefetch. Source test commit 1aa534af07c718ac6564b44c42ce92cef72b09f3 passed full-repository CI [#531081](https://github.com/zharia/HyrxMQ/actions/runs/53108101320).
+**Latest source increment:** ABI-08 adds repeated zero-size allocator checks and invalid-delivery raw ABI sentinel checks; ABI-09 corrects lifecycle-first error precedence for hyrx_consume_with_prefetch. Source test commit 1aa534af07c718ac6564b44c42ce92cef72b09f3 passed full-repository CI #531081; the later ABI-10 tranche passed full-repository CI [#531091](https://github.com/zharia/HyrxMQ/actions/runs/53109131585).
