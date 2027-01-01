@@ -273,7 +273,7 @@ test('embedded exchange-to-exchange and alternate-exchange routing are recursive
   const fallback = connection.createChannel();
   fallback.declareQueue('alternate-q');
   fallback.declareExchange('fallback', 'direct');
-  fallback.bindQueue('alternate-q', 'fallback', 'fallback-key');
+  fallback.bindQueue('alternate-q', 'fallback', 'unmatched.key');
   fallback.declareExchange('primary', 'topic', {
     arguments: new Map([['alternate-exchange', field('longstr', 'fallback')]])
   });
