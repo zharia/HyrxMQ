@@ -119,6 +119,24 @@ def table():
     return fails == 0
 
 
+def has_structured_event(log_text, message, **expected_fields):
+    """Match one compact structured JSON event without depending on prose."""
+    import json
+    for line in log_text.splitlines():
+        if not line.startswith("{"):
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if record.get("message") != message:
+            continue
+        fields = record.get("fields") or {}
+        if all(fields.get(key) == value for key, value in expected_fields.items()):
+            return True
+    return False
+
+
 def _port_listening(port):
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.settimeout(0.2)
@@ -143,8 +161,8 @@ def start_broker(cert_path, key_path, verify_peer="false",
     if ca_path:
         env["HYRXMQ_TLS_CA_PATH"] = ca_path
     proc = subprocess.Popen([BIN], stdout=log, stderr=subprocess.STDOUT, env=env)
-    # Wait until the broker prints its "listening on" line. Do NOT probe the
-    # port with a bare TCP connect: on a TLS listener that connect triggers a
+    # Wait for the structured listener.started event. Do NOT probe the port
+    # with a bare TCP connect: on a TLS listener that connect triggers a
     # blocking SSL_accept on the single-threaded server and wedges it.
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
@@ -156,7 +174,9 @@ def start_broker(cert_path, key_path, verify_peer="false",
         try:
             with open(log.name) as fh:
                 text = fh.read()
-            if "listening on" in text:
+            if has_structured_event(
+                text, "listener.started", transport="tcp", port=PORT
+            ):
                 return proc, log.name
         except Exception:
             pass
