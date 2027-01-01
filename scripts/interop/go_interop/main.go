@@ -325,6 +325,98 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("basic.return: %w", ctx.Err())
 	}
 
+    // ---- multiple consumers on one connection ----
+    mcCh, err := conn.Channel()
+    if err != nil {
+        return fmt.Errorf("multiple-consumer channel: %w", err)
+    }
+    defer mcCh.Close()
+    mcQueue := "go-multiple-consumers-q"
+    if _, err := mcCh.QueueDeclare(mcQueue, false, true, true, false, nil); err != nil {
+        return fmt.Errorf("multiple-consumer queue: %w", err)
+    }
+    deliveriesA, err := mcCh.Consume(mcQueue, "go-mc-a", false, false, false, false, nil)
+    if err != nil {
+        return fmt.Errorf("multiple-consumer A: %w", err)
+    }
+    deliveriesB, err := mcCh.Consume(mcQueue, "go-mc-b", false, false, false, false, nil)
+    if err != nil {
+        return fmt.Errorf("multiple-consumer B: %w", err)
+    }
+    for i := 0; i < 6; i++ {
+        if err := mcCh.PublishWithContext(ctx, "", mcQueue, false, false, amqp.Publishing{
+            Body: []byte(fmt.Sprintf("go-mc-%d", i)),
+        }); err != nil {
+            return fmt.Errorf("multiple-consumer publish: %w", err)
+        }
+    }
+    seenA, seenB := 0, 0
+    deadlineMC := time.After(10 * time.Second)
+    for seenA+seenB < 6 {
+        select {
+        case d, ok := <-deliveriesA:
+            if !ok { return fmt.Errorf("multiple-consumer A stream closed") }
+            seenA++
+            if err := d.Ack(false); err != nil { return fmt.Errorf("multiple-consumer A ack: %w", err) }
+        case d, ok := <-deliveriesB:
+            if !ok { return fmt.Errorf("multiple-consumer B stream closed") }
+            seenB++
+            if err := d.Ack(false); err != nil { return fmt.Errorf("multiple-consumer B ack: %w", err) }
+        case <-deadlineMC:
+            return fmt.Errorf("multiple consumers timed out (a=%d b=%d)", seenA, seenB)
+        case <-ctx.Done():
+            return fmt.Errorf("multiple consumers: %w", ctx.Err())
+        }
+    }
+    if seenA == 0 || seenB == 0 {
+        return fmt.Errorf("multiple consumers did not both receive work (a=%d b=%d)", seenA, seenB)
+    }
+    fmt.Printf("  multiple consumers per connection PASS (same connection; a=%d b=%d)\n", seenA, seenB)
+
+    // ---- channel transactions: staged publish, commit and rollback ----
+    txCh, err := conn.Channel()
+    if err != nil {
+        return fmt.Errorf("transaction channel: %w", err)
+    }
+    defer txCh.Close()
+    txQueue := "go-transactions-q"
+    if _, err := txCh.QueueDeclare(txQueue, false, true, true, false, nil); err != nil {
+        return fmt.Errorf("transaction queue: %w", err)
+    }
+    if err := txCh.Tx(); err != nil {
+        return fmt.Errorf("tx.select: %w", err)
+    }
+    if err := txCh.PublishWithContext(ctx, "", txQueue, false, false, amqp.Publishing{Body: []byte("go-tx-commit")}); err != nil {
+        return fmt.Errorf("transaction publish: %w", err)
+    }
+    if _, ok, err := txCh.Get(txQueue, false); err != nil {
+        return fmt.Errorf("staged transaction get: %w", err)
+    } else if ok {
+        return fmt.Errorf("transaction publish became visible before tx.commit")
+    }
+    if err := txCh.TxCommit(); err != nil {
+        return fmt.Errorf("tx.commit: %w", err)
+    }
+    committed, ok, err := txCh.Get(txQueue, false)
+    if err != nil || !ok || string(committed.Body) != "go-tx-commit" {
+        return fmt.Errorf("tx.commit did not make staged publish visible (ok=%v err=%v)", ok, err)
+    }
+    if err := committed.Ack(false); err != nil {
+        return fmt.Errorf("committed transaction ack: %w", err)
+    }
+    if err := txCh.PublishWithContext(ctx, "", txQueue, false, false, amqp.Publishing{Body: []byte("go-tx-rollback")}); err != nil {
+        return fmt.Errorf("rollback publish: %w", err)
+    }
+    if err := txCh.TxRollback(); err != nil {
+        return fmt.Errorf("tx.rollback: %w", err)
+    }
+    if _, ok, err := txCh.Get(txQueue, false); err != nil {
+        return fmt.Errorf("rolled-back transaction get: %w", err)
+    } else if ok {
+        return fmt.Errorf("tx.rollback left staged publish visible")
+    }
+    fmt.Println("  transactions PASS (staging hidden, commit visible, rollback discarded)")
+
 	return nil
 }
 
