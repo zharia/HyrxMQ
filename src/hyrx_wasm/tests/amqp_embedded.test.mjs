@@ -162,6 +162,7 @@ test('non-mandatory unroutable publish is silently discarded', () => {
 
 test('AMQP Basic content properties and typed headers survive embedded publish and delivery', () => {
   const engine = fakeEngine();
+  engine.readPayload = () => new TextEncoder().encode('payload');
   const connection = new AMQPEmbeddedConnection(engine);
   const channel = connection.createChannel();
   channel.declareQueue('property-q');
