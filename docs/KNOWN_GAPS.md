@@ -42,12 +42,15 @@ The principal current receipts are:
   connection-only in-flight redelivery for all four clients, and bounded
   idle-TLS-peer process termination passed.
 - [Expiry-vector requalification #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523):
-  corrected expired client/server certificate fixtures are under test. The
-  run is pending; certificate-expiry qualification remains NOT PROVEN until
-  successful completion.
-- [Kubernetes lifecycle #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624):
+  PASS — an expired but correctly chained client certificate was rejected
+  with an explicit certificate-expired TLS alert; an expired server leaf
+  signed by the trusted CA and matching the requested hostname was rejected
+  with X.509 verification code 10.
+- [Kubernetes lifecycle #56](https://github.com/zharia/HyrxMQ/actions/runs/53184590859):
   Kubernetes 1.36.8, 1.37.0 and 1.38.0 matrices passed, including image
   scanning, SBOM generation, manifest digest enforcement and lifecycle tests.
+  Current manifest requalification is tracked separately in
+  [run #73](https://github.com/zharia/HyrxMQ/actions/runs/53191258107).
 - [Bounded failure/backpressure run #42](https://github.com/zharia/HyrxMQ/actions/runs/53190937674):
   PASS — eight-consumer cancellation with exact 200-message accounting,
   200-message queue-exhaustion round-trip, 100/100 rapid reconnects and
