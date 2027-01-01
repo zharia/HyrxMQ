@@ -191,6 +191,7 @@ static int hyrx_wasm_valid_utf8(const uint8_t *bytes, uint32_t length) {
 }
 
 #define HYRX_WASM_MAX_HEADER_BLOB_BYTES (HYRX_MAX_HEADERS * (128u + 1u + 256u + 1u))
+#define HYRX_WASM_MAX_CONTENT_PROPERTIES_BYTES (1024u * 1024u)
 
 /// Apply the stable WASM metadata wire representation:
 /// repeated UTF-8 key NUL value NUL pairs, capped to the message header limits.
@@ -236,17 +237,20 @@ static int hyrx_wasm_apply_metadata(
 
 /// Publish with application-supplied message identity and string headers.
 /// Header blob format is repeated UTF-8 key NUL value NUL pairs.
-uint32_t hyrx_publish_with_metadata(
+uint32_t hyrx_publish_with_envelope(
     const char *routing_key, const uint8_t *payload, uint32_t payload_len,
     const char *exchange_name, uint64_t message_id,
-    const uint8_t *headers_blob, uint32_t headers_blob_len
+    const uint8_t *headers_blob, uint32_t headers_blob_len,
+    const uint8_t *content_properties_blob, uint32_t content_properties_blob_len
 ) {
     if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0; }
-    if (!routing_key || !exchange_name || (payload_len && !payload) || (headers_blob_len && !headers_blob)) {
+    if (!routing_key || !exchange_name || (payload_len && !payload) || (headers_blob_len && !headers_blob) ||
+        (content_properties_blob_len && !content_properties_blob)) {
         hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT);
         return 0;
     }
-    if (payload_len > HYRX_MAX_PAYLOAD_BYTES || headers_blob_len > HYRX_WASM_MAX_HEADER_BLOB_BYTES) {
+    if (payload_len > HYRX_MAX_PAYLOAD_BYTES || headers_blob_len > HYRX_WASM_MAX_HEADER_BLOB_BYTES ||
+        content_properties_blob_len > HYRX_WASM_MAX_CONTENT_PROPERTIES_BYTES) {
         hyrx_set_error(HYRX_WASM_ERROR_LIMIT_EXCEEDED);
         return 0;
     }
@@ -267,7 +271,8 @@ uint32_t hyrx_publish_with_metadata(
     }
     hyrx_message_t *msg = hyrx_message_create(routing_key, payload, payload_len);
     if (!msg) { hyrx_set_error(HYRX_WASM_ERROR_ALLOCATION_FAILED); return 0; }
-    if (!hyrx_wasm_apply_metadata(msg, message_id, headers_blob, headers_blob_len)) {
+    if (!hyrx_wasm_apply_metadata(msg, message_id, headers_blob, headers_blob_len) ||
+        hyrx_message_set_content_properties(msg, content_properties_blob, content_properties_blob_len) != 0) {
         hyrx_message_destroy(msg);
         hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT);
         return 0;
@@ -278,18 +283,31 @@ uint32_t hyrx_publish_with_metadata(
     return result;
 }
 
-/// Publish directly to a queue with application-supplied identity and headers.
-uint32_t hyrx_publish_to_queue_with_metadata(
+/// Backward-compatible metadata publish; no content-property bytes.
+uint32_t hyrx_publish_with_metadata(
     const char *routing_key, const uint8_t *payload, uint32_t payload_len,
-    const char *queue_name, uint64_t message_id,
+    const char *exchange_name, uint64_t message_id,
     const uint8_t *headers_blob, uint32_t headers_blob_len
 ) {
+    return hyrx_publish_with_envelope(routing_key, payload, payload_len, exchange_name,
+        message_id, headers_blob, headers_blob_len, NULL, 0);
+}
+
+/// Publish directly to a queue with application-supplied identity, headers and content properties.
+uint32_t hyrx_publish_to_queue_with_envelope(
+    const char *routing_key, const uint8_t *payload, uint32_t payload_len,
+    const char *queue_name, uint64_t message_id,
+    const uint8_t *headers_blob, uint32_t headers_blob_len,
+    const uint8_t *content_properties_blob, uint32_t content_properties_blob_len
+) {
     if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0; }
-    if (!routing_key || !queue_name || (payload_len && !payload) || (headers_blob_len && !headers_blob)) {
+    if (!routing_key || !queue_name || (payload_len && !payload) || (headers_blob_len && !headers_blob) ||
+        (content_properties_blob_len && !content_properties_blob)) {
         hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT);
         return 0;
     }
-    if (payload_len > HYRX_MAX_PAYLOAD_BYTES || headers_blob_len > HYRX_WASM_MAX_HEADER_BLOB_BYTES) {
+    if (payload_len > HYRX_MAX_PAYLOAD_BYTES || headers_blob_len > HYRX_WASM_MAX_HEADER_BLOB_BYTES ||
+        content_properties_blob_len > HYRX_WASM_MAX_CONTENT_PROPERTIES_BYTES) {
         hyrx_set_error(HYRX_WASM_ERROR_LIMIT_EXCEEDED);
         return 0;
     }
@@ -302,7 +320,8 @@ uint32_t hyrx_publish_to_queue_with_metadata(
     }
     hyrx_message_t *msg = hyrx_message_create(routing_key, payload, payload_len);
     if (!msg) { hyrx_set_error(HYRX_WASM_ERROR_ALLOCATION_FAILED); return 0; }
-    if (!hyrx_wasm_apply_metadata(msg, message_id, headers_blob, headers_blob_len)) {
+    if (!hyrx_wasm_apply_metadata(msg, message_id, headers_blob, headers_blob_len) ||
+        hyrx_message_set_content_properties(msg, content_properties_blob, content_properties_blob_len) != 0) {
         hyrx_message_destroy(msg);
         hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT);
         return 0;
@@ -311,6 +330,16 @@ uint32_t hyrx_publish_to_queue_with_metadata(
     hyrx_message_destroy(msg);
     hyrx_set_error(result == 1 ? HYRX_WASM_ERROR_NONE : HYRX_WASM_ERROR_ALLOCATION_FAILED);
     return result;
+}
+
+/// Backward-compatible metadata publish; no content-property bytes.
+uint32_t hyrx_publish_to_queue_with_metadata(
+    const char *routing_key, const uint8_t *payload, uint32_t payload_len,
+    const char *queue_name, uint64_t message_id,
+    const uint8_t *headers_blob, uint32_t headers_blob_len
+) {
+    return hyrx_publish_to_queue_with_envelope(routing_key, payload, payload_len, queue_name,
+        message_id, headers_blob, headers_blob_len, NULL, 0);
 }
 
 /// Backward-compatible publish without optional metadata.
@@ -411,6 +440,33 @@ uint64_t hyrx_delivery_message_id(uint64_t consumer_id, uint64_t delivery_tag) {
     if (!message) { hyrx_set_error(HYRX_WASM_ERROR_INVALID_DELIVERY); return 0; }
     hyrx_set_error(HYRX_WASM_ERROR_NONE);
     return message->message_id;
+}
+
+/// Return opaque AMQP content-property byte length, or UINT32_MAX for an invalid delivery.
+uint32_t hyrx_delivery_content_properties_size(uint64_t consumer_id, uint64_t delivery_tag) {
+    if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0xffffffffu; }
+    const hyrx_message_t *message = hyrx_engine_get_delivery(g_engine, consumer_id, delivery_tag);
+    if (!message) { hyrx_set_error(HYRX_WASM_ERROR_INVALID_DELIVERY); return 0xffffffffu; }
+    uint32_t size = hyrx_message_content_properties_size(message);
+    hyrx_set_error(HYRX_WASM_ERROR_NONE);
+    return size;
+}
+
+/// Read opaque AMQP content-property bytes. Returns bytes written, or zero.
+uint32_t hyrx_read_delivery_content_properties(
+    uint64_t consumer_id, uint64_t delivery_tag, uint8_t *out_buf, uint32_t buf_len
+) {
+    if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0; }
+    const hyrx_message_t *message = hyrx_engine_get_delivery(g_engine, consumer_id, delivery_tag);
+    if (!message) { hyrx_set_error(HYRX_WASM_ERROR_INVALID_DELIVERY); return 0; }
+    uint32_t size = 0;
+    const uint8_t *data = hyrx_message_content_properties(message, &size);
+    if (size == 0) { hyrx_set_error(HYRX_WASM_ERROR_NONE); return 0; }
+    if (!out_buf) { hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT); return 0; }
+    if (buf_len < size) { hyrx_set_error(HYRX_WASM_ERROR_BUFFER_TOO_SMALL); return 0; }
+    memcpy(out_buf, data, size);
+    hyrx_set_error(HYRX_WASM_ERROR_NONE);
+    return size;
 }
 
 /// Return encoded header byte length, or UINT32_MAX for an invalid delivery.
