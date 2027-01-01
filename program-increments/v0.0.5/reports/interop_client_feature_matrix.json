@@ -132,7 +132,7 @@
       "cross_node_replication",
       "distributed_failover"
     ],
-    "latest_expanded_run": "PASS: multi-client workflow #160 completed every step successfully. Node, Java and Go AMQP suites; all-four-client AMQPS/mTLS; Pika content/push/lifecycle; three Node/Java/Go broker replacement cycles; four-client connection-only in-flight redelivery with redelivered=true; and bounded blocked-TLS-read SIGTERM exit passed. Certificate-expiry negative-probe qualification remains pending fast CI #699.",
+    "latest_expanded_run": "PASS: multi-client workflow #160 completed every step successfully. Node, Java and Go AMQP suites; all-four-client AMQPS/mTLS; Pika content/push/lifecycle; three Node/Java/Go broker replacement cycles; four-client connection-only in-flight redelivery with redelivered=true; and bounded blocked-TLS-read SIGTERM exit passed. Certificate-expiry negative-probe qualification remains pending fast CI #700.",
     "scope_boundary": "The first-release client matrix is complete for the explicitly advertised subset. Every unclaimed capability remains not_proven and is not implied by a baseline client PASS. TLS termination while blocked in SSL_read is bounded by immediate process exit; graceful TLS close_notify is not promised.",
     "not_proven_guarantees": [
       "automatic_client_connection_or_topology_recovery",
