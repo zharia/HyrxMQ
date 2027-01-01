@@ -440,3 +440,7 @@ envelope in PR5.
 - `benchmarks/perf/three_broker/REPORT_FINAL2.md` — performance baseline
 - `program-increments/v0.0.4/reports/PERF_OPTIMIZATION.md` — hot-path history
 - `KUBERNETES.md`, `CHANGELOG.md`, `RELEASE_NOTES.md`
+
+### Latest WSS fixture correction
+
+The WSS test fixture now uses the AMQP minimum valid `frame_max` of 4096. The prior 512-byte fixture was invalid under the production configuration validator. Requalification is running in [fast CI #708](https://github.com/zharia/HyrxMQ/actions/runs/53193822045).
