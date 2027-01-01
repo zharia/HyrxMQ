@@ -46,6 +46,7 @@ from hyrx.core.storage import (
 from hyrxmq.config import HyrxMQConfig
 from hyrxmq.listener import AMQPListener, UDSAMQPListener, WSSAMQPListener
 from hyrxmq.shutdown import install_shutdown_signal_handler
+from hyrxmq.logging import log_level_rank
 from hyrx.core.storage import FileSystemOps
 
 
@@ -316,6 +317,9 @@ def main() raises:
     var cfg = HyrxMQConfig()
     cfg.listen_host = getenv("HYRXMQ_HOST", "127.0.0.1")
     cfg.port = _resolve_port()
+    var log_level = getenv("HYRXMQ_LOG_LEVEL", "INFO")
+    if log_level_rank(log_level) < 0:
+        raise "main_listen: invalid HYRXMQ_LOG_LEVEL '" + log_level + "' (DEBUG|INFO|WARN|ERROR)"
     # AMQP heartbeat interval override; zero disables heartbeat negotiation.
     var hb = getenv("HYRXMQ_HEARTBEAT_SECS", "")
     if len(hb.bytes()) > 0:
