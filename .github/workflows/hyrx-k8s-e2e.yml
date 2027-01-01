@@ -62,6 +62,7 @@ jobs:
             --scanners vuln,misconfig \
             --skip-dirs /repo/benchmarks \
             --skip-dirs /repo/vendor/flare/benchmark \
+            --skip-dirs /repo/vendor/flare/benchmark/baselines \
             --format json --output /repo/security-reports/trivy-source.json \
             --exit-code 0 /repo
 
@@ -81,6 +82,9 @@ jobs:
             aquasec/trivy:0.77.0 image \
             --format cyclonedx --output /repo/security-reports/image-sbom.cdx.json \
             "${IMAGE}"
+
+      - name: Enforce release security scan threshold (no HIGH or CRITICAL findings)
+        run: python scripts/interop/scan_policy.py security-reports/trivy-source.json security-reports/trivy-image.json
 
       - name: Retain security scan and SBOM reports
         if: always()
