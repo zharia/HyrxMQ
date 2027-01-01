@@ -129,3 +129,14 @@ The test is a deterministic allocation-site sweep with one queue, one direct exc
 ## Latest full-repository verification
 
 CI [53100806891](https://github.com/zharia/HyrxMQ/actions/runs/53100806891) passed all four repository jobs on `3db1d0bf67dfee56b2966c15a4cd66bbd13ddce5`, including the corrected direct live-delivery failure sequence. The exchange-routed extension was committed after that run and remains pending CI.
+
+
+## FSM-04 exchange-routed live-delivery sweep — full CI passed
+
+The six-position allocation-failure sweep for `hyrx_publish_with_metadata` through a bound direct exchange is now qualified by full-repository CI [53106438681](https://github.com/zharia/HyrxMQ/actions/runs/53106438681), which passed all four jobs on source commit `6b8dd22431713862f93162e50365ec619d3f7d37`. The test preserves a prefetch-one in-flight baseline delivery across every injected failure, verifies payload readability and unchanged ready depth/publication/delivery/acknowledgement counters, then successfully ACKs the baseline.
+
+This completes the CI gate for the direct-queue and exchange-routed live-delivery sweeps. FSM-04 as a whole remains incomplete: other allocation-bearing transitions and bounded multi-operation failure sequences have not been exhaustively explored.
+
+## Latest source increment — ABI-08, CI pending
+
+Commit `62e2383ed03c7dca251a010dea96e01f17b02795` adds repeated zero-size allocation checks and raw invalid-delivery sentinel/error checks across delivery accessors, including valid empty-payload/no-header delivery values. The new test code is not yet qualified by CI. The existing FSM-01/02/03/03B bounds and trace counts are unchanged; no larger state space is claimed.
