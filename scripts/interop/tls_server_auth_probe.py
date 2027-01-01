@@ -122,6 +122,44 @@ def main():
             detail = "connection completed with unrelated trust anchor"
         record("untrusted issuer is rejected", rejected, detail)
 
+        # OpenSSL must reject an expired server leaf even when it is
+        # presented with a matching trust anchor and hostname. This is a
+        # dedicated negative test for X.509 time-validity verification.
+        expired_cert = os.path.join(workdir, "expired-server.pem")
+        expired_key = os.path.join(workdir, "expired-server-key.pem")
+        try:
+            subprocess.run(
+                ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                 "-keyout", expired_key, "-out", expired_cert, "-days", "-1",
+                 "-subj", "/CN=localhost",
+                 "-addext", "subjectAltName=DNS:localhost"],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            stop_broker(proc)
+            proc = None
+            proc, _ = start_broker(expired_cert, expired_key, verify_peer="false")
+            expired_client = ssl.create_default_context(cafile=expired_cert)
+            expired_client.check_hostname = True
+            rejected = False
+            detail = "connection completed without certificate-time rejection"
+            try:
+                with expired_client.wrap_socket(
+                    socket.create_connection((HOST, PORT), timeout=6),
+                    server_hostname="localhost",
+                ) as tls:
+                    tls.settimeout(3)
+                    rejected = not amqp_start(tls)
+            except ssl.SSLCertVerificationError as exc:
+                detail = str(exc)
+                rejected = exc.verify_code == 10 or "expired" in exc.verify_message.lower()
+            except (ssl.SSLError, OSError, TimeoutError) as exc:
+                detail = str(exc)
+                rejected = "expired" in detail.lower()
+            record("expired server certificate is rejected", rejected, detail)
+        except Exception as exc:
+            record("expired server certificate is rejected", False,
+                   "%s: %s" % (type(exc).__name__, exc))
+
         return 0 if table() else 1
     finally:
         stop_broker(proc)
