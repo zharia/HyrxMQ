@@ -1,0 +1,6 @@
+# Deliberately reviewed false positives in the current source scan.
+# DS-0031: HYRXMQ_REQUIRE_EXPLICIT_AUTH is a boolean policy switch, not a credential.
+# KSV-01010: hyrxmq-config contains numeric runtime limits and listener settings;
+# it contains no credentials, tokens, keys or user-provided secret material.
+DS-0031
+KSV-01010
