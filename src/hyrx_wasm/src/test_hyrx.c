@@ -101,6 +101,20 @@ static void test_message(void) {
     ASSERT(strcmp(hyrx_message_get_header(msg, "content-type"), "application/json") == 0);
     ASSERT(hyrx_message_get_header(msg, "missing") == NULL);
 
+    const uint8_t property_bytes[] = {0x00, 0x3c, 0x00, 0x00, 0x01, 0x02};
+    ASSERT(hyrx_message_set_content_properties(msg, property_bytes, sizeof(property_bytes)) == 0);
+    ASSERT(hyrx_message_content_properties_size(msg) == sizeof(property_bytes));
+    hyrx_message_t *clone = hyrx_message_clone(msg);
+    ASSERT(clone != NULL);
+    uint32_t property_len = 0;
+    const uint8_t *cloned_properties = hyrx_message_content_properties(clone, &property_len);
+    ASSERT(property_len == sizeof(property_bytes));
+    ASSERT(memcmp(cloned_properties, property_bytes, sizeof(property_bytes)) == 0);
+    ASSERT(hyrx_message_set_content_properties(msg, NULL, 0) == 0);
+    ASSERT(hyrx_message_content_properties_size(msg) == 0);
+    ASSERT(hyrx_message_content_properties_size(clone) == sizeof(property_bytes));
+    hyrx_message_destroy(clone);
+
     hyrx_message_destroy(msg);
 
     hyrx_message_t *empty = hyrx_message_create("empty", NULL, 0);
