@@ -72,7 +72,7 @@ verification:
     volatile_restart_state_reset: passed
     product_qualification_filter_syntax: passed
     hyrxwasm_extended_soak: passed
-  previous_fast_ci:
+  historical_fast_ci_521:
     workflow_run: 53131732676
     workflow_run_number: 521
     conclusion: success
@@ -83,7 +83,7 @@ verification:
     includes: "Pixi runtime-library and obsolete-volume corrections; Node/Java/Go/Pika QoS and get probe updates."
     previous_successful_run: 53131110036
     previous_successful_run_number: 517
-  previous_fast_ci:
+  previous_fast_ci_535:
     workflow_run: 53141021196
     workflow_run_number: 535
     conclusion: success
@@ -93,22 +93,45 @@ verification:
     hyrxwasm_native_module_and_extended_soak: passed
     browser_compatibility_chromium_firefox_webkit: passed
     includes: "Cumulative Prometheus histogram bucket correction and regression test."
+  latest_fast_ci:
+    workflow_run: 53147967046
+    workflow_run_number: 557
+    conclusion: success
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53147967046
+    broker_build_and_router_regression: passed
+    ephemeral_broker_image_and_authentication: passed
+    hyrxwasm_native_module_and_extended_soak: passed
+    browser_compatibility_chromium_firefox_webkit: passed
+    includes: "Runtime stdout logging, connection-lifecycle correlation and active-peer bounded plaintext TCP shutdown."
   latest_fast_ci_attempt:
-    workflow_run: 53141815376
-    workflow_run_number: 536
+    workflow_run: 53148306676
+    workflow_run_number: 558
     status_at_update: in_progress
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53141815376
-    broker_build_and_router_regression_job: passed
-    metrics_export_regression: pass
-    structured_logging_redaction_regression: pass
-    other_fast_ci_jobs: in_progress
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53148306676
+    source_commit: 67948f611a529546cc0fdd8f042ba2a5226238d7
+    includes: "Kind harness exit-status correction and commit-addressed deployment workflow."
+  latest_kubernetes_lifecycle:
+    workflow: .github/workflows/hyrx-k8s-e2e.yml
+    workflow_run: 53148322851
+    workflow_run_number: 1
+    status_at_update: in_progress
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53148322851
+    scope: "Commit-addressed image, kind rollout, AMQP 5672 TCP probes, resource contract and termination exit."
+  latest_client_matrix_attempt:
+    workflow: .github/workflows/hyrx-client-interop.yml
+    workflow_run: 53147967048
+    workflow_run_number: 48
+    status_at_update: in_progress
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53147967048
+    source_commit: 77df3a1bf3eb17502e7eab9e726919f8c9075ee3
+    scope: "2-second negotiated heartbeat idle-liveness probes for Pika, Node, Java and Go."
   latest_reconnect_churn:
     harness: scripts/interop/restart_reconnect_churn.py
     workflow: .github/workflows/hyrx-reconnect-churn.yml
-    workflow_run: 53140267137
-    workflow_run_number: 2
+    workflow_run: 53146897815
+    workflow_run_number: 10
     workflow_conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53140267137
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53146897815
     initial_baseline_run: 53130006190
     cycles: 10
     client: pika 1.4.4
@@ -117,16 +140,22 @@ verification:
     evidence_report: program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md
   latest_client_matrix:
     workflow: .github/workflows/hyrx-client-interop.yml
-    workflow_run: 53141021246
-    workflow_run_number: 24
+    workflow_run: 53147456628
+    workflow_run_number: 42
     workflow_conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53141021246
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53147456628
     previous_successful_baseline_run: 53131732794
     previous_successful_baseline_run_number: 10
     previous_nack_run: 53140405339
     previous_nack_run_number: 15
-    pika_lifecycle_run: 53141021246
-    pika_lifecycle_assertions: 20
+    pika_lifecycle_run: 53147456628
+    pika_lifecycle_assertions: 24
+    all_four_clients_transactions: pass
+    all_four_clients_multiple_consumers: pass
+    pika_publisher_confirms: pass
+    pika_mandatory_return: pass
+    runtime_structured_logging_probe: pass
+    bounded_active_tcp_shutdown_probe: pass
     all_four_clients_basic_nack_requeue: pass
     all_four_clients_basic_reject_requeue: pass
     all_four_clients_qos_prefetch_enforcement: pass
@@ -140,7 +169,7 @@ verification:
     all_clients_basic_get: pass
     all_clients_qos_method_acceptance: pass
     pika_async_push: pass
-    followup_note: "Run #24 passed QoS prefetch enforcement, basic.nack requeue and basic.reject requeue across Pika, Node, Java and Go. Pika lifecycle passed 20/20 assertions. TLS, Pika confirms/mandatory returns, transactions, multiple consumers, per-client heartbeat, automatic recovery and cross-client churn remain open."
+    followup_note: "Run #42 passed four-client QoS/nack/reject, transaction commit/rollback and multiple consumers. Pika confirms/mandatory returns and lifecycle 24/24 also passed. TLS/mTLS, per-client heartbeat qualification, automatic recovery and cross-client restart churn remain open."
     evidence_report: program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md
     machine_readable_matrix: program-increments/v0.0.5/reports/interop_client_feature_matrix.json
 
@@ -148,7 +177,7 @@ evidence:
   tests:
     command: pixi run test
     historical_claim: "52/0 PASS (2026 baseline; not current 2027 evidence)"
-    current_focused_regressions: "tests/phase10/metrics_export_test.mojo includes cumulative Prometheus histogram bucket assertions; CI run #526 is in progress."
+    current_focused_regressions: "Metrics exporter and structured logging regressions passed in fast CI #536; full fast CI #557 passed, and #558 is exercising the kind harness correction."
     source: docs/engineering/CURRENT_STATE.md
     run_by_suite: "Historical baseline only; current full-suite receipt must be refreshed from clean checkout."
     not_run_by_suite: "tests/fuzz, tests/performance, tests/unit, tests/_selftest (unless a named workflow explicitly includes them)"
