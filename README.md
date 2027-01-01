@@ -198,8 +198,10 @@ measurement remain a separate performance qualification activity.
   failure rate limiting, OpenSSL-backed TLS/mTLS via Flare, `HYRXMQ_USERS` configuration
 - Transports: TCP (+ optional TLS), UDS (incl. abstract namespace), WSS
 - In-memory state only: queues, exchanges, messages and delivery state are volatile and process-lifetime-bound. No persistence or restart recovery is promised.
-- Operations: Prometheus/JSON metrics, latency histograms, structured JSON
-  logging with correlation IDs, `/health` + `/ready`, graceful shutdown seam
+- Operations: Prometheus/JSON snapshot exporters and a graceful-shutdown seam.
+  Structured JSON record formatting and severity filtering are implemented,
+  but built-in log sinks, rotation and end-to-end connection correlation are
+  not. The first-release profile does not expose an in-process admin HTTP API.
 - Resource governance: message/queue/exchange/channel/connection/memory limits,
   connection idle timeout, per-connection backpressure
 
