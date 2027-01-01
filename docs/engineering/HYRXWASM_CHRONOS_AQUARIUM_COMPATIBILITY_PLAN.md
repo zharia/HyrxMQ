@@ -129,7 +129,7 @@ The repository source distinguishes three things that must not be conflated:
 
 | Reference | Client/runtime | Transport evidenced in source | What it proves | Limitation for Chronos Aquarium |
 |---|---|---|---|---|
-| `benchmarks/interfaces/go/transport.go` + `amqp.go` | In-repo Go raw AMQP 0-9-1 benchmark client | TCP; WebSocket; WSS selectable | A single AMQP client can use a byte-stream transport seam; WS upgrade requests `amqp` | Benchmark subset, not production library; Go networking stack, not browser JS |
+| `benchmarks/interfaces/go/transport.go` + `amqp.go` | In-repo Go raw AMQP 0-9-1 benchmark client | TCP; WebSocket; WSS selectable | A single AMQP client can use a byte-stream transport seam; WS upgrade requests `hyrx-amqp091` | Benchmark subset, not production library; Go networking stack, not browser JS |
 | `scripts/interop/node_interop.js` | Node `amqplib` | AMQP over TCP | Independent Node client interoperability | Not a browser runtime or WSS proof |
 | `scripts/interop/JavaInterop.java` | Java RabbitMQ AMQP client | AMQP over TCP | Independent Java client interoperability | Not a browser runtime or WSS proof |
 | `scripts/interop/go_interop/main.go` | Go `amqp091-go` | AMQP over TCP | Independent Go client interoperability | Not a browser runtime or WSS proof |
@@ -152,7 +152,7 @@ Do not add networking to HyrxWASM merely because it is the WASM package. Keep it
 - Add the minimal AMQP 0-9-1 functionality needed for browser-based producers and consumers, reusing existing HyrxMQ protocol semantics.
 - Preserve message payload bytes and expose required AMQP message properties/headers, including message/correlation IDs, content type/encoding and delivery metadata.
 - Explicit publish/consume/get and ack/nack/reject outcomes; bounded prefetch/backpressure and payload limits.
-- Browser-compatible remote transport through HyrxMQ's WSS endpoint carrying AMQP 0-9-1 (custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket binding); prove interoperability with a real browser AMQP 0-9-1 client.
+- Browser-compatible remote transport through HyrxMQ's WSS endpoint carrying AMQP 0-9-1 (custom Hyrx AMQP 0-9-1 WebSocket binding); prove interoperability with a real browser AMQP 0-9-1 client.
 - Explicit TLS, origin allowlisting, authentication and least-privilege credential handling for browser connections.
 - Error reporting, memory safety, reconnect semantics and focused interoperability tests.
 - Local embedded-WASM and remote-broker qualification reported as separate deployment modes.
@@ -720,3 +720,8 @@ The current actual-WASM smoke passed 50,000 cycles in 244.2 ms and the 250,000-c
 ## HyrxWASM prerequisite update — ABI 1.3
 
 The earlier 1.2/35-export status above is historical. The current prerequisite is ABI 1.3 with 39 public exports. Four additive functions preserve AMQP Basic content-header bytes across publish, message cloning and delivery readback. The corresponding 39-export matrix and PI-HW-AMQP-001 record the current implementation and outstanding qualification. Do not treat the new ABI as full AMQP conformance; the semantic facade, protocol state machine and WSS interoperability gates remain open.
+
+
+### WebSocket binding standards correction
+
+The repository's WSS listener carries AMQP 0-9-1 and therefore uses the custom `hyrx-amqp091` subprotocol. RFC 7395 is XMPP over WebSocket; OASIS AMQP WSB is for AMQP 1.0. The earlier `amqp` subprotocol label was incorrect for this 0-9-1 wire protocol. See [the binding specification](HYRXWASM_AMQP_WEBSOCKET_BINDING.md).
