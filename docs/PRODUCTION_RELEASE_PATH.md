@@ -114,7 +114,7 @@ security posture.
 - [x] Qualify bounded live queue/consumer failure behaviour: queue-capacity
   rejection, 8-consumer cancellation with exact ownership/requeue semantics,
   exact message accounting, slow-consumer drain, 100 reconnects and 50
-  malformed-frame connections passed in [stress run #41](https://github.com/zharia/HyrxMQ/actions/runs/53190620314).
+  malformed-frame connections passed in [stress run #42](https://github.com/zharia/HyrxMQ/actions/runs/53190937674).
   The Router regression explicitly proves cancelling one consumer leaves
   sibling in-flight deliveries acknowledgeable (fast CI #652).
 - [x] Run dependency/source and image vulnerability scans, generate CycloneDX
@@ -254,7 +254,7 @@ AMQP contract, including failure and reconnect.
   publishers / ambiguous ack loss before advertising stronger guarantees.
 - [x] Test bounded slow consumers, consumer cancellation, queue capacity,
   publisher fail-closed behaviour, rapid reconnect and malformed network
-  frames without cross-connection corruption in [stress run #41](https://github.com/zharia/HyrxMQ/actions/runs/53190620314). Larger open-loop saturation, memory exhaustion and production load remain PR5.
+  frames without cross-connection corruption in [stress run #42](https://github.com/zharia/HyrxMQ/actions/runs/53190937674). Larger open-loop saturation, memory exhaustion and production load remain PR5.
 - [x] Document client-feature dispositions and unproven recovery/ordering
   guarantees in the [machine-readable matrix](../program-increments/v0.0.5/reports/interop_client_feature_matrix.json)
   and [known-gaps register](KNOWN_GAPS.md); do not infer automatic recovery
