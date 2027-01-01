@@ -52,7 +52,7 @@ The evidence is scenario-specific and finite. It supports the tested behaviour a
 
 The raw ABI boundary tranche now includes state-preservation tests for invalid reinitialisation, malformed metadata, null non-empty payloads, undersized read buffers, repeated settlement, duplicate consumer removal, invalid statistics pointers and output-buffer sizing. These execute in the actual WASM/JavaScript smoke test. The qualification matrix, evidence and remaining gaps are maintained in [the HyrxWASM failure qualification record](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md).
 
-Latest full-repository qualification CI: [run 53029285010](https://github.com/zharia/HyrxMQ/actions/runs/53029285010), source commit `b562aa9bec9288c1d5404728fcf17eafbd75a66a`. All three jobs passed, including the expanded actual-WASM smoke, 250,000-cycle soak and bounded-memory exhaustion/recovery. The result does not imply exhaustive coverage of every exported function or production financial-message readiness.
+Historical baseline qualification: [run 53029285010](https://github.com/zharia/HyrxMQ/actions/runs/53029285010), source commit `b562aa9bec9288c1d5404728fcf17eafbd75a66a`. All three jobs passed, including the then-current actual-WASM smoke, 250,000-cycle soak and bounded-memory exhaustion/recovery. Superseded by the later four-job qualification runs documented above.
 
 ## Maximum-boundary qualification passed
 
@@ -270,4 +270,7 @@ ABI-05 passed in full CI [53041410414](https://github.com/zharia/HyrxMQ/actions/
 - [Deployment envelope](../../docs/engineering/HYRXWASM_DEPLOYMENT_ENVELOPE.md)
 - [Release disposition](../../docs/engineering/HYRXWASM_RELEASE_DISPOSITION.md)
 
-**Latest source increment:** ABI-08 adds repeated zero-size allocator checks and invalid-delivery raw ABI sentinel checks; ABI-09 corrects lifecycle-first error precedence for hyrx_consume_with_prefetch. Source test commit 1aa534af07c718ac6564b44c42ce92cef72b09f3 passed full-repository CI #531081; the later ABI-10 tranche passed full-repository CI [#531091](https://github.com/zharia/HyrxMQ/actions/runs/53109131585).
+**Latest source increment:** ABI-08 adds repeated zero-size allocator checks and invalid-delivery raw ABI sentinel checks; ABI-09 corrects lifecycle-first error precedence for hyrx_consume_with_prefetch; ABI-10 covers maximum prefetch, unknown nonzero consumer ownership, UINT64_MAX identity and the 16/17-header boundary. ABI-08/09 passed full CI #531081; ABI-10 passed full CI [#531091](https://github.com/zharia/HyrxMQ/actions/runs/53109131585).
+
+
+**Latest ABI-10 qualification metrics:** full CI #531091 passed all four jobs. The 250,000-cycle actual-WASM soak completed in 1,282.8 ms with 1,900,544 bytes stable post-warm-up memory; bounded 16 MiB exhaustion/recovery passed with 14 allocations and 7 reuse operations.
