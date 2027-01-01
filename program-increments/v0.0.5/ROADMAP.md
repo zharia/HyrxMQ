@@ -322,7 +322,8 @@ fast-CI and multi-client qualification runs.
   machine-readable result and explicit PASS / FAIL / NOT PROVEN disposition.
   Extend the matrix to confirms, QoS, mandatory/return, heartbeat, TLS,
   multiple consumers, nack/requeue, transactions where supported and reconnect.
-- **Evidence:** [M6.1 client interop baseline report](reports/M6.1_CLIENT_INTEROP_BASELINE.md)
+- **Evidence:** [M6.1 client interop baseline report](reports/M6.1_CLIENT_INTEROP_BASELINE.md),
+  [machine-readable feature matrix](reports/interop_client_feature_matrix.json),
   [passing workflow run #3](https://github.com/zharia/HyrxMQ/actions/runs/53130865452)
   and [follow-up workflow run #6](https://github.com/zharia/HyrxMQ/actions/runs/53131121997).
 - **Remaining acceptance:** per-client report and machine-readable results
