@@ -130,15 +130,24 @@ def start_container(spec: ContainerSpec) -> ContainerState:
         state.start_time = time.time()
         state.running = True
 
-        if spec.health_cmd:
-            state.ready = health_check(
-                spec.name, spec.health_cmd,
-                retries=spec.health_retries,
-                interval=spec.health_interval)
-            if not state.ready:
-                state.error = f'health check failed after {spec.health_retries} retries'
-        else:
-            state.ready = True
+        # Always qualify the host-published AMQP endpoint. A missing
+        # health command must never be interpreted as "ready": that was a
+        # false-positive in the old HyrxMQ stress profile (health_cmd='').
+        state.ready = False
+        for _ in range(spec.health_retries):
+            try:
+                with socket.create_connection(
+                    ("127.0.0.1", spec.amqp_port), timeout=1.0
+                ):
+                    state.ready = True
+                    break
+            except OSError:
+                time.sleep(spec.health_interval)
+        if not state.ready:
+            state.error = (
+                f'AMQP TCP endpoint 127.0.0.1:{spec.amqp_port} '
+                f'not ready after {spec.health_retries} retries'
+            )
 
     except Exception as e:
         state.error = str(e)
@@ -184,7 +193,7 @@ def hyrxmq_spec(name='bench-hyrx', amqp_port=5673, web_port=8081):
             'HYRXMQ_REQUIRE_EXPLICIT_AUTH': 'true',
         },
         health_cmd='',
-        health_retries=10,
+        health_retries=30,
         health_interval=0.5,
     )
 
