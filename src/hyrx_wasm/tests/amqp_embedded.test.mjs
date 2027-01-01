@@ -317,5 +317,6 @@ test('empty queue deletion and zero-valued exchange deletion are successful', ()
   channel.declareExchange('temporary');
   assert.equal(channel.deleteQueue('empty'), true);
   assert.equal(channel.deleteExchange('temporary'), true);
+  assert.throws(() => channel.deleteExchange('amq.headers'), error => error.replyCode === 403);
   connection.close();
 });
