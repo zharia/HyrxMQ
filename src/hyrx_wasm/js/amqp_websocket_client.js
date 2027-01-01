@@ -289,6 +289,9 @@ export class AMQPWebSocketChannel {
     this.client = client;
     this.id = id;
     this.state = 'open';
+    this.confirmMode = false;
+    this.publishSequence = 0n;
+    this.transactionMode = false;
   }
 
   async declareExchange(name, type = 'direct', options = {}) {
@@ -505,6 +508,75 @@ export class AMQPWebSocketChannel {
     return Object.freeze({ deliveryTag, redelivered, exchange, routingKey, messageCount, body, properties: header.properties });
   }
 
+
+  async confirmSelect() {
+    this._assertOpen();
+    if (this.confirmMode) return true;
+    this.client._sendMethod(this.id, 85, 10);
+    await this.client._expectMethod(85, 11, this.id);
+    this.confirmMode = true;
+    return true;
+  }
+
+  async waitForConfirm(sequence) {
+    this._assertOpen();
+    const target = BigInt(sequence);
+    if (!this.confirmMode || target < 1n || target > this.publishSequence) {
+      throw new RangeError('No publisher-confirm sequence is outstanding');
+    }
+    while (true) {
+      const frame = await this.client._nextFrame();
+      if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
+      if (frame.type !== AMQP_FRAME.METHOD || frame.channel !== this.id) {
+        throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Unexpected frame while waiting for publisher confirm', 60, 80, 'channel');
+      }
+      const reader = new Reader(frame.payload);
+      const classId = reader.u16();
+      const methodId = reader.u16();
+      if (classId !== 60 || (methodId !== 80 && methodId !== 120)) {
+        throw new AMQPError(AMQP_REPLY.COMMAND_INVALID, 'Expected basic.ack or basic.nack publisher confirm', classId, methodId, 'channel');
+      }
+      const deliveryTag = reader.u64();
+      const multiple = (reader.u8() & 1) !== 0;
+      if (reader.remaining !== 0) throw new TypeError('Trailing bytes in publisher confirm');
+      const coversTarget = multiple ? deliveryTag >= target : deliveryTag === target;
+      if (!coversTarget) continue;
+      if (methodId === 120) throw new AMQPError(AMQP_REPLY.INTERNAL_ERROR, `Broker negatively acknowledged publish sequence ${target}`, 60, 120, 'channel');
+      return true;
+    }
+  }
+
+  async waitForConfirms() {
+    if (!this.confirmMode) return true;
+    if (this.publishSequence === 0n) return true;
+    return this.waitForConfirm(this.publishSequence);
+  }
+
+  async txSelect() {
+    this._assertOpen();
+    if (this.confirmMode) throw new AMQPError(AMQP_REPLY.PRECONDITION_FAILED, 'AMQP transactions and publisher confirms are mutually exclusive', 90, 10, 'channel');
+    this.client._sendMethod(this.id, 90, 10);
+    await this.client._expectMethod(90, 11, this.id);
+    this.transactionMode = true;
+    return true;
+  }
+
+  async txCommit() {
+    this._assertOpen();
+    if (!this.transactionMode) throw new AMQPError(AMQP_REPLY.PRECONDITION_FAILED, 'Channel is not in transaction mode', 90, 20, 'channel');
+    this.client._sendMethod(this.id, 90, 20);
+    await this.client._expectMethod(90, 21, this.id);
+    return true;
+  }
+
+  async txRollback() {
+    this._assertOpen();
+    if (!this.transactionMode) throw new AMQPError(AMQP_REPLY.PRECONDITION_FAILED, 'Channel is not in transaction mode', 90, 30, 'channel');
+    this.client._sendMethod(this.id, 90, 30);
+    await this.client._expectMethod(90, 31, this.id);
+    return true;
+  }
+
   publish(exchange, routingKey, body, { properties = {}, mandatory = false, immediate = false } = {}) {
     this._assertOpen();
     if (mandatory || immediate) {
@@ -518,13 +590,14 @@ export class AMQPWebSocketChannel {
     this.client._sendMethod(this.id, 60, 40, writer => {
       writer.u16(0); writer.shortstr(exchange); writer.shortstr(routingKey); writer.u8(0);
     });
+    const sequence = this.confirmMode ? ++this.publishSequence : null;
     this.client.stream.sendFrame(AMQP_FRAME.HEADER, this.id,
       encodeBasicContentHeader(properties, BigInt(payload.byteLength)));
     const maximum = this.client.frameMax === 0 ? 65536 : this.client.frameMax - 8;
     for (let offset = 0; offset < payload.length; offset += maximum) {
       this.client.stream.sendFrame(AMQP_FRAME.BODY, this.id, payload.subarray(offset, Math.min(offset + maximum, payload.length)));
     }
-    return Object.freeze({ sent: true, bytes: payload.byteLength });
+    return Object.freeze({ sent: true, bytes: payload.byteLength, sequence });
   }
 
 
