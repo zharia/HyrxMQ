@@ -76,8 +76,12 @@ node_name = hyrxmq@config-probe
         "HYRXMQ_PORT": "5679",
         "HYRXMQ_NODE_NAME": "hyrxmq@override",
         "HYRXMQ_MAX_CONNECTIONS": "32",
+        "HYRXMQ_FRAME_MAX": "8192",
+        "HYRXMQ_HEARTBEAT_SECS": "15",
+        "HYRXMQ_DEFAULT_QUEUE_CAPACITY": "256",
         "HYRXMQ_MAX_MESSAGE_SIZE": "8192",
         "HYRXMQ_MAX_QUEUES": "12",
+        "HYRXMQ_MAX_CHANNELS_PER_CONNECTION": "64",
         "HYRXMQ_MAX_EXCHANGES": "13",
         "HYRXMQ_IDLE_TIMEOUT_SECS": "120",
         "HYRXMQ_MAX_MEMORY_BYTES": "268435456",
@@ -89,8 +93,12 @@ node_name = hyrxmq@config-probe
         "port=5679",
         "node_name=hyrxmq@override",
         "max_connections=32",
+        "frame_max=8192",
+        "heartbeat_secs=15",
+        "default_queue_capacity=256",
         "max_message_size=8192",
         "max_queues=12",
+        "max_channels_per_connection=64",
         "max_exchanges=13",
         "idle_timeout_secs=120",
         "max_memory_bytes=268435456",
@@ -108,6 +116,17 @@ node_name = hyrxmq@config-probe
     expect_rejected("unsupported-version", "config_version = 2\nport = 5678\n")
     expect_rejected("unknown-key", "config_version = 1\nmade_up = true\n")
     expect_rejected("port-range", "config_version = 1\nport = 70000\n")
+    expect_rejected("frame-min-file", "config_version = 1\nframe_max = 4095\n")
+    expect_rejected(
+        "frame-min-environment",
+        "config_version = 1\nframe_max = 8192\n",
+        overrides={"HYRXMQ_FRAME_MAX": "4095"},
+    )
+    expect_rejected(
+        "malformed-resource-override",
+        "config_version = 1\n",
+        overrides={"HYRXMQ_MAX_CONNECTIONS": "not-an-integer"},
+    )
     expect_rejected(
         "storage-out-of-scope",
         "config_version = 1\nstorage_mode = file\n",
