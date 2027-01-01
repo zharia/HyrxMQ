@@ -114,6 +114,7 @@ export class AMQPWebSocketClient {
     this.state = 'idle';
     this.serverProperties = new Map();
     this.channels = new Set();
+    this.channelObjects = new Map();
     this.frames = [];
     this.waiters = [];
     this.stream.onFrame(frame => {
@@ -218,7 +219,9 @@ export class AMQPWebSocketClient {
     const outOfBand = reader.longstr();
     if (outOfBand.length !== 0 || reader.remaining !== 0) throw new TypeError('Malformed channel.open-ok payload');
     this.channels.add(channelId);
-    return new AMQPWebSocketChannel(this, channelId);
+    const channel = new AMQPWebSocketChannel(this, channelId);
+    this.channelObjects.set(channelId, channel);
+    return channel;
   }
 
   async close() {
@@ -234,6 +237,8 @@ export class AMQPWebSocketClient {
     }
     this.stream.close(1000, 'AMQP connection closed');
     this.state = 'closed';
+    for (const channel of this.channelObjects.values()) channel.state = 'closed';
+    this.channelObjects.clear();
     this.channels.clear();
   }
 
@@ -273,7 +278,25 @@ export class AMQPWebSocketClient {
         const replyText = reader.shortstr();
         const failedClass = reader.u16();
         const failedMethod = reader.u16();
-        throw new AMQPError(replyCode, replyText, failedClass, failedMethod, 'connection');
+        const error = new AMQPError(replyCode, replyText, failedClass, failedMethod, 'connection');
+        this.state = 'closed';
+        for (const item of this.channelObjects.values()) item.state = 'closed';
+        this.channelObjects.clear();
+        this.channels.clear();
+        this.stream.close(1002, 'AMQP connection closed by broker');
+        throw error;
+      }
+      if (receivedClass === 20 && receivedMethod === 40 && channel !== 0) {
+        const replyCode = reader.u16();
+        const replyText = reader.shortstr();
+        const failedClass = reader.u16();
+        const failedMethod = reader.u16();
+        const error = new AMQPError(replyCode, replyText, failedClass, failedMethod, 'channel');
+        const item = this.channelObjects.get(channel);
+        if (item) item.state = 'closed';
+        this.channelObjects.delete(channel);
+        this.channels.delete(channel);
+        throw error;
       }
       throw new AMQPError(AMQP_REPLY.COMMAND_INVALID,
         `Expected AMQP method ${classId}.${methodId}, received ${receivedClass}.${receivedMethod}`,
@@ -744,6 +767,7 @@ export class AMQPWebSocketChannel {
     await this.client._expectMethod(20, 41, this.id);
     this.state = 'closed';
     this.client.channels.delete(this.id);
+    this.client.channelObjects.delete(this.id);
   }
 
   _assertOpen() {
