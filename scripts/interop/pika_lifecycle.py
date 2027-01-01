@@ -259,14 +259,16 @@ def main():
             confirm_ch.confirm_delivery()
             confirm_queue = "hyrx.pika.confirm.q"
             confirm_ch.queue_declare(queue=confirm_queue, exclusive=True, auto_delete=True)
-            confirmed = confirm_ch.basic_publish(
+            # Pika's BlockingChannel.basic_publish() returns None on ACK;
+            # it raises NackError/UnroutableError on a negative outcome.
+            # A truthy return value is not part of Pika's confirm API.
+            confirm_ch.basic_publish(
                 exchange="", routing_key=confirm_queue, body=b"pika-confirmed",
                 mandatory=True,
             )
             got_confirmed = confirm_ch.basic_get(confirm_queue, auto_ack=False)
             ok = (
-                confirmed is True
-                and got_confirmed[0] is not None
+                got_confirmed[0] is not None
                 and got_confirmed[2] == b"pika-confirmed"
             )
             if got_confirmed[0] is not None:
