@@ -412,21 +412,39 @@ struct Queue:
     # Delivery tags are per-queue ascending dequeue order, so "all unacked tags
     # ≤ T" is exactly the prefix of _unacked_tags up to the first tag > T.
 
-    def ack_seqs_through(mut self, delivery_tag: UInt64) raises -> List[Int]:
-        """0018: the journal identities of every tag <= delivery_tag, in
-        tag order (the non-consuming preflight the Router tombstones with
-        BEFORE the reclaim destroys the delivery states)."""
+    def ack_seqs_through(
+        mut self,
+        delivery_tag: UInt64,
+        consumer_id: UInt64 = UInt64(0),
+    ) raises -> List[Int]:
+        """Journal identities for the tag prefix owned by consumer_id.
+
+        consumer_id=0 retains the legacy queue-wide helper semantics for
+        low-level queue callers. Router callers pass the actual consumer so
+        sibling subscriptions' in-flight deliveries are not tombstoned.
+        """
         var out = List[Int]()
         for i in range(len(self._unacked_tags)):
             var t = self._unacked_tags[i]
             if t > delivery_tag:
                 break
-            if t in self._unacked:
+            if (
+                t in self._unacked
+                and (
+                    consumer_id == UInt64(0)
+                    or (
+                        t in self._unacked_consumers
+                        and self._unacked_consumers[t] == consumer_id
+                    )
+                )
+            ):
                 out.append(self._unacked[t].storage_seq())
         return out^
 
     def _take_reclaim_through(
-        mut self, delivery_tag: UInt64
+        mut self,
+        delivery_tag: UInt64,
+        consumer_id: UInt64 = UInt64(0),
     ) raises -> List[Buffer]:
         """Pop every unacked message with tag <= delivery_tag, in tag order.
 
@@ -440,6 +458,15 @@ struct Queue:
             var t = self._unacked_tags[i]
             if t > delivery_tag:
                 break
+            if (
+                consumer_id != UInt64(0)
+                and (
+                    t not in self._unacked_consumers
+                    or self._unacked_consumers[t] != consumer_id
+                )
+            ):
+                i += 1
+                continue
             _ = self._unacked_tags.pop(i)
             if t in self._unacked_consumers:
                 _ = self._unacked_consumers.pop(t)
@@ -447,21 +474,25 @@ struct Queue:
             out.append(msg.take_payload())
         return out^
 
-    def ack_reclaim_through(mut self, delivery_tag: UInt64) raises -> List[Buffer]:
+    def ack_reclaim_through(
+        mut self, delivery_tag: UInt64, consumer_id: UInt64 = UInt64(0)
+    ) raises -> List[Buffer]:
         """basic.ack (60,80) multiple=true: acknowledge every tag <= tag.
 
         Messages are destroyed; payload Buffers returned for pool release.
         Assumes the embedding consumer resolved the tag scope (Router).
         """
-        return self._take_reclaim_through(delivery_tag)
+        return self._take_reclaim_through(delivery_tag, consumer_id)
 
-    def drop_unacked_through(mut self, delivery_tag: UInt64) raises -> List[Buffer]:
+    def drop_unacked_through(
+        mut self, delivery_tag: UInt64, consumer_id: UInt64 = UInt64(0)
+    ) raises -> List[Buffer]:
         """basic.nack (60,120) requeue=false, multiple=true: drop <= tag.
 
         Same mechanics as ack_reclaim_through but semantically the
         no-requeue nack path (drops; no x-dead-letter routing in T1).
         """
-        return self._take_reclaim_through(delivery_tag)
+        return self._take_reclaim_through(delivery_tag, consumer_id)
 
     def drop_unacked(mut self, delivery_tag: UInt64) raises -> Buffer:
         """basic.nack single-tag requeue=false: destroy one unacked message.
@@ -485,7 +516,9 @@ struct Queue:
         self._untrack_unacked(delivery_tag)
         return msg^
 
-    def take_unacked_through(mut self, delivery_tag: UInt64) raises -> List[Message]:
+    def take_unacked_through(
+        mut self, delivery_tag: UInt64, consumer_id: UInt64 = UInt64(0)
+    ) raises -> List[Message]:
         """DLX-NACK multiple=true: every unacked message with tag <= tag,
         in tag order, handed out owned."""
         var out = List[Message]()
@@ -494,13 +527,24 @@ struct Queue:
             var t = self._unacked_tags[i]
             if t > delivery_tag:
                 break
+            if (
+                consumer_id != UInt64(0)
+                and (
+                    t not in self._unacked_consumers
+                    or self._unacked_consumers[t] != consumer_id
+                )
+            ):
+                i += 1
+                continue
             _ = self._unacked_tags.pop(i)
             if t in self._unacked_consumers:
                 _ = self._unacked_consumers.pop(t)
             out.append(self._unacked.pop(t))
         return out^
 
-    def requeue_unacked_through(mut self, delivery_tag: UInt64) raises -> Int:
+    def requeue_unacked_through(
+        mut self, delivery_tag: UInt64, consumer_id: UInt64 = UInt64(0)
+    ) raises -> Int:
         """basic.nack requeue=true, multiple=true: requeue every tag <= tag.
 
         Tag order is preserved (each requeued message is appended to the
@@ -515,6 +559,15 @@ struct Queue:
             var t = self._unacked_tags[i]
             if t > delivery_tag:
                 break
+            if (
+                consumer_id != UInt64(0)
+                and (
+                    t not in self._unacked_consumers
+                    or self._unacked_consumers[t] != consumer_id
+                )
+            ):
+                i += 1
+                continue
             _ = self._unacked_tags.pop(i)
             if t in self._unacked_consumers:
                 _ = self._unacked_consumers.pop(t)
