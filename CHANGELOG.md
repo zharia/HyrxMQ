@@ -163,4 +163,4 @@ cells (tied 5, behind 25 — all ≤1.31×). Full report:
 - The WSS fixture now uses the AMQP minimum frame ceiling (4096), valid
   heartbeat-frame padding for the carrier's full read quota, and a close-dose
   assertion that distinguishes normal dispatch from terminal EOF.
-- Requalification is running in [fast CI #717](https://github.com/zharia/HyrxMQ/actions/runs/53198188398).
+- Requalification is running in [fast CI #718](https://github.com/zharia/HyrxMQ/actions/runs/53198579679).
