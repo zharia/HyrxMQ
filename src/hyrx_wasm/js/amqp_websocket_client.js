@@ -129,6 +129,11 @@ export class AMQPWebSocketClient {
     this.stream.onFrame(frame => this._dispatchFrame(frame));
     this.stream.onClose(detail => {
       this.state = 'closed';
+      for (const channel of this.channelObjects.values()) channel.state = 'closed';
+      this.channelObjects.clear();
+      this.channels.clear();
+      this.frameQueues.clear();
+      this.asyncFrames.clear();
       while (this.waiters.length) this.waiters.shift().reject(new Error('AMQP WebSocket session closed'));
       while (this.eventWaiters.length) this.eventWaiters.shift().reject(new Error('AMQP WebSocket session closed'));
       this.closeDetail = detail;
