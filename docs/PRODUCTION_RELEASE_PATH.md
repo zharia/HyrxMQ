@@ -43,7 +43,7 @@ safe, but a later gate cannot compensate for a failed earlier one.
 capacity remain outstanding. The proposed contract is documented in
 [the first production deployment profile](PRODUCTION_DEPLOYMENT_PROFILE.md).
 The Kubernetes lifecycle, security scan and supported-minor matrix passed in
-[run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604); this does
+[run #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386); this does
 not itself approve the production profile or publish a release image.
 
 **Outcome:** everyone can state exactly what is being released, on which
@@ -54,22 +54,22 @@ runtime, with which ports, security policy and operational limits.
   state, and no clustering or in-process admin HTTP promise.
 - [x] Requalify the production container, Service, probes and harness on AMQP
   port 5672; the developer host mapping remains 5673:5672 solely to avoid local
-  RabbitMQ port conflicts (DP-01). Verified in Kubernetes matrix [run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604).
+  RabbitMQ port conflicts (DP-01). Verified in Kubernetes matrix [run #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386).
 - [x] Pass kind lifecycle requalification with TCP socket probes against the
-  AMQP listener in Kubernetes 1.36.8, 1.37.0 and 1.38.0 ([run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604)). Semantic health remains a PR3 limitation.
+  AMQP listener in Kubernetes 1.36.8, 1.37.0 and 1.38.0 ([run #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386)). Semantic health remains a PR3 limitation.
 - [x] PVC/storage requirements excluded by product scope; no durable backend or persistent volume is required (DP-03/DP-05 superseded).
 - [x] Pass process-level CI proving production boot rejects missing credentials
   and the built-in `admin/password` credential (DP-04); reverified in
   [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600).
 - [x] Require immutable `image@sha256:<digest>` references in the release
-  renderer and reject mutable tags; verified in Kubernetes [run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604).
+  renderer and reject mutable tags; verified in Kubernetes [run #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386).
 - [ ] Build and publish the actual versioned application image digest with
   source-to-image provenance/attestation (PR6); renderer enforcement is not
   a published release identity (DP-07).
 - [ ] Define a memory ceiling with measured headroom below the cgroup limit
   after PR5 workload qualification (DP-08).
 - [x] Declare and qualify the bounded Kubernetes minor range 1.36–1.38; the
-  executed matrix used 1.36.8, 1.37.0 and 1.38.0 (DP-09; [run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604)).
+  executed matrix used 1.36.8, 1.37.0 and 1.38.0 (DP-09; [run #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386)).
 - [x] First-release scope explicitly excludes admin HTTP and other concurrent
   listener tiers; M5.1 remains future scope, not a release blocker (DP-10).
 - [x] Publish the client-feature matrix for the supported AMQP subset, with
@@ -118,7 +118,7 @@ security posture.
   The Router regression explicitly proves cancelling one consumer leaves
   sibling in-flight deliveries acknowledgeable (fast CI #652).
 - [x] Run dependency/source and image vulnerability scans, generate CycloneDX
-  SBOMs and enforce no HIGH/CRITICAL findings in Kubernetes [run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604).
+  SBOMs and enforce no HIGH/CRITICAL findings in Kubernetes [run #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386).
 - [x] Verify the broker's runtime Flare TLS FFI resolves both
   `libssl.so.3` and `libcrypto.so.3` from the copied Pixi libraries in
   `/usr/local/lib`; the Dockerfile `ldd` assertion passed in
@@ -180,7 +180,7 @@ configuration and stop the broker predictably.
   mean the process has bound/accepts TCP; liveness detects listener
   unavailability. These are transport-level checks, not queue-capacity or
   semantic-health checks. The three-minor matrix passed in
-  [Kubernetes run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604).
+  [Kubernetes run #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386).
 - [x] SIGTERM/SIGINT handler wiring is implemented; event-driven plaintext
   TCP/UDS shutdown closes live peers and releases session state.
 - [x] Active plaintext TCP peer shutdown exits within three seconds with
@@ -312,7 +312,7 @@ back a release using versioned artefacts and documented procedures.
   record source commit, build inputs and image digest.
 - [ ] Build and scan release artefacts; publish SBOM and vulnerability results.
 - [x] Validate manifests against Kubernetes 1.36.8, 1.37.0 and 1.38.0,  including commit-addressed image, security scans, SBOM, digest enforcement,
-  TCP listener probes, resource declaration and termination behaviour ([run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604)); no persistent volume is required. The current code requalification is pending [Kubernetes run #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386).
+  TCP listener probes, resource declaration and termination behaviour ([run #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386)); no persistent volume is required. The current code/image requalification passed in [Kubernetes run #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386).
 - [ ] Document container filesystem requirements only for executable/configuration/logging concerns; no broker-state volume or fsync contract exists.
 - [ ] Qualify fresh install, restart and pod reschedule, confirming that broker state starts empty after process replacement.
 - [x] Broker-state backup/restore is excluded by product scope.
