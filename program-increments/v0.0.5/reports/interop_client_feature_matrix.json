@@ -4,7 +4,7 @@
   "increment": "v0.0.5",
   "updated": "2027-01-01",
   "evidence": {
-    "multi_client_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53131121997",
+    "multi_client_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53131732794",
     "restart_churn_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53130006190",
     "baseline_report": "program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md"
   },
@@ -72,7 +72,8 @@
       "ack": "pass",
       "publisher_confirms": "pass",
       "mandatory_return_312": "pass",
-      "qos_prefetch_10": "pass",
+      "qos_prefetch_method": "pass",
+      "qos_prefetch_enforcement": "not_proven",
       "basic_get": "pass",
       "nack_reject_requeue": "not_proven",
       "multiple_consumers": "not_proven",
