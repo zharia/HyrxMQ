@@ -40,6 +40,9 @@ jobs:
       - name: Compile stress harness sources
         run: python3 -m py_compile benchmarks/stress/*.py
 
+      - name: Install pinned Pika for live AMQP scenarios
+        run: python3 -m pip install "pika==1.4.4"
+
       - name: Run bounded broker failure scenarios
         run: |
           pixi run python benchmarks/stress/harness.py \
