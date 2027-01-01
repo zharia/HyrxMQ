@@ -169,12 +169,18 @@ export class AMQPEmbeddedConnection {
     this.queueConsumers.delete(name);
     this.exclusiveConsumers.delete(name);
     this.queueMetadata.delete(name);
-    for (const bindings of this.exchangeBindings.values()) {
-      for (let i = bindings.length - 1; i >= 0; i--) if (bindings[i].queue === name) bindings.splice(i, 1);
+    const affectedExchanges = new Set();
+    for (const [exchange, bindings] of this.exchangeBindings) {
+      for (let i = bindings.length - 1; i >= 0; i--) {
+        if (bindings[i].queue === name) { bindings.splice(i, 1); affectedExchanges.add(exchange); }
+      }
     }
-    for (const bindings of this.headersBindings.values()) {
-      for (let i = bindings.length - 1; i >= 0; i--) if (bindings[i].queue === name) bindings.splice(i, 1);
+    for (const [exchange, bindings] of this.headersBindings) {
+      for (let i = bindings.length - 1; i >= 0; i--) {
+        if (bindings[i].queue === name) { bindings.splice(i, 1); affectedExchanges.add(exchange); }
+      }
     }
+    for (const exchange of affectedExchanges) this._maybeAutoDeleteExchange(exchange);
     return true;
   }
 
@@ -182,6 +188,25 @@ export class AMQPEmbeddedConnection {
     const metadata = this.queueMetadata.get(name);
     if (!metadata?.autoDelete || !metadata.hadConsumer) return;
     if ((this.queueConsumers.get(name)?.size ?? 0) === 0) this._deleteQueueInternal(name);
+  }
+
+  _deleteExchangeInternal(name) {
+    const metadata = this.exchangeMetadata.get(name);
+    if (metadata?.predeclared) return false;
+    if (this.exchangeTypes.get(name) === 'headers') this.headersBindings.delete(name);
+    else if (this.engine.deleteExchange(name) < 0) return false;
+    this.exchangeTypes.delete(name);
+    this.exchangeMetadata.delete(name);
+    this.exchangeBindings.delete(name);
+    this.headersBindings.delete(name);
+    return true;
+  }
+
+  _maybeAutoDeleteExchange(name) {
+    const metadata = this.exchangeMetadata.get(name);
+    if (!metadata?.autoDelete || !metadata.hadBinding) return;
+    const bindings = this.exchangeBindings.get(name) ?? this.headersBindings.get(name) ?? [];
+    if (bindings.length === 0) this._deleteExchangeInternal(name);
   }
 
   _assertQueueAccess(name, classId, methodId) {
