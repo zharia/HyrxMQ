@@ -35,8 +35,8 @@ export class HyrxEngine {
       const result = await WebAssembly.instantiate(bytes, { env: { memory } });
       candidateInstance = result.instance;
       if (typeof candidateInstance.exports.hyrx_abi_version !== 'function' ||
-          candidateInstance.exports.hyrx_abi_version() !== 0x00010003) {
-        throw new Error('Unsupported HyrxWASM ABI version (expected 1.3)');
+          candidateInstance.exports.hyrx_abi_version() !== 0x00010004) {
+        throw new Error('Unsupported HyrxWASM ABI version (expected 1.4)');
       }
       if (typeof candidateInstance.exports.hyrx_init !== 'function') {
         throw new Error('HyrxWASM artifact is missing hyrx_init');
@@ -136,6 +136,18 @@ export class HyrxEngine {
   }
 
   /// Delete a queue.
+  purgeQueue(name) {
+    const exp = this._requireInitialized();
+    const ptr = this._string(name);
+    try {
+      const count = exp.hyrx_purge_queue(ptr);
+      if (count < 0) throw new Error('Queue does not exist or could not be purged');
+      return count;
+    } finally {
+      exp.hyrx_free(ptr);
+    }
+  }
+
   deleteQueue(name) {
     return this._writeString(name, (ptr) => {
       return this._exports().hyrx_delete_queue(ptr);
