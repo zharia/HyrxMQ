@@ -247,6 +247,7 @@ async function main() {
     await withTimeout(mcCh.assertQueue(MC_QUEUE, { durable: false, exclusive: true }), 10000, 'multiple-consumer queue');
     const mcCounts = new Map();
     const mcConsumers = [];
+    await withTimeout(mcCh.prefetch(1), 10000, 'multiple-consumer prefetch=1');
     for (const name of ['a', 'b']) {
       const consumer = await withTimeout(mcCh.consume(MC_QUEUE, (msg) => {
         if (msg === null) return;
@@ -255,8 +256,15 @@ async function main() {
       }, { noAck: false }), 10000, `multiple-consumer ${name}`);
       mcConsumers.push(consumer.consumerTag);
     }
-    for (let i = 0; i < 6; i++) mcCh.sendToQueue(MC_QUEUE, Buffer.from(`node-mc-${i}`));
-    await withTimeout(waitFor(() => [...mcCounts.values()].reduce((a, b) => a + b, 0) === 6, 10000, 'multiple-consumer deliveries'), 11000, 'multiple-consumer deliveries');
+    for (let i = 0; i < 6; i++) {
+      mcCh.sendToQueue(MC_QUEUE, Buffer.from(`node-mc-${i}`));
+      await withTimeout(
+        waitFor(() => [...mcCounts.values()].reduce((a, b) => a + b, 0) >= i + 1,
+          5000, `multiple-consumer delivery ${i + 1}`),
+        5500, `multiple-consumer delivery ${i + 1}`
+      );
+    }
+    await withTimeout(waitFor(() => [...mcCounts.values()].reduce((a, b) => a + b, 0) === 6, 5000, 'multiple-consumer deliveries'), 5500, 'multiple-consumer deliveries');
     if ((mcCounts.get('a') || 0) > 0 && (mcCounts.get('b') || 0) > 0) {
       note(`multiple consumers per connection PASS (same connection/channel; counts=${JSON.stringify(Object.fromEntries(mcCounts))})`);
     } else {
