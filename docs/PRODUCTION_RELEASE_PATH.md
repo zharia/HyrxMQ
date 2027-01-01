@@ -103,7 +103,7 @@ security posture.
 - [ ] Define the production trust-store, not-yet-valid, revocation, renewal
   and rotation policy. Explicit expired server/client certificate test vectors
   are implemented; corrected negative-probe qualification is pending
-  [multi-client run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
+  [fast CI #696](https://github.com/zharia/HyrxMQ/actions/runs/53190937620).
   TLS certificates are restart/redeploy-required; SIGHUP currently reloads
   credentials only.
 - [x] Verify structured log output and conservative redaction do not emit the
