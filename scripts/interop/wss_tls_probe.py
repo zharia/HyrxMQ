@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import time
 
-from tls_probe import BIN, HOST, CERT_PEM, KEY_PEM, record, table
+from tls_probe import BIN, HOST, CERT_PEM, KEY_PEM, record, table, has_structured_event
 
 PORT = int(os.environ.get("HYRXMQ_WSS_PORT", "5699"))
 WS_ACCEPT = b"Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
@@ -49,7 +49,9 @@ def start_wss_broker():
             raise RuntimeError("WSS broker exited early (%s):\n%s" % (proc.returncode, detail))
         with open(log_path, encoding="utf-8", errors="replace") as fh:
             output = fh.read()
-        if "listening on wss://" in output:
+        if has_structured_event(
+            output, "listener.started", transport="wss", port=PORT
+        ):
             return proc, log_path
         time.sleep(0.1)
     proc.terminate()
