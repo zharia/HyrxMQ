@@ -129,12 +129,22 @@ def main():
         expired_cert = os.path.join(workdir, "expired-server.pem")
         expired_key = os.path.join(workdir, "expired-server-key.pem")
         expired_csr = os.path.join(workdir, "expired-server.csr")
+        ca_cert = os.path.join(workdir, "expired-server-ca.pem")
+        ca_key = os.path.join(workdir, "expired-server-ca-key.pem")
         ca_config = os.path.join(workdir, "expired-server-ca.cnf")
         ca_index = os.path.join(workdir, "expired-server-ca-index.txt")
         ca_serial = os.path.join(workdir, "expired-server-ca-serial")
         ca_newcerts = os.path.join(workdir, "expired-server-ca-newcerts")
         try:
             os.makedirs(ca_newcerts, exist_ok=True)
+            subprocess.run(
+                ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                 "-keyout", ca_key, "-out", ca_cert, "-days", "3650",
+                 "-subj", "/CN=expired-server-test-ca",
+                 "-addext", "basicConstraints=critical,CA:TRUE",
+                 "-addext", "keyUsage=critical,keyCertSign,cRLSign,digitalSignature"],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
             with open(ca_index, "w"):
                 pass
             with open(ca_serial, "w") as serial_file:
@@ -148,8 +158,8 @@ def main():
                         "dir = " + workdir,
                         "database = " + ca_index,
                         "new_certs_dir = " + ca_newcerts,
-                        "certificate = " + cert_path,
-                        "private_key = " + key_path,
+                        "certificate = " + ca_cert,
+                        "private_key = " + ca_key,
                         "serial = " + ca_serial,
                         "default_md = sha256",
                         "default_days = 365",
@@ -182,7 +192,7 @@ def main():
             stop_broker(proc)
             proc = None
             proc, _ = start_broker(expired_cert, expired_key, verify_peer="false")
-            expired_client = ssl.create_default_context(cafile=cert_path)
+            expired_client = ssl.create_default_context(cafile=ca_cert)
             expired_client.check_hostname = True
             rejected = False
             detail = "connection completed without certificate-time rejection"
