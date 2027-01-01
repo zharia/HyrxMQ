@@ -103,9 +103,10 @@ export class AMQPWebSocketClient {
       version: field('longstr', '1.0'),
       platform: field('longstr', 'JavaScript/WebAssembly'),
       capabilities: field('table', fieldTable({
-        publisher_confirms: field('bool', false),
-        consumer_cancel_notify: field('bool', true),
-        connection_blocked: field('bool', false)
+        publisher_confirms: field('bool', true),
+        'basic.nack': field('bool', true),
+        consumer_cancel_notify: field('bool', false),
+        'connection.blocked': field('bool', false)
       }))
     });
     this.requested = { channelMax, frameMax, heartbeat };
