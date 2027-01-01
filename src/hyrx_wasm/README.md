@@ -41,7 +41,7 @@ The evidence is scenario-specific and finite. It supports the tested behaviour a
 ### Public contract and known implementation limits
 
 - The embedded C/WASM API currently exposes direct, fanout and topic exchanges. The exchange enum reserves a headers type, but the WASM matcher explicitly does not match headers because the binding ABI carries no argument table. The native Hyrx core and AMQP adapter already provide headers matching and binding arguments; this is a reuse candidate, not existing WASM support.
-- The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact. The operative raw ABI is declared in `src/hyrx_wasm/src/hyrx_wasm.h` and reports ABI version 1.4 at runtime.
+- The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact. The operative raw ABI is declared in `src/hyrx_wasm/src/hyrx_wasm.h` and reports ABI version 1.5 at runtime.
 - The JavaScript wrapper exposes caller-supplied 64-bit message IDs and up to 16 UTF-8 string headers. It does not expose full AMQP properties or typed field tables.
 - Fan-out is all-or-nothing for the bounded destination set; the 64-destination ceiling fails closed rather than silently truncating. Topic wildcard matching is bounded by protocol field sizes.
 - Consumer ownership is enforced for payload and metadata reads as well as ACK/reject. Cancelling a consumer requeues its outstanding deliveries in their original relative order, behind messages already waiting.
@@ -293,7 +293,7 @@ Full-repository CI [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/5
 
 ## AMQP semantic programme status
 
-The embedded AMQP semantic objective is first-class product scope; no TCP or network dependency is required for embedded operation. The current ABI 1.4 API is an embedded AMQP operation facade over the Hyrx engine. It now preserves Basic properties, supports headers-exchange routing with typed binding arguments, publisher confirms, mandatory returns, channel-scoped delivery tags, basic.get, no-ack/exclusive consumers, QoS count limits, multi-ack, recover and queue.purge. Transactions, byte-based QoS, no-local consumers, queue/exchange argument tables and complete normative AMQP method equivalence remain incomplete. See [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md), the [M0 source audit](../../docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md) and the [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
+The embedded AMQP semantic objective is first-class product scope; no TCP or network dependency is required for embedded operation. The current ABI 1.5 API is an embedded AMQP operation facade over the Hyrx engine. It now preserves Basic properties, supports headers-exchange routing with typed binding arguments, publisher confirms, mandatory returns, channel-scoped delivery tags, basic.get, no-ack/exclusive consumers, QoS count limits, multi-ack, recover and queue.purge. Transactions, byte-based QoS, no-local consumers, queue/exchange argument tables and complete normative AMQP method equivalence remain incomplete. See [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md), the [M0 source audit](../../docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md) and the [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
 
 
 ## Embedded AMQP semantic modules
@@ -345,7 +345,7 @@ The transport negotiates the `amqp` WebSocket subprotocol and carries binary mes
 
 ### ABI 1.4 and AMQP WebSocket client
 
-The current raw ABI is 1.4 (40 exports). It preserves encoded AMQP Basic content headers through message creation, queue/fanout cloning and delivery readback. The package now exports:
+The current raw ABI is 1.5 (41 exports). It preserves encoded AMQP Basic content headers through message creation, queue/fanout cloning and delivery readback. The package now exports:
 
 - `hyrx-wasm/amqp/content-header` — Basic class content-header codec.
 - `hyrx-wasm/amqp/frame-codec` — protocol header, frame codec and incremental parser.
@@ -356,3 +356,8 @@ The WebSocket client implements connection/tune/open and channel-open handshakes
 
 
 ABI 1.4 adds the queue-purge primitive. It removes ready messages and preserves in-flight deliveries. The embedded facade exposes `purgeQueue(name)` and reports the removed-message count.
+
+
+### ABI 1.5 — reject/discard support
+
+ABI 1.5 adds the raw hyrx_discard export. The JavaScript HyrxEngine wrapper exposes discard(consumerId, deliveryTag), allowing embedded basic.reject and basic.nack with requeue=false to discard the in-flight message and release consumer prefetch capacity. The actual-WASM smoke covers discard, queue-depth removal and repeated-settlement rejection. The current raw ABI inventory is 41 exports.
