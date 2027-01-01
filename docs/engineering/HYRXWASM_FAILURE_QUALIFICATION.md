@@ -295,3 +295,8 @@ Full-repository CI [53108101320](https://github.com/zharia/HyrxMQ/actions/runs/5
 The 250,000-cycle soak completed in 1,885.0 ms with stable post-warm-up linear memory of 1,900,544 bytes. Bounded exhaustion/recovery passed with 14 allocations and 7 reuse operations at 15,990,784 bytes.
 
 The prior queued run [53107975750](https://github.com/zharia/HyrxMQ/actions/runs/53107975750) was superseded and cancelled when a later push triggered CI #531081; it is not a qualification pass. CI #531081 is the authoritative full-repository result for ABI-08/09.
+
+
+## ABI-10 — maximum boundary qualification increment — CI pending
+
+The latest raw actual-WASM smoke tranche adds maximum prefetch acceptance/rejection, unknown nonzero consumer ownership checks, UINT64_MAX message ID round-trip, and the 16/17 metadata-header count boundary with atomic failure. Source commits: `6119f0c6aed71c28d25d5385492c56f2fd3dda12`, `60a9e18e04af63b65d6f1ec82764c6fb9766d2a5`, `8e77d7dcd0d4b5473620c57eedcb2a2dbde498aa`. Do not mark these cases qualified until the associated full-repository CI run passes.
