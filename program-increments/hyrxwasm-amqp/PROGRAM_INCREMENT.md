@@ -405,3 +405,20 @@ Commits:
 - `73b942744155372b10ab8d3a0aacf0021edc7e67` — CI executes both suites
 
 **M1 remains IN PROGRESS.** The new codec has not yet been executed in a CI run, and its byte vectors still require cross-checking against the pinned normative source and an independent AMQP implementation. The typed model/codec also remains to be wired through the WASM message storage and delivery ABI so properties and non-string headers survive a publish/consume round trip.
+
+### M2/M3 implementation batch: embedded channel and delivery facade
+
+Added `src/hyrx_wasm/js/amqp_embedded.js` and exported it as `hyrx-wasm/amqp/embedded`. The facade supplies an in-process connection/channel lifecycle and explicit operations for supported exchange/queue declaration, binding/unbinding, deletion, publishing, consumer registration/cancellation, delivery polling, acknowledgement and requeue rejection. It maps failures to structured AMQP reply errors and closes the affected channel on channel-scoped protocol errors.
+
+The embedded profile deliberately fails closed for semantics the underlying WASM engine does not implement: headers exchanges and binding arguments, server-generated/exclusive/durable/auto-delete queues, unsupported declaration flags, mandatory returns, typed content-property persistence, no-ack/exclusive/no-local consumers, basic.get, and reject-without-requeue. This avoids silently claiming AMQP behaviour that the engine cannot preserve.
+
+Added `src/hyrx_wasm/tests/amqp_embedded.test.mjs` with mock-engine tests for topology operations, channel failure boundaries, consumer delivery settlement and zero-valued successful deletion results. Added the suite to the package test script and HyrxWASM CI.
+
+Commits:
+- `51f3e26f51017e144e6f499b0740741ac986e49d` — embedded facade
+- `4d6d2f27d77e435d13eb2dda69e0dc8711fbea8d` — deletion result correction
+- `97fd6d3be17af300db1974eb2a01f5029a8b3215` — package export
+- `96a5a0b520b534628be2941a7be1e1ca9b8ebd67` — facade tests
+- `ea3bfe510095b81652d376f69b34371eca773e0e` — CI test integration
+
+**M2/M3 are PARTIALLY IMPLEMENTED, not complete.** The facade is an embedded operation subset and does not yet implement full AMQP channel semantics, queue lifecycle flags, headers matching, QoS scope variants, basic.get, multi-ack, recover, or channel-scoped delivery-tag semantics matching the protocol. The current WASM ABI still has consumer-scoped tags and a string-only metadata representation.
