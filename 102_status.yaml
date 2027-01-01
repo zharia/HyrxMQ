@@ -107,19 +107,23 @@ verification:
     metrics_logging_acl_auth_rate_and_fuzz_regressions: passed
     includes: "Consumer-owned unacked delivery requeue regression; full build/router/image/WASM/browser qualification."
   latest_wss_close_ordering:
-    source_commit: c171c1f678de565a1973ba29003d430ba6799e38
-    previous_run:
-      workflow_run: 53199432720
-      workflow_run_number: 719
-      conclusion: failure
-      diagnosis: "Test fixture omitted the two-byte AMQP connection.close failing-method identifier; broker correctly failed closed. This was not evidence of a production WSS close-ordering defect."
+    source_commit: 71d2a0a8b63a8ef18b567c1b0dfae88cf9e3e4fa
+    previous_runs:
+      - workflow_run: 53199432720
+        workflow_run_number: 719
+        conclusion: failure
+        diagnosis: "Test fixture omitted the two-byte AMQP connection.close failing-method identifier; broker correctly failed closed."
+      - workflow_run: 53199939475
+        workflow_run_number: 720
+        conclusion: failure
+        diagnosis: "The 4,104-byte WebSocket fixture frame crossed the 4 KiB socket-read boundary; _drain_frame attempted to decode an incomplete frame."
     requalification:
-      workflow_run: 53199939475
-      workflow_run_number: 720
-      conclusion: pending
-      workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53199939475
-    correction: "Fixture now writes both 16-bit failing-method fields; bounded-dose assertion matches dispatch-before-teardown semantics."
-    status: not_proven_pending_ci
+      workflow_run: 53200557270
+      workflow_run_number: 722
+      conclusion: in_progress
+      workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53200557270
+    correction: "Fixture now includes both failing-method fields. WSSConnection._drain_frame preflights extended lengths and waits for the complete declared frame while enforcing the payload cap."
+    status: not_proven_pending_ci_722
   latest_kubernetes_lifecycle:
     workflow: .github/workflows/hyrx-k8s-e2e.yml
     workflow_run: 53180640527
