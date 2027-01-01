@@ -82,7 +82,7 @@ class BrokerSocket {
       const flags = payload[offset];
       if (flags & 1) this.pendingReturn = { exchange, routingKey };
       this.pendingConfirm = this.confirmMode;
-    if (classId === 10 && methodId === 11) {
+    } else if (classId === 10 && methodId === 11) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, 0, method(10, 30, w => {
         w.u16(16); w.u32(131072); w.u16(30);
       })));
