@@ -1,3 +1,5 @@
+> **HISTORICAL / NON-NORMATIVE.** This adapter belongs to an earlier persistence/storage engineering effort. HyrxMQ is an in-memory broker; persistence, durability, WALs, disk-backed state, restart recovery and backup/restore are outside product scope and are not current requirements or release gates. Retained for engineering provenance only; subordinate to `docs/PROJECT_MANDATE.md`.
+
 # HyrxMQ persistence FFI spike
 
 This crate is an evaluation adapter, not yet the production HyrxMQ storage
