@@ -163,6 +163,15 @@ static void test_queue(void) {
     ASSERT(hyrx_queue_purge(q) == 1);
     ASSERT(hyrx_queue_depth(q) == 0);
 
+    // Discard destroys an in-flight delivery without returning it to ready state.
+    hyrx_message_t *m4 = hyrx_message_create("key4", (uint8_t *)"ddd", 3);
+    ASSERT(m4 != NULL && hyrx_queue_enqueue(q, m4));
+    uint64_t tag3 = hyrx_queue_dequeue(q);
+    ASSERT(tag3 != 0);
+    ASSERT(hyrx_queue_discard_for_consumer(q, tag3, 0) == 1);
+    ASSERT(hyrx_queue_total(q) == 0);
+    ASSERT(hyrx_queue_find_unacked(q, tag3) < 0);
+
     hyrx_queue_destroy(q);
 
     // Exhaustion must not wrap the valid delivery-tag range through zero.
@@ -175,6 +184,31 @@ static void test_queue(void) {
     ASSERT(hyrx_queue_dequeue(wrap) == 0);
     ASSERT(hyrx_queue_depth(wrap) == 1); // message remains queued after exhaustion
     hyrx_queue_destroy(wrap);
+    PASS();
+}
+
+static void test_engine_discard(void) {
+    TEST("engine: discard settlement removes delivery without requeue");
+    hyrx_engine_t *e = hyrx_engine_create_with_capacity(4);
+    ASSERT(e != NULL);
+    ASSERT(hyrx_engine_declare_queue(e, "discard-q"));
+    const uint8_t payload[] = {'d'};
+    hyrx_message_t *msg = hyrx_message_create("discard", payload, sizeof(payload));
+    ASSERT(msg != NULL);
+    ASSERT(hyrx_engine_publish_to_queue(e, msg, "discard-q") == 1);
+    hyrx_message_destroy(msg);
+    uint64_t consumer = hyrx_engine_consume(e, "discard-q");
+    ASSERT(consumer != 0);
+    uint64_t tag = hyrx_engine_next_message(e, consumer);
+    ASSERT(tag != 0);
+    ASSERT(hyrx_engine_discard(e, consumer, tag) == 1);
+    int q_idx = hyrx_engine_find_queue(e, "discard-q");
+    ASSERT(q_idx >= 0);
+    ASSERT(hyrx_queue_total(e->queues[q_idx]) == 0);
+    ASSERT(e->messages_rejected == 1);
+    ASSERT(e->consumers[hyrx_engine_find_consumer(e, consumer)].outstanding == 0);
+    ASSERT(hyrx_engine_discard(e, consumer, tag) == 0);
+    hyrx_engine_destroy(e);
     PASS();
 }
 
@@ -583,6 +617,19 @@ static void test_wasm_export_contract(void) {
     ASSERT(hyrx_delivery_count(limited_consumer, redelivered_tag) == 2);
     ASSERT(hyrx_acknowledge(limited_consumer, redelivered_tag) == 1);
     ASSERT(hyrx_unregister_consumer(limited_consumer) == 1);
+
+    ASSERT(hyrx_declare_queue("discard-abi") == 1);
+    ASSERT(hyrx_publish_to_queue("discard", first_body, sizeof(first_body), "discard-abi") == 1);
+    uint64_t discard_consumer = hyrx_consume("discard-abi");
+    ASSERT(discard_consumer != 0);
+    uint64_t discard_tag = hyrx_next_message(discard_consumer);
+    ASSERT(discard_tag != 0);
+    ASSERT(hyrx_discard(discard_consumer, discard_tag) == 1);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NONE);
+    ASSERT(hyrx_get_queue_depth("discard-abi") == 0);
+    ASSERT(hyrx_discard(discard_consumer, discard_tag) == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_INVALID_DELIVERY);
+    ASSERT(hyrx_unregister_consumer(discard_consumer) == 1);
 
     const uint8_t body[] = {0x00, 0x7f, 0x80, 0xff};
     const uint8_t headers[] = {
@@ -1233,6 +1280,7 @@ int main(void) {
     test_exchange();
     test_topic_matcher_differential();
     test_engine();
+    test_engine_discard();
     test_engine_consumer_lifecycle();
     test_engine_counter_saturation();
     test_interleaved_consumer_cancellation();
