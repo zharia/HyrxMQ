@@ -336,6 +336,9 @@ uint64_t hyrx_consume(const char *queue_name) {
 }
 
 uint64_t hyrx_consume_with_prefetch(const char *queue_name, uint32_t prefetch) {
+    // Preserve the ABI's lifecycle-first error precedence consistently with
+    // every other engine-bound export, even when prefetch is also invalid.
+    if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0; }
     if (prefetch == 0) { hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT); return 0; }
     if (prefetch > HYRX_QUEUE_MAX_MESSAGES) { hyrx_set_error(HYRX_WASM_ERROR_LIMIT_EXCEEDED); return 0; }
     uint64_t id = hyrx_consume(queue_name);
