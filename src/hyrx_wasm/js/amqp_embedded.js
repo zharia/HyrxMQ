@@ -312,10 +312,12 @@ export class AMQPEmbeddedChannel {
         count = this.engine.publishToQueue(routingKey, canonical.body, routingKey, metadata);
       } else if (this.exchangeTypes.get(exchange) === 'headers') {
         const headers = canonical.properties.headers;
+        const destinations = new Set();
         for (const binding of this.headersBindings.get(exchange) ?? []) {
-          if (headerBindingMatches(binding, headers)) {
-            count += this.engine.publishToQueue(routingKey, canonical.body, binding.queue, metadata);
-          }
+          if (headerBindingMatches(binding, headers)) destinations.add(binding.queue);
+        }
+        for (const queue of destinations) {
+          count += this.engine.publishToQueue(routingKey, canonical.body, queue, metadata);
         }
       } else {
         count = this.engine.publish(routingKey, canonical.body, exchange, metadata);
