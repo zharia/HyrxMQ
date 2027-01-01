@@ -34,6 +34,31 @@ The active in-scope items below are the outstanding gaps, with the evidence that
 
 ---
 
+## 1 January 2027 — product-scope enforcement
+
+The scope correction is now being enforced at the runtime and deployment
+boundaries, not merely described in documentation:
+
+- Dockerfile no longer declares a broker-state volume or sets persistence
+  environment variables.
+- Docker Compose and the Pixi Docker-run task no longer mount a broker-state
+  volume.
+- The broker listener rejects every HYRXMQ_STORAGE_MODE value other than
+  disabled before binding; configuration validation rejects non-volatile
+  storage modes and storage paths.
+- The focused startup guard and configuration regression are wired into fast
+  CI.
+- Fast product qualification filters historical storage, WAL, checkpoint,
+  recovery and SIGKILL-template tests. They remain available as repository
+  history/research, not product acceptance evidence.
+- Kubernetes, getting-started, configuration, deployment and website
+  documentation now describe the volatile-state contract.
+
+**Verification:** the code and CI changes are committed. The latest fast-CI
+run is being used to qualify the new startup guard and configuration regression;
+do not mark this correction fully verified until that run completes
+successfully. The legacy persistence FFI workflow is manual-only.
+
 ## Cost / risk legend
 
 - **Cost:** S = hours, M = days, L = weeks.
@@ -314,13 +339,16 @@ out of scope.
 - [x] M1.1 persistence/storage qualification — RETIRED as out of scope. This
   checkbox records scope disposition only; it does not assert that persistence
   qualification is required or complete. No further persistence work is authorised.
-- [ ] M2 security and credential/TLS operational boundaries are accurately
-  documented and qualified.
-- [ ] M3 protocol behaviour remains regression-clean.
+- [x] M2 security and credential/TLS operational boundaries are documented
+  and qualified within the stated scope (M2.1–M2.3 evidence above).
+- [x] M3 protocol behaviour remains regression-clean within the supported
+  protocol contract (M3.1–M3.3 evidence above).
 - [ ] M5 operational limitations and observability gaps are closed or
   explicitly transferred to a production-path gate with an accepted release
   disposition.
 - [ ] M6 client feature matrix and reconnect/churn evidence are complete.
+- [ ] Runtime volatile-only enforcement and product-qualification filtering
+  pass the latest CI run; the run is pending at this documentation revision.
 - [ ] Every completed item links reproducible evidence; remaining work is
   listed as FAIL or NOT PROVEN, not implied complete.
 - [ ] v0.0.5 engineering sign-off records remaining production blockers and
