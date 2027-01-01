@@ -17,8 +17,12 @@
     "pika_lifecycle_heartbeat_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53149984731",
     "four_client_mtls_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53152524580",
     "runtime_protocol_correlation_and_mtls_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53152524580",
-    "latest_four_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53176155148",
-    "latest_four_client_qualification_head": "8ab0a46827b41cb356224fa2f02104571d197788"
+    "latest_four_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53180640475",
+    "latest_four_client_qualification_head": "689e14ef8bad6fb3024487cde7d9f640dccbdb9f",
+    "latest_runtime_logging_and_broker_correlation": "https://github.com/zharia/HyrxMQ/actions/runs/53180640475",
+    "latest_fast_ci": "https://github.com/zharia/HyrxMQ/actions/runs/53180640511",
+    "latest_bounded_failure_and_backpressure": "https://github.com/zharia/HyrxMQ/actions/runs/53180640445",
+    "latest_bounded_failure_and_backpressure_artifact": 18418472109
   },
   "clients": {
     "pika_1_4_4": {
@@ -110,13 +114,21 @@
   },
   "interpretation": {
     "baseline": "pass",
-    "feature_complete_matrix": "open",
+    "feature_complete_matrix": "pass_for_first_release_advertised_subset",
     "rule": "A client feature is PASS only when that client has a named executable probe and a successful retained result. Broker-level or other-client evidence does not transfer to another matrix cell.",
     "non_goals": [
       "broker_clustering",
       "cross_node_replication",
       "distributed_failover"
     ],
-    "latest_expanded_run": "PASS: multi-client workflow #118 completed every step. Pika, Node amqplib, RabbitMQ Java client 5.21.0 and Go amqp091-go 1.10.0 passed in-flight unacknowledged delivery requeue after connection-only drop with redelivered=true; Pika lifecycle 25/25; negotiated 2s heartbeat / 5.5s idle; transactions; multiple consumers; QoS enforcement; nack/reject requeue; queue-capacity rejection including publisher confirms/basic.nack and ordinary-publish RESOURCE_ERROR 506; mTLS with server validation and required client certificates for all four clients; Pika content/push; Node/Java/Go three broker-replacement cycles; runtime structured logging, connection/protocol correlation, redaction and bounded plaintext TCP shutdown. Automatic client-library recovery remains not_proven. PR5 production capacity target, TLS certificate expiry/revocation/renewal policy, and TLS blocked-read shutdown remain release-gate items."
+    "latest_expanded_run": "PASS: multi-client workflow #127 completed successfully. Pika, Node amqplib, RabbitMQ Java client 5.21.0 and Go amqp091-go 1.10.0 passed in-flight unacknowledged delivery requeue after connection-only drop with redelivered=true; Pika lifecycle 25/25; negotiated 2s heartbeat / 5.5s idle; transactions; multiple consumers; QoS enforcement; nack/reject requeue; queue-capacity rejection including publisher confirms/basic.nack and ordinary-publish RESOURCE_ERROR 506; mTLS with server validation and required client certificates for all four clients; Pika content/push; Node/Java/Go three broker-replacement cycles; runtime structured logging, connection/method/broker-operation correlation, redaction and bounded plaintext TCP shutdown. Fast CI #652 passed Router ownership regression and all named ACL, auth-rate, metrics/logging, parser/service fuzz and build/browser/image jobs. Stress #21 passed eight-consumer cancellation with owner-scoped requeue, exact message accounting, slow-consumer drain, 100 reconnects and 50 malformed-frame connections. Automatic client-library recovery remains not_proven. PR0 owner approval/workload contract, PR2 certificate lifecycle and residual Medium/Low triage, PR3 full metrics and TLS blocked-read shutdown, PR5 production capacity target, and PR6 published release artefacts/provenance remain release gates.",
+    "scope_boundary": "The first-release client matrix is complete for the explicitly advertised subset. Every unclaimed capability remains not_proven and is not implied by a baseline client PASS.",
+    "not_proven_guarantees": [
+      "automatic_client_connection_or_topology_recovery",
+      "global_ordering_under_concurrent_publishers",
+      "acknowledgement_idempotence_across_ambiguous_network_failures",
+      "certificate_expiry_revocation_renewal_and_rotation_policy",
+      "bounded_shutdown_while_tls_read_is_blocked"
+    ]
   }
 }
