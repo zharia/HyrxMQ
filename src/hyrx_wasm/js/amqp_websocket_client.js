@@ -291,6 +291,11 @@ export class AMQPWebSocketChannel {
     this.state = 'open';
     this.confirmMode = false;
     this.publishSequence = 0n;
+    this.confirmCursor = 0n;
+    this.confirmedThrough = 0n;
+    this.confirmedSequences = new Set();
+    this.nackedThrough = 0n;
+    this.nackedSequences = new Set();
     this.transactionMode = false;
   }
 
@@ -511,6 +516,7 @@ export class AMQPWebSocketChannel {
 
   async confirmSelect() {
     this._assertOpen();
+    if (this.transactionMode) throw new AMQPError(AMQP_REPLY.PRECONDITION_FAILED, 'AMQP transactions and publisher confirms are mutually exclusive', 85, 10, 'channel');
     if (this.confirmMode) return true;
     this.client._sendMethod(this.id, 85, 10);
     await this.client._expectMethod(85, 11, this.id);
@@ -539,17 +545,28 @@ export class AMQPWebSocketChannel {
       const deliveryTag = reader.u64();
       const multiple = (reader.u8() & 1) !== 0;
       if (reader.remaining !== 0) throw new TypeError('Trailing bytes in publisher confirm');
-      const coversTarget = multiple ? deliveryTag >= target : deliveryTag === target;
-      if (!coversTarget) continue;
-      if (methodId === 120) throw new AMQPError(AMQP_REPLY.INTERNAL_ERROR, `Broker negatively acknowledged publish sequence ${target}`, 60, 120, 'channel');
-      return true;
+      if (methodId === 80) {
+        if (multiple) this.confirmedThrough = deliveryTag > this.confirmedThrough ? deliveryTag : this.confirmedThrough;
+        else this.confirmedSequences.add(deliveryTag);
+      } else {
+        if (multiple) this.nackedThrough = deliveryTag > this.nackedThrough ? deliveryTag : this.nackedThrough;
+        else this.nackedSequences.add(deliveryTag);
+      }
+      if (target <= this.nackedThrough || this.nackedSequences.has(target)) {
+        throw new AMQPError(AMQP_REPLY.INTERNAL_ERROR, `Broker negatively acknowledged publish sequence ${target}`, 60, 120, 'channel');
+      }
+      if (target <= this.confirmedThrough || this.confirmedSequences.has(target)) return true;
     }
   }
 
   async waitForConfirms() {
     if (!this.confirmMode) return true;
     if (this.publishSequence === 0n) return true;
-    return this.waitForConfirm(this.publishSequence);
+    for (let sequence = this.confirmCursor + 1n; sequence <= this.publishSequence; sequence++) {
+      await this.waitForConfirm(sequence);
+      this.confirmCursor = sequence;
+    }
+    return true;
   }
 
   async txSelect() {
