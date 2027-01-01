@@ -94,100 +94,100 @@ verification:
     browser_compatibility_chromium_firefox_webkit: passed
     includes: "Cumulative Prometheus histogram bucket correction and regression test."
   latest_fast_ci:
-    workflow_run: 53147967046
-    workflow_run_number: 557
+    workflow_run: 53180640511
+    workflow_run_number: 652
     conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53147967046
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53180640511
+    source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
     broker_build_and_router_regression: passed
+    consumer_scoped_unacked_ownership_regression: passed
     ephemeral_broker_image_and_authentication: passed
-    hyrxwasm_native_module_and_extended_soak: passed
-    browser_compatibility_chromium_firefox_webkit: passed
-    includes: "Runtime stdout logging, connection-lifecycle correlation and active-peer bounded plaintext TCP shutdown."
-  latest_fast_ci_attempt:
-    workflow_run: 53148306676
-    workflow_run_number: 558
-    status_at_update: in_progress
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53148306676
-    source_commit: 67948f611a529546cc0fdd8f042ba2a5226238d7
-    includes: "Kind harness exit-status correction and commit-addressed deployment workflow."
+    hyrxwasm_native_module_and_browser_compatibility: passed
+    tls_wss_credential_rotation: passed
+    metrics_logging_acl_auth_rate_and_fuzz_regressions: passed
+    includes: "Consumer-owned unacked delivery requeue regression; full build/router/image/WASM/browser qualification."
   latest_kubernetes_lifecycle:
     workflow: .github/workflows/hyrx-k8s-e2e.yml
-    workflow_run: 53148322851
-    workflow_run_number: 1
-    status_at_update: in_progress
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53148322851
-    scope: "Commit-addressed image, kind rollout, AMQP 5672 TCP probes, resource contract and termination exit."
-  latest_client_matrix_attempt:
-    workflow: .github/workflows/hyrx-client-interop.yml
-    workflow_run: 53147967048
-    workflow_run_number: 48
-    status_at_update: in_progress
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53147967048
-    source_commit: 77df3a1bf3eb17502e7eab9e726919f8c9075ee3
-    scope: "2-second negotiated heartbeat idle-liveness probes for Pika, Node, Java and Go."
-  latest_reconnect_churn:
-    harness: scripts/interop/restart_reconnect_churn.py
-    workflow: .github/workflows/hyrx-reconnect-churn.yml
-    workflow_run: 53146897815
-    workflow_run_number: 10
-    workflow_conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53146897815
-    initial_baseline_run: 53130006190
-    cycles: 10
-    client: pika 1.4.4
-    qualification_status: pass_pika_baseline
-    cross_client_status: not_proven
-    evidence_report: program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md
+    workflow_run: 53180640527
+    workflow_run_number: 50
+    conclusion: success
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53180640527
+    source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
+    scope: "Kubernetes 1.36.8, 1.37.0 and 1.38.0; commit-addressed image; rollout, TCP probes, resource declaration, bounded termination, source/image scans, SBOM and digest enforcement."
+    matrix:
+      - kubernetes: 1.36.8
+        conclusion: success
+      - kubernetes: 1.37.0
+        conclusion: success
+      - kubernetes: 1.38.0
+        conclusion: success
+    vulnerability_disposition: "No HIGH/CRITICAL findings under CI threshold; residual Medium/Low findings require triage or risk-owned exception."
   latest_client_matrix:
     workflow: .github/workflows/hyrx-client-interop.yml
-    workflow_run: 53147456628
-    workflow_run_number: 42
+    workflow_run: 53180640475
+    workflow_run_number: 127
     workflow_conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53147456628
-    previous_successful_baseline_run: 53131732794
-    previous_successful_baseline_run_number: 10
-    previous_nack_run: 53140405339
-    previous_nack_run_number: 15
-    pika_lifecycle_run: 53147456628
-    pika_lifecycle_assertions: 24
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53180640475
+    source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
+    clients: [pika, amqplib, rabbitmq-java-client, amqp091-go]
+    advertised_subset_status: pass
+    all_four_clients_tls_mtls: pass
+    all_four_clients_heartbeat_liveness: pass_2s_negotiated_5_5s_idle
     all_four_clients_transactions: pass
     all_four_clients_multiple_consumers: pass
-    pika_publisher_confirms: pass
-    pika_mandatory_return: pass
-    runtime_structured_logging_probe: pass
-    bounded_active_tcp_shutdown_probe: pass
+    all_four_clients_qos_prefetch_enforcement: pass
     all_four_clients_basic_nack_requeue: pass
     all_four_clients_basic_reject_requeue: pass
-    all_four_clients_qos_prefetch_enforcement: pass
-    clients: [pika, amqplib, rabbitmq-java-client, amqp091-go]
-    qualification_status: expanded_baseline_pass
-    initial_run: 53130494036
-    initial_run_conclusion: failure
-    initial_failure: "Listener could not load build/libflare_tls.so; fixed in pixi.toml listener task."
-    java_report_counter_fix: 041d88765a7bfc2bf99ced81d2ef73aacaf5f71c
-    previous_baseline_run: 53131121997
-    all_clients_basic_get: pass
-    all_clients_qos_method_acceptance: pass
-    pika_async_push: pass
-    followup_note: "Run #42 passed four-client QoS/nack/reject, transaction commit/rollback and multiple consumers. Pika confirms/mandatory returns and lifecycle 24/24 also passed. TLS/mTLS, per-client heartbeat qualification, automatic recovery and cross-client restart churn remain open."
+    all_four_clients_inflight_disconnect_redelivery: pass_redelivered_true
+    node_java_go_process_replacement_reconnect: pass_three_cycles_each
+    pika_process_replacement_reconnect_baseline: pass_ten_cycles
+    pika_lifecycle_assertions: 25
+    queue_capacity_rejection: pass
+    runtime_structured_logging: pass
+    concurrent_connection_method_and_broker_operation_correlation: pass
+    bounded_active_plaintext_tcp_shutdown: pass
+    automatic_client_recovery: not_proven
     evidence_report: program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md
     machine_readable_matrix: program-increments/v0.0.5/reports/interop_client_feature_matrix.json
+  latest_bounded_failure_acceptance:
+    workflow: .github/workflows/hyrx-stress-acceptance.yml
+    workflow_run: 53180640445
+    workflow_run_number: 21
+    conclusion: success
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53180640445
+    source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
+    consumer_storm: pass_eight_consumers_exact_message_accounting
+    queue_exhaustion: pass_slow_consumer_full_drain
+    rapid_reconnect: pass_100_cycles
+    malformed_frame: pass_50_connections_and_valid_followup_handshake
+    artifact_id: 18418472109
+    consumer_cancel_scope: only_cancelled_consumers_unacked_deliveries_requeued
+  latest_reconnect_churn:
+    workflow: .github/workflows/hyrx-reconnect-churn.yml
+    workflow_run: 53180640433
+    workflow_run_number: 43
+    workflow_conclusion: success
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53180640433
+    source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
+    qualification_status: pass
+    cross_client_status: pass_manual_reconnect_for_node_java_go_in_interop_127
+    evidence_report: program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md
 
 evidence:
   tests:
     command: pixi run test
     historical_claim: "52/0 PASS (2026 baseline; not current 2027 evidence)"
-    current_focused_regressions: "Metrics exporter and structured logging regressions passed in fast CI #536; full fast CI #557 passed, and #558 is exercising the kind harness correction."
+    current_focused_regressions: "Fast CI #652 passed AMQP core/router, consumer-scoped unacked ownership, production image/authentication, TLS/WSS/credential rotation, metrics/logging, ACL, auth rate limits, parser and service fuzz, HyrxWASM and browser compatibility."
     source: docs/engineering/CURRENT_STATE.md
     run_by_suite: "Historical baseline only; current full-suite receipt must be refreshed from clean checkout."
     not_run_by_suite: "tests/fuzz, tests/performance, tests/unit, tests/_selftest (unless a named workflow explicitly includes them)"
   gates:
-    G1_semantic_correctness: conditional-pass
+    G1_semantic_correctness: pass_for_tested_contract
     G2_ownership_memory: pass
-    G3_amqp_interop: partial-pass
+    G3_amqp_interop: pass_for_advertised_subset
     G4_persistence_recovery: historical_non_product_evidence
     G5_security_isolation: pass-implemented-scope
-    G6_operations_observability: partial-pass
+    G6_operations_observability: partial_pass_metrics_and_tls_shutdown_open
   performance:
     headline_ratio: 1.430
     source: docs/engineering/CURRENT_STATE.md:222
