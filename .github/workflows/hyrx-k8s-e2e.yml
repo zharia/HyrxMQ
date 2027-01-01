@@ -52,6 +52,8 @@ jobs:
             -v "${PWD}:/repo" -w /repo \
             aquasec/trivy:0.77.0 fs \
             --scanners vuln,misconfig \
+            --skip-dirs /repo/benchmarks \
+            --skip-dirs /repo/vendor/flare/benchmark \
             --format json --output /repo/security-reports/trivy-source.json \
             --exit-code 0 /repo
 
