@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real TLS + RFC 6455 acceptance probe for HyrxMQ's injected WSS mode.
+"""Real TLS + custom AMQP 0-9-1 WebSocket binding acceptance probe for HyrxMQ's injected WSS mode.
 
 The broker receives its certificate and private key through environment
 variables. The server-side implementation must not write either to disk.
@@ -115,7 +115,7 @@ def websocket_upgrade(context):
             + "Connection: Upgrade\r\n"
             + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
             + "Sec-WebSocket-Version: 13\r\n"
-            + "Sec-WebSocket-Protocol: amqp\r\n"
+            + "Sec-WebSocket-Protocol: hyrx-amqp091\r\n"
             + "Origin: https://localhost\r\n"
             + "\r\n"
         ).encode("ascii")
@@ -171,13 +171,13 @@ def main():
                 version in ("TLSv1.2", "TLSv1.3")
                 and b"HTTP/1.1 101 Switching Protocols" in response
                 and WS_ACCEPT in response
-                and b"Sec-WebSocket-Protocol: amqp" in response
+                and b"Sec-WebSocket-Protocol: hyrx-amqp091" in response
             )
             detail = "TLS=%s; response=%r" % (version, response.split(b"\r\n", 1)[0])
         except Exception as exc:
             ok = False
             detail = "%s: %s" % (type(exc).__name__, exc)
-        record("trusted localhost TLS completes RFC 6455 AMQP upgrade", ok, detail)
+        record("trusted localhost TLS completes Hyrx AMQP 0-9-1 WebSocket upgrade", ok, detail)
         return 0 if table() else 1
     finally:
         stop_wss_broker(proc, log_path)
