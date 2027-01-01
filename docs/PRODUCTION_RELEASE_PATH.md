@@ -100,12 +100,12 @@ security posture.
 - [x] Qualify TLS server validation and positive mTLS client-certificate use
   for Pika, Node, Java and Go, with negative wrong-hostname/untrusted-issuer
   and required-client-certificate checks ([interop #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610), [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600)).
+- [x] Qualify expired server and client certificate rejection. Both
+  correctly chained expired-client and trusted-CA/hostname-matched expired-
+  server probes passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523).
 - [ ] Define the production trust-store, not-yet-valid, revocation, renewal
-  and rotation policy. Explicit expired server/client certificate test vectors
-  are implemented; corrected negative-probe qualification is pending
-  [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523).
-  TLS certificates are restart/redeploy-required; SIGHUP currently reloads
-  credentials only.
+  and rotation policy. TLS certificates are restart/redeploy-required;
+  SIGHUP currently reloads credentials only.
 - [x] Verify structured log output and conservative redaction do not emit the
   probe secret; runtime check passed in interop [run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610). Process arguments and diagnostic bundles must continue to exclude secret material.
 - [x] Qualify the implemented authentication-rate, ACL, frame/message parser,
