@@ -289,28 +289,30 @@ public class JavaInterop {
             final String mcQueue = "java-multiple-consumers-q";
             mcCh.queueDeclare(mcQueue, false, true, true, (Map<String, Object>) null);
             final BlockingQueue<String> mcSeen = new LinkedBlockingQueue<>();
+            mcCh.basicQos(1);
             String mcA = mcCh.basicConsume(mcQueue, false, new DefaultConsumer(mcCh) {
                 @Override
                 public void handleDelivery(String consumerTag, Envelope envelope,
                                            AMQP.BasicProperties properties, byte[] body) throws java.io.IOException {
-                    mcSeen.add("a");
                     mcCh.basicAck(envelope.getDeliveryTag(), false);
+                    mcSeen.add("a");
                 }
             });
             String mcB = mcCh.basicConsume(mcQueue, false, new DefaultConsumer(mcCh) {
                 @Override
                 public void handleDelivery(String consumerTag, Envelope envelope,
                                            AMQP.BasicProperties properties, byte[] body) throws java.io.IOException {
-                    mcSeen.add("b");
                     mcCh.basicAck(envelope.getDeliveryTag(), false);
+                    mcSeen.add("b");
                 }
             });
-            for (int i = 0; i < 6; i++) {
-                mcCh.basicPublish("", mcQueue, null, ("java-mc-" + i).getBytes(StandardCharsets.UTF_8));
-            }
             int seenA = 0;
             int seenB = 0;
+            // Publish one at a time and observe the acknowledgement callback
+            // before sending the next item. This tests server dispatch fairness
+            // rather than client-side prefetch/burst scheduling.
             for (int i = 0; i < 6; i++) {
+                mcCh.basicPublish("", mcQueue, null, ("java-mc-" + i).getBytes(StandardCharsets.UTF_8));
                 String who = mcSeen.poll(10, TimeUnit.SECONDS);
                 if ("a".equals(who)) seenA++;
                 else if ("b".equals(who)) seenB++;
