@@ -73,12 +73,13 @@ verification:
     product_qualification_filter_syntax: passed
     hyrxwasm_extended_soak: passed
   latest_fast_ci:
-    workflow_run: 53129977664
-    workflow_run_number: 514
-    conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53129977664
-    broker_build_and_regressions: passed
-    hyrxwasm_native_module_and_browser_compatibility: passed
+    workflow_run: 53131110036
+    workflow_run_number: 517
+    conclusion: in_progress
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53131110036
+    includes: "Pixi runtime-library and obsolete-volume corrections; Java interop counter correction."
+    previous_successful_run: 53129977664
+    previous_successful_run_number: 514
   latest_reconnect_churn:
     harness: scripts/interop/restart_reconnect_churn.py
     workflow: .github/workflows/hyrx-reconnect-churn.yml
@@ -93,17 +94,18 @@ verification:
     evidence_report: program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md
   latest_client_matrix:
     workflow: .github/workflows/hyrx-client-interop.yml
-    workflow_run: 53130865452
-    workflow_run_number: 3
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53130865452
+    workflow_run: 53131121997
+    workflow_run_number: 6
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53131121997
     clients: [pika, amqplib, rabbitmq-java-client, amqp091-go]
     qualification_status: baseline_pass
     initial_run: 53130494036
     initial_run_conclusion: failure
     initial_failure: "Listener could not load build/libflare_tls.so; fixed in pixi.toml listener task."
     java_report_counter_fix: 041d88765a7bfc2bf99ced81d2ef73aacaf5f71c
-    followup_workflow_run: 53130999937
-    followup_note: "Includes corrected Java count and Pika asynchronous-push probe; feature-complete matrix still requires per-client feature cells."
+    prior_baseline_run: 53130865452
+    pika_async_push: pass
+    followup_note: "Node, Java, Go, Pika content and Pika asynchronous-push suites all passed; feature-complete matrix still requires per-client feature cells."
 
 evidence:
   tests:
