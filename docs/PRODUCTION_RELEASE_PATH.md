@@ -43,7 +43,7 @@ safe, but a later gate cannot compensate for a failed earlier one.
 capacity remain outstanding. The proposed contract is documented in
 [the first production deployment profile](PRODUCTION_DEPLOYMENT_PROFILE.md).
 The Kubernetes lifecycle, security scan and supported-minor matrix passed in
-[run #54](https://github.com/zharia/HyrxMQ/actions/runs/53184590859); this does
+[run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604); this does
 not itself approve the production profile or publish a release image.
 
 **Outcome:** everyone can state exactly what is being released, on which
@@ -56,7 +56,7 @@ runtime, with which ports, security policy and operational limits.
   port 5672; the developer host mapping remains 5673:5672 solely to avoid local
   RabbitMQ port conflicts (DP-01). Verified in Kubernetes matrix [run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604).
 - [x] Pass kind lifecycle requalification with TCP socket probes against the
-  AMQP listener in Kubernetes 1.36.8, 1.37.0 and 1.38.0 ([run #54](https://github.com/zharia/HyrxMQ/actions/runs/53184590859)). Semantic health remains a PR3 limitation.
+  AMQP listener in Kubernetes 1.36.8, 1.37.0 and 1.38.0 ([run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604)). Semantic health remains a PR3 limitation.
 - [x] PVC/storage requirements excluded by product scope; no durable backend or persistent volume is required (DP-03/DP-05 superseded).
 - [x] Pass process-level CI proving production boot rejects missing credentials
   and the built-in `admin/password` credential (DP-04); reverified in
@@ -69,7 +69,7 @@ runtime, with which ports, security policy and operational limits.
 - [ ] Define a memory ceiling with measured headroom below the cgroup limit
   after PR5 workload qualification (DP-08).
 - [x] Declare and qualify the bounded Kubernetes minor range 1.36–1.38; the
-  executed matrix used 1.36.8, 1.37.0 and 1.38.0 (DP-09; [run #54](https://github.com/zharia/HyrxMQ/actions/runs/53184590859)).
+  executed matrix used 1.36.8, 1.37.0 and 1.38.0 (DP-09; [run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604)).
 - [x] First-release scope explicitly excludes admin HTTP and other concurrent
   listener tiers; M5.1 remains future scope, not a release blocker (DP-10).
 - [x] Publish the client-feature matrix for the supported AMQP subset, with
@@ -171,7 +171,7 @@ configuration and stop the broker predictably.
   mean the process has bound/accepts TCP; liveness detects listener
   unavailability. These are transport-level checks, not queue-capacity or
   semantic-health checks. The three-minor matrix passed in
-  [Kubernetes run #54](https://github.com/zharia/HyrxMQ/actions/runs/53184590859).
+  [Kubernetes run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604).
 - [x] SIGTERM/SIGINT handler wiring is implemented; event-driven plaintext
   TCP/UDS shutdown closes live peers and releases session state.
 - [x] Active plaintext TCP peer shutdown exits within three seconds with
@@ -300,7 +300,7 @@ back a release using versioned artefacts and documented procedures.
   record source commit, build inputs and image digest.
 - [ ] Build and scan release artefacts; publish SBOM and vulnerability results.
 - [x] Validate manifests against Kubernetes 1.36.8, 1.37.0 and 1.38.0,  including commit-addressed image, security scans, SBOM, digest enforcement,
-  TCP listener probes, resource declaration and termination behaviour ([run #56](https://github.com/zharia/HyrxMQ/actions/runs/53184590859)); no persistent volume is required. The current code requalification is pending [Kubernetes run #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386).
+  TCP listener probes, resource declaration and termination behaviour ([run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604)); no persistent volume is required. The current code requalification is pending [Kubernetes run #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386).
 - [ ] Document container filesystem requirements only for executable/configuration/logging concerns; no broker-state volume or fsync contract exists.
 - [ ] Qualify fresh install, restart and pod reschedule, confirming that broker state starts empty after process replacement.
 - [x] Broker-state backup/restore is excluded by product scope.
