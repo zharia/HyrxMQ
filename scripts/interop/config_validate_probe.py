@@ -72,9 +72,36 @@ node_name = hyrxmq@config-probe
         raise AssertionError("configuration validator leaked a credential")
     print("CONFIG_VERSIONED_FILE=PASS")
 
-    override = invoke(valid, overrides={"HYRXMQ_PORT": "5679"})
-    if override.returncode != 0 or "port=5679" not in override.stdout:
-        raise AssertionError(f"environment override precedence failed: {override.stderr}")
+    overrides = {
+        "HYRXMQ_PORT": "5679",
+        "HYRXMQ_NODE_NAME": "hyrxmq@override",
+        "HYRXMQ_MAX_CONNECTIONS": "32",
+        "HYRXMQ_MAX_MESSAGE_SIZE": "8192",
+        "HYRXMQ_MAX_QUEUES": "12",
+        "HYRXMQ_MAX_EXCHANGES": "13",
+        "HYRXMQ_IDLE_TIMEOUT_SECS": "120",
+        "HYRXMQ_MAX_MEMORY_BYTES": "268435456",
+        "HYRXMQ_MAX_UNACKED": "42",
+        "HYRXMQ_MAX_AUTH_FAILURES_PER_MINUTE": "7",
+    }
+    override = invoke(valid, overrides=overrides)
+    expected = (
+        "port=5679",
+        "node_name=hyrxmq@override",
+        "max_connections=32",
+        "max_message_size=8192",
+        "max_queues=12",
+        "max_exchanges=13",
+        "idle_timeout_secs=120",
+        "max_memory_bytes=268435456",
+        "max_unacked=42",
+        "max_auth_failures_per_minute=7",
+    )
+    if override.returncode != 0 or any(value not in override.stdout for value in expected):
+        raise AssertionError(
+            f"environment overrides not applied rc={override.returncode}; "
+            f"stdout={override.stdout!r}; stderr={override.stderr!r}"
+        )
     print("CONFIG_ENV_OVERRIDE_PRECEDENCE=PASS")
 
     expect_rejected("missing-version", "port = 5678\n")
