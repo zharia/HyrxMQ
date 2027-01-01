@@ -422,3 +422,15 @@ Commits:
 - `ea3bfe510095b81652d376f69b34371eca773e0e` — CI test integration
 
 **M2/M3 are PARTIALLY IMPLEMENTED, not complete.** The facade is an embedded operation subset and does not yet implement full AMQP channel semantics, queue lifecycle flags, headers matching, QoS scope variants, basic.get, multi-ack, recover, or channel-scoped delivery-tag semantics matching the protocol. The current WASM ABI still has consumer-scoped tags and a string-only metadata representation.
+
+### Normative correction: RabbitMQ field-value tag mapping
+
+A source/errata cross-check caught a material ambiguity in the first codec draft. The deployed RabbitMQ AMQP 0-9-1 field-tag mapping differs from the final-spec tag mapping for signed 16-bit and signed 64-bit values, and uses the `x` byte-array extension. Corrected the codec to use RabbitMQ's `s` signed-16, `l` signed-64, `S` long-string, and `x` byte-array tags; removed the unsupported unsigned-64 field-value encoding; and enforced the AMQP field-name grammar. Added explicit byte vectors for signed-short and string encoding, plus short-string NUL rejection. The choice is documented as an interoperability profile in `HYRXWASM_AMQP_SPEC_BASELINE.md`.
+
+Source: [RabbitMQ AMQP 0-9-1 errata](https://www.rabbitmq.com/amqp-0-9-1-errata), field-types section. The original specification and errata remain separately identified.
+
+### M7 transport substrate batch
+
+Added `src/hyrx_wasm/js/amqp_websocket.js`, a browser-native RFC 7395 binary WebSocket transport substrate. It requires `wss://` by default, offers and verifies the `amqp` subprotocol, sends only binary AMQP bytes (no JSON framing), receives ArrayBuffer/typed-array/Blob binary messages, and rejects text messages. An explicit localhost-only insecure mode exists for tests.
+
+Added `src/hyrx_wasm/tests/amqp_websocket.test.mjs` covering secure URL policy, subprotocol negotiation, binary-only transport, text-frame rejection and connection state. The module has not yet been exported or wired into CI; it is only the transport substrate, not a complete AMQP protocol client or RFC 7395 interoperability qualification.
