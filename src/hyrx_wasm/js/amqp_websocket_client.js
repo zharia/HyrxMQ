@@ -297,6 +297,7 @@ export class AMQPWebSocketChannel {
     this.nackedThrough = 0n;
     this.nackedSequences = new Set();
     this.transactionMode = false;
+    this.returnedMessages = [];
   }
 
   async declareExchange(name, type = 'direct', options = {}) {
@@ -463,6 +464,7 @@ export class AMQPWebSocketChannel {
 
   async nextReturn() {
     this._assertOpen();
+    if (this.returnedMessages.length) return this.returnedMessages.shift();
     const response = await this.client._nextFrame();
     if (response.type !== AMQP_FRAME.METHOD || response.channel !== this.id || response.payload.length < 4) {
       throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Unexpected frame while waiting for basic.return', 60, 50, 'channel');
@@ -584,6 +586,11 @@ export class AMQPWebSocketChannel {
       const reader = new Reader(frame.payload);
       const classId = reader.u16();
       const methodId = reader.u16();
+      if (classId === 60 && methodId === 50) {
+        this.client.frames.unshift(frame);
+        this.returnedMessages.push(await this.nextReturn());
+        continue;
+      }
       if (classId !== 60 || (methodId !== 80 && methodId !== 120)) {
         throw new AMQPError(AMQP_REPLY.COMMAND_INVALID, 'Expected basic.ack or basic.nack publisher confirm', classId, methodId, 'channel');
       }
