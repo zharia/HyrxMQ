@@ -221,6 +221,14 @@ export class AMQPEmbeddedChannel {
     });
   }
 
+  purgeQueue(name) {
+    return this._operation(() => {
+      const messageCount = this.engine.purgeQueue(name);
+      if (messageCount < 0) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${name} does not exist`, 50, 30);
+      return { messageCount };
+    });
+  }
+
   deleteQueue(name, options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['ifUnused', 'ifEmpty', 'noWait']);
