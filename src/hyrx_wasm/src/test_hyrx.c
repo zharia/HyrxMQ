@@ -153,6 +153,8 @@ static void test_queue(void) {
     ASSERT(tag2 == 2);
     ASSERT(hyrx_queue_reject(q, tag2));
     ASSERT(hyrx_queue_depth(q) == 1); // requeued to inbox, outbox empty
+    ASSERT(hyrx_queue_purge(q) == 1);
+    ASSERT(hyrx_queue_depth(q) == 0);
 
     hyrx_queue_destroy(q);
 
@@ -174,6 +176,17 @@ static void test_engine_consumer_lifecycle(void) {
     hyrx_engine_t *e = hyrx_engine_create();
     ASSERT(e != NULL);
     ASSERT(hyrx_engine_declare_queue(e, "lifecycle"));
+    ASSERT(hyrx_engine_declare_queue(e, "purge-test"));
+    hyrx_message_t *purge_one = hyrx_message_create("k", (const uint8_t *)"one", 3);
+    hyrx_message_t *purge_two = hyrx_message_create("k", (const uint8_t *)"two", 3);
+    ASSERT(purge_one != NULL && purge_two != NULL);
+    ASSERT(hyrx_engine_publish_to_queue(e, purge_one, "purge-test") == 1);
+    ASSERT(hyrx_engine_publish_to_queue(e, purge_two, "purge-test") == 1);
+    hyrx_message_destroy(purge_one);
+    hyrx_message_destroy(purge_two);
+    ASSERT(hyrx_engine_purge_queue(e, "purge-test") == 2);
+    ASSERT(hyrx_engine_get_queue_depth(e, "purge-test") == 0);
+    ASSERT(hyrx_engine_purge_queue(e, "missing-purge-queue") == 0xffffffffu);
 
     uint64_t first = hyrx_engine_consume(e, "lifecycle");
     ASSERT(first != 0);
