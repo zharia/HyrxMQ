@@ -261,7 +261,7 @@ def REPLY_NOT_IMPLEMENTED() -> UInt16:
 def REPLY_INTERNAL_ERROR() -> UInt16:
     return 541
 
-# Compatibility alias retained for existing tests/callers; 541 is named
-# INTERNAL_ERROR in the AMQP 0-9-1 reply-code table.
+# Reply-code 506 RESOURCE_ERROR: a broker resource limit prevented an
+# otherwise valid operation. This is distinct from 541 INTERNAL_ERROR.
 def REPLY_RESOURCE_ERROR() -> UInt16:
-    return REPLY_INTERNAL_ERROR()
+    return 506
