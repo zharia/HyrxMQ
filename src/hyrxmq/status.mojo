@@ -121,8 +121,12 @@ struct BrokerStatus:
     # Tier 1 additions.
     var messages_rejected: Int
     var active_connections: Int
+    var bytes_received: Int
+    var bytes_sent: Int
     var refused_connections: Int
     var content_errors: Int
+    var inflight_publish_bytes: Int
+    var inflight_publish_bytes_limit: Int
     var memory_rejections: Int
     var queue_rejections: Int
     # 0025 M2: SASL auth failure counter.
@@ -147,8 +151,12 @@ struct BrokerStatus:
         self.messages_acked = 0
         self.messages_rejected = 0
         self.active_connections = 0
+        self.bytes_received = 0
+        self.bytes_sent = 0
         self.refused_connections = 0
         self.content_errors = 0
+        self.inflight_publish_bytes = 0
+        self.inflight_publish_bytes_limit = 0
         self.memory_rejections = 0
         self.queue_rejections = 0
         self.auth_failures = 0
@@ -172,8 +180,12 @@ struct BrokerStatus:
         self.messages_acked = existing.messages_acked
         self.messages_rejected = existing.messages_rejected
         self.active_connections = existing.active_connections
+        self.bytes_received = existing.bytes_received
+        self.bytes_sent = existing.bytes_sent
         self.refused_connections = existing.refused_connections
         self.content_errors = existing.content_errors
+        self.inflight_publish_bytes = existing.inflight_publish_bytes
+        self.inflight_publish_bytes_limit = existing.inflight_publish_bytes_limit
         self.memory_rejections = existing.memory_rejections
         self.queue_rejections = existing.queue_rejections
         self.auth_failures = existing.auth_failures
@@ -243,6 +255,18 @@ struct BrokerStatus:
         parts.append("# HELP hyrxmq_active_connections Active connections")
         parts.append("# TYPE hyrxmq_active_connections gauge")
         parts.append("hyrxmq_active_connections " + String(self.active_connections))
+        parts.append("# HELP hyrxmq_bytes_received_total AMQP application bytes received by transports")
+        parts.append("# TYPE hyrxmq_bytes_received_total counter")
+        parts.append("hyrxmq_bytes_received_total " + String(self.bytes_received))
+        parts.append("# HELP hyrxmq_bytes_sent_total AMQP application bytes sent by transports")
+        parts.append("# TYPE hyrxmq_bytes_sent_total counter")
+        parts.append("hyrxmq_bytes_sent_total " + String(self.bytes_sent))
+        parts.append("# HELP hyrxmq_inflight_publish_bytes Declared body bytes in active publish reassembly")
+        parts.append("# TYPE hyrxmq_inflight_publish_bytes gauge")
+        parts.append("hyrxmq_inflight_publish_bytes " + String(self.inflight_publish_bytes))
+        parts.append("# HELP hyrxmq_inflight_publish_bytes_limit Configured active publish reassembly admission limit")
+        parts.append("# TYPE hyrxmq_inflight_publish_bytes_limit gauge")
+        parts.append("hyrxmq_inflight_publish_bytes_limit " + String(self.inflight_publish_bytes_limit))
         parts.append("# HELP hyrxmq_refused_connections Refused connections")
         parts.append("# TYPE hyrxmq_refused_connections counter")
         parts.append("hyrxmq_refused_connections " + String(self.refused_connections))
@@ -335,8 +359,12 @@ struct BrokerStatus:
         parts.append("\"messages_acked\":" + String(self.messages_acked))
         parts.append("\"messages_rejected\":" + String(self.messages_rejected))
         parts.append("\"active_connections\":" + String(self.active_connections))
+        parts.append("\"bytes_received\":" + String(self.bytes_received))
+        parts.append("\"bytes_sent\":" + String(self.bytes_sent))
         parts.append("\"refused_connections\":" + String(self.refused_connections))
         parts.append("\"content_errors\":" + String(self.content_errors))
+        parts.append("\"inflight_publish_bytes\":" + String(self.inflight_publish_bytes))
+        parts.append("\"inflight_publish_bytes_limit\":" + String(self.inflight_publish_bytes_limit))
         parts.append("\"memory_rejections\":" + String(self.memory_rejections))
         parts.append("\"queue_rejections\":" + String(self.queue_rejections))
         parts.append("\"auth_failures\":" + String(self.auth_failures))
