@@ -324,8 +324,11 @@ fast-CI and multi-client qualification runs.
   multiple consumers, nack/requeue, transactions where supported and reconnect.
 - **Evidence:** [M6.1 client interop baseline report](reports/M6.1_CLIENT_INTEROP_BASELINE.md),
   [machine-readable feature matrix](reports/interop_client_feature_matrix.json),
-  [passing workflow run #3](https://github.com/zharia/HyrxMQ/actions/runs/53130865452)
-  and [follow-up workflow run #6](https://github.com/zharia/HyrxMQ/actions/runs/53131121997).
+  [passing workflow run #3](https://github.com/zharia/HyrxMQ/actions/runs/53130865452),
+  [follow-up workflow run #6](https://github.com/zharia/HyrxMQ/actions/runs/53131121997)
+  and [expanded workflow run #10](https://github.com/zharia/HyrxMQ/actions/runs/53131732794).
+  Run #10 passed basic.get/get-empty and QoS-method acceptance for all four
+  clients; prefetch enforcement remains unproven.
 - **Remaining acceptance:** per-client report and machine-readable results
   for each advertised feature; do not infer untested feature cells from a
   basic publish/consume pass.
