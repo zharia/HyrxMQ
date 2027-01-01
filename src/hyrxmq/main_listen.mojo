@@ -62,17 +62,20 @@ def _resolve_port() raises -> Int:
     return 5673
 
 
-def _resolve_storage_mode() -> Int:
-    """The configured storage mode (DISABLED by default — zero fs use)."""
-    var getter = getenv("HYRXMQ_STORAGE_MODE", "disabled")
-    if getter == "memory":
-        return STORAGE_MODE_MEMORY()
-    if getter == "file":
-        return STORAGE_MODE_FILE()
-    if getter == "rust-wal":
-        return STORAGE_MODE_RUST_WAL()
-    return STORAGE_MODE_DISABLED()
+def _resolve_storage_mode() raises -> Int:
+    """Enforce the HyrxMQ volatile-only product contract.
 
+    Storage backends remain in the repository as historical research artefacts,
+    but the broker executable must never activate them.
+    """
+    var configured = getenv("HYRXMQ_STORAGE_MODE", "")
+    if len(configured.bytes()) > 0 and configured != "disabled":
+        raise (
+            "main_listen: unsupported HYRXMQ_STORAGE_MODE '"
+            + configured
+            + "'; HyrxMQ supports volatile in-memory state only"
+        )
+    return STORAGE_MODE_DISABLED()
 
 def _attach_storage_journal(mut listener: AMQPListener, mode: Int) raises:
     """Wire the storage journal into the TCP listener (the bootstrap wire).
