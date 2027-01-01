@@ -573,12 +573,14 @@ export class AMQPWebSocketChannel {
     });
     if (noWait) {
       if (!consumerTag) throw new TypeError('noWait consume requires a caller-supplied consumerTag');
+      this.consumerTags.add(consumerTag);
       return consumerTag;
     }
     const result = await this.client._expectMethod(60, 21, this.id);
     const reader = new Reader(result.fields);
     const tag = reader.shortstr();
     if (reader.remaining !== 0) throw new TypeError('Trailing bytes in basic.consume-ok');
+    this.consumerTags.add(tag);
     return tag;
   }
 
@@ -923,20 +925,6 @@ export class AMQPWebSocketChannel {
     this.client._sendMethod(this.id, 60, 90, writer => {
       writer.u64(deliveryTag); writer.u8(requeue ? 1 : 0);
     });
-  }
-
-  async nextCancel() {
-    this._assertOpen();
-    const frame = await this.client._nextEventFrame(this.id, item => this.client._asyncMethodId(item) === 30);
-    const reader = new Reader(frame.payload);
-    const classId = reader.u16();
-    const methodId = reader.u16();
-    if (classId !== 60 || methodId !== 30) throw new AMQPError(AMQP_REPLY.COMMAND_INVALID, 'Expected broker basic.cancel', classId, methodId, 'channel');
-    const consumerTag = reader.shortstr();
-    const noWait = (reader.u8() & 1) !== 0;
-    if (reader.remaining !== 0) throw new TypeError('Trailing bytes in broker basic.cancel');
-    this.consumerTags.delete(consumerTag);
-    return Object.freeze({ consumerTag, noWait });
   }
 
   async cancel(consumerTag, noWait = false) {
