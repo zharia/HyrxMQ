@@ -5,7 +5,7 @@
 #ifndef HYRX_WASM_H
 #define HYRX_WASM_H
 #include "freestanding.h"
-#define HYRX_WASM_ABI_VERSION 0x00010005u
+#define HYRX_WASM_ABI_VERSION 0x00010006u
 typedef enum {
     HYRX_WASM_ERROR_NONE = 0,
     HYRX_WASM_ERROR_NOT_INITIALIZED = 1,
@@ -49,6 +49,7 @@ uint32_t hyrx_publish_with_metadata(const char *routing_key, const uint8_t *payl
 uint32_t hyrx_publish_with_envelope(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *exchange_name, uint64_t message_id, const uint8_t *headers_blob, uint32_t headers_blob_len, const uint8_t *content_properties_blob, uint32_t content_properties_blob_len);
 uint32_t hyrx_publish_to_queue_with_metadata(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *queue_name, uint64_t message_id, const uint8_t *headers_blob, uint32_t headers_blob_len);
 uint32_t hyrx_publish_to_queue_with_envelope(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *queue_name, uint64_t message_id, const uint8_t *headers_blob, uint32_t headers_blob_len, const uint8_t *content_properties_blob, uint32_t content_properties_blob_len);
+uint32_t hyrx_publish_to_queues_with_envelope(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *const *queue_names, uint32_t queue_count, uint64_t message_id, const uint8_t *headers_blob, uint32_t headers_blob_len, const uint8_t *content_properties_blob, uint32_t content_properties_blob_len);
 uint64_t hyrx_consume(const char *queue_name);
 uint64_t hyrx_consume_with_prefetch(const char *queue_name, uint32_t prefetch);
 uint64_t hyrx_next_message(uint64_t consumer_id);
