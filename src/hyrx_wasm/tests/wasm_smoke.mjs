@@ -9,7 +9,7 @@ globalThis.fetch = async () => new Response(wasmBytes, { status: 200 });
 const engine = new HyrxEngine();
 assert.equal(await engine.init(32, 'hyrx-wasm-smoke'), true);
 assert.equal(engine.ready, true);
-assert.equal(engine._exports().hyrx_abi_version(), 0x00010004);
+assert.equal(engine._exports().hyrx_abi_version(), 0x00010005);
 assert.equal(engine.getLastError().name, 'NONE');
 
 // A failed replacement artifact must not destroy the currently working instance.
@@ -93,6 +93,18 @@ assert.throws(() => engine.reject(consumer, Number.MAX_SAFE_INTEGER + 1), /safe 
 assert.equal(engine.acknowledge(BigInt(consumer), BigInt(firstTag)), 1);
 assert.equal(engine.nextMessage(consumer), 0);
 
+// AMQP reject/requeue=false discards the message and releases prefetch capacity.
+assert.equal(engine.declareQueue('discard-smoke'), 1);
+assert.equal(engine.publishToQueue('discard', new Uint8Array([68]), 'discard-smoke'), 1);
+const discardConsumer = engine.consume('discard-smoke', 1);
+const discardTag = engine.nextMessage(discardConsumer);
+assert.ok(discardTag > 0);
+assert.equal(engine.discard(discardConsumer, discardTag), 1);
+assert.equal(engine.getQueueDepth('discard-smoke'), 0);
+assert.equal(engine.discard(discardConsumer, discardTag), 0);
+assert.equal(engine.getLastError().name, 'INVALID_DELIVERY');
+assert.equal(engine.unregisterConsumer(discardConsumer), 1);
+
 // Application metadata round-trips exactly, including UTF-8 and embedded equals.
 assert.equal(engine.publishToQueue(
   'metadata',
@@ -158,7 +170,7 @@ const wasmExports = engine._exports();
 // header and the 40-row ABI qualification matrix.
 const abiHeader = await readFile(new URL('../src/hyrx_wasm.h', import.meta.url), 'utf8');
 const declaredAbiExports = [...abiHeader.matchAll(/\b(hyrx_[A-Za-z0-9_]+)\s*\(/g)].map(match => match[1]);
-assert.equal(declaredAbiExports.length, 40, 'Update the ABI qualification matrix when the public export inventory changes');
+assert.equal(declaredAbiExports.length, 41, 'Update the ABI qualification matrix when the public export inventory changes');
 assert.equal(new Set(declaredAbiExports).size, declaredAbiExports.length, 'duplicate public ABI declaration');
 const actualWasmExports = new Set(Object.keys(wasmExports));
 for (const name of declaredAbiExports) {
@@ -217,7 +229,7 @@ const withRawStrings = (values, callback) => {
 };
 
 // ABI-01: scalar status, declaration, lookup and topology lifecycle exports.
-assert.equal(wasmExports.hyrx_abi_version(), 0x00010004);
+assert.equal(wasmExports.hyrx_abi_version(), 0x00010005);
 assert.equal(wasmExports.hyrx_last_error(), 0);
 assert.equal(wasmExports.hyrx_clear_error(), undefined);
 assert.equal(wasmExports.hyrx_last_error(), 0);
@@ -765,6 +777,7 @@ assert.equal(wasmExports.hyrx_last_error(), 3);
 assert.equal(wasmExports.hyrx_acknowledge(0n, 1n), 0);
 assert.equal(wasmExports.hyrx_last_error(), 8);
 assert.equal(wasmExports.hyrx_reject(0n, 1n), 0);
+assert.equal(wasmExports.hyrx_discard(0n, 1n), 0);
 assert.equal(wasmExports.hyrx_last_error(), 8);
 
 withRawStrings(['abi-boundary', 'abi-publish-direct', 'abi.pointer.route'], (queue, exchange, route) => {
