@@ -9,10 +9,6 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-from tls_probe import CERT_PEM, KEY_PEM  # noqa: E402
-
-
 def main() -> int:
     if len(sys.argv) != 2:
         print(f"usage: {sys.argv[0]} OUTPUT_DIRECTORY", file=sys.stderr)
@@ -22,8 +18,22 @@ def main() -> int:
     cert = out / "cert.pem"
     key = out / "key.pem"
     identity = out / "identity.p12"
-    cert.write_text(CERT_PEM, encoding="ascii")
-    key.write_text(KEY_PEM, encoding="ascii")
+    # One short-lived self-signed test identity with modern SAN and EKU
+    # extensions. It acts as the explicit trust anchor and client identity in
+    # this isolated CI fixture; production trust remains operator-controlled.
+    subprocess.run(
+        [
+            "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+            "-keyout", str(key), "-out", str(cert), "-days", "2",
+            "-subj", "/CN=localhost",
+            "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
+            "-addext", "basicConstraints=critical,CA:TRUE",
+            "-addext", "keyUsage=critical,digitalSignature,keyEncipherment,keyCertSign",
+            "-addext", "extendedKeyUsage=serverAuth,clientAuth",
+        ],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        text=True,
+    )
     os.chmod(cert, 0o600)
     os.chmod(key, 0o600)
     subprocess.run(
