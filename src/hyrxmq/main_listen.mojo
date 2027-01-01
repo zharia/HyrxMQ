@@ -401,8 +401,18 @@ def _run_config_validate() raises:
     print("config_source=" + source)
     print("listen_host=" + cfg.listen_host)
     print("port=" + String(cfg.port))
+    print("node_name=" + cfg.node_name)
     print("tls_enabled=" + ("true" if cfg.tls_enabled else "false"))
     print("configured_users=" + String(len(cfg.users)))
+    print("max_connections=" + String(cfg.max_connections))
+    print("frame_max=" + String(cfg.frame_max))
+    print("max_message_size=" + String(cfg.max_message_size))
+    print("max_queues=" + String(cfg.max_queues))
+    print("max_exchanges=" + String(cfg.max_exchanges))
+    print("idle_timeout_secs=" + String(cfg.idle_timeout_secs))
+    print("max_memory_bytes=" + String(cfg.max_memory_bytes))
+    print("max_unacked=" + String(cfg.max_unacked))
+    print("max_auth_failures_per_minute=" + String(cfg.max_auth_failures_per_minute))
 
 
 def _admin_http_requested(ref cfg: HyrxMQConfig) -> Bool:
