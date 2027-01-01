@@ -465,25 +465,23 @@ export class AMQPWebSocketChannel {
 
   async declareExchange(name, type = 'direct', options = {}) {
     this._assertOpen();
-    if (options.noWait) throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED, 'exchange.declare no-wait is not implemented', 40, 10, 'channel');
     if (typeof name !== 'string' || typeof type !== 'string') throw new TypeError('Exchange name and type must be strings');
     const flags = (options.passive ? 1 : 0) | (options.durable ? 2 : 0) |
-      (options.autoDelete ? 4 : 0) | (options.internal ? 8 : 0);
+      (options.autoDelete ? 4 : 0) | (options.internal ? 8 : 0) | (options.noWait ? 16 : 0);
     this.client._sendMethod(this.id, 40, 10, writer => {
-      writer.shortstr(''); writer.shortstr(name); writer.shortstr(type);
+      writer.u16(0); writer.shortstr(name); writer.shortstr(type);
       writer.u8(flags); writer.push(encodeFieldTable(options.arguments ?? new Map()));
     });
-    await this.client._expectMethod(40, 11, this.id);
+    if (!options.noWait) await this.client._expectMethod(40, 11, this.id);
     return { exchange: name };
   }
 
   async deleteExchange(name, { ifUnused = false, noWait = false } = {}) {
     this._assertOpen();
-    if (noWait) throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED, 'exchange.delete no-wait is not implemented', 40, 20, 'channel');
     this.client._sendMethod(this.id, 40, 20, writer => {
-      writer.shortstr(''); writer.shortstr(name); writer.u8(ifUnused ? 1 : 0);
+      writer.u16(0); writer.shortstr(name); writer.u8((ifUnused ? 1 : 0) | (noWait ? 2 : 0));
     });
-    await this.client._expectMethod(40, 21, this.id);
+    if (!noWait) await this.client._expectMethod(40, 21, this.id);
     return true;
   }
 
@@ -515,14 +513,15 @@ export class AMQPWebSocketChannel {
 
   async declareQueue(name = '', options = {}) {
     this._assertOpen();
-    if (options.noWait) throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED, 'queue.declare no-wait is not implemented', 50, 10, 'channel');
     if (typeof name !== 'string') throw new TypeError('Queue name must be a string');
+    if (options.noWait && !name) throw new TypeError('queue.declare no-wait requires an explicit queue name');
     const flags = (options.passive ? 1 : 0) | (options.durable ? 2 : 0) |
-      (options.exclusive ? 4 : 0) | (options.autoDelete ? 8 : 0);
+      (options.exclusive ? 4 : 0) | (options.autoDelete ? 8 : 0) | (options.noWait ? 16 : 0);
     this.client._sendMethod(this.id, 50, 10, writer => {
-      writer.shortstr(''); writer.shortstr(name); writer.u8(flags);
+      writer.u16(0); writer.shortstr(name); writer.u8(flags);
       writer.push(encodeFieldTable(options.arguments ?? new Map()));
     });
+    if (options.noWait) return { queue: name };
     const result = await this.client._expectMethod(50, 11, this.id);
     const reader = new Reader(result.fields);
     const queue = reader.shortstr();
@@ -538,7 +537,7 @@ export class AMQPWebSocketChannel {
     if (options.noWait) throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED, 'queue.unbind no-wait is not implemented', 50, 50, 'channel');
     const argumentsTable = options instanceof Map ? options : options.arguments ?? new Map();
     this.client._sendMethod(this.id, 50, 50, writer => {
-      writer.shortstr(''); writer.shortstr(queue); writer.shortstr(exchange);
+      writer.u16(0); writer.shortstr(queue); writer.shortstr(exchange);
       writer.shortstr(routingKey); writer.push(encodeFieldTable(argumentsTable));
     });
     await this.client._expectMethod(50, 51, this.id);
@@ -547,10 +546,10 @@ export class AMQPWebSocketChannel {
 
   async deleteQueue(name, { ifUnused = false, ifEmpty = false, noWait = false } = {}) {
     this._assertOpen();
-    if (noWait) throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED, 'queue.delete no-wait is not implemented', 50, 40, 'channel');
     this.client._sendMethod(this.id, 50, 40, writer => {
-      writer.shortstr(name); writer.u8((ifUnused ? 1 : 0) | (ifEmpty ? 2 : 0));
+      writer.u16(0); writer.shortstr(name); writer.u8((ifUnused ? 1 : 0) | (ifEmpty ? 2 : 0) | (noWait ? 4 : 0));
     });
+    if (noWait) return true;
     const result = await this.client._expectMethod(50, 41, this.id);
     const reader = new Reader(result.fields);
     const messageCount = reader.u32();
@@ -560,10 +559,10 @@ export class AMQPWebSocketChannel {
 
   async purgeQueue(name, { noWait = false } = {}) {
     this._assertOpen();
-    if (noWait) throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED, 'queue.purge no-wait is not implemented', 50, 30, 'channel');
     this.client._sendMethod(this.id, 50, 30, writer => {
-      writer.shortstr(name); writer.u8(0);
+      writer.u16(0); writer.shortstr(name); writer.u8(noWait ? 1 : 0);
     });
+    if (noWait) return true;
     const result = await this.client._expectMethod(50, 31, this.id);
     const reader = new Reader(result.fields);
     const messageCount = reader.u32();
@@ -573,13 +572,12 @@ export class AMQPWebSocketChannel {
 
   async bindQueue(queue, exchange, routingKey = '', options = {}) {
     this._assertOpen();
-    if (options.noWait) throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED, 'queue.bind no-wait is not implemented', 50, 20, 'channel');
     const argumentsTable = options.arguments ?? new Map();
     this.client._sendMethod(this.id, 50, 20, writer => {
-      writer.shortstr(''); writer.shortstr(queue); writer.shortstr(exchange);
-      writer.shortstr(routingKey); writer.u8(0); writer.push(encodeFieldTable(argumentsTable));
+      writer.u16(0); writer.shortstr(queue); writer.shortstr(exchange);
+      writer.shortstr(routingKey); writer.u8(options.noWait ? 1 : 0); writer.push(encodeFieldTable(argumentsTable));
     });
-    await this.client._expectMethod(50, 21, this.id);
+    if (!options.noWait) await this.client._expectMethod(50, 21, this.id);
     return true;
   }
 
@@ -599,7 +597,7 @@ export class AMQPWebSocketChannel {
       throw new AMQPError(AMQP_REPLY.PRECONDITION_FAILED, 'Consumer tag is already in use on this channel', 60, 20, 'channel');
     }
     this.client._sendMethod(this.id, 60, 20, writer => {
-      writer.shortstr(''); writer.shortstr(queue); writer.shortstr(consumerTag);
+      writer.u16(0); writer.shortstr(queue); writer.shortstr(consumerTag);
       writer.u8((noLocal ? 1 : 0) | (noAck ? 2 : 0) | (exclusive ? 4 : 0) | (noWait ? 8 : 0));
       writer.push(encodeFieldTable(argumentsTable));
     });
@@ -742,7 +740,7 @@ export class AMQPWebSocketChannel {
   async get(queue, { noAck = false } = {}) {
     this._assertOpen();
     this.client._sendMethod(this.id, 60, 70, writer => {
-      writer.shortstr(''); writer.shortstr(queue); writer.u8(noAck ? 1 : 0);
+      writer.u16(0); writer.shortstr(queue); writer.u8(noAck ? 1 : 0);
     });
     let response;
     do {
