@@ -7,7 +7,8 @@
     "multi_client_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53131732794",
     "restart_churn_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53130006190",
     "baseline_report": "program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md",
-    "pika_lifecycle_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53140220248"
+    "pika_lifecycle_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53140220248",
+    "multi_client_nack_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53140405339"
   },
   "clients": {
     "pika_1_4_4": {
@@ -47,7 +48,8 @@
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "not_proven",
       "broker_restart_reconnect": "not_proven",
-      "automatic_client_recovery": "not_proven"
+      "automatic_client_recovery": "not_proven",
+      "basic_nack_requeue": "pass"
     },
     "rabbitmq_java_amqp_client_5_21_0": {
       "handshake": "pass",
@@ -65,7 +67,8 @@
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "not_proven",
       "broker_restart_reconnect": "not_proven",
-      "automatic_client_recovery": "not_proven"
+      "automatic_client_recovery": "not_proven",
+      "basic_nack_requeue": "pass"
     },
     "go_amqp091_go_1_10_0": {
       "handshake": "pass",
@@ -83,7 +86,8 @@
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "not_proven",
       "broker_restart_reconnect": "not_proven",
-      "automatic_client_recovery": "not_proven"
+      "automatic_client_recovery": "not_proven",
+      "basic_nack_requeue": "pass"
     }
   },
   "interpretation": {
