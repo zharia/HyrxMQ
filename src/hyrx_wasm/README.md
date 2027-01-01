@@ -341,3 +341,15 @@ transport.send(new Uint8Array([/* encoded AMQP frame bytes */]));
 ```
 
 The transport negotiates the `amqp` WebSocket subprotocol and carries binary messages only. It is not itself the AMQP connection protocol: the AMQP protocol header, frame/method codec, session state machine, heartbeats and broker interoperability qualification remain separate work.
+
+
+### ABI 1.3 and AMQP WebSocket client
+
+The current raw ABI is 1.3 (39 exports). It preserves encoded AMQP Basic content headers through message creation, queue/fanout cloning and delivery readback. The package now exports:
+
+- `hyrx-wasm/amqp/content-header` — Basic class content-header codec.
+- `hyrx-wasm/amqp/frame-codec` — protocol header, frame codec and incremental parser.
+- `hyrx-wasm/amqp/websocket` — RFC 7395 binary transport and frame stream.
+- `hyrx-wasm/amqp/websocket-client` — AMQP 0-9-1 connection/tune/open and channel-open handshake using SASL PLAIN.
+
+The WebSocket client is a connection bootstrap, not yet a full remote AMQP client. It does not yet provide the complete exchange/queue/basic method surface, delivery dispatch, heartbeat scheduling or live broker/browser qualification.
