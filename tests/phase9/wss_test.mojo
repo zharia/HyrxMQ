@@ -1174,6 +1174,10 @@ def test_wss_close_codes() raises:
 
     check(server.step(slot) == 1, "the protocol-header dose dispatches")
     var dispatched = server.drive(slot, WSS_HANDSHAKE_FRAME_COUNT() + 2)
+    print("WSS_CLOSE_DISPATCHED=" + String(dispatched))
+    print("WSS_CLOSE_HANDSHAKE_COUNT=" + String(WSS_HANDSHAKE_FRAME_COUNT()))
+    print("WSS_CLOSE_FRAME_MAX=" + String(WSS_TEST_FRAME_MAX()))
+    print("WSS_CLOSE_PAD_BYTES=" + String(WSS_PAD_BYTES()))
     check(
         dispatched == WSS_HANDSHAKE_FRAME_COUNT(),
         "close: start-ok, tune-ok and open dispatch; connection.close "
