@@ -266,22 +266,22 @@ Full-repository CI [53100806891](https://github.com/zharia/HyrxMQ/actions/runs/5
 
 Full-repository CI [53106438681](https://github.com/zharia/HyrxMQ/actions/runs/53106438681) completed successfully on source commit `6b8dd22431713862f93162e50365ec619d3f7d37`. All four jobs passed: HyrxWASM native/module build, Chromium/Firefox/WebKit compatibility, Build/Router regression and persistent broker image. This qualifies the exchange-routed FSM-04 six-position allocation-failure sweep with a live in-flight delivery. The direct-queue counterpart remains qualified by full CI [53100806891](https://github.com/zharia/HyrxMQ/actions/runs/53100806891).
 
-## ABI-08 implementation — CI pending
+## ABI-08 — CI qualified in full-repository run #531081
 
-Commit `62e2383ed03c7dca251a010dea96e01f17b02795` adds repeated zero-size allocation/uniqueness/guard/reuse checks and raw invalid-delivery sentinel/error assertions for all delivery inspection accessors, plus valid empty-delivery raw size and metadata checks. Do not mark these assertions qualified until a full-repository workflow run for this source commit passes.
+Commit `62e2383ed03c7dca251a010dea96e01f17b02795` adds repeated zero-size allocation/uniqueness/guard/reuse checks and raw invalid-delivery sentinel/error assertions for all delivery inspection accessors, plus valid empty-delivery raw size and metadata checks. Full-repository CI [53108101320](https://github.com/zharia/HyrxMQ/actions/runs/53108101320) passed all four jobs and qualifies these assertions.
 
 ## Remaining qualification work
 
 - Continue residual per-export argument, lifecycle-precedence, allocation-failure and output-buffer partitions in the 35-export matrix; ABI-08 is targeted coverage, not closure of the matrix.
-- Extend FSM-04 to other allocation-bearing transitions and bounded operation sequences; current direct and routed publish sweeps are deterministic six-position tests, not exhaustive state exploration.
+- All allocation-bearing public operations identified in the HyrxWASM source now have targeted allocation-site coverage. Decide whether an additional bounded multi-operation FSM-04 model adds material evidence; do not describe the existing deterministic sweeps as exhaustive interleaving proof.
 - Expand topology only where the finite state space and trace bound can be stated and exhaustively enumerated.
 - Select deployment browser versions, device targets, session duration, per-instance memory budget, concurrency and worker/tab lifecycle before asserting a production deployment envelope.
-- Complete invariant-to-evidence review and release disposition. Component qualification does not certify a production or financial workload.
+- The invariant-to-evidence review and component release disposition are recorded in HYRXWASM_RELEASE_DISPOSITION.md. Production deployment approval remains gated on deployment-owner inputs; component qualification does not certify a production or financial workload.
 
 
-## ABI-09 — lifecycle-first prefetch validation correction
+## ABI-09 — lifecycle-first prefetch validation correction — CI qualified
 
-A source review identified an error-precedence inconsistency in `hyrx_consume_with_prefetch`: unlike the other engine-bound exports, it validated prefetch before checking engine initialisation. The implementation now returns `NOT_INITIALIZED` first. Raw actual-WASM assertions cover invalid and valid prefetch values against a shut-down engine. Source commits: implementation `6add07343791ebc116db470ba44fcb8852c4e46a`; test `1aa534af07c718ac6564b44c42ce92cef72b09f3`. The corresponding full CI result is pending.
+A source review identified an error-precedence inconsistency in `hyrx_consume_with_prefetch`: unlike the other engine-bound exports, it validated prefetch before checking engine initialisation. The implementation now returns `NOT_INITIALIZED` first. Raw actual-WASM assertions cover invalid and valid prefetch values against a shut-down engine. Source commits: implementation `6add07343791ebc116db470ba44fcb8852c4e46a`; test `1aa534af07c718ac6564b44c42ce92cef72b09f3`. Full-repository CI [53108101320](https://github.com/zharia/HyrxMQ/actions/runs/53108101320) passed all four jobs, qualifying the correction.
 
 
 ## Full-repository verification — CI #531081
