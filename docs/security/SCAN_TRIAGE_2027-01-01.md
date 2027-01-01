@@ -1,0 +1,97 @@
+# Container vulnerability scan triage — 1 January 2027
+
+**Disposition:** scan completed; package-level triage recorded; release security
+sign-off remains open.
+
+## Scan provenance
+
+| Field | Value |
+|---|---|
+| Workflow | [Kubernetes lifecycle qualification #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624) |
+| Source revision | `0d034f33acfc9425449fe332067fb2c94c8673c7` |
+| Runtime image | Commit-addressed HyrxMQ test image, Ubuntu 26.04 |
+| Scanner | Trivy 0.77.0 |
+| Image result | 51 package/CVE occurrences; 18 unique CVEs: 15 Medium, 3 Low |
+| Threshold | No High or Critical findings; CI threshold passed |
+| Source result | 9 scanned source/manifest/dependency targets; zero vulnerability or misconfiguration findings |
+| Retained report | CI artifact `hyrxmq-security-and-sbom-0d034f33acfc9425449fe332067fb2c94c8673c7` (artifact ID 18419810551) |
+| SBOM | CycloneDX image SBOM included in the same artifact |
+
+The 51 occurrences are package matches, not 51 distinct vulnerabilities. The
+same CVE can be reported against several related runtime packages. Trivy did
+not provide a fixed version for the listed Ubuntu 26.04 packages in this
+report. A successful threshold check means only that no High/Critical result
+was present; it does not mean zero vulnerabilities or a formally accepted
+exception.
+
+## CVE-level triage
+
+### OpenSSL — runtime library present
+
+| CVE | Reported component(s) | Trigger described by the advisory | HyrxMQ reachability assessment |
+|---|---|---|---|
+| [CVE-2026-35190](https://ubuntu.com/security/CVE-2026-35190) | `openssl`, `libssl3t64`, `openssl-provider-legacy` | TLS 1.3 ClientHello processing when the application explicitly sets the Suite B 128-bit minimum-strength certificate flag through `SSL_CTX_set_cert_flags()`. | The repository search found no call to `SSL_CTX_set_cert_flags()` or the Suite B flag. The broker does use TLS, so the default TLS handshake remains an in-scope surface; confirm the linked FFI configuration and runtime symbols before closing. |
+| [CVE-2026-121481](https://ubuntu.com/security/CVE-2026-121481) | Same OpenSSL packages | Caller invokes `EVP_EncodeBlock()` with an input length close to `INT_MAX`, overflowing output-size arithmetic. | No direct project call to `EVP_EncodeBlock()` was found. The broker's configured message ceiling is below 2 GiB; this is useful mitigation but is not proof about every internal/library call. Retain as condition-specific pending the FFI/symbol review. |
+| [CVE-2026-120666](https://ubuntu.com/security/CVE-2026-120666) | Same OpenSSL packages | Application uses AES-SIV and supplies additional authenticated data after the plaintext/ciphertext update. | No AES-SIV usage was found in the HyrxMQ product source. No affected call sequence is part of the AMQP/TLS product path identified in the review. Retain package finding until the linked crypto-provider use is confirmed. |
+| [CVE-2026-84785](https://ubuntu.com/security/CVE-2026-84785) | Same OpenSSL packages | OpenSSL QUIC receive path buffers excessive out-of-order stream fragments. | The first-release profile exposes AMQP TCP (and separately tested WSS); it does not expose QUIC. No QUIC listener or QUIC API use was identified. Not reachable through the advertised transport surface, subject to confirmation that no embedded dependency enables QUIC. |
+| [CVE-2026-88822](https://ubuntu.com/security/CVE-2026-88822) | Same OpenSSL packages | OpenSSL QUIC automated peer detection may use an incompletely initialised address buffer. | Same QUIC-only boundary as above. No HyrxMQ QUIC transport is advertised or configured. |
+| [CVE-2026-95690](https://ubuntu.com/security/CVE-2026-95690) | Same OpenSSL packages | DTLS fragment reassembly allocates buffers for out-of-sequence handshake fragments. | The broker uses stream TLS, not DTLS. The advisory describes DTLS-only reachability; no DTLS transport or API use was identified. |
+
+**OpenSSL disposition:** four findings are associated with QUIC, DTLS, AES-SIV
+or a specific application API/flag not identified in the current product
+source. The Suite B issue is conditional on an explicit configuration not
+identified in source, but the ordinary TLS handshake remains production
+relevant. Do not close this group on package presence alone: verify the
+deployed TLS FFI and runtime provider configuration, keep the OpenSSL update
+watch active, and rerun the scan when Ubuntu publishes a fixed package.
+
+### GCC / libstdc++ runtime packages
+
+| CVE | Reported packages | Trigger described by the advisory | HyrxMQ reachability assessment |
+|---|---|---|---|
+| [CVE-2026-114690](https://ubuntu.com/security/CVE-2026-114690) | `gcc-16-base`, `libgcc-s1`, `libgomp1`, `libstdc++6` | libstdc++ parallel search implementation receives crafted search data. | No use of the parallel STL search facility was identified in the product source. Runtime-library presence alone does not prove the affected function is reachable; confirm with symbol/call-path review. |
+| [CVE-2026-114691](https://ubuntu.com/security/CVE-2026-114691) | Same GCC packages | An excessively large element count to `std::vector<bool>` causes integer wrap and later out-of-bounds access. | No direct `std::vector<bool>` use was identified in product source. Compiled/runtime dependencies still require symbol-level review. |
+| [CVE-2026-115455](https://ubuntu.com/security/CVE-2026-115455) | Same GCC packages | Extracting data into a bitset from a wide-character stream can overflow stack storage. | No such stream/bitset path was identified in product source. Treat as conditional, not as closed. |
+| [CVE-2026-115456](https://ubuntu.com/security/CVE-2026-115456) | Same GCC packages | `std::from_chars()` reads beyond a non-null-terminated string. | No direct call was identified in product source. Verify the compiled runtime's call paths before classifying as not reachable. |
+| [CVE-2026-125709](https://ubuntu.com/security/CVE-2026-125709) | Same GCC packages | Failed byte-at-a-time writes leave a stream buffer in an inconsistent state and can overflow. | No product use of the affected C++ stream write path was identified. The runtime package is present, so retain until build/link and runtime symbol review is complete. |
+
+**GCC/libstdc++ disposition:** no affected C++ API use was found in the reviewed
+HyrxMQ source, but this is not a formal proof that compiler/runtime libraries
+cannot reach those functions. Record this group as *reachability review
+pending*, not as an accepted exception.
+
+### glibc
+
+| CVE | Reported packages | Trigger described by the advisory | HyrxMQ reachability assessment |
+|---|---|---|---|
+| [CVE-2026-121757](https://ubuntu.com/security/CVE-2026-121757) | `libc-bin`, `libc-gconv-modules-extra`, `libc6` | Attacker-controlled CP949 input passed through `iconv` with `//IGNORE` can cause an out-of-bounds read. | No CP949 conversion or direct `iconv` call was identified in the product source. Confirm no runtime dependency exposes such a conversion to untrusted AMQP data. |
+| [CVE-2026-145112](https://ubuntu.com/security/CVE-2026-145112) | Same glibc packages | Allocation failure during `regcomp`/`regexec` can lead to use-after-free/double-free behaviour. | No direct use of the vulnerable POSIX regex API was identified in the product source. Runtime/libc reachability still needs review; do not treat the source search alone as closure. |
+
+### Base-image utilities and local host components
+
+| CVE | Reported packages | Trigger described by the advisory | HyrxMQ reachability assessment |
+|---|---|---|---|
+| [CVE-2026-102473](https://ubuntu.com/security/CVE-2026-102473) | `dash` | Local shell user supplies a pathological multi-star pattern to dash pattern matching, causing excessive recursion/CPU. | `dash` is part of the base image. The broker does not expose a shell interface; deployment health/preStop commands are static. Avoid interpolating untrusted data into shell patterns. |
+| [CVE-2026-102474](https://ubuntu.com/security/CVE-2026-102474) | `dash` | Local shell user supplies a crafted Unicode escape to the dash printf/echo builtins, causing a small out-of-bounds write. | Same local shell boundary. Static deployment scripts do not take attacker-controlled printf escape sequences. Continue to minimise shell utilities in the runtime image. |
+| [CVE-2026-105712](https://ubuntu.com/security/CVE-2026-105712) | `gpgv` | `gpgtar` extraction of an untrusted archive can follow a pre-existing symlink and overwrite an unintended file. | The broker does not extract GPG archives at runtime. The utility is not part of the broker request path; remove it from the runtime image if package dependency constraints permit, otherwise record it as an unused local utility. |
+| [CVE-2026-40228](https://ubuntu.com/security/CVE-2026-40228) | `libsystemd0`, `libudev1` | A local `logger -p emerg` invocation combined with `ForwardToWall=yes` can send terminal escape sequences through journald. | The broker emits JSON to stdout and does not invoke `logger` or call the journald API. Host journal policy is operator-owned. Keep the runtime image free of unnecessary systemd tools/libraries where feasible. |
+| [CVE-2024-56433](https://ubuntu.com/security/CVE-2024-56433) | `login.defs`, `passwd` | Subordinate-ID defaults can conflict with administrator-assigned local/NFS UID ranges, potentially enabling account takeover in a host configuration with conflicting IDs. | The container uses a fixed non-root service UID/GID and does not provide a user-management interface. Host UID/subuid policy remains operator-owned; verify image creation does not install or expose unnecessary account-management utilities. |
+
+## Actions and release treatment
+
+| Action | Status |
+|---|---|
+| Confirm source-tree scan has zero reported vulnerability/misconfiguration records | PASS for the scan revision |
+| Confirm image has no High/Critical findings under the enforced CI threshold | PASS for the scan revision |
+| Record all 18 unique CVEs and distinguish package occurrences from unique IDs | DONE in this report |
+| Remove unnecessary runtime utilities where this can be done without breaking the broker | OPEN; requires image rebuild and complete matrix rerun |
+| Review OpenSSL FFI and runtime provider configuration for TLS key-share, AES-SIV, encoding and protocol reachability | OPEN; security review required |
+| Review GCC/libstdc++ and glibc symbol/call-path reachability in the shipped image | OPEN |
+| Repeat Trivy scans against the final published image digest | OPEN; PR6 |
+| Record owner-approved remediation or time-bounded risk exceptions for residual findings | OPEN; no exceptions are implied by this report |
+
+**Release disposition:** PR2 remains open. This report is a technical triage
+and applicability assessment, not an owner-approved risk acceptance and not a
+claim that the 18 CVEs are all exploitable through HyrxMQ. A release decision
+must attach a fresh scan for the exact published image and a documented
+decision for every remaining finding.
