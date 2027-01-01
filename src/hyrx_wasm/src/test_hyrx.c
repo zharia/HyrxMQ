@@ -1099,7 +1099,9 @@ static void test_allocation_failure_rollback(void) {
     ASSERT(message != NULL);
     message->message_id = 0x123456789abcdef0ULL;
     ASSERT(hyrx_message_set_header(message, "idempotency-key", "allocation-failure") == 0);
-    for (long fail_after = 0; fail_after < 6; fail_after++) {
+    const uint8_t message_properties[] = {0x00, 0x3c, 0x00, 0x00, 0x00, 0x00};
+    ASSERT(hyrx_message_set_content_properties(message, message_properties, sizeof(message_properties)) == 0);
+    for (long fail_after = 0; fail_after < 8; fail_after++) {
         hyrx_test_allocator_fail_after(fail_after);
         ASSERT(hyrx_engine_publish(e, message, "fanout-fault") == 0);
         hyrx_test_allocator_reset();
@@ -1115,7 +1117,7 @@ static void test_allocation_failure_rollback(void) {
     // when any allocation in the message clone fails.
     ASSERT(hyrx_engine_declare_queue(e, "single-fault"));
     uint64_t published_before_single = e->messages_published;
-    for (long fail_after = 0; fail_after < 3; fail_after++) {
+    for (long fail_after = 0; fail_after < 4; fail_after++) {
         hyrx_test_allocator_fail_after(fail_after);
         ASSERT(hyrx_engine_publish_to_queue(e, message, "single-fault") == 0);
         hyrx_test_allocator_reset();
