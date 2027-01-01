@@ -1,8 +1,8 @@
 # HyrxWASM Raw ABI Qualification Matrix
 
-**ABI:** 1.5 (`HYRX_WASM_ABI_VERSION = 0x00010005`)  
+**ABI:** 1.6 (`HYRX_WASM_ABI_VERSION = 0x00010006`)  
 **Source of truth:** `src/hyrx_wasm/src/hyrx_wasm.h` and `src/hyrx_wasm/src/hyrx_wasm.c`  
-**Inventory:** 41 public function declarations. `hyrx_alloc` is included despite its pointer return type.  
+**Inventory:** 42 public function declarations. `hyrx_alloc` is included despite its pointer return type.  
 **Status:** inventory complete; execution coverage is targeted/partial by row. ABI-12 zero-size allocation failure/recovery at full bounded-memory exhaustion passed full CI [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/53113366185), following ABI-11 raw allocator, output-buffer, empty-topology and deletion qualification. The final documentation reconciliation was verified by CI [53113890729](https://github.com/zharia/HyrxMQ/actions/runs/53113890729), all four jobs passed. A row marked *targeted* means the listed path has evidence, not that the function's complete argument/error matrix has passed.
 
 ## Return and error conventions
@@ -241,3 +241,11 @@ ABI 1.4 adds `hyrx_purge_queue`. It removes ready messages from both queue-ready
 ABI 1.5 adds the additive export `hyrx_discard(consumer_id, delivery_tag)`. Unlike the existing `hyrx_reject` requeue operation, discard destroys the unacknowledged message, removes it from the queue's in-flight store, decrements the owning consumer's outstanding count and increments the rejected counter. This implements the AMQP profile's valid discard outcome when Basic.Reject or RabbitMQ Basic.Nack has `requeue=false` and no dead-letter exchange is configured.
 
 The JavaScript engine facade exposes `discard`; the embedded AMQP facade now maps Basic.Reject and Basic.Nack to requeue or discard according to the boolean flag. Native queue/engine tests, raw C ABI tests, embedded semantic tests and actual-WASM smoke cover the new path. CI qualification is pending.
+
+| 42 | `hyrx_publish_to_queues_with_envelope` | Routing key, payload, pointer-array of 1–256 queue names, message ID, headers and content properties; duplicate/missing/full queue, invalid pointers/lengths and allocation failures | Unique routed count or 0; INVALID_ARGUMENT, NOT_FOUND, CAPACITY_EXCEEDED, LIMIT_EXCEEDED or ALLOCATION_FAILED | **Implemented:** engine preflights all destinations and clones all envelopes before queue mutation; native allocation/capacity tests, raw ABI and actual-WASM smoke cover no-partial-route behaviour | Await full CI; exhaustive pointer-array, duplicate-name and clone-allocation partitions |
+
+## ABI-16 — atomic multi-queue publish
+
+ABI 1.6 adds hyrx_publish_to_queues_with_envelope, an additive export that atomically routes one complete Hyrx message envelope to an explicit destination set. The engine resolves and preflights every unique queue, verifies capacity, clones the complete message (payload, metadata and Basic content properties) for every destination, and only then mutates queue state. A missing/full destination or clone-allocation failure leaves every destination unchanged.
+
+HyrxEngine exposes publishToQueues; the embedded headers exchange now uses this native batch primitive instead of sequential per-queue publish calls. This removes the previous partial-delivery risk when a headers binding matches multiple queues. Native engine tests cover full-queue rollback and each clone-allocation boundary; raw ABI tests cover missing-destination preflight; actual-WASM smoke verifies successful two-queue routing and no partial route on failure. Full CI qualification is pending.
