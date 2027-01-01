@@ -11,8 +11,11 @@
 **Scope reconciliation — 1 January 2027:** the first-production-release
 profile is a single AMQP TCP listener. Concurrent TCP/UDS/WSS/admin-HTTP
 serving is explicitly deferred and is not a v0.0.5 or PR3 blocker (DP-10).
-The remaining M5.2 log sink/rotation/correlation work remains open. The
-separate restart/reconnect churn harness is tracked under M6.2.
+The logger now has a runtime stdout sink and connection-lifecycle correlation;
+log retention/rotation is delegated to the container runtime or journald.
+Full protocol/broker correlation and full operational metrics remain open.
+The event-driven plaintext TCP/UDS shutdown path now closes active peers
+within a bounded deadline; TLS serial-read shutdown is not yet qualified.
 
 ## 1. Metrics
 
@@ -55,16 +58,17 @@ The JSON and Prometheus exporters are pure formatters. There is no HTTP
 
 | Requirement | Status | Evidence |
 |-------------|--------|----------|
-| One-line JSON log records | TESTED | `log_json()`; `tests/phase10/logging_test.mojo` |
-| Level filtering | TESTED | `log_level_rank()` / `should_log()` |
+| One-line JSON log records | TESTED | `emit_log()` / `log_json()`; `tests/phase10/logging_test.mojo` |
+| Runtime stdout sink | TESTED | `HYRXMQ_LOG_LEVEL`; live `logging_probe.py` |
+| Level filtering | TESTED | `log_level_rank()` / `should_log()`; runtime INFO/WARN threshold probe |
 | JSON escaping | TESTED | `logging_test.mojo` |
-| Conservative sensitive-field redaction | IMPLEMENTED | `redact_fields_json()` / `log_json_redacted()` |
-| Configurable stdout/stderr/file sink | NOT IMPLEMENTED | Formatter only |
-| File rotation/retention | NOT IMPLEMENTED | No file sink |
-| Per-connection correlation propagation | NOT IMPLEMENTED | Correlation field is accepted by formatter but not propagated from connection identity through protocol/broker logs |
+| Conservative sensitive-field redaction | TESTED | `redact_fields_json()`; runtime probe confirms probe secret absent |
+| Connection lifecycle correlation | TESTED | accept/refuse/close records carry stable `conn_id`; runtime probe checks accept/close continuity |
+| Container/systemd rotation and retention | OPERATOR RESPONSIBILITY | stdout/stderr are collected by container runtime or journald; no broker file rotation |
+| Protocol/broker operation correlation | OPEN | These paths do not yet emit connection-scoped structured records |
 
-**Assessment:** the logging module remains a formatting/filtering primitive.
-No sink, rotation or log shipping is present. M5.2 remains open.
+**Assessment:** the runtime sink and lifecycle correlation are implemented and
+the workflow's focused probes passed in [interop run #41](https://github.com/zharia/HyrxMQ/actions/runs/53146897758). The workflow later failed in a separate Pika publisher-confirm assertion; that assertion has been corrected in commit `63180d7` and rerun. M5.2 is PARTIAL until protocol/broker events are correlated and the operator retention profile is documented.
 
 ## 3. Histograms
 
@@ -103,11 +107,14 @@ not yield exact percentile values.
 |-------------|--------|
 | Graceful shutdown seam | IMPLEMENTED (`AMQPListener.begin_shutdown()`) |
 | SIGTERM/SIGINT handler installation | IMPLEMENTED (`shutdown_shim.c` and `shutdown.mojo`) |
+| Active-peer teardown | TESTED for event-driven plaintext TCP/UDS; close_all releases service state |
+| Bounded shutdown | TESTED for active plaintext TCP peer; exit + peer EOF within 3 seconds in interop run #41 |
+| Message drain / unacked preservation | NOT PROVIDED; volatile broker state is discarded on process exit |
+| TLS shutdown during blocked read | NOT PROVEN; serial TLS path can block signal polling |
 | Credential-file reload | IMPLEMENTED via SIGHUP; serving-thread reload |
 | General configuration reload | NOT IMPLEMENTED |
 | TLS certificate hot reload | NOT IMPLEMENTED |
-| Bounded in-flight drain deadline | NOT PROVEN |
-| Log rotation | NOT IMPLEMENTED |
+| Log rotation | OPERATOR RESPONSIBILITY; stdout is collected by container runtime/journald |
 
 The old 2026 assessment's "OS signal handlers NOT IMPLEMENTED" row is
 superseded: the current listen entry point installs SIGTERM/SIGINT handling.
@@ -127,7 +134,9 @@ structured-logging regression tests are now explicit steps in fast CI. Both
 `PHASE10_METRICS_EXPORT_TEST=PASS` and `PHASE10_LOGGING_TEST=PASS` were
 observed in the Build and Router regression job of
 [fast CI #536](https://github.com/zharia/HyrxMQ/actions/runs/53141815376).
-The other fast-CI jobs are completing independently; this focused job passed.
+All jobs in fast CI #551 passed, including the broker build, router regressions,
+ephemeral image, HyrxWASM native/module and browser compatibility. The runtime
+logging and shutdown probe steps subsequently passed in interop run #41.
 
 ## 8. Gate artifacts
 
