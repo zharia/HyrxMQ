@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import os
+import socket
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,6 +47,91 @@ def expect_rejected(label: str, config: str, *, overrides: dict[str, str] | None
     if "config-probe:ci-only-nonproduction-secret" in result.stdout + result.stderr:
         raise AssertionError(f"{label}: credential leaked in diagnostics")
     print(f"CONFIG_REJECTED={label}")
+
+
+def free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def port_is_listening(port: int) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+            return True
+    except OSError:
+        return False
+
+
+def stop_process(proc: subprocess.Popen[str]) -> tuple[str, str]:
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+    return proc.communicate(timeout=2)
+
+
+def check_listener_port_precedence(
+    config_port: int, positional_port: int, env_port: int | None = None
+) -> None:
+    with tempfile.TemporaryDirectory(prefix="hyrxmq-port-config-") as temp:
+        config_path = Path(temp) / "hyrxmq.conf"
+        config_path.write_text(
+            "config_version = 1\\n"
+            "listen_host = 127.0.0.1\\n"
+            f"port = {config_port}\\n",
+            encoding="utf-8",
+        )
+        env = os.environ.copy()
+        for key in list(env):
+            if key.startswith("HYRXMQ_"):
+                env.pop(key, None)
+        env.pop("PORT", None)
+        env.update(
+            HYRXMQ_CONFIG_FILE=str(config_path),
+            HYRXMQ_REQUIRE_EXPLICIT_AUTH="true",
+            HYRXMQ_USERS="config-probe:ci-only-nonproduction-secret",
+        )
+        if env_port is not None:
+            env["HYRXMQ_PORT"] = str(env_port)
+        proc = subprocess.Popen(
+            [str(BINARY), str(positional_port)],
+            cwd=ROOT,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        expected_port = env_port if env_port is not None else config_port
+        try:
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline and not port_is_listening(expected_port):
+                if proc.poll() is not None:
+                    stdout, stderr = proc.communicate()
+                    raise AssertionError(
+                        f"listener exited before binding {expected_port}; "
+                        f"rc={proc.returncode}; stdout={stdout!r}; stderr={stderr!r}"
+                    )
+                time.sleep(0.05)
+            if not port_is_listening(expected_port):
+                stdout, stderr = stop_process(proc)
+                raise AssertionError(
+                    f"listener did not bind expected port {expected_port}; "
+                    f"stdout={stdout!r}; stderr={stderr!r}"
+                )
+            unexpected = {config_port, positional_port}
+            if env_port is not None:
+                unexpected.discard(env_port)
+            listening = sorted(port for port in unexpected if port_is_listening(port))
+            if listening:
+                raise AssertionError(
+                    f"listener bound unexpected config/positional ports: {listening}"
+                )
+        finally:
+            stop_process(proc)
 
 
 def main() -> int:
@@ -145,6 +232,18 @@ node_name = hyrxmq@config-probe
         "unsupported-admin-http",
         "config_version = 1\nadmin_http_port = 8080\n",
     )
+
+    file_port, positional_port = free_port(), free_port()
+    while positional_port == file_port:
+        positional_port = free_port()
+    check_listener_port_precedence(file_port, positional_port)
+    print("CONFIG_FILE_OVERRIDES_POSITIONAL_PORT=PASS")
+
+    file_port, positional_port, env_port = free_port(), free_port(), free_port()
+    while len({file_port, positional_port, env_port}) != 3:
+        file_port, positional_port, env_port = free_port(), free_port(), free_port()
+    check_listener_port_precedence(file_port, positional_port, env_port)
+    print("CONFIG_ENV_PORT_OVERRIDES_FILE_AND_POSITIONAL=PASS")
     print("HYRXMQ_CONFIG_VALIDATION_PROBE=PASS")
     return 0
 
