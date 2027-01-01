@@ -36,8 +36,8 @@ test('field arrays round-trip and reject unknown or malformed types', () => {
   const decoded = decodeFieldArray(encodeFieldArray(values));
   assert.deepEqual(decoded.map(v => v.value), [-2, 1.25, 'payload']);
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 2, 1, 97])), /Trailing bytes/);
-  assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 2, 1, 0xff])), /Unknown AMQP field type/);
-  assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 4, 1, 0x78, 0, 0])), /Truncated/);
+  assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 3, 1, 97, 0xff])), /Unknown AMQP field type/);
+  assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 6, 1, 120, 83, 0, 0, 0])), /Truncated/);
 });
 
 test('RabbitMQ field tags use signed short s, signed long l, and long-string S', () => {
@@ -48,7 +48,7 @@ test('RabbitMQ field tags use signed short s, signed long l, and long-string S',
   assert.throws(() => encodeFieldTable(new Map([['bad-key', field('bool', true)]])), TypeError);
 });
 
-test('field-table encoder rejects overlong short-string keys', () => {
+test('field-table encoder rejects invalid field names', () => {
   const table = new Map([['bad-key', field('bool', true)]]);
   assert.throws(() => encodeFieldTable(table), TypeError);
 });
