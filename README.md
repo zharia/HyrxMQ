@@ -152,7 +152,7 @@ The figures above are **measured historical baselines**, not release guarantees.
   recovery, concurrent-publisher global ordering and ambiguous-ack
   idempotence remain NOT PROVEN and are not advertised. See the
   [M6.2 report](program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md)
-  and [multi-client run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
+  and [multi-client run #169](https://github.com/zharia/HyrxMQ/actions/runs/53193330767).
 - **TCP TLS/mTLS:** TLS 1.3 and AMQP over TLS are qualified. OpenSSL-backed
   verification rejects missing and untrusted client certificates. Explicit
   expired client/server certificate rejection passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523). HyrxMQ
