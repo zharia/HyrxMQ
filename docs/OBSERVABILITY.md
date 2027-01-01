@@ -4,18 +4,21 @@
 
 Observability must not become a hidden hot-path tax.
 
-## Implementation status (v0.0.3)
+## Implementation status (reconciled 1 January 2027)
 
 | Surface | Status | Evidence |
 |---------|--------|----------|
-| Prometheus text export | IMPLEMENTED | `BrokerStatus.to_prometheus()` (`src/hyrxmq/status.mojo`) |
-| JSON status export | IMPLEMENTED | `BrokerStatus.to_json()` |
-| Structured JSON logging | IMPLEMENTED | `src/hyrxmq/logging.mojo` (`log_json`, `log_level_rank`, `should_log`) |
-| Graceful shutdown seam | IMPLEMENTED | `AMQPListener.begin_shutdown()` / `flush_storage()` |
-| HTTP `/metrics` endpoint | NOT IMPLEMENTED | formatter exists; no HTTP server wired |
+| Prometheus text export | IMPLEMENTED as a formatter | `BrokerStatus.to_prometheus()` (`src/hyrxmq/status.mojo`) |
+| JSON status export | IMPLEMENTED as a formatter | `BrokerStatus.to_json()` |
+| Structured JSON record formatting | IMPLEMENTED | `log_json()` in `src/hyrxmq/logging.mojo` |
+| Log severity filtering | IMPLEMENTED | `log_level_rank()` / `should_log()` |
+| Secret-field redaction | IMPLEMENTED, conservative | `redact_fields_json()` / `log_json_redacted()` |
+| Log sink / rotation | NOT IMPLEMENTED | Caller currently owns destination; no built-in stdout/file sink or rotation |
+| End-to-end connection correlation | NOT IMPLEMENTED | Formatter accepts a correlation field; no connection ID propagation through protocol/broker paths |
+| Graceful shutdown | IMPLEMENTED | `AMQPListener.begin_shutdown()`; SIGTERM/SIGINT via `shutdown_shim.c` |
+| HTTP `/metrics` endpoint | NOT IMPLEMENTED | Formatter exists; first-release profile excludes in-process admin HTTP |
 | Histograms (p50/p95/p99) | NOT IMPLEMENTED | — |
 | Tracing | NOT IMPLEMENTED | — |
-| OS signal handling | NOT IMPLEMENTED | process-level (systemd) |
 
 ## Metrics
 
