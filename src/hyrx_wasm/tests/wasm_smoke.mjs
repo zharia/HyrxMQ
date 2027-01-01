@@ -313,11 +313,11 @@ withRawStrings(['abi-publish-queue', 'abi-publish-direct', 'abi.publish.route'],
   ]);
   const headers = rawBytes(headerBlob);
   const maximumHeaderBytes = new TextEncoder().encode(
-    Array.from({ length: 16 }, (_, index) => `key-${index}\\0value-${index}\\0`).join('')
+    Array.from({ length: 16 }, (_, index) => `key-${index}\0value-${index}\0`).join('')
   );
   const maximumHeaders = rawBytes(maximumHeaderBytes);
   const excessiveHeaderBytes = new TextEncoder().encode(
-    Array.from({ length: 17 }, (_, index) => `key-${index}\\0value-${index}\\0`).join('')
+    Array.from({ length: 17 }, (_, index) => `key-${index}\0value-${index}\0`).join('')
   );
   const excessiveHeaders = rawBytes(excessiveHeaderBytes);
   try {
