@@ -460,6 +460,51 @@ export class AMQPWebSocketChannel {
     } while (deliveryFrame.type === AMQP_FRAME.HEARTBEAT);
   }
 
+
+  async nextReturn() {
+    this._assertOpen();
+    const response = await this.client._nextFrame();
+    if (response.type !== AMQP_FRAME.METHOD || response.channel !== this.id || response.payload.length < 4) {
+      throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Unexpected frame while waiting for basic.return', 60, 50, 'channel');
+    }
+    const reader = new Reader(response.payload);
+    const classId = reader.u16();
+    const methodId = reader.u16();
+    if (classId !== 60 || methodId !== 50) {
+      throw new AMQPError(AMQP_REPLY.COMMAND_INVALID, `Expected basic.return, received ${classId}.${methodId}`, classId, methodId, 'channel');
+    }
+    const replyCode = reader.u16();
+    const replyText = reader.shortstr();
+    const exchange = reader.shortstr();
+    const routingKey = reader.shortstr();
+    if (reader.remaining !== 0) throw new TypeError('Trailing bytes in basic.return');
+    let headerFrame;
+    do {
+      headerFrame = await this.client._nextFrame();
+      if (headerFrame.type === AMQP_FRAME.HEARTBEAT) continue;
+      if (headerFrame.type !== AMQP_FRAME.HEADER || headerFrame.channel !== this.id) {
+        throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected content header after basic.return', 60, 50, 'channel');
+      }
+    } while (headerFrame.type === AMQP_FRAME.HEARTBEAT);
+    const header = decodeBasicContentHeader(headerFrame.payload);
+    if (header.bodySize > BigInt(this.client.maxMessageBytes)) {
+      throw new AMQPError(AMQP_REPLY.RESOURCE_ERROR, 'Returned message body exceeds the configured client limit', 60, 50, 'channel');
+    }
+    const body = new Uint8Array(Number(header.bodySize));
+    let offset = 0;
+    while (offset < body.length) {
+      const frame = await this.client._nextFrame();
+      if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
+      if (frame.type !== AMQP_FRAME.BODY || frame.channel !== this.id) {
+        throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected content body after basic.return', 60, 50, 'channel');
+      }
+      if (offset + frame.payload.length > body.length) throw new TypeError('Returned body exceeds declared body size');
+      body.set(frame.payload, offset);
+      offset += frame.payload.length;
+    }
+    return Object.freeze({ replyCode, replyText, exchange, routingKey, body, properties: header.properties });
+  }
+
   async get(queue, { noAck = false } = {}) {
     this._assertOpen();
     this.client._sendMethod(this.id, 60, 70, writer => {
@@ -596,16 +641,16 @@ export class AMQPWebSocketChannel {
 
   publish(exchange, routingKey, body, { properties = {}, mandatory = false, immediate = false } = {}) {
     this._assertOpen();
-    if (mandatory || immediate) {
+    if (immediate) {
       throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED,
-        'mandatory returns and immediate delivery are not implemented by this WebSocket client', 60, 40, 'channel');
+        'immediate delivery is not implemented by this WebSocket client', 60, 40, 'channel');
     }
     const payload = typeof body === 'string' ? encoder.encode(body) :
       body instanceof Uint8Array ? body.slice() :
       body instanceof ArrayBuffer ? new Uint8Array(body.slice(0)) : null;
     if (!payload) throw new TypeError('AMQP message body must be a string or binary value');
     this.client._sendMethod(this.id, 60, 40, writer => {
-      writer.u16(0); writer.shortstr(exchange); writer.shortstr(routingKey); writer.u8(0);
+      writer.u16(0); writer.shortstr(exchange); writer.shortstr(routingKey); writer.u8(mandatory ? 1 : 0);
     });
     const sequence = this.confirmMode ? ++this.publishSequence : null;
     this.client.stream.sendFrame(AMQP_FRAME.HEADER, this.id,
