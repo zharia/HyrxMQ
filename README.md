@@ -214,7 +214,7 @@ measurement remain a separate performance qualification activity.
 
 ### Run the standalone broker with Docker
 
-The container listens on AMQP port `5672` and requires an explicitly supplied credential table. The built-in development `admin/password` credentials are rejected. The development convenience task publishes it on host port `5673` to avoid colliding with a local RabbitMQ instance. HyrxMQ state is volatile; stopping or replacing the container loses broker state.
+The container listens on AMQP port `5672` and requires an explicitly supplied credential table. The built-in development `admin/password` credentials are rejected. The development convenience task publishes it on host port `5673` to avoid colliding with a local RabbitMQ instance. HyrxMQ provides no broker-state persistence contract. Treat broker state as ephemeral and do not rely on any legacy storage artefact to survive process or container replacement.
 
 ```sh
 pixi run docker-build
@@ -223,10 +223,7 @@ pixi run docker-run
 docker logs -f hyrxmq
 ```
 
-Connect an AMQP 0-9-1 client to `amqp://localhost:5673` (host port 5673 maps
-to container port 5672). The broker's data is
-stored in the Docker volume `hyrxmq-data`; stopping or replacing the container
-does not remove that volume.
+Connect an AMQP 0-9-1 client to `amqp://localhost:5673` (host port 5673 maps to container port 5672). No broker-state persistence or recovery is part of the supported product contract.
 
 ```sh
 pixi run docker-stop
