@@ -125,6 +125,8 @@ class BrokerSocket {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 11)));
     } else if (classId === 60 && methodId === 110) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 111)));
+    } else if (classId === 60 && methodId === 100) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 101)));
     } else if (classId === 60 && methodId === 20) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 21, w => w.shortstr('consumer-1'))));
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 60, w => {
@@ -218,7 +220,7 @@ test('WebSocket channel encodes topology, Basic publish and settlement methods',
   channel.reject(2n, false);
   assert.deepEqual(channel.publish('events', 'events.created', 'hello', {
     properties: { contentType: 'text/plain', priority: 4 }
-  }), { sent: true, bytes: 5 });
+  }), { sent: true, bytes: 5, sequence: null });
 
   const frames = socket.sent.slice(-3).map(decodeFrame);
   assert.equal(frames[0].type, AMQP_FRAME.METHOD);
