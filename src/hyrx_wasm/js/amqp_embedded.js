@@ -229,6 +229,16 @@ export class AMQPEmbeddedConnection {
     this.exchangeMetadata.delete(name);
     this.exchangeBindings.delete(name);
     this.headersBindings.delete(name);
+    const affectedSources = [];
+    for (const [source, bindings] of this.exchangeBindings) {
+      for (let i = bindings.length - 1; i >= 0; i--) {
+        if (bindings[i].kind === 'exchange' && bindings[i].destination === name) {
+          bindings.splice(i, 1);
+          affectedSources.push(source);
+        }
+      }
+    }
+    for (const source of affectedSources) this._maybeAutoDeleteExchange(source);
     return true;
   }
 
@@ -539,8 +549,10 @@ export class AMQPEmbeddedChannel {
       if (['', 'amq.direct', 'amq.fanout', 'amq.topic', 'amq.headers'].includes(name)) this._fail(AMQP_REPLY.ACCESS_REFUSED, 'Predeclared AMQP exchanges cannot be deleted', 40, 20);
       const metadata = this.connection.exchangeMetadata.get(name);
       if (!metadata && !this.engine.hasExchange(name) && !this.exchangeTypes.has(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${name} does not exist`, 40, 20);
-      const bindingCount = this.connection.exchangeBindings.get(name)?.length ?? this.headersBindings.get(name)?.length ?? 0;
-      if (options.ifUnused && bindingCount > 0) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Exchange still has bindings', 40, 20);
+      const outgoing = this.connection.exchangeBindings.get(name)?.length ?? this.headersBindings.get(name)?.length ?? 0;
+      const incoming = [...this.connection.exchangeBindings.values()].reduce((total, bindings) =>
+        total + bindings.filter(item => item.kind === 'exchange' && item.destination === name).length, 0);
+      if (options.ifUnused && outgoing + incoming > 0) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Exchange still has bindings', 40, 20);
       this.connection._deleteExchangeInternal(name);
       return true;
     });
