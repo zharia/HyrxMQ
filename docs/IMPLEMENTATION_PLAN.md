@@ -1,5 +1,12 @@
 # Implementation Plan
 
+> **Status:** Historical programme outline. The normative product boundary is
+> [PROJECT_MANDATE.md](PROJECT_MANDATE.md), the active implementation backlog is
+> [the v0.0.5 roadmap](../program-increments/v0.0.5/ROADMAP.md), and the first
+> production-release sequence is [PRODUCTION_RELEASE_PATH.md](PRODUCTION_RELEASE_PATH.md).
+> This outline is retained for provenance; superseded phases below are not
+> active product requirements.
+
 ## Programme rule
 
 Do not build HyrxMQ as an AMQP server and later attempt to extract Hyrx.
@@ -228,21 +235,12 @@ Every accepted optimization has benchmark evidence and no semantic regression.
 
 ---
 
-## Phase 10 — Persistence
+## Phase 10 — Persistence (RETIRED)
 
-### Deliver
-
-- WAL
-- segments
-- indexing
-- checkpoints
-- recovery
-- durability modes
-- crash consistency
-
-### Exit gate
-
-Forced termination/restart recovers expected state across all supported durability modes.
+**Disposition:** explicitly excluded by the current product mandate. HyrxMQ is
+an in-memory broker; no WAL, segments, checkpoints, disk indexing, durability
+modes or restart recovery are supported or required. Historical code and tests
+are retained as non-product artefacts only. No exit gate applies.
 
 ---
 
@@ -311,8 +309,9 @@ An administrator can operate, inspect, diagnose, and safely modify the broker th
 - soak
 - fault injection
 - resource exhaustion
-- storage fault tests
 - connection storm tests
+- in-memory resource exhaustion and process-restart boundary tests
+- persistence/storage fault tests are excluded by product scope
 - concurrency tests
 - security review
 
@@ -348,7 +347,7 @@ Freeze:
 - public APIs
 - management API
 - configuration
-- persistence format
+- volatile-state contract
 - systemd behavior
 - security defaults
 - documentation
@@ -367,5 +366,5 @@ A clean GNU/Linux machine must be able to:
 8. inspect it through management API/CLI/UI
 9. observe metrics
 10. restart it
-11. recover durable state
+11. restart and verify that volatile broker topology/messages start empty
 12. pass all automated tests
