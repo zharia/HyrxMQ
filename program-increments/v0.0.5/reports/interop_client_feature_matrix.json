@@ -16,7 +16,9 @@
     "runtime_logging_shutdown_heartbeat_and_client_churn_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53149984731",
     "pika_lifecycle_heartbeat_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53149984731",
     "four_client_mtls_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53152524580",
-    "runtime_protocol_correlation_and_mtls_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53152524580"
+    "runtime_protocol_correlation_and_mtls_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53152524580",
+    "latest_four_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53176155148",
+    "latest_four_client_qualification_head": "8ab0a46827b41cb356224fa2f02104571d197788"
   },
   "clients": {
     "pika_1_4_4": {
@@ -39,7 +41,8 @@
       "broker_restart_reconnect": "pass_pika_ten_cycles",
       "automatic_client_recovery": "not_proven",
       "basic_nack_requeue": "pass",
-      "basic_reject_requeue": "pass"
+      "basic_reject_requeue": "pass",
+      "in_flight_unacked_disconnect": "pass_requeued_redelivered_true"
     },
     "node_amqplib": {
       "handshake": "pass",
@@ -59,7 +62,8 @@
       "broker_restart_reconnect": "pass_three_cycles",
       "automatic_client_recovery": "not_proven",
       "basic_nack_requeue": "pass",
-      "basic_reject_requeue": "pass"
+      "basic_reject_requeue": "pass",
+      "in_flight_unacked_disconnect": "pass_requeued_redelivered_true"
     },
     "rabbitmq_java_amqp_client_5_21_0": {
       "handshake": "pass",
@@ -79,7 +83,8 @@
       "broker_restart_reconnect": "pass_three_cycles",
       "automatic_client_recovery": "not_proven",
       "basic_nack_requeue": "pass",
-      "basic_reject_requeue": "pass"
+      "basic_reject_requeue": "pass",
+      "in_flight_unacked_disconnect": "pass_requeued_redelivered_true"
     },
     "go_amqp091_go_1_10_0": {
       "handshake": "pass",
@@ -99,7 +104,8 @@
       "broker_restart_reconnect": "pass_three_cycles",
       "automatic_client_recovery": "not_proven",
       "basic_nack_requeue": "pass",
-      "basic_reject_requeue": "pass"
+      "basic_reject_requeue": "pass",
+      "in_flight_unacked_disconnect": "pass_requeued_redelivered_true"
     }
   },
   "interpretation": {
@@ -111,6 +117,6 @@
       "cross_node_replication",
       "distributed_failover"
     ],
-    "latest_expanded_run": "PASS: Node, Java, Go and Pika completed their actual client-library AMQPS/mTLS probes with server certificate validation and a required client certificate; Node/Java/Go full AMQP suites passed over mTLS; Pika mTLS publish/confirm/get/ack passed; 2s heartbeat with 5.5s idle passed for all four; transactions and multiple consumers passed for all four; Pika lifecycle 25/25; Node/Java/Go fresh-connection reconnect after three broker replacements passed; DEBUG AMQP method log correlation, redaction, severity filtering and bounded plaintext TCP shutdown passed. Automatic client-library recovery and in-flight unacknowledged disconnect redelivery are still open."
+    "latest_expanded_run": "PASS: multi-client workflow #118 completed every step. Pika, Node amqplib, RabbitMQ Java client 5.21.0 and Go amqp091-go 1.10.0 passed in-flight unacknowledged delivery requeue after connection-only drop with redelivered=true; Pika lifecycle 25/25; negotiated 2s heartbeat / 5.5s idle; transactions; multiple consumers; QoS enforcement; nack/reject requeue; queue-capacity rejection including publisher confirms/basic.nack and ordinary-publish RESOURCE_ERROR 506; mTLS with server validation and required client certificates for all four clients; Pika content/push; Node/Java/Go three broker-replacement cycles; runtime structured logging, connection/protocol correlation, redaction and bounded plaintext TCP shutdown. Automatic client-library recovery remains not_proven. PR5 production capacity target, TLS certificate expiry/revocation/renewal policy, and TLS blocked-read shutdown remain release-gate items."
   }
 }
