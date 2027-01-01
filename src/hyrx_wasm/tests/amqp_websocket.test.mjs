@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AMQPWebSocketTransport } from '../js/amqp_websocket.js';
+import { AMQPWebSocketTransport, AMQPWebSocketFrameStream } from '../js/amqp_websocket.js';
+import { AMQP_FRAME, decodeFrame, encodeFrame, encodeProtocolHeader } from '../js/amqp_frame_codec.js';
 
 class FakeWebSocket {
   static latest;
@@ -24,6 +25,27 @@ class FakeWebSocket {
   }
   receive(data) { this.onmessage?.({ data }); }
 }
+
+
+test('RFC 7395 frame stream sends protocol header and exposes complete AMQP frames', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
+  const stream = new AMQPWebSocketFrameStream(transport);
+  const connected = stream.connect();
+  const socket = FakeWebSocket.latest;
+  socket.open('amqp');
+  await connected;
+  assert.deepEqual([...socket.sent[0]], [...encodeProtocolHeader()]);
+  const outboundPayload = new Uint8Array([0, 10, 0, 10]);
+  stream.sendFrame(AMQP_FRAME.METHOD, 0, outboundPayload);
+  assert.deepEqual(decodeFrame(socket.sent[1]).payload, outboundPayload);
+  let received;
+  stream.onFrame(frame => { received = frame; });
+  const inbound = encodeFrame(AMQP_FRAME.HEARTBEAT, 0);
+  socket.receive(inbound.buffer);
+  assert.equal(received.type, AMQP_FRAME.HEARTBEAT);
+  stream.close();
+  assert.equal(stream.state, 'closed');
+});
 
 test('RFC 7395 transport requires secure URL and AMQP subprotocol', () => {
   assert.throws(() => new AMQPWebSocketTransport('ws://broker.example/ws', { WebSocketImpl: FakeWebSocket }), /requires wss/);
