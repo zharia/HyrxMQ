@@ -110,6 +110,8 @@ export class AMQPEmbeddedChannel {
     this.temporaryConsumers = new Set();
     this.nextConsumerTag = 1;
     this.nextDeliveryTag = 1n;
+    this.consumerPrefetchCount = 256;
+    this.globalPrefetchCount = 0;
     this.exchangeTypes = connection.exchangeTypes;
     this.headersBindings = connection.headersBindings;
     this.confirmMode = false;
@@ -254,6 +256,21 @@ export class AMQPEmbeddedChannel {
     });
   }
 
+  qos({ prefetchSize = 0, prefetchCount = 0, global = false } = {}) {
+    return this._operation(() => {
+      if (prefetchSize !== 0) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Byte-based QoS is not implemented by the embedded profile', 60, 10);
+      if (!Number.isInteger(prefetchCount) || prefetchCount < 0 || prefetchCount > 65536) {
+        this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'prefetchCount must be between 0 and 65536', 60, 10);
+      }
+      if (global) this.globalPrefetchCount = prefetchCount;
+      else {
+        this.consumerPrefetchCount = prefetchCount;
+        for (const consumer of this.consumers.values()) consumer.prefetch = prefetchCount;
+      }
+      return true;
+    });
+  }
+
   confirmSelect() {
     this._assertOpen();
     this.confirmMode = true;
@@ -298,8 +315,11 @@ export class AMQPEmbeddedChannel {
     });
   }
 
-  consume(queue, { prefetch = 256, noAck = false, exclusive = false, noLocal = false, arguments: args = {} } = {}) {
+  consume(queue, options = {}) {
     return this._operation(() => {
+      this._assertOptions(options, ['prefetch', 'noAck', 'exclusive', 'noLocal', 'arguments']);
+      const { prefetch = this.consumerPrefetchCount, noAck = false, exclusive = false, noLocal = false, arguments: args = {} } = options;
+      if (!Number.isInteger(prefetch) || prefetch < 0 || prefetch > 65536) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'prefetch must be between 0 and 65536', 60, 20);
       if (noLocal || hasUnsupportedArguments(args)) {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'no-local and consumer arguments are outside the embedded profile', 60, 20);
       }
@@ -308,11 +328,11 @@ export class AMQPEmbeddedChannel {
       if ((exclusive && active.size > 0) || this.connection.exclusiveConsumers.has(queue)) {
         this._fail(AMQP_REPLY.RESOURCE_LOCKED, `Queue ${queue} already has an incompatible consumer`, 60, 20);
       }
-      const id = this.engine.consume(queue, prefetch);
+      const id = this.engine.consume(queue, 65536);
       if (!id) this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Consumer registration failed', 60, 20);
       const tag = `hyrx-${this.id}-${this.nextConsumerTag++}`;
       const owner = `${this.id}:${tag}`;
-      const consumer = { id, queue, owner, noAck, exclusive };
+      const consumer = { id, queue, owner, noAck, exclusive, prefetch };
       this.consumers.set(tag, consumer);
       active.add(owner);
       this.connection.queueConsumers.set(queue, active);
@@ -326,6 +346,9 @@ export class AMQPEmbeddedChannel {
     return this._operation(() => {
       const consumer = this.consumers.get(consumerTag);
       if (!consumer) this._fail(AMQP_REPLY.NOT_FOUND, `Consumer ${consumerTag} does not exist`, 60, 60);
+      const consumerOutstanding = [...this.pendingDeliveries.values()].filter(item => item.consumerTag === consumerTag).length;
+      if ((consumer.prefetch > 0 && consumerOutstanding >= consumer.prefetch) ||
+          (this.globalPrefetchCount > 0 && this.pendingDeliveries.size >= this.globalPrefetchCount)) return null;
       const engineTag = this.engine.nextMessage(consumer.id);
       if (!engineTag) return null;
       const body = this.engine.readPayload(consumer.id, engineTag);
