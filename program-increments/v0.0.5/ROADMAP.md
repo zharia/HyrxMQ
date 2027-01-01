@@ -42,7 +42,13 @@ boundaries, not merely described in documentation:
 - Dockerfile no longer declares a broker-state volume or sets persistence
   environment variables.
 - Docker Compose and the Pixi Docker-run task no longer mount a broker-state
-  volume.
+  volume. A residual `hyrxmq-data:/var/lib/hyrxmq` mount was found in the
+  Pixi task during this pass and removed.
+- The systemd unit no longer creates a persistent `StateDirectory` or
+  `LogsDirectory`; only the runtime directory for optional UDS sockets remains.
+- The Pixi listener build now stages `vendor/libflare_tls.so` beside the
+  executable. The new multi-client workflow exposed the missing runtime copy
+  before any client test could run; the build task was corrected.
 - The broker listener rejects every HYRXMQ_STORAGE_MODE value other than
   disabled before binding; configuration validation rejects non-volatile
   storage modes and storage paths.
@@ -57,9 +63,12 @@ boundaries, not merely described in documentation:
 **Verification:** startup-mode/path/checkpoint rejection, configuration
 validation, product-qualification filter syntax, Docker image build, production
 authentication, live AMQP identity, process-restart state loss and heartbeat
-qualification passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/runs/53119336407).
-The complete workflow, including the independent HyrxWASM extended soak,
+qualification passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/runs/53119336407)
+and [fast CI #514](https://github.com/zharia/HyrxMQ/actions/runs/53129977664).
+The complete workflows, including the independent HyrxWASM extended soaks,
 finished successfully. The legacy persistence FFI workflow is manual-only.
+The Pixi runtime-library and stale-volume corrections are undergoing the next
+fast-CI and multi-client qualification runs.
 
 ## Cost / risk legend
 
@@ -380,7 +389,8 @@ out of scope.
 - [ ] M5.2 structured log sinks, rotation and end-to-end correlation are
   implemented and qualified. M5.1 is explicitly deferred by first-release scope.
 - [ ] M6.1 client feature matrix is automated and complete.
-- [ ] M6.2 restart/reconnect churn workflow passes and reports are retained.
+- [x] M6.2 Pika restart/reconnect churn workflow passes and report is retained;
+  cross-client churn remains unproven.
 - [x] Runtime volatile-only enforcement and product-qualification filtering
   passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/runs/53119336407).
 - [ ] Every completed item links reproducible evidence; remaining work is
