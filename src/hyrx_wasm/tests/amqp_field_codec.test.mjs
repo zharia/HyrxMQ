@@ -33,6 +33,13 @@ test('field-table wire codec round-trips AMQP scalar and compound types', () => 
   assert.equal(decoded.get('nested').value.get('ok').value, true);
 });
 
+test('AMQP long-string field values preserve arbitrary binary octets', () => {
+  const bytes = new Uint8Array([0, 255, 128, 65]);
+  const table = new Map([['opaque', field('longstr', bytes)]]);
+  const decoded = decodeFieldTable(encodeFieldTable(table));
+  assert.deepEqual([...decoded.get('opaque').value], [0, 255, 128, 65]);
+});
+
 test('field arrays round-trip and reject unknown or malformed types', () => {
   const values = [field('int8', -2), field('float32', 1.25), field('longstr', 'payload')];
   const decoded = decodeFieldArray(encodeFieldArray(values));
