@@ -49,6 +49,12 @@ test('embedded connection exposes offline channels and core topology operations'
   const engine = fakeEngine();
   const connection = new AMQPEmbeddedConnection(engine);
   const channel = connection.createChannel();
+  assert.equal(connection.capabilities.embedded, true);
+  assert.equal(connection.capabilities.tcp, false);
+  assert.equal(connection.capabilities.websocket, false);
+  assert.equal(connection.capabilities.qosPrefetchSize, true);
+  assert.equal(connection.capabilities.noLocal, false);
+  assert.equal(connection.capabilities.transactions, false);
   assert.equal(channel.declareExchange('events', 'topic').exchange, 'events');
   assert.equal(channel.declareQueue('orders').queue, 'orders');
   assert.equal(channel.bindQueue('orders', 'events', 'orders.*'), true);
