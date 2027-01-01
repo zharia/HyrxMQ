@@ -315,33 +315,38 @@ def client_ws_close(code: Int) -> List[UInt8]:
     return out^
 
 
-# The (e) row's read-release filler, in octets (see client_ws_pad). The row's
-# real post-header payload is exactly 100 octets (start-ok + tune-ok + open +
+# The (e) row's read-release padding (see client_ws_pad). The row's real
+# post-header payload is exactly 100 octets (start-ok + tune-ok + open +
 # connection.close, measured). The server's next read wants at most
-# WSS_TEST_FRAME_MAX+8 bytes; pad to that quota so the read is released by
-# data rather than a peer CLOSE (which would suppress the server's own close
-# handshake). The filler remains behind the connection.close frame and is
-# discarded with the slot. Keep the measured 100-byte session size in sync
-# with write_close_code_session() if that pre-written session changes.
+# WSS_TEST_FRAME_MAX+8 bytes. Pad to that quota with whole, valid AMQP
+# heartbeat frames; the padding follows connection.close and is discarded
+# when that close tears the slot down. The 100-byte session measurement must
+# stay in sync with write_close_code_session().
 def WSS_PAD_BYTES() -> Int:
-    return WSS_TEST_FRAME_MAX() + 8 - 100
+    # 4096-byte frame ceiling + 8-byte frame overhead - 100 session bytes,
+    # rounded up to a whole 8-byte heartbeat frame.
+    return WSS_TEST_FRAME_MAX() - 88
 
 
 def client_ws_pad(n: Int) -> List[UInt8]:
-    """One MASKED binary WS message carrying `n` filler octets.
+    """One MASKED binary WS message carrying valid AMQP heartbeats.
 
-    Why this exists (the WS carrier's read contract, wss.mojo recv_bytes):
-    every server read wants EXACTLY its quota or a peer CLOSE/EOF marker. A
-    row that must observe the SERVER's own WS CLOSE (the (e) close-code
-    mapping) cannot use the marker as its release: decoding the marker sets
-    the connection's closed flag, and `WSSConnection.close` then SKIPS its
-    own close handshake (that guard) — so the client would read a bare
-    carrier EOF where the normative code-1000 teardown belongs. The filler
-    is the alternative release: it satisfies the quota from bytes that never
-    reach frame dispatch."""
+    The WSS carrier's recv_bytes contract waits for its exact quota or a peer
+    CLOSE/EOF marker. The close-code row must not send a peer CLOSE because
+    that suppresses the server's own code-1000 close handshake. Whole AMQP
+    heartbeat frames provide the required bytes without injecting malformed
+    frame data; they follow connection.close and are never dispatched because
+    the connection-close method tears the slot down first."""
     var body = List[UInt8]()
-    for i in range(n):
-        body.append(UInt8(0x20))
+    for i in range(n // 8):
+        body.append(UInt8(8))  # AMQP heartbeat frame type
+        body.append(UInt8(0))  # channel high
+        body.append(UInt8(0))  # channel low
+        body.append(UInt8(0))  # payload length: 0
+        body.append(UInt8(0))
+        body.append(UInt8(0))
+        body.append(UInt8(0))
+        body.append(UInt8(0xCE))  # AMQP frame-end octet
     return client_ws_bin(body^)
 
 
