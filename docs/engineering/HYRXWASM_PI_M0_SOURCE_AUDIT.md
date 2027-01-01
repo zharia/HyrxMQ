@@ -62,7 +62,7 @@ Reuse must occur through explicit contracts and portable semantic code, not by i
 
 **Decision:** the WSS milestone is a browser-compatible AMQP 0-9-1 client connection to an AMQP endpoint. The existing broker-side WSS endpoint and Go custom Hyrx AMQP 0-9-1 WebSocket binding client are precedents. Embedded mode remains offline-capable and does not proxy through WSS.
 
-**Transport profile:** custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket binding, `hyrx-amqp091` subprotocol and repository endpoint path `/ws`, subject to confirmation against the actual deployed server and independent client interoperability. A byte-stream adapter must not assume one WebSocket message equals one AMQP frame.
+**Transport profile:** custom Hyrx AMQP 0-9-1 WebSocket binding, `hyrx-amqp091` subprotocol and repository endpoint path `/ws`, subject to confirmation against the actual deployed server and independent client interoperability. A byte-stream adapter must not assume one WebSocket message equals one AMQP frame.
 
 ### ADR-HW-004 — Volatile semantics for durability flags
 
