@@ -655,6 +655,7 @@ struct WsServer:
         var doses = 0
         while doses < budget:
             var rc = self.step(slot)
+            print("WSS_DRIVE_RC=" + String(rc))
             doses += 1
             if rc < 0:
                 return self.served - before
