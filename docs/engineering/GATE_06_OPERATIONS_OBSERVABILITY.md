@@ -8,6 +8,15 @@
 
 ## Gate verdict: PARTIAL PASS
 
+**Scope reconciliation — 1 January 2027:** the first-production-release
+profile is a single AMQP TCP listener. Concurrent TCP/UDS/WSS/admin-HTTP
+serving is explicitly deferred and is not a v0.0.5 or PR3 blocker (DP-10).
+This closes the scope decision, not the implementation of a multi-tier
+thread model. The remaining M5.2 log sink/rotation/correlation work remains
+open. The separate restart/reconnect churn harness is tracked under M6.2 and
+must be CI-qualified before its status is PASS.
+
+
 ---
 
 ## 1. Metrics
