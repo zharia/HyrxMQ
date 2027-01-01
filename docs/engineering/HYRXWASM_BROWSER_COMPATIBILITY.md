@@ -64,4 +64,7 @@ The same three browser builds passed again in full CI run [53041410414](https://
 The browser job also passed in full-repository CI [53106438681](https://github.com/zharia/HyrxMQ/actions/runs/53106438681), alongside the native/WASM, Build/Router and persistent broker-image jobs. The latest source-only ABI-08 test increment is newer than that run and awaits its own CI result; the browser matrix itself was not changed by that increment.
 
 
-The browser matrix passed again in full-repository CI [53108101320](https://github.com/zharia/HyrxMQ/actions/runs/53108101320): Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. The same run passed native/WASM, Build/Router and persistent broker-image jobs. The latest source ABI-08/09 assertions are therefore included in a green full-repository run.
+The browser matrix passed again in full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585): Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. The same run passed native/WASM, Build/Router and persistent broker-image jobs. The latest source ABI-08/09 assertions are therefore included in a green full-repository run.
+
+
+Browser compatibility passed again in full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585): Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. The same run qualified the ABI-10 raw boundary tranche and passed all four jobs.
