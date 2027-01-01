@@ -15,18 +15,23 @@ claim.
 
 | Client / behaviour | Current evidence | Qualification |
 |---|---|---|
-| Pika 1.4.4 — content publish, consume, get, ack, empty-get, 9,000-byte multi-frame body | `scripts/interop/pika_content.py` | Existing HyrxMQ content gate; repeat-restart churn also passed ten cycles in [M6.2 run #1](https://github.com/zharia/HyrxMQ/actions/runs/53130006190). |
-| Node `amqplib` — publish/consume/ack, confirms, mandatory return | `scripts/interop/node_interop.js` | Automated suite wired in `.github/workflows/hyrx-client-interop.yml`; corrected run #2 is pending. |
-| RabbitMQ Java client — publish/consume/ack, confirms, mandatory return | `scripts/interop/JavaInterop.java` | Same automated suite; corrected run #2 is pending. |
-| Go `amqp091-go` — publish/consume/ack, confirms, mandatory return, QoS/prefetch | `scripts/interop/go_interop/main.go` | Same automated suite; corrected run #2 is pending. |
+| Pika 1.4.4 — content publish, consume, get, ack, empty-get, 9,000-byte multi-frame body | `scripts/interop/pika_content.py` | PASS 9/9 in M6.1 run #3; repeat-restart churn also passed ten cycles in [M6.2 run #1](https://github.com/zharia/HyrxMQ/actions/runs/53130006190). |
+| Node `amqplib` — publish/consume/ack, confirms, mandatory return | `scripts/interop/node_interop.js` | PASS in [run #3](https://github.com/zharia/HyrxMQ/actions/runs/53130865452). |
+| RabbitMQ Java client — publish/consume/ack, confirms, mandatory return | `scripts/interop/JavaInterop.java` | PASS in run #3; summary counter corrected in `041d887`. |
+| Go `amqp091-go` — publish/consume/ack, confirms, mandatory return, QoS/prefetch | `scripts/interop/go_interop/main.go` | PASS in run #3. |
 | Silent-peer heartbeat expiry | `scripts/heartbeat_silent_peer.py` | Live Docker qualification passed in fast CI #513/#514. |
 | Restart / reconnect | `scripts/interop/restart_reconnect_churn.py` | Pika 1.4.4: ten broker restarts, volatile topology reset and reconnect all PASS; other clients not yet covered. |
 
 The first multi-client workflow run exposed a build-runtime packaging defect:
 the Pixi listener task did not copy `vendor/libflare_tls.so` into `build/`.
 The listener task was corrected in commit
-`aa0f9995e640ac58679965a2e0e6e71f32b262f8`; the second workflow run is the
-corrected qualification. Do not report it as passing until it completes.
+`aa0f9995e640ac58679965a2e0e6e71f32b262f8`. Corrected
+[multi-client run #3](https://github.com/zharia/HyrxMQ/actions/runs/53130865452)
+passed Node, Java and Go suites plus Pika's 9/9 content assertions. The Java
+suite's summary counter was incorrect (it reported zero after polling all ten
+messages); each body was still compared individually. The counter defect was
+fixed in commit `041d887`, and a subsequent run includes that fix plus Pika's
+asynchronous-push probe.
 
 Feature cells not listed as PASS remain NOT PROVEN for that client. In
 particular, the current scripts do not yet provide uniform per-client coverage
