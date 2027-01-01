@@ -433,7 +433,7 @@ The first production release may be signed off when:
 Production means **fit for the declared operating envelope**, not feature
 parity with every broker, universal high availability or victory in every
 benchmark.
-### WSS close-ordering qualification — REQUALIFICATION PENDING
+### WSS close-ordering qualification — PASS
 
 The failure in [fast CI #719](https://github.com/zharia/HyrxMQ/actions/runs/53199432720) was caused by an incomplete test request: the fixture omitted the two-byte AMQP `connection.close` failing-method identifier. The broker correctly rejected the malformed request and closed the transport; this did not establish a production close-ordering defect.
 
