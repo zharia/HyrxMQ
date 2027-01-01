@@ -1123,6 +1123,9 @@ struct AMQPService:
     # All push consumers registered on each connection. `_consumers` remains
     # the first-live-consumer compatibility fallback for legacy tag paths.
     var _consumer_ids_by_conn: Dict[UInt64, List[UInt64]]
+    # 0027: rotate the first consumer visited on each push-drain turn so a
+    # busy first consumer cannot monopolise a shared queue.
+    var _consumer_rr_cursor: Dict[UInt64, Int]
     var _frame_max: Int
     # SERVER channel-number ceiling ADVERTISED in connection.tune (10,30). The
     # negotiated per-connection value is min(this, the client's tune-ok) and is
