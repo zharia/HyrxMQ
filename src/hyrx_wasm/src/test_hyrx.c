@@ -618,6 +618,25 @@ static void test_wasm_export_contract(void) {
     ASSERT(hyrx_acknowledge(consumer, tag) == 1);
     ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NONE);
     ASSERT(hyrx_unregister_consumer(consumer) == 1);
+
+    // AMQP Basic content properties remain opaque, byte-exact message envelope data.
+    const uint8_t content_properties[] = {0x00, 0x3c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    ASSERT(hyrx_publish_to_queue_with_envelope(
+        "wire-properties", body, sizeof(body), "abi", 0xabcdef0123456789ULL,
+        headers, sizeof(headers), content_properties, sizeof(content_properties)
+    ) == 1);
+    uint64_t properties_consumer = hyrx_consume("abi");
+    ASSERT(properties_consumer != 0);
+    uint64_t properties_tag = hyrx_next_message(properties_consumer);
+    ASSERT(properties_tag != 0);
+    ASSERT(hyrx_delivery_content_properties_size(properties_consumer, properties_tag) == sizeof(content_properties));
+    uint8_t properties_readback[sizeof(content_properties)];
+    ASSERT(hyrx_read_delivery_content_properties(properties_consumer, properties_tag,
+        properties_readback, sizeof(properties_readback)) == sizeof(content_properties));
+    ASSERT(memcmp(properties_readback, content_properties, sizeof(content_properties)) == 0);
+    ASSERT(hyrx_delivery_message_id(properties_consumer, properties_tag) == 0xabcdef0123456789ULL);
+    ASSERT(hyrx_acknowledge(properties_consumer, properties_tag) == 1);
+    ASSERT(hyrx_unregister_consumer(properties_consumer) == 1);
     hyrx_stats(NULL, NULL, NULL, NULL, NULL, NULL); // Null output pointers are a no-op.
     // Reinitialisation is transactional: invalid configuration preserves the live engine.
     ASSERT(hyrx_init(HYRX_QUEUE_MAX_MESSAGES + 1u) == 0);
