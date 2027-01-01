@@ -99,3 +99,8 @@ This reconciliation intentionally separates demonstrated component invariants fr
 The HyrxWASM source allocation audit found the allocation-bearing public paths covered by the current deterministic injection suite: engine construction/replacement, queue creation, exchange creation, raw allocation, and message creation/cloning in direct and exchange-routed metadata publication. The direct and routed publication sweeps additionally preserve an in-flight delivery. Consumer registration, binding mutation, settlement and delivery inspection do not allocate in their current implementation.
 
 A separate exhaustive operation-sequence model for allocation failure is therefore **not a release gate at this point**: it would duplicate the existing allocation-site sweeps and bounded delivery/topology models without a clear additional invariant or tractable state bound. Keep the existing explicit limitation: the current tests do not exhaust arbitrary interleavings or all possible allocation failures across all operations. Reopen this item if a new allocation-bearing path is introduced or a concrete failure-sequence invariant is identified.
+
+
+## ABI-10 current source gate
+
+The latest source increment adds raw exact-maximum prefetch (65,536), over-limit prefetch (65,537), unknown nonzero consumer/valid tag inspection, UINT64_MAX message identity, and maximum 16-header / rejected 17-header metadata cases. Source commits `6119f0c6aed71c28d25d5385492c56f2fd3dda12`, `60a9e18e04af63b65d6f1ec82764c6fb9766d2a5`, `8e77d7dcd0d4b5473620c57eedcb2a2dbde498aa`. Full-repository CI is pending; the previous ABI-08/09 state remains qualified by CI #531081.
