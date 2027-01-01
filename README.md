@@ -24,7 +24,7 @@ That separation creates several important properties:
 - **Broker independence.** The core does not require a broker process to exist. Small applications, high-performance components and tightly coupled services can use messaging without paying for an unnecessary network hop or operating an additional service.
 - **Protocol independence.** AMQP 0-9-1 gives HyrxMQ access to an established ecosystem of clients and tools, while the core remains free to evolve without making an external protocol its canonical data model.
 - **A deliberate boundary between mechanism and product.** Hyrx is reusable infrastructure; HyrxMQ supplies the standalone in-memory broker, protocol endpoint, security, management and operational facilities. Persistence is not part of the product. The product can grow without turning the core into a broker-specific implementation.
-- **Performance treated as an architectural concern.** The project measures the costs of routing, scheduling, memory movement, protocol processing, transport and persistence separately. Optimisation is constrained by semantic invariants: faster execution must not silently change delivery, ordering, acknowledgement, backpressure or durability behaviour.
+- **Performance treated as an architectural concern.** The project measures routing, scheduling, memory movement, protocol processing and transport separately. Optimisation is constrained by semantic invariants: faster execution must not silently change delivery, ordering, acknowledgement or backpressure.
 - **Interoperability tested against real ecosystems.** HyrxMQ has demonstrated AMQP client interoperability with independent Python, Node.js, Java and Go clients. Compatibility is treated as an executable contract, not inferred from protocol vocabulary or documentation.
 
 The innovation is therefore not a claim that queues, brokers, AMQP or message passing have never existed before. It lies in the **composition and boundary design**: a native, reusable messaging substrate that can be embedded or brokered, with transport and protocol adapters around a stable semantic core. This makes a broader range of deployment architectures practical without forcing every application into a broker-first design.
@@ -205,7 +205,6 @@ measurement remain a separate performance qualification activity.
 
 ## What HyrxMQ does NOT implement
 
-- Periodic checkpoint scheduling and complete process-kill validation of checkpoint/reclamation
 - TLS serving through the event-driven reactor (TLS currently uses the serial TCP path)
 - Expiry-specific TLS certificate vectors have not been separately qualified
 - Concurrent transport tiers in one process (UDS *or* TCP at a time)
@@ -233,12 +232,6 @@ does not remove that volume.
 pixi run docker-stop
 ```
 
-To inspect or back up the persisted broker data, use the Docker volume
-`hyrxmq-data`. Remove it only when intentionally discarding broker state:
-
-```sh
-docker volume rm hyrxmq-data
-```
 
 ### Build locally
 
