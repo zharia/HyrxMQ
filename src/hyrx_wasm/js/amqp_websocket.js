@@ -192,10 +192,14 @@ export class AMQPWebSocketFrameStream {
     this.parser.close();
     this.transport.close(code, reason);
     this.state = 'closed';
+    for (const listener of this.closeListeners) listener({ code, reason, wasClean: false });
   }
 
   _fail(error) {
+    if (this.state === 'closed') return;
     this.state = 'closed';
+    this.removeRawListener?.();
+    this.removeCloseListener?.();
     this.parser.close();
     this.transport.close(1002, 'invalid AMQP frame stream');
     for (const listener of this.closeListeners) listener({ error });
