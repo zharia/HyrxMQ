@@ -358,10 +358,10 @@ The package exports:
 
 #### Embedded semantic profile
 
-The embedded API has no TCP or WebSocket dependency. It currently implements direct/fanout/topic/default/headers routing, typed x-match headers bindings, generated queue names, durable-as-volatile metadata, exclusive queue ownership, auto-delete queue/exchange lifecycle, declaration equivalence for implemented flags, if-unused/if-empty preconditions, queue purge/delete, Basic content properties, mandatory returns, synchronous publisher confirms, channel-scoped delivery tags, basic.get, consume/cancel, no-ack and exclusive consumers, count-based per-consumer/global QoS, ack/multi-ack, nack/reject requeue or discard, basic.recover(requeue=true), and atomic multi-queue routing for headers exchanges.
+The embedded API has no TCP or WebSocket dependency. It currently implements direct/fanout/topic/default/headers routing, recursive exchange-to-exchange bindings, alternate-exchange fallback, typed x-match headers bindings, generated queue names, durable-as-volatile metadata, exclusive queue ownership, auto-delete queue/exchange lifecycle, declaration equivalence for implemented flags, if-unused/if-empty preconditions, queue purge/delete, Basic content properties, mandatory returns, synchronous publisher confirms, channel-scoped delivery tags, basic.get, consume/cancel, no-ack and exclusive consumers, count-based per-consumer/global QoS, ack/multi-ack, nack/reject requeue or discard, basic.recover(requeue=true), and atomic multi-queue routing for headers exchanges.
 
 This is a volatile in-process profile, not a durable broker. Durable flags are metadata only and do not survive engine/process destruction. The following remain incomplete and are not implied by the current API:
-- Non-empty queue/exchange declaration argument semantics, alternate exchanges and exchange-to-exchange bindings. Queue-generated names, exclusive ownership, auto-delete and equivalence for implemented declaration flags are supported.
+- Non-empty queue declaration arguments, non-alternate exchange arguments, exchange-binding arguments and remote exchange.bind/unbind remain unsupported. Queue-generated names, exclusive ownership, auto-delete and equivalence for implemented declaration flags are supported.
 - no-local consumers, byte-based QoS, recover(requeue=false) original-recipient redelivery and dead-letter routing.
 - Atomic embedded transactions and complete method-specific error/precondition choreography.
 - Full normative method/field conformance.
@@ -372,7 +372,7 @@ Unsupported flags fail explicitly rather than being silently ignored. Durable fl
 
 The remote client carries AMQP 0-9-1 bytes over the custom Hyrx WebSocket binding and negotiates the `hyrx-amqp091` subprotocol. It implements protocol header, connection.start/start-ok with SASL PLAIN, tune/tune-ok, connection.open/open-ok, channel open/close, negotiated frame/channel/heartbeat limits, heartbeat transmission and monitoring, exchange/queue declarations and bindings, Basic publish/get/consume, content-frame assembly, acknowledgements/rejections/nacks/recover, mandatory returns, publisher confirms, transactions and per-channel asynchronous event dispatch.
 
-The current remote client is a subset, not a complete general-purpose AMQP client. Additional SASL mechanisms, exhaustive method/field conformance, and live browser-to-broker interoperability remain unqualified. Mock-broker tests establish protocol encoding/state-machine behaviour only; they do not substitute for a real broker/browser test.
+The current remote client is a subset, not a complete general-purpose AMQP client. Remote exchange.bind/unbind, additional SASL mechanisms, exhaustive method/field conformance, and live browser-to-broker interoperability remain unqualified. Mock-broker tests establish protocol encoding/state-machine behaviour only; they do not substitute for a real broker/browser test.
 
 #### Qualification and source records
 
