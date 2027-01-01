@@ -34,7 +34,17 @@ def read_amqp_start(sock: ssl.SSLSocket) -> bool:
         if not chunk:
             return False
         payload += chunk
-    return header[0] == 1 and len(payload) >= 4 and payload[:4] == b"\x00\x0a\x00\x0a"
+    # AMQP method frames terminate with 0xCE after the declared payload.
+    # Consume that final octet before leaving the peer idle; otherwise the
+    # shutdown assertion below would mistake a buffered handshake delimiter
+    # for data emitted during process termination.
+    frame_end = sock.recv(1)
+    return (
+        header[0] == 1
+        and len(payload) >= 4
+        and payload[:4] == b"\x00\x0a\x00\x0a"
+        and frame_end == b"\xce"
+    )
 
 
 def main() -> int:
