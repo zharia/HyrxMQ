@@ -57,6 +57,7 @@ export class AMQPEmbeddedChannel {
     this.closed = false;
     this.consumers = new Map();
     this.nextConsumerTag = 1;
+    this.exchangeTypes = new Map([['', 'direct'], ['amq.direct', 'direct'], ['amq.fanout', 'fanout'], ['amq.topic', 'topic']]);
   }
 
   declareExchange(name, type = 'direct', options = {}) {
@@ -71,8 +72,13 @@ export class AMQPEmbeddedChannel {
       if (options.durable || options.autoDelete || options.internal || options.noWait) {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Durability, auto-delete, internal and no-wait exchange flags are outside the volatile embedded profile', 40, 10);
       }
-      if (this.engine.hasExchange(name)) return { exchange: name };
+      if (this.engine.hasExchange(name)) {
+        const existingType = this.exchangeTypes.get(name);
+        if (existingType !== type) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Exchange redeclared with inequivalent or unknown type', 40, 10);
+        return { exchange: name };
+      }
       if (!this.engine.declareExchange(name, type)) this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Exchange declaration failed', 40, 10);
+      this.exchangeTypes.set(name, type);
       return { exchange: name };
     });
   }
@@ -82,7 +88,7 @@ export class AMQPEmbeddedChannel {
       this._assertOptions(options, ['passive', 'durable', 'exclusive', 'autoDelete', 'noWait', 'arguments']);
       if (options.passive) {
         if (!this.engine.hasQueue(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${name} does not exist`, 50, 10);
-        return { queue: name, messageCount: this.engine.getQueueDepth(name), consumerCount: 0 };
+        return { queue: name, messageCount: this.engine.getQueueDepth(name) };
       }
       if (!name) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Server-generated queue names are not supported by the embedded profile', 50, 10);
       if (options.durable || options.exclusive || options.autoDelete || options.noWait ||
@@ -138,6 +144,7 @@ export class AMQPEmbeddedChannel {
       this._assertOptions(options, ['ifUnused', 'noWait']);
       if (options.ifUnused || options.noWait) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Conditional and no-wait exchange deletion are outside the embedded profile', 40, 20);
       if (this.engine.deleteExchange(name) < 0) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${name} does not exist`, 40, 20);
+      this.exchangeTypes.delete(name);
       return true;
     });
   }
@@ -145,7 +152,8 @@ export class AMQPEmbeddedChannel {
   publish(exchange, routingKey, body, { mandatory = false, properties = {} } = {}) {
     return this._operation(() => {
       if (mandatory) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Mandatory returns are not implemented by the embedded engine', 60, 40);
-      if (properties && Object.keys(properties).length) {
+      if (!properties || typeof properties !== 'object' || Array.isArray(properties) ||
+          (properties instanceof Map ? properties.size > 0 : Object.keys(properties).length > 0)) {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'AMQP content properties are not yet persisted by the WASM message ABI', 60, 40);
       }
       const canonical = message({ body, routingKey, exchange });
