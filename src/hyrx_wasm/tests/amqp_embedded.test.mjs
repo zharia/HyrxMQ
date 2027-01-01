@@ -247,6 +247,37 @@ test('embedded generated queues, exclusive ownership and connection cleanup', ()
     'non-exclusive generated queues remain until explicitly deleted');
 });
 
+
+test('exclusive queue access is restricted to its declaring logical connection', () => {
+  const engine = fakeEngine();
+  const ownerConnection = new AMQPEmbeddedConnection(engine);
+  const owner = ownerConnection.createChannel();
+  owner.declareQueue('locked-q', { exclusive: true });
+  owner.declareExchange('events', 'direct');
+  owner.bindQueue('locked-q', 'events', 'locked');
+
+  const contenderConnection = new AMQPEmbeddedConnection(engine);
+  const attempts = [
+    channel => channel.declareQueue('locked-q', { passive: true }),
+    channel => channel.bindQueue('locked-q', 'events', 'other'),
+    channel => channel.unbindQueue('locked-q', 'events', 'locked'),
+    channel => channel.purgeQueue('locked-q'),
+    channel => channel.deleteQueue('locked-q'),
+    channel => channel.consume('locked-q'),
+    channel => channel.get('locked-q'),
+    channel => channel.publish('', 'locked-q', 'blocked')
+  ];
+  for (const attempt of attempts) {
+    const channel = contenderConnection.createChannel();
+    assert.throws(() => attempt(channel), error => error.replyCode === 405);
+    assert.equal(channel.closed, true);
+  }
+  assert.equal(engine.hasQueue('locked-q'), true);
+  contenderConnection.close();
+  ownerConnection.close();
+  assert.equal(engine.hasQueue('locked-q'), false);
+});
+
 test('embedded auto-delete queues are removed after their last consumer leaves', () => {
   const engine = fakeEngine();
   const connection = new AMQPEmbeddedConnection(engine);
