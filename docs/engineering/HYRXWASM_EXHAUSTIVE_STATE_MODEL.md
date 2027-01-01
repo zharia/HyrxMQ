@@ -111,3 +111,10 @@ The complete run [53042317583](https://github.com/zharia/HyrxMQ/actions/runs/530
 The actual-WASM smoke passed at 50,000 cycles (244.2 ms) and 250,000 cycles (1,190.5 ms), with linear memory stable at **1,900,544 bytes** after warm-up. Bounded-memory exhaustion/recovery passed with 14 allocations and 7 reuse operations at 15,990,784 bytes. The six seeded fuzz campaigns each completed their 50,000-run budget; corpora were retained in [artifact 18361832715](https://github.com/zharia/HyrxMQ/actions/runs/53042317583/artifacts/18361832715). Browser smoke passed on Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2.
 
 This verifies the current two-queue topology and browser/runtime test envelope. It does not close FSM-04's broader allocation-failure state-sequence exploration, the remaining per-export ABI partitions, or deployment-specific session/memory qualification.
+
+
+## FSM-04 live-delivery allocation-failure sequence — implemented; CI pending
+
+The raw-ABI allocation-failure test now runs each of the six direct metadata-publication failure positions while a registered prefetch-one consumer owns an outstanding delivery. For every failure position, the test first publishes and delivers a baseline message, reads and verifies its payload, injects the allocation failure into a second publication, and then verifies that the original delivery remains readable and acknowledgeable. It checks the exact `ALLOCATION_FAILED` error before subsequent ABI calls, unchanged ready-queue depth, unchanged published/delivered/acknowledged counters across the failed operation, and the expected single acknowledgement after recovery. The consumer is unregistered after the six transitions.
+
+Source commit: `a6f203186a03b762dae493b70016c206563852f8`. This is a deterministic six-position state-sequence test over a live in-flight delivery, not an exhaustive FSM enumeration of every allocation-bearing operation or arbitrary interleaving. The exchange-routed allocation sweep remains a separate empty-queue rollback case. Full-repository CI qualification for this increment is pending.
