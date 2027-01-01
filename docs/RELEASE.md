@@ -21,12 +21,13 @@
 - [ ] real-client interoperability
 - [ ] RabbitMQ differential tests
 
-## Persistence
+## Volatile state contract
 
-- [ ] crash tests
-- [ ] recovery tests
-- [ ] corruption tests
-- [ ] disk-full tests
+- [ ] Verify queues, messages, consumers and delivery state are in-memory only
+- [ ] Verify restart begins with empty broker state
+- [ ] Verify no release gate assumes persistence, disk storage or recovery
+
+Persistence, durability, WALs, backup/restore and persistent volumes are explicitly outside product scope.
 
 ## Security
 
@@ -56,7 +57,7 @@
 - [ ] local transport benchmarks
 - [ ] network benchmarks
 - [ ] AMQP benchmarks
-- [ ] durable benchmarks
+- [ ] in-memory throughput, latency and resource benchmarks
 - [ ] RabbitMQ comparison
 - [ ] tail latency
 - [ ] resource consumption
@@ -69,5 +70,5 @@
 - [ ] compatibility matrix
 - [ ] configuration
 - [ ] deployment
-- [ ] migration
+- [ ] migration (only for in-scope protocol/configuration compatibility; broker-state migration is excluded)
 - [ ] release notes
