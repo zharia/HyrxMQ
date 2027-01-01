@@ -185,7 +185,7 @@ static void test_engine_consumer_lifecycle(void) {
     hyrx_message_destroy(purge_one);
     hyrx_message_destroy(purge_two);
     ASSERT(hyrx_engine_purge_queue(e, "purge-test") == 2);
-    ASSERT(hyrx_engine_get_queue_depth(e, "purge-test") == 0);
+    ASSERT(hyrx_queue_depth(hyrx_engine_find_queue(e, "purge-test")) == 0);
     ASSERT(hyrx_engine_purge_queue(e, "missing-purge-queue") == 0xffffffffu);
 
     uint64_t first = hyrx_engine_consume(e, "lifecycle");
