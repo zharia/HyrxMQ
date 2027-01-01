@@ -167,8 +167,10 @@ def run_scenario_suite(url, broker_name, scenarios, body_size, metrics, scenario
                 if not scenario_data.get('reconnected') or scenario_data.get('total_published') != scenario_data.get('target'):
                     raise AssertionError(f"publisher did not recover: {scenario_data}")
             elif scenario_name == 'malformed_frame':
-                if scenario_data.get('frames_sent') != scenario_data.get('target'):
-                    raise AssertionError(f"malformed frame probe stopped early: {scenario_data}")
+                if scenario_data.get('frames_attempted') != scenario_data.get('target'):
+                    raise AssertionError(f"malformed frame budget was incomplete: {scenario_data}")
+                if not scenario_data.get('broker_survived'):
+                    raise AssertionError(f"broker did not survive malformed-frame injection: {scenario_data}")
 
             results[scenario_name] = scenario_data
             errors = summary.get('errors', {})
