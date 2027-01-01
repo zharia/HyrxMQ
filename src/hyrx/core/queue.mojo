@@ -441,6 +441,8 @@ struct Queue:
             if t > delivery_tag:
                 break
             _ = self._unacked_tags.pop(i)
+            if t in self._unacked_consumers:
+                _ = self._unacked_consumers.pop(t)
             var msg = self._unacked.pop(t)
             out.append(msg.take_payload())
         return out^
