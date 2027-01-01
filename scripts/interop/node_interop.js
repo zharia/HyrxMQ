@@ -132,6 +132,31 @@ async function main() {
       else note('basic.get body verified, acked, then get-empty verified');
     }
 
+    // ---- basic.qos prefetch enforcement with outstanding deliveries ----
+    const QOS_QUEUE = 'node-qos-enforcement-q';
+    const QOS_BODIES = ['node-qos-1', 'node-qos-2', 'node-qos-3'];
+    await withTimeout(ch.prefetch(1), 10000, 'basic.qos prefetch=1');
+    await withTimeout(ch.assertQueue(QOS_QUEUE, { durable: false, exclusive: true }), 10000, 'qos queue.declare');
+    for (const body of QOS_BODIES) {
+      await withTimeout(new Promise((res, rej) => ch.sendToQueue(QOS_QUEUE, Buffer.from(body), {}, (err) => err ? rej(err) : res())), 10000, 'qos publish');
+    }
+    await withTimeout(ch.waitForConfirms(), 10000, 'qos publisher confirms');
+    const qosReceived = [];
+    const qosConsumer = await withTimeout(ch.consume(QOS_QUEUE, (msg) => {
+      if (msg !== null) qosReceived.push(msg);
+    }, { noAck: false }), 10000, 'qos basic.consume');
+    await withTimeout(waitFor(() => qosReceived.length >= 1, 5000, 'first prefetch delivery'), 6000, 'first prefetch delivery');
+    await sleep(500);
+    if (qosReceived.length !== 1) fail(`prefetch=1 allowed ${qosReceived.length} unacked deliveries before ack`);
+    if (qosReceived[0]) ch.ack(qosReceived[0]);
+    for (let i = 1; i < QOS_BODIES.length; i++) {
+      await withTimeout(waitFor(() => qosReceived.length >= i + 1, 5000, `prefetch delivery ${i + 1}`), 6000, `prefetch delivery ${i + 1}`);
+      if (qosReceived[i].content.toString('utf8') !== QOS_BODIES[i]) fail(`prefetch delivery ${i + 1} body mismatch`);
+      ch.ack(qosReceived[i]);
+    }
+    await withTimeout(ch.cancel(qosConsumer.consumerTag), 10000, 'qos consumer cancel');
+    note('basic.qos prefetch=1 enforced: one outstanding delivery until acknowledgement');
+
     // ---- basic.nack(requeue=true) and redelivery flag ----
     const NACK_QUEUE = 'node-nack-q';
     const NACK_BODY = 'node-nack-redelivery';
