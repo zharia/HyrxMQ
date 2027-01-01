@@ -16,9 +16,7 @@ The first production release is one independent HyrxMQ broker process:
 
 - AMQP 0-9-1 over TCP is the sole mandatory client transport.
 - One broker process owns its volatile queues, exchanges, consumers and message state.
-- Kubernetes may schedule, restart and reattach storage to that process.
-  It does not provide broker replication, transparent failover or shared
-  queue state.
+- Kubernetes may schedule and restart that process. A restarted process begins with empty broker state; Kubernetes does not provide broker replication, transparent failover or shared queue state.
 - Broker clustering, cross-node replication, consensus and horizontal
   sharding are excluded.
 - WSS, UDS and admin HTTP are not part of the first production profile unless
@@ -44,8 +42,7 @@ The first production release is one independent HyrxMQ broker process:
 The production build must pin the exact source revision, compiler/toolchain
 versions, base-image digest and dependency lock state. Tags such as
 `:latest` are not release identities. The supported Kubernetes version
-range and storage-driver/filesystem matrix must be selected and qualified
-before PR0 closes.
+range must be selected and qualified before PR0 closes. No storage-driver/filesystem matrix is required.
 
 ## 3. Network and listener contract
 
@@ -131,8 +128,6 @@ The first production profile must have:
 - startup, liveness and readiness semantics that match the actual serving
   process;
 - bounded graceful shutdown with a documented termination grace period;
-- persistence failure diagnostics that identify the failing operation without
-  leaking credentials or message payloads;
 - an operator runbook for deployment, restart,
   credential rotation, TLS renewal and incident recovery.
 
@@ -168,14 +163,11 @@ manifests.
 - [ ] Standardise AMQP port 5672 across the binary, Docker image, manifests,
   probes and test harness.
 - [ ] Choose and document the supported Kubernetes version range.
-- [ ] Choose a storage class/filesystem qualification target and confirm
-  single-writer volume semantics.
 - [ ] Decide whether the first release exposes only AMQP TCP; management HTTP
   remains excluded unless concurrent serving is delivered.
 - [ ] Pass the process-level production-auth regression in CI and verify the
   production image cannot boot without explicit non-default credentials (DP-04).
-- [ ] Record the persistence backend as pending PR1 qualification; do not
-  advertise a default before the evidence-based decision.
+- [x] Persistence backend selection is not applicable; no backend is part of the product contract.
 - [ ] Define immutable image provenance and release versioning.
 - [ ] Approve workload envelope targets for PR5 measurement.
 - [ ] Publish a versioned release contract and known-gap disposition.
