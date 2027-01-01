@@ -60,7 +60,10 @@ node_name = hyrxmq@config-probe
 """
     result = invoke(valid)
     if result.returncode != 0:
-        raise AssertionError(f"valid config failed: {result.stderr}")
+        raise AssertionError(
+            f"valid config failed rc={result.returncode}; "
+            f"stdout={result.stdout!r}; stderr={result.stderr!r}"
+        )
     if "HYRXMQ_CONFIG_VALID=PASS" not in result.stdout:
         raise AssertionError(f"validation success marker missing: {result.stdout}")
     if "port=5678" not in result.stdout or "configured_users=1" not in result.stdout:
