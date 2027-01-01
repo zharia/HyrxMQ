@@ -630,6 +630,14 @@ static void test_wasm_export_contract(void) {
     uint64_t properties_tag = hyrx_next_message(properties_consumer);
     ASSERT(properties_tag != 0);
     ASSERT(hyrx_delivery_content_properties_size(properties_consumer, properties_tag) == sizeof(content_properties));
+    ASSERT(hyrx_read_delivery_content_properties(properties_consumer, properties_tag,
+        NULL, sizeof(content_properties)) == sizeof(content_properties));
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_INVALID_ARGUMENT);
+    uint8_t short_properties[2] = {0xaa, 0xbb};
+    ASSERT(hyrx_read_delivery_content_properties(properties_consumer, properties_tag,
+        short_properties, sizeof(short_properties)) == sizeof(content_properties));
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_BUFFER_TOO_SMALL);
+    ASSERT(short_properties[0] == 0xaa && short_properties[1] == 0xbb);
     uint8_t properties_readback[sizeof(content_properties)];
     ASSERT(hyrx_read_delivery_content_properties(properties_consumer, properties_tag,
         properties_readback, sizeof(properties_readback)) == sizeof(content_properties));
