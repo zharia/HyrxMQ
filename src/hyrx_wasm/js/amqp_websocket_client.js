@@ -264,12 +264,42 @@ export class AMQPWebSocketClient {
     while (true) {
       const frame = await this._nextFrame();
       if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
-      if (frame.type !== AMQP_FRAME.METHOD || frame.channel !== channel || frame.payload.length < 4) {
+      if (frame.type !== AMQP_FRAME.METHOD || frame.payload.length < 4) {
         throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Unexpected AMQP frame during method negotiation', 0, 0, channel === 0 ? 'connection' : 'channel');
       }
       const reader = new Reader(frame.payload);
       const receivedClass = reader.u16();
       const receivedMethod = reader.u16();
+      if (receivedClass === 10 && receivedMethod === 50 && frame.channel === 0) {
+        const replyCode = reader.u16();
+        const replyText = reader.shortstr();
+        const failedClass = reader.u16();
+        const failedMethod = reader.u16();
+        const error = new AMQPError(replyCode, replyText, failedClass, failedMethod, 'connection');
+        this._sendMethod(0, 10, 51);
+        this.state = 'closed';
+        for (const item of this.channelObjects.values()) item.state = 'closed';
+        this.channelObjects.clear();
+        this.channels.clear();
+        this.stream.close(1002, 'AMQP connection closed by broker');
+        throw error;
+      }
+      if (receivedClass === 20 && receivedMethod === 40 && frame.channel === channel && channel !== 0) {
+        const replyCode = reader.u16();
+        const replyText = reader.shortstr();
+        const failedClass = reader.u16();
+        const failedMethod = reader.u16();
+        const error = new AMQPError(replyCode, replyText, failedClass, failedMethod, 'channel');
+        this._sendMethod(channel, 20, 41);
+        const item = this.channelObjects.get(channel);
+        if (item) item.state = 'closed';
+        this.channelObjects.delete(channel);
+        this.channels.delete(channel);
+        throw error;
+      }
+      if (frame.channel !== channel) {
+        throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'AMQP frame arrived on an unexpected channel', 0, 0, channel === 0 ? 'connection' : 'channel');
+      }
       if (receivedClass === classId && receivedMethod === methodId) {
         return { fields: reader.take(reader.remaining), frame };
       }
