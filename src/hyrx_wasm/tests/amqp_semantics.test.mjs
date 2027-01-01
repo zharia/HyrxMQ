@@ -67,6 +67,9 @@ test('capabilities default to embedded and fail closed for remote-only features'
   assert.equal(caps.websocket, false);
   assert.equal(caps.publisherConfirms, false);
   assert.equal(caps.mandatoryReturns, false);
-  assert.equal(caps.typedFieldTables, true);
+  assert.equal(caps.typedFieldTables, false);
+  assert.equal(caps.fieldTableCodec, true);
+  assert.equal(caps.messageProperties, false);
+  assert.equal(caps.headersExchange, false);
   assert.throws(() => { caps.websocket = true; }, TypeError);
 });
