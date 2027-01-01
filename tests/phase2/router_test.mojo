@@ -107,6 +107,54 @@ def test_consumer_unregister() raises:
     var delivery = router.consume(999)
     check(not delivery.__bool__(), "L106 expect: not delivery.__bool__()")
 
+def test_unregister_requeues_only_own_deliveries() raises:
+    """Cancelling one consumer must not requeue its queue siblings' unacked work."""
+    var router = Router()
+    router.declare_exchange("ex", ExchangeType.fanout())
+    router.declare_queue("q", 100)
+    router.bind_queue("q", "ex", "", HeaderArgs())
+    check(router.publish(_make_msg("", 0x31)^, "ex") == 1, "first publish")
+    check(router.publish(_make_msg("", 0x32)^, "ex") == 1, "second publish")
+
+    var first_consumer = router.register_consumer("q", 0)
+    var second_consumer = router.register_consumer("q", 0)
+    var first_delivery = router.consume(first_consumer)
+    var second_delivery = router.consume(second_consumer)
+    check(first_delivery.__bool__(), "first consumer receives one delivery")
+    check(second_delivery.__bool__(), "second consumer receives another delivery")
+
+    var first_tag = first_delivery.value().delivery_tag()
+    var second_tag = second_delivery.value().delivery_tag()
+    var first_body = router.read_payload(first_consumer, first_tag)
+    var second_body = router.read_payload(second_consumer, second_tag)
+    check(first_body[0] != second_body[0], "consumers own distinct messages")
+
+    check(router.unregister_consumer(first_consumer), "first consumer unregisters")
+    # This must remain acknowledgeable after its sibling has disconnected.
+    check(
+        router.acknowledge(second_consumer, second_tag),
+        "sibling consumer's outstanding delivery is not requeued",
+    )
+
+    var redelivery = router.consume(second_consumer)
+    check(redelivery.__bool__(), "cancelled consumer's message remains available")
+    var redelivered_body = router.read_payload(
+        second_consumer, redelivery.value().delivery_tag()
+    )
+    check(
+        redelivered_body[0] == first_body[0],
+        "only the cancelled consumer's message is redelivered",
+    )
+    check(
+        router.acknowledge(second_consumer, redelivery.value().delivery_tag()),
+        "sibling consumer acknowledges the recovered delivery",
+    )
+    check(
+        not router.consume(second_consumer).__bool__(),
+        "no acknowledged message is duplicated after consumer cancellation",
+    )
+
+
 def test_consume_after_queue_delete() raises:
     """A stale consumer whose queue was deleted yields no delivery."""
     var router = Router()
@@ -269,6 +317,7 @@ def main() raises:
     test_publish_route_deliver_ack()
     test_publish_route_reject_redeliver()
     test_consumer_unregister()
+    test_unregister_requeues_only_own_deliveries()
     test_consume_after_queue_delete()
     test_backpressure()
     test_fanout_routing()
