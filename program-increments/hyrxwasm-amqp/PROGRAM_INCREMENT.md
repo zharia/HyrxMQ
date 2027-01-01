@@ -618,3 +618,8 @@ The M7 transport is a repository-specific AMQP 0-9-1 WebSocket binding, not RFC 
 Added the atomic multi-queue engine primitive and additive WASM export hyrx_publish_to_queues_with_envelope. The engine resolves all unique destinations, preflights queue capacity and prepares complete message clones before mutating any queue. A missing/full destination or clone-allocation failure therefore leaves every destination unchanged. HyrxEngine exposes publishToQueues, and the embedded headers exchange now routes through this batch operation instead of sequential direct publishes.
 
 Native tests exercise full-destination and every clone-allocation failure boundary; raw ABI and actual-WASM smoke tests verify successful multi-queue routing and no partial mutation on a missing destination. The raw ABI is now version 1.6 with 42 exports. Full CI qualification is pending.
+
+
+### M2 ABI 1.6 — atomic headers routing
+
+The native engine and raw ABI now expose `publishToQueues` / `hyrx_publish_to_queues_with_envelope`. Headers-exchange matches are deduplicated by destination queue, all destinations are preflighted, and all message clones are allocated before any queue is mutated. This closes the partial-delivery failure mode when a multi-queue headers publish encounters a full/missing queue or allocation failure. Native, raw ABI and actual-WASM smoke tests cover the commit/rollback boundary. ABI 1.6 has 42 exports; see the [qualification matrix](../../docs/engineering/HYRXWASM_ABI_QUALIFICATION_MATRIX.md).
