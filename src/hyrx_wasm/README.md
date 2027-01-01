@@ -303,7 +303,7 @@ The package exposes two transport-independent modules in addition to the low-lev
 - `hyrx-wasm/amqp` — canonical typed field values, field tables, basic content properties, message envelope validation, AMQP reply errors and explicit capability declarations.
 - `hyrx-wasm/amqp/field-codec` — AMQP 0-9-1 field-table and field-array byte encoding/decoding.
 
-These modules do not open sockets and are suitable for an in-process browser application. They are not yet a complete AMQP connection/channel implementation, and the field codec is not yet connected to the current WASM message ABI. The embedded engine currently stores only its existing payload/metadata representation. Do not infer publisher confirms, mandatory returns, transactions, full AMQP property preservation, or RFC 7395 transport support from these modules.
+These modules do not open sockets and are suitable for an in-process browser application. They are not a complete AMQP 0-9-1 implementation. Basic content properties and typed headers are connected to the WASM message envelope; the field-table codec is not a general queue/exchange/consumer argument implementation. Do not infer durable recovery, full method equivalence, or complete broker conformance from these modules.
 
 
 ### Embedded AMQP API
@@ -343,21 +343,40 @@ transport.send(new Uint8Array([/* encoded AMQP frame bytes */]));
 The transport negotiates the `amqp` WebSocket subprotocol and carries binary messages only. It is not itself the AMQP connection protocol: the AMQP protocol header, frame/method codec, session state machine, heartbeats and broker interoperability qualification remain separate work.
 
 
-### ABI 1.4 and AMQP WebSocket client
+### ABI 1.5 and AMQP integration status
 
-The current raw ABI is 1.5 (41 exports). It preserves encoded AMQP Basic content headers through message creation, queue/fanout cloning and delivery readback. The package now exports:
+The raw WASM ABI is version 1.5 with 41 exports. ABI 1.5 adds hyrx_discard, distinct from hyrx_reject: reject requeues an in-flight message, while discard destroys it without requeueing and releases consumer prefetch accounting. The JavaScript HyrxEngine facade exposes discard(consumerId, deliveryTag).
 
-- `hyrx-wasm/amqp/content-header` — Basic class content-header codec.
-- `hyrx-wasm/amqp/frame-codec` — protocol header, frame codec and incremental parser.
-- `hyrx-wasm/amqp/websocket` — RFC 7395 binary transport and frame stream.
-- `hyrx-wasm/amqp/websocket-client` — AMQP 0-9-1 connection/tune/open and channel-open handshake using SASL PLAIN.
+The package exports:
+- hyrx-wasm/amqp — typed AMQP field values/tables, Basic properties, message envelope validation, reply errors and capability declarations.
+- hyrx-wasm/amqp/field-codec — AMQP field-table and field-array codec using the documented RabbitMQ interoperability field-tag profile.
+- hyrx-wasm/amqp/embedded — offline in-process AMQP operation facade over HyrxEngine.
+- hyrx-wasm/amqp/content-header — Basic class content-header codec for all 14 Basic properties.
+- hyrx-wasm/amqp/frame-codec — AMQP 0-9-1 protocol header, frame codec and incremental parser.
+- hyrx-wasm/amqp/websocket — RFC 7395 binary WebSocket transport and heartbeat-capable frame stream.
+- hyrx-wasm/amqp/websocket-client — AMQP 0-9-1 connection/channel client over the frame stream.
 
-The WebSocket client implements connection/tune/open and channel-open handshakes, exchange/queue declaration and binding, Basic publish/get/consume delivery assembly, QoS, acknowledgements, rejects, negative acknowledgements, recover and queue purge. It remains a qualified subset: mandatory returns, publisher confirms, transactions, heartbeat scheduling, unsolicited multi-channel dispatch, broker authentication variants and live broker/browser interoperability remain outstanding.
+#### Embedded semantic profile
 
+The embedded API has no TCP or WebSocket dependency. It currently implements direct/fanout/topic/default/headers routing, typed x-match headers bindings, queue purge/delete, Basic content properties, mandatory returns, synchronous publisher confirms, channel-scoped delivery tags, basic.get, consume/cancel, no-ack and exclusive consumers, count-based per-consumer/global QoS, ack/multi-ack, nack/reject requeue or discard, and basic.recover(requeue=true).
 
-ABI 1.4 adds the queue-purge primitive. It removes ready messages and preserves in-flight deliveries. The embedded facade exposes `purgeQueue(name)` and reports the removed-message count.
+This is a volatile in-process profile, not a durable broker. The following remain incomplete and are not implied by the current API:
+- Queue-exclusive ownership, generated queue names, queue auto-delete and full queue/exchange declaration equivalence.
+- General queue/exchange/consumer argument semantics, internal/alternate exchanges and exchange-to-exchange bindings.
+- no-local consumers, byte-based QoS, recover(requeue=false) original-recipient redelivery and dead-letter routing.
+- Atomic embedded transactions and complete method-specific error/precondition choreography.
+- Full normative method/field conformance.
 
+Unsupported flags fail explicitly rather than being silently ignored. Durable flags must never be interpreted as a persistence guarantee.
 
-### ABI 1.5 — reject/discard support
+#### RFC 7395 WebSocket client profile
 
-ABI 1.5 adds the raw hyrx_discard export. The JavaScript HyrxEngine wrapper exposes discard(consumerId, deliveryTag), allowing embedded basic.reject and basic.nack with requeue=false to discard the in-flight message and release consumer prefetch capacity. The actual-WASM smoke covers discard, queue-depth removal and repeated-settlement rejection. The current raw ABI inventory is 41 exports.
+The remote client carries binary AMQP 0-9-1 frames over RFC 7395 WebSocket and negotiates the amqp subprotocol. It implements protocol header, connection.start/start-ok with SASL PLAIN, tune/tune-ok, connection.open/open-ok, channel open/close, negotiated frame/channel/heartbeat limits, heartbeat transmission and monitoring, exchange/queue declarations and bindings, Basic publish/get/consume, content-frame assembly, acknowledgements/rejections/nacks/recover, mandatory returns, publisher confirms, transactions and per-channel asynchronous event dispatch.
+
+The current remote client is a subset, not a complete general-purpose AMQP client. Additional SASL mechanisms, exhaustive method/field conformance, a deployed WSS endpoint, and live browser-to-RabbitMQ interoperability remain unqualified. Mock-broker tests establish protocol encoding/state-machine behaviour only; they do not substitute for a real broker/browser test.
+
+#### Qualification and source records
+
+The PI acceptance record is [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md). The [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md), [53-method/122-field traceability inventory](../../docs/engineering/HYRXWASM_AMQP_METHOD_TRACEABILITY.md), [normative source baseline](../../docs/engineering/HYRXWASM_AMQP_SPEC_BASELINE.md) and [30-item errata crosswalk](../../docs/engineering/HYRXWASM_AMQP_ERRATA_CROSSWALK.md) are the authoritative engineering records.
+
+ABI 1.5 and the accumulated semantic/transport changes still require a stable full CI pass and normative/broker differential qualification. No full PI completion or live broker/browser conformance is claimed.
