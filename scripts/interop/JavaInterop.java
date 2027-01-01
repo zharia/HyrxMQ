@@ -14,6 +14,13 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.TrustManagerFactory;
+import java.io.FileInputStream;
+import java.security.KeyStore;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 
 /*
  * Java AMQP interop gate for HyrxMQ (M8.1).
@@ -54,6 +61,38 @@ public class JavaInterop {
         failures.add(m);
     }
 
+    static SSLContext buildClientTlsContext() throws Exception {
+        String caPath = System.getenv("HYRX_TLS_CA");
+        String identityPath = System.getenv("HYRX_TLS_PKCS12");
+        String password = System.getenv().getOrDefault("HYRX_TLS_PKCS12_PASSWORD", "hyrxmq-ci");
+        if (caPath == null || identityPath == null) {
+            throw new IllegalStateException("HYRX_TLS_CA and HYRX_TLS_PKCS12 are required for TLS");
+        }
+        CertificateFactory certificates = CertificateFactory.getInstance("X.509");
+        X509Certificate trustAnchor;
+        try (FileInputStream input = new FileInputStream(caPath)) {
+            trustAnchor = (X509Certificate) certificates.generateCertificate(input);
+        }
+        KeyStore trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
+        trustStore.load(null, null);
+        trustStore.setCertificateEntry("hyrxmq-test-ca", trustAnchor);
+        TrustManagerFactory trustManagers = TrustManagerFactory.getInstance(
+                TrustManagerFactory.getDefaultAlgorithm());
+        trustManagers.init(trustStore);
+
+        KeyStore identity = KeyStore.getInstance("PKCS12");
+        try (FileInputStream input = new FileInputStream(identityPath)) {
+            identity.load(input, password.toCharArray());
+        }
+        KeyManagerFactory keyManagers = KeyManagerFactory.getInstance(
+                KeyManagerFactory.getDefaultAlgorithm());
+        keyManagers.init(identity, password.toCharArray());
+
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(keyManagers.getKeyManagers(), trustManagers.getTrustManagers(), null);
+        return context;
+    }
+
     public static void main(String[] args) {
         ConnectionFactory factory = new ConnectionFactory();
         factory.setHost(HOST);
@@ -62,6 +101,13 @@ public class JavaInterop {
         factory.setPassword(PASS);
         factory.setVirtualHost(VHOST);
         factory.setConnectionTimeout(10000);
+        try {
+            if ("true".equalsIgnoreCase(System.getenv().getOrDefault("HYRX_TLS_ENABLED", "false"))) {
+                factory.useSslProtocol(buildClientTlsContext());
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("unable to initialise TLS client context", e);
+        }
         factory.setRequestedHeartbeat(2);
 
         Connection conn = null;
