@@ -4,13 +4,14 @@ import { AMQPWebSocketTransport } from '../js/amqp_websocket.js';
 import { AMQPWebSocketClient } from '../js/amqp_websocket_client.js';
 import { AMQP_FRAME, encodeFrame, decodeFrame } from '../js/amqp_frame_codec.js';
 import { encodeFieldTable } from '../js/amqp_field_codec.js';
-import { decodeBasicContentHeader } from '../js/amqp_content_header.js';
+import { encodeBasicContentHeader, decodeBasicContentHeader } from '../js/amqp_content_header.js';
 
 class Writer {
   constructor() { this.bytes = []; }
   u8(v) { this.bytes.push(v & 255); }
   u16(v) { this.u8(v >>> 8); this.u8(v); }
   u32(v) { this.u8(v >>> 24); this.u8(v >>> 16); this.u8(v >>> 8); this.u8(v); }
+  u64(v) { const n = BigInt(v); for (let i = 7; i >= 0; i--) this.u8(Number(n >> BigInt(i * 8) & 255n)); }
   shortstr(s) { const b = new TextEncoder().encode(s); this.u8(b.length); this.bytes.push(...b); }
   longstr(s) { const b = new TextEncoder().encode(s); this.u32(b.length); this.bytes.push(...b); }
   raw(b) { this.bytes.push(...b); }
@@ -22,9 +23,9 @@ function method(classId, methodId, fields) {
 
 class BrokerSocket {
   static latest;
-  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN' } = {}) {
+  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false } = {}) {
     this.url = url; this.protocols = protocols; this.protocol = '';
-    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms;
+    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty;
     BrokerSocket.latest = this;
   }
   open() { this.protocol = 'amqp'; this.readyState = 1; this.onopen?.(); }
@@ -71,6 +72,17 @@ class BrokerSocket {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(50, 41, w => w.u32(0))));
     } else if (classId === 60 && methodId === 30) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 31, w => w.shortstr('consumer-1'))));
+    } else if (classId === 60 && methodId === 70) {
+      if (this.getEmpty) {
+        this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 72, w => w.shortstr(''))));
+      } else {
+        this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 71, w => {
+          w.u64(7n); w.u8(0); w.shortstr('events'); w.shortstr('events.created'); w.u32(0);
+        })));
+        this.serverSend(encodeFrame(AMQP_FRAME.HEADER, frame.channel,
+          encodeBasicContentHeader({ contentType: 'text/plain', priority: 3 }, 5n)));
+        this.serverSend(encodeFrame(AMQP_FRAME.BODY, frame.channel, new TextEncoder().encode('hello')));
+      }
     } else if (classId === 10 && methodId === 50) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, 0, method(10, 51)));
     }
@@ -146,6 +158,42 @@ test('WebSocket channel encodes topology, Basic publish and settlement methods',
   await channel.close();
   await client.close();
   assert.equal(channel.state, 'closed');
+});
+
+
+test('WebSocket channel implements basic.get and assembles AMQP content frames', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: BrokerSocket });
+  const client = new AMQPWebSocketClient(transport, { username: 'guest', password: 'guest' });
+  const connecting = client.connect();
+  const socket = BrokerSocket.latest;
+  socket.open();
+  await connecting;
+  const channel = await client.openChannel(1);
+  const delivery = await channel.get('jobs');
+  assert.equal(delivery.deliveryTag, 7n);
+  assert.equal(delivery.exchange, 'events');
+  assert.equal(delivery.routingKey, 'events.created');
+  assert.equal(delivery.properties.contentType, 'text/plain');
+  assert.equal(delivery.properties.priority, 3);
+  assert.equal(new TextDecoder().decode(delivery.body), 'hello');
+  channel.acknowledge(delivery.deliveryTag);
+  await channel.close();
+  await client.close();
+});
+
+test('WebSocket basic.get returns null for basic.get-empty', async () => {
+  const EmptyBroker = class extends BrokerSocket {
+    constructor(url, protocols) { super(url, protocols, { getEmpty: true }); }
+  };
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: EmptyBroker });
+  const client = new AMQPWebSocketClient(transport, { username: 'guest', password: 'guest' });
+  const connecting = client.connect();
+  EmptyBroker.latest.open();
+  await connecting;
+  const channel = await client.openChannel(1);
+  assert.equal(await channel.get('empty-q'), null);
+  await channel.close();
+  await client.close();
 });
 
 test('WebSocket client refuses a server without SASL PLAIN', async () => {
