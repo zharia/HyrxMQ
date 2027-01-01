@@ -182,6 +182,8 @@ export class AMQPWebSocketFrameStream {
     });
     this.removeCloseListener = transport.onClose(detail => {
       this.parser.close();
+      if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
       this.state = 'closed';
       for (const listener of this.closeListeners) listener(detail);
     });
