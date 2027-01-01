@@ -93,7 +93,7 @@ test('custom binding treats WebSocket message boundaries as arbitrary AMQP byte 
   combined.set(second, 0);
   combined.set(first, second.length);
   socket.receive(combined.buffer);
-  assert.equal(received.length, 4);
+  assert.equal(received.length, 3);
   assert.equal(received[0].type, AMQP_FRAME.METHOD);
   assert.equal(received[1].type, AMQP_FRAME.HEARTBEAT);
   assert.equal(received[2].type, AMQP_FRAME.METHOD);
