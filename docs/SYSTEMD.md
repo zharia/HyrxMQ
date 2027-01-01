@@ -55,7 +55,8 @@ signal module and no module-level mutable globals, so the async-signal-safe
 flag lives in a small C shim (`src/hyrxmq/shutdown_shim.c`, a
 `volatile sig_atomic_t` written by a `signal(2)` handler). The serving loop
 polls `hyrxmq_shutdown_requested()` on its ~100 ms poll cadence, calls
-`begin_shutdown()`, then `flush_storage()` + `stop()` before exiting 0.
+`begin_shutdown()`, then the volatile-mode shutdown path (`flush_storage()` is a
+no-op with no journal attached) + `stop()` before exiting 0.
 
 The shim is compiled and linked by the pixi `hyrxmq-listen` task:
 
