@@ -80,6 +80,45 @@ jobs:
           CLIENT_TIMEOUT: "120"
         run: bash scripts/interop/run_multi_interop.sh
 
+      - name: Prepare isolated mTLS test identity
+        run: python scripts/interop/generate_tls_fixtures.py "$RUNNER_TEMP/hyrxmq-mtls"
+
+      - name: Qualify Node, Java and Go AMQPS with mutual TLS
+        env:
+          HYRXMQ_PORT: "5698"
+          HYRXMQ_HEARTBEAT_SECS: "2"
+          HYRXMQ_USERS: "admin:tls-ci-credential"
+          HYRXMQ_TLS_ENABLED: "true"
+          HYRXMQ_TLS_CERT: ${{ runner.temp }}/hyrxmq-mtls/cert.pem
+          HYRXMQ_TLS_KEY: ${{ runner.temp }}/hyrxmq-mtls/key.pem
+          HYRXMQ_TLS_VERIFY_PEER: "true"
+          HYRXMQ_TLS_ALLOW_SELF_SIGNED: "true"
+          HYRX_TLS_ENABLED: "true"
+          HYRX_TLS_CA: ${{ runner.temp }}/hyrxmq-mtls/cert.pem
+          HYRX_TLS_CERT: ${{ runner.temp }}/hyrxmq-mtls/cert.pem
+          HYRX_TLS_KEY: ${{ runner.temp }}/hyrxmq-mtls/key.pem
+          HYRX_TLS_PKCS12: ${{ runner.temp }}/hyrxmq-mtls/identity.p12
+          HYRX_TLS_PKCS12_PASSWORD: hyrxmq-ci
+          HYRX_TLS_SERVER_NAME: localhost
+          HYRX_USER: admin
+          HYRX_PASS: tls-ci-credential
+          GO_INTEROP_BIN: /tmp/go_interop
+          NODE_INTEROP_DIR: /tmp/node-interop
+          JAVA_INTEROP_CACHE: /tmp/hyrxmq-java-interop
+        run: bash scripts/interop/run_multi_interop.sh
+
+      - name: Qualify Pika AMQPS and required mutual TLS
+        env:
+          HYRXMQ_PORT: "5698"
+          HYRXMQ_USERS: "admin:tls-ci-credential"
+          HYRXMQ_TLS_ENABLED: "true"
+          HYRX_TLS_CA: ${{ runner.temp }}/hyrxmq-mtls/cert.pem
+          HYRX_TLS_CERT: ${{ runner.temp }}/hyrxmq-mtls/cert.pem
+          HYRX_TLS_KEY: ${{ runner.temp }}/hyrxmq-mtls/key.pem
+          HYRX_USER: admin
+          HYRX_PASS: tls-ci-credential
+        run: python scripts/interop/pika_mtls_interop.py
+
       - name: Run Pika content-frame and large-body suite
         env:
           HYRXMQ_PORT: "5699"
