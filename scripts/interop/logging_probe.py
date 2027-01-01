@@ -152,6 +152,28 @@ def run_case(
             "class_id" in r.get("fields", {}) and "method_id" in r.get("fields", {})
             for r in method_records
         ), "protocol method coordinates missing from nested fields object"
+
+        broker_messages = {
+            "queue.declared",
+            "message.publish.routed",
+            "delivery.ack.requested",
+        }
+        broker_records = [
+            record for record in records
+            if record.get("message") in broker_messages
+        ]
+        broker_ids = {record.get("correlation_id") for record in broker_records}
+        assert correlated_client_ids <= broker_ids, (
+            "broker-operation records lost correlation for one or more AMQP sessions"
+        )
+        for correlation_id in correlated_client_ids:
+            seen = {
+                record.get("message") for record in broker_records
+                if record.get("correlation_id") == correlation_id
+            }
+            assert broker_messages <= seen, (
+                f"broker operation events incomplete for {correlation_id}: {seen}"
+            )
     else:
         assert not method_records, f"{level} threshold failed to filter DEBUG method events"
     return records
@@ -168,6 +190,8 @@ def main() -> int:
     print("RUNTIME_STRUCTURED_LOGGING=PASS")
     print("connection_correlation=PASS")
     print("protocol_method_correlation=PASS")
+    print("broker_operation_correlation=PASS")
+    print("multi_connection_correlation=PASS")
     print("severity_filtering=PASS")
     print("secret_absence=PASS")
     return 0
