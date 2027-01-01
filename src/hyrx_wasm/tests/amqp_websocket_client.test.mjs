@@ -123,8 +123,8 @@ class BrokerSocket {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(50, 41, w => w.u32(0))));
     } else if (classId === 60 && methodId === 10) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 11)));
-    } else if (classId === 60 && methodId === 100) {
-      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 101)));
+    } else if (classId === 60 && methodId === 110) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 111)));
     } else if (classId === 60 && methodId === 20) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 21, w => w.shortstr('consumer-1'))));
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 60, w => {
