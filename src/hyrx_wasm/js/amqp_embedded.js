@@ -315,7 +315,7 @@ export class AMQPEmbeddedChannel {
     this.temporaryConsumers = new Set();
     this.nextConsumerTag = 1;
     this.nextDeliveryTag = 1n;
-    this.consumerPrefetchCount = 256;
+    this.consumerPrefetchCount = 0;
     this.consumerPrefetchSize = 0;
     this.globalPrefetchCount = 0;
     this.globalPrefetchSize = 0;
