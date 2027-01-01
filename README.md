@@ -138,10 +138,11 @@ The figures above are **measured historical baselines**, not release guarantees.
 ## Current development status (v0.0.5)
 
 - **Baseline:** v0.0.4 is signed off. The v0.0.5 work-in-progress is tracked in the roadmap below; CI evidence is linked per completed milestone.
-- **External interop baseline:** Node `amqplib`, RabbitMQ Java client and
-  Go `amqp091-go` pass handshake, publish/consume/ack, publisher confirms
-  and mandatory return; Go also passes QoS/prefetch. Pika 1.4.4 passes
-  consume/get/ack, empty-get and multi-frame body checks. See the
+- **External interop baseline:** Pika, Node `amqplib`, RabbitMQ Java and Go
+  `amqp091-go` pass handshake, publish/consume/ack, basic.get/get-empty and
+  QoS method acceptance. Node/Java/Go also pass publisher confirms and
+  mandatory return; Pika passes asynchronous consumer push and multi-frame
+  body checks. Prefetch enforcement remains unproven. See the
   [M6.1 client matrix report](program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md)
   and [machine-readable feature matrix](program-increments/v0.0.5/reports/interop_client_feature_matrix.json).
 - **Restart/reconnect churn:** Docker/Pika qualification #1 passed ten broker
