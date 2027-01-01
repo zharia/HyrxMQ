@@ -255,29 +255,48 @@ def test_bulk_ack_nack_release_full_prefetch_window() raises:
     var n1 = router.consume(cid)
     var n2 = router.consume(cid)
     check(n1.__bool__() and n2.__bool__(), "two deliveries fill prefetch before nack")
+    var n1_body = router.read_payload(cid, n1.value().delivery_tag())
+    var n2_body = router.read_payload(cid, n2.value().delivery_tag())
     check(
         router.nack_through(cid, 0, True) == 2,
         "multiple nack requeues both outstanding deliveries",
     )
+
+    # The two messages not yet delivered remain ahead of the requeued pair in
+    # the FIFO. Their presence must not prevent both prefetch slots reopening.
     var n3 = router.consume(cid)
     var n4 = router.consume(cid)
     check(
         n3.__bool__() and n4.__bool__(),
         "bulk nack releases both prefetch slots",
     )
-    check(router.acknowledge(cid, n3.value().delivery_tag()), "ack first post-nack delivery")
-    check(router.acknowledge(cid, n4.value().delivery_tag()), "ack second post-nack delivery")
+    check(router.acknowledge(cid, n3.value().delivery_tag()), "ack first queued delivery")
+    check(router.acknowledge(cid, n4.value().delivery_tag()), "ack second queued delivery")
 
-    # The two nacked messages are appended to the queue behind the four
-    # messages that were already ready. Drain that FIFO tail as well: stopping
-    # after n3/n4 would mistake legitimate requeued/ready messages for ghosts.
-    for i in range(4):
+    # The two messages originally nacked are now the FIFO tail. Both must
+    # reappear exactly once, retain their original bodies and carry the
+    # redelivery marker.
+    var found_n1 = False
+    var found_n2 = False
+    for i in range(2):
         var remaining = router.consume(cid)
-        check(remaining.__bool__(), "remaining ready/requeued message is delivered")
+        check(remaining.__bool__(), "nacked FIFO tail is redelivered")
+        var remaining_tag = remaining.value().delivery_tag()
+        check(router.queue_redelivery(cid, remaining_tag), "nacked message has redelivered flag")
+        var remaining_body = router.read_payload(cid, remaining_tag)
+        if remaining_body[0] == n1_body[0]:
+            check(not found_n1, "first nacked body appears only once")
+            found_n1 = True
+        elif remaining_body[0] == n2_body[0]:
+            check(not found_n2, "second nacked body appears only once")
+            found_n2 = True
+        else:
+            check(False, "FIFO tail contains only the two original nacked bodies")
         check(
-            router.acknowledge(cid, remaining.value().delivery_tag()),
-            "remaining ready/requeued message is acknowledged",
+            router.acknowledge(cid, remaining_tag),
+            "redelivered FIFO tail message is acknowledged",
         )
+    check(found_n1 and found_n2, "both nacked bodies are accounted for")
     check(
         not router.consume(cid).__bool__(),
         "bulk resolution and redelivery leave no phantom active deliveries",
