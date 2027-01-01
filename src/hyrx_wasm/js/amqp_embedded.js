@@ -606,6 +606,19 @@ export class AMQPEmbeddedChannel {
         count = destinations.size
           ? this.engine.publishToQueues(routingKey, canonical.body, [...destinations], metadata)
           : 0;
+        if (destinations.size && count === 0 && typeof this.engine.getLastError === 'function') {
+          const failure = this.engine.getLastError();
+          if (failure?.name === 'CAPACITY_EXCEEDED' || failure?.name === 'ALLOCATION_FAILED') {
+            this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Atomic exchange routing could not reserve every destination queue', 60, 40);
+          }
+          if (failure?.name === 'NOT_FOUND') this._fail(AMQP_REPLY.NOT_FOUND, 'A matched destination queue no longer exists', 60, 40);
+        }
+      }
+      if (exchange === '' && count === 0 && typeof this.engine.getLastError === 'function') {
+        const failure = this.engine.getLastError();
+        if (failure?.name === 'CAPACITY_EXCEEDED' || failure?.name === 'ALLOCATION_FAILED') {
+          this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Queue publish could not reserve message capacity', 60, 40);
+        }
       }
       // AMQP basic.publish silently discards an unroutable message unless mandatory is set.
       const returned = mandatory && count === 0 ? Object.freeze({
