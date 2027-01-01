@@ -117,6 +117,18 @@ jobs:
           RABBIT_PASS: ci-test-only-credential
         run: python scripts/interop/pika_lifecycle.py
 
+      - name: Qualify Node Java and Go reconnect after broker replacement
+        env:
+          HYRXMQ_AMQP_HOST: 127.0.0.1
+          HYRXMQ_AMQP_PORT: "5702"
+          HYRXMQ_AMQP_USER: admin
+          HYRXMQ_AMQP_PASSWORD: ci-test-only-credential
+          HYRXMQ_CLIENT_CHURN_CYCLES: "3"
+          NODE_INTEROP_DIR: /tmp/node-interop
+          JAVA_INTEROP_CACHE: /tmp/hyrxmq-java-interop
+          GO_INTEROP_BIN: /tmp/go_interop
+        run: python scripts/interop/restart_reconnect_clients.py
+
       - name: Stop lifecycle broker
         if: always()
         run: docker rm -f hyrxmq-pika-lifecycle || true
