@@ -924,9 +924,9 @@ struct Router:
             return 0
         # 0018: journal every ACK tombstone BEFORE the reclaim destroys the
         # delivery states.
-        var seqs = self._queues[qname].ack_seqs_through(upper)
+        var seqs = self._queues[qname].ack_seqs_through(upper, consumer_id)
         self._journalize_seqs(qname^, seqs^, self._TOMB_ACK())
-        var bufs = self._queues[qname].ack_reclaim_through(upper)
+        var bufs = self._queues[qname].ack_reclaim_through(upper, consumer_id)
         var n = len(bufs)
         while len(bufs) > 0:
             var buf = bufs.pop()
@@ -996,11 +996,11 @@ struct Router:
         var n = 0
         if requeue:
             self._journalize_seqs(qname^, seqs^, self._TOMB_REDELIVER())
-            n = self._queues[qname].requeue_unacked_through(upper)
+            n = self._queues[qname].requeue_unacked_through(upper, consumer_id)
         else:
             # 0017 T3: requeue=false → dead-letter through the DLX when the
             # queue declares one (whole messages, ack-order), else drop.
-            var msgs = self._queues[qname].take_unacked_through(upper)
+            var msgs = self._queues[qname].take_unacked_through(upper, consumer_id)
             n = len(msgs)
             while len(msgs) > 0:
                 var m = msgs.pop()
