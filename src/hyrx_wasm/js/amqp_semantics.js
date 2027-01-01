@@ -40,6 +40,13 @@ export function field(type, value) {
     if (typeof value !== 'boolean') throw new TypeError('bool requires a boolean');
   } else if (type === 'string' || type === 'longstr') {
     assertText(value, type);
+  } else if (type === 'float32' || type === 'float64') {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw new TypeError(`${type} requires a finite number`);
+    }
+  } else if (type === 'bytes') {
+    if (!(value instanceof Uint8Array)) throw new TypeError('bytes requires Uint8Array');
+    value = value.slice();
   } else if (type === 'decimal') {
     if (!value || !Number.isInteger(value.scale) || value.scale < 0 || value.scale > 255 ||
         !Number.isInteger(value.value) || value.value < -0x80000000 || value.value > 0x7fffffff) {
