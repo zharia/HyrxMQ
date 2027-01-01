@@ -56,7 +56,11 @@ def _run(cmd, check=True, capture=True, timeout=30):
         r = subprocess.run(cmd, shell=isinstance(cmd, str), check=check,
                            capture_output=capture, timeout=timeout)
         return r.stdout.decode().strip() if capture else ''
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as e:
+        if check:
+            raise TimeoutError(
+                f"command timed out after {timeout}s: {cmd}"
+            ) from e
         return ''
     except subprocess.CalledProcessError as e:
         if check:
@@ -71,8 +75,25 @@ def _run(cmd, check=True, capture=True, timeout=30):
 
 
 def build_hyrxmq_image(tag=HYRXMQ_IMAGE):
-    print(f'  building {tag} ...')
-    _run(f'docker build -t {tag} {ROOT}', timeout=120)
+    """Ensure the exact stress-test image tag exists before container start.
+
+    CI builds this tag as an explicit workflow step. Reuse it when present;
+    local invocations build it once with a bounded timeout. A timeout or failed
+    build is fatal and can no longer fall through to docker run/pull.
+    """
+    existing = _run(f'docker image inspect {tag}', check=False, timeout=15)
+    if existing:
+        print(f'  using existing image {tag}')
+        return
+
+    print(f'  building {tag} ...', flush=True)
+    _run(f'docker build --pull -t {tag} {ROOT}', timeout=900)
+
+    verified = _run(f'docker image inspect {tag}', check=False, timeout=15)
+    if not verified:
+        raise RuntimeError(
+            f"docker build returned without producing the required image tag {tag}"
+        )
 
 
 def remove_container(name, force=True):
