@@ -12,6 +12,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import pika
+
 
 def free_port() -> int:
     with socket.socket() as sock:
@@ -19,7 +21,12 @@ def free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def run_case(binary: Path, level: str, expect_connection_records: bool) -> list[dict]:
+def run_case(
+    binary: Path,
+    level: str,
+    expect_connection_records: bool,
+    expect_method_records: bool,
+) -> list[dict]:
     port = free_port()
     env = os.environ.copy()
     env.update(
@@ -38,19 +45,39 @@ def run_case(binary: Path, level: str, expect_connection_records: bool) -> list[
     )
     try:
         deadline = time.monotonic() + 15
-        connected = False
+        listening = False
         while time.monotonic() < deadline:
             if proc.poll() is not None:
                 raise RuntimeError(f"broker exited during startup: {proc.stdout.read()}")
             try:
                 with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                    connected = True
+                    listening = True
                 break
             except OSError:
                 time.sleep(0.1)
-        if not connected:
+        if not listening:
             raise TimeoutError("broker did not bind its listener")
-        time.sleep(0.25)
+
+        # Drive a real AMQP handshake and basic queue operation so DEBUG
+        # records prove method dispatch is correlated to the accepted session.
+        connection = pika.BlockingConnection(pika.ConnectionParameters(
+            host="127.0.0.1",
+            port=port,
+            credentials=pika.PlainCredentials("logging-probe", "probe-secret"),
+            heartbeat=0,
+            connection_attempts=1,
+            socket_timeout=4,
+        ))
+        try:
+            channel = connection.channel()
+            queue = "logging-probe-" + level.lower()
+            channel.queue_declare(queue=queue, exclusive=True, auto_delete=True)
+            channel.basic_publish("", queue, b"logging-probe-body")
+            method, _properties, body = channel.basic_get(queue=queue, auto_ack=False)
+            assert method is not None and body == b"logging-probe-body"
+            channel.basic_ack(method.delivery_tag)
+        finally:
+            connection.close()
     finally:
         if proc.poll() is None:
             proc.send_signal(signal.SIGTERM)
@@ -69,6 +96,10 @@ def run_case(binary: Path, level: str, expect_connection_records: bool) -> list[
         record for record in records
         if record.get("message") in ("connection.accepted", "connection.closed")
     ]
+    method_records = [
+        record for record in records
+        if record.get("message") == "amqp.method.dispatched"
+    ]
     if expect_connection_records:
         accepted = [r for r in connection_records if r["message"] == "connection.accepted"]
         closed = [r for r in connection_records if r["message"] == "connection.closed"]
@@ -81,6 +112,18 @@ def run_case(binary: Path, level: str, expect_connection_records: bool) -> list[
         assert not any("probe-secret" in json.dumps(r) for r in records)
     else:
         assert not connection_records, f"{level} threshold failed to filter INFO events"
+
+    if expect_method_records:
+        assert method_records, f"missing AMQP method-dispatch records; output={output!r}"
+        accepted_ids = {
+            r.get("correlation_id") for r in connection_records
+            if r.get("message") == "connection.accepted"
+        }
+        method_ids = {r.get("correlation_id") for r in method_records}
+        assert accepted_ids & method_ids, "protocol method events lost connection correlation"
+        assert all("class_id" in r and "method_id" in r for r in method_records)
+    else:
+        assert not method_records, f"{level} threshold failed to filter DEBUG method events"
     return records
 
 
@@ -89,10 +132,12 @@ def main() -> int:
     if not binary.is_file():
         raise FileNotFoundError(binary)
     with tempfile.TemporaryDirectory(prefix="hyrxmq-logging-"):
-        run_case(binary, "INFO", True)
-        run_case(binary, "WARN", False)
+        run_case(binary, "INFO", True, False)
+        run_case(binary, "DEBUG", True, True)
+        run_case(binary, "WARN", False, False)
     print("RUNTIME_STRUCTURED_LOGGING=PASS")
     print("connection_correlation=PASS")
+    print("protocol_method_correlation=PASS")
     print("severity_filtering=PASS")
     print("secret_absence=PASS")
     return 0
