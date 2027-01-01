@@ -46,9 +46,10 @@ reachability. The exact pinned Flare OpenSSL wrapper revision
 QUIC transport APIs. It exports generic QUIC AEAD helpers, but HyrxMQ has no
 call sites to them. The production-image `ldd` assertion also confirms the
 broker's Flare TLS FFI resolves OpenSSL from the copied Pixi libraries in
-`/usr/local/lib` (fast CI #706). GCC/libstdc++ and glibc API findings, plus
-local utility/package findings, still require call-path review and safe
-package minimisation. No residual finding is a formally accepted risk
+`/usr/local/lib` (fast CI #706). GCC/libstdc++ and glibc source review found none of the advisory-specific
+constructs in HyrxMQ or the pinned Flare FFI; compiled-runtime/binary
+reachability and safe package minimisation remain open. Local utility/package
+findings also remain subject to package-removal feasibility and owner disposition. No residual finding is a formally accepted risk
 exception. PR2 remains open until remaining package reachability, remediation/
 owner acceptance and a fresh scan of the actual published release digest are
 complete.
