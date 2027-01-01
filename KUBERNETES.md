@@ -1,7 +1,7 @@
 # HyrxMQ on Kubernetes
 
 > **Qualification status — not production-approved.** These manifests
- > currently contain development defaults: the broker is intentionally volatile and has no PVC; the checked-in Secret contains `admin:replace-before-deploy`;
+> These manifests currently contain development defaults: the broker is intentionally volatile and has no PVC; the checked-in Secret contains `admin:replace-before-deploy`;
 > resource limits are qualification values rather than production sizing.
 > The manifests now use AMQP TCP port 5672 and TCP socket probes; there is no
 > concurrent admin HTTP listener in this profile. Do not deploy this
