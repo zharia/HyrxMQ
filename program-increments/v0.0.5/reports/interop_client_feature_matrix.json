@@ -29,7 +29,10 @@
     "latest_fast_ci_head": "c2d2205b19f2f92b9acd5433ffc5a29ea59499bf",
     "bulk_ack_nack_prefetch_regression": "tests/phase2/router_test.mojo::test_bulk_ack_nack_release_full_prefetch_window",
     "latest_tls_blocked_read_shutdown": "https://github.com/zharia/HyrxMQ/actions/runs/53188238517",
-    "latest_tls_blocked_read_shutdown_status": "pass_bounded_immediate_process_exit_under_2_seconds"
+    "latest_tls_blocked_read_shutdown_status": "pass_bounded_immediate_process_exit_under_2_seconds",
+    "pending_fast_ci": "https://github.com/zharia/HyrxMQ/actions/runs/53190937620",
+    "pending_multi_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53190937610",
+    "pending_configuration_validation": "https://github.com/zharia/HyrxMQ/actions/runs/53190937620"
   },
   "clients": {
     "pika_1_4_4": {
@@ -135,7 +138,7 @@
       "global_ordering_under_concurrent_publishers",
       "acknowledgement_idempotence_across_ambiguous_network_failures",
       "certificate_revocation_checking_crl_or_ocsp",
-      "certificate_expiry_specific_negative_probe_pending_fast_ci_685",
+      "certificate_expiry_specific_negative_probe_pending_fast_ci_696_and_multi_client_160",
       "production_capacity_envelope_and_host_rss_headroom"
     ]
   }
