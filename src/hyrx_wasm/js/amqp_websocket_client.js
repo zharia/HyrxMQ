@@ -403,7 +403,7 @@ export class AMQPWebSocketClient {
       const frame = await this._nextFrame(channel);
       if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
       if (frame.type !== AMQP_FRAME.METHOD || frame.payload.length < 4) {
-        throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Unexpected AMQP frame during method negotiation', 0, 0, channel === 0 ? 'connection' : 'channel');
+        throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, `Unexpected AMQP frame type ${frame.type} on channel ${frame.channel} (${frame.payload.length} payload bytes) while waiting for ${classId}.${methodId}`, classId, methodId, channel === 0 ? 'connection' : 'channel');
       }
       const reader = new Reader(frame.payload);
       const receivedClass = reader.u16();
