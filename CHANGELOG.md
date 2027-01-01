@@ -7,7 +7,7 @@
   `hyrxmq-listen config validate` command, with deterministic file/environment
   precedence and a non-secret effective-resource summary. The acceptance probe
   covers scalar overrides, malformed values and the AMQP 4096-byte frame floor;
-  final fast-CI qualification is pending.
+  the configuration acceptance step passed in fast CI #700.
 - `HYRXMQ_USERS_FILE` startup credential loading and SIGHUP-triggered credential-table replacement. Reload candidates are parsed independently before installation; live rotation passed in [CI run #48134638600](https://github.com/zharia/HyrxMQ/actions/runs/48134638600).
 - Focused live credential-rotation probe wired into fast CI.
 - Paired plaintext/TLS transport benchmark with CI-recorded baseline: TLS measured 22.20% lower throughput and 37.04% higher p50 latency in a three-repetition loopback run; see `program-increments/v0.0.5/reports/M2.2_TLS_BENCHMARK.md`.
