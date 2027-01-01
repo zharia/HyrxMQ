@@ -20,7 +20,7 @@ const HOST = process.env.HYRX_HOST || '127.0.0.1';
 const PORT = process.env.HYRX_PORT || '5672';
 const USER = process.env.HYRX_USER || 'admin';
 const PASS = process.env.HYRX_PASS || 'password';
-const URL = `amqp://${encodeURIComponent(USER)}:${encodeURIComponent(PASS)}@${HOST}:${PORT}/`;
+const URL = `amqp://${encodeURIComponent(USER)}:${encodeURIComponent(PASS)}@${HOST}:${PORT}/?heartbeat=2`;
 
 const EXCH = 'node-ex';
 const QUEUE = 'node-q';
@@ -76,6 +76,15 @@ async function main() {
     await withTimeout(ch.bindQueue(QUEUE, EXCH, RK), 10000, 'queue.bind');
     await withTimeout(ch.prefetch(10), 10000, 'basic.qos');
     note(`declared direct '${EXCH}', queue '${QUEUE}', bind '${RK}'; prefetch=10`);
+    // Keep the connection idle for >2 negotiated heartbeat intervals. The
+    // event loop services server heartbeats; the passive RPC proves liveness.
+    await sleep(5500);
+    const heartbeatQueue = await withTimeout(ch.checkQueue(QUEUE), 5000, 'heartbeat liveness');
+    if (conn.connection.stream.destroyed || !heartbeatQueue) {
+      fail('connection did not survive negotiated heartbeat interval');
+    } else {
+      note('heartbeat liveness PASS (2s negotiated; 5.5s idle; passive queue RPC succeeded)');
+    }
 
     const received = [];
     await withTimeout(
