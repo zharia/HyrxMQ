@@ -1,10 +1,10 @@
 # HyrxMQ — standalone AMQP 0-9-1 broker container.
 #
 # Build: docker build -t hyrxmq .
-# Run:   HYRXMQ_USERS='user:strong-password' docker run --name hyrxmq -e HYRXMQ_USERS -p 5673:5672 -v hyrxmq-data:/var/lib/hyrxmq hyrxmq
+# Run:   HYRXMQ_USERS='user:strong-password' docker run --name hyrxmq -e HYRXMQ_USERS -p 5673:5672 hyrxmq
 #
 # The container runs the dedicated network listener, not the web demo
-# executable. Persistent Rust WAL storage is enabled by default.
+# executable. Broker messages and topology exist only in process memory.
 
 FROM ubuntu:22.04 AS build
 
@@ -51,7 +51,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     rm -rf /var/lib/apt/lists/*
 
 RUN groupadd -r hyrx && useradd -r -g hyrx -d /app -s /sbin/nologin hyrx && \
-    mkdir -p /var/lib/hyrxmq && chown -R hyrx:hyrx /var/lib/hyrxmq
 
 WORKDIR /app
 COPY --from=build /app/build/hyrxmq-listen /app/build/hyrxmq-listen
@@ -61,14 +60,10 @@ COPY --from=build /app/vendor/libflare_tls.so /app/build/libflare_tls.so
 RUN ldconfig /usr/local/lib /app/build
 
 EXPOSE 5672
-VOLUME ["/var/lib/hyrxmq"]
 
 ENV HYRXMQ_HOST=0.0.0.0
 ENV HYRXMQ_PORT=5672
-ENV HYRXMQ_STORAGE_MODE=rust-wal
 ENV HYRXMQ_REQUIRE_EXPLICIT_AUTH=true
-ENV HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq
-ENV HYRXMQ_CHECKPOINT_RECORDS=10000
 ENV LD_LIBRARY_PATH=/usr/local/lib:/app/build
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
