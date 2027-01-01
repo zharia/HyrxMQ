@@ -264,6 +264,7 @@ export class AMQPEmbeddedChannel {
     return this._operation(() => {
       this._assertOptions(options, ['ifUnused', 'noWait']);
       if (options.ifUnused || options.noWait) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Conditional and no-wait exchange deletion are outside the embedded profile', 40, 20);
+      if (['', 'amq.direct', 'amq.fanout', 'amq.topic', 'amq.headers'].includes(name)) this._fail(AMQP_REPLY.ACCESS_REFUSED, 'Predeclared AMQP exchanges cannot be deleted', 40, 20);
       if (this.exchangeTypes.get(name) === 'headers') {
         this.headersBindings.delete(name);
         this.exchangeTypes.delete(name);
