@@ -154,10 +154,12 @@ The figures above are **measured historical baselines**, not release guarantees.
   [M6.2 report](program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md)
   and [multi-client run #142](https://github.com/zharia/HyrxMQ/actions/runs/53188238517).
 - **TCP TLS/mTLS:** TLS 1.3 and AMQP over TLS are qualified. OpenSSL-backed
-  verification rejects missing, untrusted and expired client certificates;
-  client-side server-certificate tests cover hostname, issuer and expiry
-  rejection. HyrxMQ contains no custom certificate verifier. TLS connections
-  use the serial TCP serving path; plaintext TCP remains event-driven.
+  verification rejects missing and untrusted client certificates. Explicit
+  expired client/server certificate vectors are included; corrected
+  end-to-end expiry-probe qualification is pending [multi-client run
+  #154](https://github.com/zharia/HyrxMQ/actions/runs/53190433807). HyrxMQ
+  contains no custom certificate verifier. TLS connections use the serial TCP
+  serving path; plaintext TCP remains event-driven.
 - **TLS performance:** paired plaintext/TLS measurements report throughput
   and p50/p95 latency deltas. The recorded hosted-runner sample measured
   22.20% lower TLS throughput and 37.04% higher p50 latency; this is a
@@ -165,6 +167,11 @@ The figures above are **measured historical baselines**, not release guarantees.
 - **Heartbeat liveness:** event-driven TCP and UDS close negotiated silent
   peers after two heartbeat intervals; live Docker qualification is recorded
   in the v0.0.5 reports.
+- **Configuration:** versioned `config_version = 1` files, deterministic
+  environment overrides and a no-bind `hyrxmq-listen config validate`
+  command are implemented. The end-to-end validation probe is wired into
+  [fast CI #689](https://github.com/zharia/HyrxMQ/actions/runs/53190433871);
+  its result is pending.
 - **Product state model:** messages and broker topology are volatile and exist only for the running process. Persistence, WAL/journal storage, checkpointing and restart recovery are explicitly outside product scope; legacy persistence experiments are not supported product features.
 - **Performance:** see the benchmark dashboard above for separate Hyrx Core and HyrxMQ results, methodology and limitations.
 - **Kubernetes:** manifests validated live on kind (probes, rollout,
