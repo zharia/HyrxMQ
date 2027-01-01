@@ -1122,8 +1122,8 @@ def test_wss_origin_rows() raises:
     for i in range(4):
         header_part_one.append(split_header[i])
         header_part_two.append(split_header[i + 4])
-    good.send_ws_bin(header_part_one)
-    good.send_ws_bin(header_part_two)
+    good.send_ws_bin(header_part_one.copy())
+    good.send_ws_bin(header_part_two.copy())
     var slot = listener.accept_connection()
     check(slot.__bool__(), "origin: the LISTED origin upgrades")
     var good_slot = serving.register(slot^)
