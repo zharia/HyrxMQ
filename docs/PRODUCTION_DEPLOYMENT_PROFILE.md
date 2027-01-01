@@ -1,3 +1,5 @@
+> **Scope authority:** HyrxMQ is an in-memory broker. Persistence, durable storage, restart recovery, backup/restore and persistent volumes are outside product scope and are not production requirements. This profile is subordinate to [Project Mandate](PROJECT_MANDATE.md).
+
 # HyrxMQ first production deployment profile
 
 **Status:** proposed contract; not yet an approved or qualified production
@@ -13,8 +15,7 @@ a statement that the current manifests already implement it.
 The first production release is one independent HyrxMQ broker process:
 
 - AMQP 0-9-1 over TCP is the sole mandatory client transport.
-- One broker process owns its queues, exchanges, consumers and persistence
-  directory.
+- One broker process owns its volatile queues, exchanges, consumers and message state.
 - Kubernetes may schedule, restart and reattach storage to that process.
   It does not provide broker replication, transparent failover or shared
   queue state.
@@ -38,7 +39,7 @@ The first production release is one independent HyrxMQ broker process:
 | Rust toolchain | Rust 1.85.0 for image build | Dockerfile pins 1.85.0; adapter MSRV is 1.85 |
 | Deployment orchestrator | Kubernetes | kind lifecycle qualification exists; supported Kubernetes version range is not yet declared |
 | Replica count | Exactly one | Deployment uses one replica and `Recreate` |
-| Persistent storage | One exclusive writable volume | Current manifests do not include a PVC in the default apply set |
+| Broker state | Volatile process memory | State is lost on process termination; no PVC or storage backend is required |
 
 The production build must pin the exact source revision, compiler/toolchain
 versions, base-image digest and dependency lock state. Tags such as
@@ -75,34 +76,9 @@ a local RabbitMQ listener on host port 5672 does not conflict. The listen
 binary's standalone fallback remains 5673 for local development; the
 production image sets `HYRXMQ_PORT=5672` explicitly.
 
-## 4. Persistence and storage contract
+## 4. Volatile state and lifecycle contract
 
-Production deployments must use a durable storage backend and a persistent
-volume. `disabled` and `memory` are development/test profiles, not
-production profiles.
-
-- The persistence directory is mounted at `/var/lib/hyrxmq`.
-- The volume is exclusive to the single broker instance; use a storage mode
-  that supports the selected filesystem's locking and fsync semantics.
-- Kubernetes deployment strategy remains `Recreate`; never attach one
-  broker's live WAL directory to multiple replicas.
-- The storage backend is a release decision gated by PR1. `rust-wal` is a
-  candidate, not yet the approved default: M1.1 remains open for the broker
-  failure matrix, target-host A/B evidence and sustained rotation/recovery
-  soak. Native `file` remains available and must be evaluated against the
-  same declared durability contract.
-- No backend may silently fall back after explicit selection. Invalid storage
-  mode values must fail startup rather than being interpreted as
-  `disabled`.
-- The release contract must state which acknowledgement/confirm boundaries
-  have crossed stable storage and the failure model covered by that promise.
-- Volume class, filesystem, mount options, capacity, expansion and backup
-  semantics are deployment-specific qualification items. Do not claim that
-  a PVC alone guarantees durability.
-
-A production deployment must not inherit the current Kubernetes ConfigMap's
-`HYRXMQ_STORAGE_MODE=disabled` default. A PVC and explicit durable mode are
-mandatory before the profile can be approved.
+HyrxMQ stores messages, queues, exchanges, consumers and delivery state in volatile process memory. Process termination, replacement or restart loses broker state; clients must republish/redeclare as appropriate. The product makes no persistence, durability, restart-recovery, backup/restore or persistent-volume promise. Kubernetes storage is neither required nor part of this product profile.
 
 ## 5. Authentication and transport security
 
@@ -157,7 +133,7 @@ The first production profile must have:
 - bounded graceful shutdown with a documented termination grace period;
 - persistence failure diagnostics that identify the failing operation without
   leaking credentials or message payloads;
-- an operator runbook for deployment, disk-full, restart, backup/restore,
+- an operator runbook for deployment, restart,
   credential rotation, TLS renewal and incident recovery.
 
 Concurrent admin HTTP is not currently supported by the single-tier serving
@@ -173,13 +149,13 @@ probe or scrape endpoint that the production binary does not serve.
 |---|---|---|---|
 | DP-01 | Docker image and local Docker task previously used container port 5673; Kubernetes uses 5672 | Image, container healthcheck, Service and CI host mapping now target container port 5672; await current Docker-image CI evidence | PR0 |
 | DP-02 | Initial Kubernetes probes assumed HTTP 8080 although admin HTTP cannot run concurrently | Manifests and kind harness now use TCP socket checks on AMQP 5672; kind lifecycle requalification is pending | PR0 / PR3 |
-| DP-03 | Kubernetes ConfigMap selects `disabled`; no PVC is included in default deployment | Make durable storage and exclusive PVC mandatory | PR0 / PR1 |
+| DP-03 | Inherited notes requested durable storage and an exclusive PVC | Superseded: persistence is out of scope; no PVC required | Closed by scope correction |
 | DP-04 | The broker retains a development default unless explicitly overridden | Docker image and Kubernetes ConfigMap now enable explicit-auth mode; listener rejects missing credentials and built-in `admin/password`; process-level regression passed fast CI run 48148851913, Docker-image negative checks await run 48149203236. Checked-in Secret remains qualification-only | PR0 / PR2 |
-| DP-05 | Dockerfile selects `rust-wal`, while Kubernetes config selects `disabled` | One authoritative production backend decision after M1.1 qualification | PR0 / PR1 |
+| DP-05 | Legacy Docker/Kubernetes storage-mode mismatch | Not a product-contract issue; persistence implementation is historical and unsupported | Out of product scope |
 | DP-06 | The main listen entry point already rejects unknown storage modes during configuration validation | Process-level negative startup regression added; fast CI passed run 48146448084 | Closed |
 | DP-07 | Kubernetes uses mutable `:latest` and `IfNotPresent` | Deploy immutable version/digest and record source provenance | PR0 / PR6 |
 | DP-08 | Kubernetes resource memory ceiling equals the 512Mi cgroup limit | Establish broker headroom from measured runtime overhead | PR0 / PR5 |
-| DP-09 | Supported Kubernetes versions and storage/filesystem matrix are unspecified | Declare and test a bounded compatibility matrix | PR0 / PR6 |
+| DP-09 | Supported Kubernetes versions are unspecified | Declare and test a bounded Kubernetes compatibility matrix; no storage/filesystem matrix is required | PR0 / PR6 |
 | DP-10 | Current single-tier process cannot serve AMQP and admin HTTP concurrently | Resolved by first-release scope: AMQP TCP only; management HTTP is explicitly excluded, with no false concurrent-listener claim | Scope decision |
 
 These are release blockers or explicit profile constraints, not reasons to
