@@ -40,6 +40,7 @@ test('field arrays round-trip and reject unknown or malformed types', () => {
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 2, 1, 97])), /Truncated/);
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 3, 1, 97, 0xff])), /Unknown AMQP field type/);
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 6, 1, 120, 83, 0, 0, 0])), /Truncated/);
+  assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 10, 7, 98, 97, 100, 45, 107, 101, 121, 116, 1])), /field-table key/);
 });
 
 test('RabbitMQ field tags use signed short s, signed long l, and long-string S', () => {
