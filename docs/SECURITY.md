@@ -36,18 +36,22 @@ The 1 January 2027 scan report is retained in
 51 package-level occurrences across 18 unique CVEs (15 Medium, 3 Low); no
 High/Critical findings crossed the enforced threshold. The source/dependency
 and manifest scan recorded no vulnerability or misconfiguration findings.
-The counts are from the exact test image scanned in Kubernetes run #54, not a
+The counts are from the exact test image scanned in Kubernetes run #56, not a
 published release image.
 
 The CVE report distinguishes package presence from execution-path
-reachability. QUIC- and DTLS-specific OpenSSL findings are outside the
-advertised transport profile; selected OpenSSL, GCC/libstdc++ and glibc API
-findings require FFI/symbol/call-path review before closure. Local utility
-findings are not broker-protocol exploit paths, but unnecessary runtime
-packages should still be removed where this can be done safely. No residual
-finding is a formally accepted risk exception. PR2 remains open until the
-remaining reachability review, package remediation/owner acceptance and a
-fresh scan of the actual published release digest are complete.
+reachability. The exact pinned Flare OpenSSL wrapper revision
+`7041eccbc39d59eb4a56fb42d45013b213466cec` has no calls to
+`SSL_CTX_set_cert_flags()`, `EVP_EncodeBlock()`, AES-SIV, DTLS or OpenSSL
+QUIC transport APIs. It exports generic QUIC AEAD helpers, but HyrxMQ has no
+call sites to them. The production-image `ldd` assertion also confirms the
+broker's Flare TLS FFI resolves OpenSSL from the copied Pixi libraries in
+`/usr/local/lib` (fast CI #706). GCC/libstdc++ and glibc API findings, plus
+local utility/package findings, still require call-path review and safe
+package minimisation. No residual finding is a formally accepted risk
+exception. PR2 remains open until remaining package reachability, remediation/
+owner acceptance and a fresh scan of the actual published release digest are
+complete.
 
 ## Network security
 
@@ -55,8 +59,8 @@ The first-release network contract must explicitly state:
 
 - SASL PLAIN is required; anonymous and built-in default credentials are
   rejected by the production image.
-- TLS and mTLS use OpenSSL certificate validation. The exact supported
-  trust-store, expiry, revocation and renewal policy remains a PR2 exit item.
+- TLS and mTLS use OpenSSL certificate validation. The expiry-negative probes passed; the exact supported trust-store,
+  not-yet-valid, revocation and renewal/rotation policy remains a PR2 exit item.
 - Connection, frame, message, memory, queue and unacked-delivery limits must
   be configured against the approved workload envelope.
 - TLS certificate replacement is restart-required; SIGHUP only reloads the
