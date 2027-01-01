@@ -129,6 +129,42 @@ public class JavaInterop {
                 }
             }
 
+            // ---- basic.qos prefetch enforcement with outstanding deliveries ----
+            final String qosQueue = "java-qos-enforcement-q";
+            ch.basicQos(1);
+            ch.queueDeclare(qosQueue, false, true, true, (Map<String, Object>) null);
+            final BlockingQueue<Long> qosTags = new LinkedBlockingQueue<>();
+            String qosConsumer = ch.basicConsume(qosQueue, false, new DefaultConsumer(ch) {
+                @Override
+                public void handleDelivery(String consumerTag, Envelope envelope,
+                                           AMQP.BasicProperties properties, byte[] body) {
+                    qosTags.add(envelope.getDeliveryTag());
+                }
+            });
+            for (int i = 1; i <= 3; i++) {
+                ch.basicPublish("", qosQueue, null, ("java-qos-" + i).getBytes(StandardCharsets.UTF_8));
+            }
+            ch.waitForConfirmsOrDie(10000);
+            Long qosFirst = qosTags.poll(5, TimeUnit.SECONDS);
+            if (qosFirst == null) {
+                fail("prefetch=1 did not deliver first message");
+            } else {
+                Long premature = qosTags.poll(500, TimeUnit.MILLISECONDS);
+                if (premature != null) fail("prefetch=1 allowed a second unacked delivery");
+                ch.basicAck(qosFirst, false);
+                Long qosSecond = qosTags.poll(5, TimeUnit.SECONDS);
+                if (qosSecond == null) {
+                    fail("prefetch=1 did not release second delivery after ack");
+                } else {
+                    ch.basicAck(qosSecond, false);
+                    Long qosThird = qosTags.poll(5, TimeUnit.SECONDS);
+                    if (qosThird == null) fail("prefetch=1 did not release third delivery after ack");
+                    else ch.basicAck(qosThird, false);
+                }
+            }
+            ch.basicCancel(qosConsumer);
+            note("basic.qos prefetch=1 enforcement probe completed");
+
             // ---- basic.nack(requeue=true) and redelivery flag ----
             final String nackQueue = "java-nack-q";
             final String nackBody = "java-nack-redelivery";
