@@ -363,7 +363,7 @@ out of scope.
 
 ## v0.0.5 engineering exit criteria
 
-**Status update — 1 January 2027:** M2.1–M2.3 and M3.1–M3.3 remain closed within their stated scopes; M4.3 is implemented and measured on its owning workstream. HyrxWASM ABI stabilisation has advanced through ABI-11 with full-repository CI #531116. The increment remains open: M1.1 broker-level storage failure/target-host/soak evidence, M5 operationalisation and M6 client-matrix/churn evidence are still outstanding. Production PR0–PR6 remain separately gated by the production release path.
+**Status update — 1 January 2027:** M2.1–M2.3 and M3.1–M3.3 remain closed within their stated scopes; M4.3 is implemented and measured on its owning workstream. HyrxWASM ABI stabilisation has advanced through ABI-12 with full-repository CI #531133. The increment remains open: M1.1 broker-level storage failure/target-host/soak evidence, M5 operationalisation and M6 client-matrix/churn evidence are still outstanding. Production PR0–PR6 remain separately gated by the production release path.
 
 - [ ] Remaining M1.1 broker-level storage failure matrix, target-host A/B
   evidence and sustained rotation/recovery soak are complete.

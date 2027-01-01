@@ -3,12 +3,12 @@
 **Repository:** `zharia/HyrxMQ`  
 **Component:** `src/hyrx_wasm`  
 **Status date:** 1 January 2027  
-**Latest passing qualification source commit:** `b529a1a26827b9dd211248c5fc03e406fe40c129` (ABI-11).  
-**Latest source qualification CI:** [run 53111679232](https://github.com/zharia/HyrxMQ/actions/runs/53111679232) — all four jobs passed. The documentation reconciliation commit was then verified by [run 53112422008](https://github.com/zharia/HyrxMQ/actions/runs/53112422008), all four jobs passed.
+**Latest passing qualification source commit:** `b26b7157fd9ca245b809746f06a0d55675db08f1` (ABI-12).  
+**Latest source qualification CI:** [run 53113366185](https://github.com/zharia/HyrxMQ/actions/runs/53113366185) — all four jobs passed. The preceding documentation reconciliation was verified by [run 53112939591](https://github.com/zharia/HyrxMQ/actions/runs/53112939591), all four jobs passed.
 
 ## ABI inventory
 
-**Latest source qualification CI:** [#531116](https://github.com/zharia/HyrxMQ/actions/runs/53111679232), all four jobs passed. This run includes ABI-11 allocator invalid-free guards, exact/oversized payload and header buffers, empty-topology listings, destructive queue/exchange deletion semantics, ABI-10 maximum prefetch and UINT64_MAX identity, native/sanitizer/fuzz tests, actual-WASM soak/exhaustion and Chromium/Firefox/WebKit compatibility.
+**Latest source qualification CI:** [#531133](https://github.com/zharia/HyrxMQ/actions/runs/53113366185), all four jobs passed. This run includes ABI-12 zero-size allocation failure and recovery at true bounded-memory exhaustion, ABI-11 allocator invalid-free guards, exact/oversized payload and header buffers, empty-topology listings, destructive queue/exchange deletion semantics, ABI-10 maximum prefetch and UINT64_MAX identity, native/sanitizer/fuzz tests, actual-WASM soak/exhaustion and Chromium/Firefox/WebKit compatibility.
 
 **Current remaining work:** finish only the residual per-export argument/error/lifecycle partitions explicitly listed in the ABI matrix; select the deployment browser/device/session/memory/concurrency envelope; and reopen broader allocation-failure interleaving only if a new allocation-bearing path or concrete invariant justifies it. The direct and exchange-routed six-position live-delivery allocation sweeps are qualified. The invariant-to-evidence review and component release disposition are recorded in [HYRXWASM_RELEASE_DISPOSITION.md](HYRXWASM_RELEASE_DISPOSITION.md).
 
@@ -313,4 +313,11 @@ The actual-WASM smoke adds guarded invalid-free no-op checks, exact and oversize
 
 Full-repository CI [53111176136](https://github.com/zharia/HyrxMQ/actions/runs/53111176136) passed the buffer/allocator tranche across all four jobs. The deletion-semantics extension then passed full-repository CI [53111679232](https://github.com/zharia/HyrxMQ/actions/runs/53111679232), all four jobs. Native and ASan/UBSan suites each passed 15 tests; six seeded fuzz campaigns passed; browser compatibility passed Chromium, Firefox and WebKit; persistent broker image and Build/Router regression passed. The 250,000-cycle soak completed in 1,672.3 ms with 1,900,544 bytes stable post-warm-up linear memory; bounded 16 MiB exhaustion/recovery passed with 14 allocations, seven reuse allocations and 15,990,784 bytes final linear memory.
 
-Residual ABI work remains explicit: zero-size allocation under forced exhaustion; identifier exhaustion and counter saturation; remaining per-export allocation-failure and error-precedence combinations; and arbitrary invalid non-NULL host pointers outside the trusted-host contract.
+Residual ABI work remains explicit: the 32-bit linear-memory address-space ceiling beyond the bounded 16 MiB module; identifier exhaustion and counter saturation; remaining per-export allocation-failure and error-precedence combinations; and arbitrary invalid non-NULL host pointers outside the trusted-host contract.
+
+
+## ABI-12 — zero-size allocation under bounded heap exhaustion — 1 January 2027
+
+The bounded 16 MiB WASM exhaustion harness now fills the heap completely: after 14 one-MiB allocations it makes 33,957 additional minimum-sized allocations, then verifies that a zero-size allocation fails with ALLOCATION_FAILED. Releasing one block permits zero-size allocation again; subsequent reuse and engine operations confirm recovery. This closes the practical zero-size-at-exhaustion cell. Full-repository CI [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/53113366185) passed all four jobs. The 250,000-cycle soak completed in 1,835.3 ms with 1,900,544 bytes stable post-warm-up memory; bounded exhaustion finished at 16,777,216 bytes with seven reuse allocations.
+
+Still not proven: behaviour at the full 32-bit linear-memory address-space ceiling, consumer/delivery identifier exhaustion, 64-bit statistic saturation, selected allocation-failure/error-precedence combinations and hostile arbitrary non-NULL pointers. These are recorded as bounded or unreachable cases, not silently marked complete.

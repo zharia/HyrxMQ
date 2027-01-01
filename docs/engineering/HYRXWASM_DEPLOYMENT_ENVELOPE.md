@@ -1,7 +1,7 @@
 # HyrxWASM Deployment Envelope
 
 **Status:** technical limits documented; deployment-specific session and memory budgets remain undecided.  
-**Current CI evidence:** source qualification run [53111679232](https://github.com/zharia/HyrxMQ/actions/runs/53111679232) and documentation-head run [53112422008](https://github.com/zharia/HyrxMQ/actions/runs/53112422008) both passed all four jobs; browser engine results are in [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md).
+**Current CI evidence:** source qualification run [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/53113366185) passed all four jobs; browser engine results are in [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md).
 
 ## Established component contract
 
@@ -76,3 +76,8 @@ Full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/5
 ## Latest ABI-11 qualification evidence — 1 January 2027
 
 Full-repository CI [53111679232](https://github.com/zharia/HyrxMQ/actions/runs/53111679232) passed all four jobs on source commit b529a1a26827b9dd211248c5fc03e406fe40c129. The actual-WASM smoke now covers guarded invalid frees, exact/oversized payload and header buffers, empty reads, empty-topology listings and destructive queue-deletion semantics. The 250,000-cycle soak completed in 1,672.3 ms with stable post-warm-up linear memory of 1,900,544 bytes; bounded 16 MiB exhaustion/recovery passed with 14 allocations and seven reuse operations at 15,990,784 bytes. These are CI workload measurements, not deployment memory/session budgets.
+
+
+## ABI-12 allocator exhaustion result — 1 January 2027
+
+Full-repository CI [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/53113366185) passed all four jobs. The bounded 16 MiB module now fills its remaining heap with 33,957 minimum-sized allocations after the 14 one-MiB allocations, verifies zero-size allocation fails with ALLOCATION_FAILED, then frees one block and verifies zero-size allocation succeeds. Seven reuse allocations pass; final memory reaches 16,777,216 bytes during exhaustion. The 250,000-cycle soak completed in 1,835.3 ms with stable post-warm-up memory of 1,900,544 bytes. These remain CI workload measurements, not deployment memory/session budgets.

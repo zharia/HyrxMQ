@@ -123,3 +123,10 @@ Full-repository CI [53111679232](https://github.com/zharia/HyrxMQ/actions/runs/5
 The native and ASan/UBSan suites each passed 15 tests. Six seeded fuzz campaigns passed. The 50,000-cycle actual-WASM smoke completed in 334.3 ms; the 250,000-cycle soak completed in 1,672.3 ms with stable post-warm-up linear memory of 1,900,544 bytes. Bounded 16 MiB exhaustion/recovery passed with 14 allocations, seven reuse allocations and 15,990,784 bytes final linear memory. Chromium, Firefox and WebKit browser compatibility, persistent broker image and Build/Router regression all passed.
 
 The component disposition remains unchanged: these results strengthen the tested ABI contract but do not close all 35-export argument/error partitions or establish a production deployment envelope. Remaining practical gaps include zero-size allocation under forced exhaustion, identifier exhaustion, counter saturation, selected allocation-failure/error-precedence combinations and deployment-owner decisions for browser versions, session duration, per-instance memory, concurrency and worker/tab lifecycle.
+
+
+## ABI-12 — bounded allocator exhaustion edge
+
+Full-repository CI [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/53113366185) passed all four jobs on source commit b26b7157fd9ca245b809746f06a0d55675db08f1. The bounded 16 MiB module was filled with 14 one-MiB allocations and 33,957 minimum-sized allocations. A subsequent zero-size allocation failed with ALLOCATION_FAILED; after releasing a block, zero-size allocation succeeded and the allocator recovered. Seven reuse allocations passed. The 250,000-cycle actual-WASM soak completed in 1,835.3 ms with stable post-warm-up linear memory of 1,900,544 bytes.
+
+This closes the practical zero-size-allocation-at-exhaustion invariant. It does not establish behaviour at the full 32-bit address-space ceiling, identifier exhaustion or counter saturation, and it does not change the trusted-host-only raw pointer boundary or production deployment disposition.
