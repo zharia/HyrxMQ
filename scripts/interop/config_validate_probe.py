@@ -125,8 +125,7 @@ def check_listener_port_precedence(
                     f"stdout={stdout!r}; stderr={stderr!r}"
                 )
             unexpected = {config_port, positional_port}
-            if env_port is not None:
-                unexpected.discard(env_port)
+            unexpected.discard(expected_port)
             listening = sorted(port for port in unexpected if port_is_listening(port))
             if listening:
                 raise AssertionError(
