@@ -548,25 +548,24 @@ The RFC 7395 frame stream now schedules heartbeat frames at half the negotiated 
 
 The WebSocket channel now permits mandatory Basic publishes and assembles basic.return method/header/body frames. When publisher confirms are enabled, return frames are demultiplexed while waiting for ack/nack, then exposed through nextReturn(). A mock-broker test verifies the original content/properties and the return-before-confirm ordering. Remaining M7 gaps are unsolicited multi-channel dispatch, additional SASL mechanisms and live broker/browser interoperability.
 
-## Current programme checkpoint — 1 January 2027
+## Current programme checkpoint — 2 January 2027
 
 **Raw ABI:** 1.5, 41 exports.  
-**Current CI status:** not yet qualified for the accumulated ABI 1.5 / embedded semantics / WebSocket client changes. Do not infer a pass from earlier commits.
+**Qualification:** implementation and focused regression coverage have advanced; the accumulated source head still requires a complete green CI run and normative/broker qualification. No pass is inferred from historical ABI-11/12 runs.
 
 | Milestone | Current disposition | Remaining acceptance work |
 |---|---|---|
-| M0 — sources and architecture | PARTIAL | XML/PDF commit, Git blob IDs and SHA-256 are pinned; finish errata crosswalk and method/field obligation disposition |
-| M1 — canonical message/field model | IMPLEMENTED SUBSET | Basic properties and RabbitMQ field-value profile are persisted through WASM; complete normative vectors and broker differential checks |
-| M2 — exchange/queue/binding | IMPLEMENTED SUBSET | Direct/fanout/topic/headers, typed x-match bindings, declaration equivalence subset and queue purge; finish declaration flags, queue/exchange args, full method preconditions |
-| M3 — consumers/delivery/QoS/settlement | IMPLEMENTED SUBSET | Channel tags, basic.get, no-ack/exclusive consumers, count QoS, ack/multi-ack/nack/recover; finish no-local, byte QoS and full requeue/discard semantics |
-| M4 — returns/confirms/transactions | PARTIAL | Embedded mandatory returns and synchronous confirms; WebSocket mandatory returns, confirms and transactions; embedded atomic transactions remain unimplemented |
-| M5 — operation facade/errors | PARTIAL | Structured AMQP errors and channel isolation exist; exhaustive connection/channel error choreography remains |
-| M6 — conformance/differential qualification | NOT COMPLETE | Complete normative method/field assertions, broker differential suite and browser/WSS interoperability |
-| M7 — RFC 7395 WebSocket client | IMPLEMENTED SUBSET | Connection/channel handshake, PLAIN, heartbeat, topology, Basic publish/get/consume, confirms/transactions/returns; unsolicited multi-channel dispatch, other SASL mechanisms and live broker/browser proof |
-| M8 — release/handover | IN PROGRESS | Documentation is current; final qualification, version/release artefacts and handover checklist remain |
+| M0 — sources and architecture | PARTIAL | Original PDF/XML are immutably pinned with Git blob IDs, SHA-256 and lengths; all 30 RabbitMQ errata are cross-walked. Complete method/field obligation dispositions and deployed WSS endpoint/origin/authentication verification. |
+| M1 — canonical message/field model | IMPLEMENTED SUBSET | Basic content properties and RabbitMQ field-value profile are preserved through WASM publish/clone/delivery. Complete normative field-value vectors, full bounds/invalid-input matrix and broker differential checks. |
+| M2 — exchange/queue/binding | IMPLEMENTED SUBSET | Direct/fanout/topic/default/headers routing, typed headers bindings, bind/unbind, purge/delete and publish-only default-exchange restrictions. Complete generated queue names, queue/exchange declaration equivalence and supported arguments; implement or explicitly profile queue exclusivity, auto-delete, internal/alternate exchanges and exchange-to-exchange bindings. |
+| M3 — consumers/delivery/QoS/settlement | IMPLEMENTED SUBSET | Channel-scoped tags, basic.get, consume/cancel, no-ack, exclusive consumers, redelivery projection, count QoS, ack/multi-ack/nack/recover, and ABI 1.5 discard for requeue=false. Complete no-local, byte QoS, queue-exclusive lifecycle and recover(false) original-recipient semantics. |
+| M4 — returns/confirms/transactions | PARTIAL | Embedded mandatory returns and synchronous confirms; remote mandatory returns, publisher confirms and tx methods. Embedded atomic transactions remain unimplemented. |
+| M5 — operation facade/errors | PARTIAL | Structured AMQP errors, channel-scoped delivery validation, broker-initiated channel/connection close handling and per-channel async dispatch. Complete method-by-method error scope/precondition choreography and error precedence. |
+| M6 — conformance/differential qualification | NOT COMPLETE | Turn the 53-method/122-field inventory into executable normative obligations; complete protocol vectors, broker differential tests and actual browser/WSS interoperability. |
+| M7 — RFC 7395 WebSocket client | IMPLEMENTED SUBSET | RFC 7395 binary transport, AMQP 0-9-1 handshake, SASL PLAIN, negotiated tune, heartbeat, topology, Basic publish/get/consume, returns, confirms, transactions and channel-isolated async events. Additional SASL mechanisms and live broker/browser WSS proof remain. |
+| M8 — release/handover | NOT COMPLETE | Green full CI, conformance report, version/release artefacts, support matrix and final handover checklist. |
 
-The PI is **not complete**. The implementation has advanced materially beyond the M0 documentation-only checkpoint, but normative qualification and the remaining semantic/transport gaps above are release blockers. The next execution batch is CI repair/qualification for the accumulated code, followed by method/field conformance and live broker/browser interoperability.
-
+The PI remains **open**. A documented profile restriction is not counted as implementation of the omitted feature; every required method/field must end with either tested implementation or an explicit, approved profile disposition. The remaining blockers are normative/differential qualification, incomplete embedded semantics and live browser/broker WSS proof.
 
 ### M7 per-channel asynchronous event dispatch
 
@@ -581,3 +580,14 @@ Embedded basic.reject and basic.nack now implement both requeue=true and discard
 ### M3 ABI 1.5 — discard settlement
 
 ABI 1.5 adds hyrx_discard as the raw native/WASM settlement primitive for basic.reject and basic.nack with requeue=false. It removes the in-flight message and releases the consumer's outstanding/prefetch accounting without re-enqueueing. The actual-WASM smoke covers discard, ready-depth removal and repeated-settlement rejection. The public export inventory is now 41; the 41-export matrix is authoritative.
+
+
+### M3/M5/M7 implementation batch — 2 January 2027
+
+- ABI 1.5 adds the native/WASM discard primitive, distinct from requeue. Embedded Basic.Reject and Basic.Nack now support requeue=false by destroying the in-flight message and releasing prefetch accounting. Native queue/engine, raw ABI, embedded semantic and actual-WASM smoke tests cover the path.
+- The embedded facade now enforces the AMQP default exchange's publish-only rule: explicit declaration, binding and unbinding are refused; default-exchange publish continues to route by queue name.
+- The WebSocket client now sends negotiated channel-max, frame-max and heartbeat values in connection.tune-ok, uses synchronous Basic.Recover method 110/recover-ok 111 (not deprecated recover-async 100), and demultiplexes asynchronous delivery/return/confirm/cancel events by channel independently of RPC replies.
+- Heartbeat frames use the eight-byte AMQP frame form; transmission begins after tune negotiation and peer-heartbeat monitoring begins only after connection.open-ok. The timeout-phase regression test covers the distinction.
+- Added the 30-entry RabbitMQ errata crosswalk at `docs/engineering/HYRXWASM_AMQP_ERRATA_CROSSWALK.md`.
+
+The above implementation is not yet CI-qualified at this checkpoint. The next gate is a stable, uncancelled full CI run; then complete M0 method/field dispositions, M2/M3 remaining semantics and M6/M7 interoperability.
