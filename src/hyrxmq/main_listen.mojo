@@ -56,14 +56,15 @@ from hyrx.core.storage import FileSystemOps
 # _resolve_port: env HYRXMQ_PORT, else argv[1] (when present and non-empty),
 # else 5673. Malformed numeric input raises (fail loud, never silently bind
 # the wrong port).
-def _resolve_port() raises -> Int:
+def _resolve_port(fallback_port: Int, ignore_cli_args: Bool = False) raises -> Int:
     var env = getenv("HYRXMQ_PORT", "")
     if len(env.bytes()) > 0:
         return Int(env)
-    var args = argv()
-    if len(args) > 1 and len(args[1].bytes()) > 0:
-        return Int(args[1])
-    return 5673
+    if not ignore_cli_args:
+        var args = argv()
+        if len(args) > 1 and len(args[1].bytes()) > 0:
+            return Int(args[1])
+    return fallback_port
 
 
 def _resolve_storage_mode() raises -> Int:
@@ -170,8 +171,12 @@ def _resolve_tls_config(mut cfg: HyrxMQConfig) raises:
             cfg.tls_enabled = False
         else:
             raise "main_listen: invalid HYRXMQ_TLS_ENABLED '" + enabled + "' (true|false|1|0)"
-    cfg.tls_cert_path = getenv("HYRXMQ_TLS_CERT", "")
-    cfg.tls_key_path = getenv("HYRXMQ_TLS_KEY", "")
+    var cert_path = getenv("HYRXMQ_TLS_CERT", "")
+    if len(cert_path.bytes()) > 0:
+        cfg.tls_cert_path = cert_path
+    var key_path = getenv("HYRXMQ_TLS_KEY", "")
+    if len(key_path.bytes()) > 0:
+        cfg.tls_key_path = key_path
     var verify_peer = getenv("HYRXMQ_TLS_VERIFY_PEER", "")
     if len(verify_peer.bytes()) > 0:
         if verify_peer == "true" or verify_peer == "1":
@@ -212,7 +217,9 @@ def _resolve_wss_config(mut cfg: HyrxMQConfig) raises:
     var wssl = getenv("HYRXMQ_WSS_LISTEN", "")
     if len(wssl.bytes()) > 0:
         cfg.wss_listen = Int(wssl)
-    cfg.wss_tls_mode = getenv("HYRXMQ_WSS_TLS_MODE", "none")
+    var tls_mode = getenv("HYRXMQ_WSS_TLS_MODE", "")
+    if len(tls_mode.bytes()) > 0:
+        cfg.wss_tls_mode = tls_mode
     if (
         cfg.wss_tls_mode != "none"
         and cfg.wss_tls_mode != "injected"
@@ -223,12 +230,21 @@ def _resolve_wss_config(mut cfg: HyrxMQConfig) raises:
             + cfg.wss_tls_mode
             + "' (none|injected|path)"
         )
-    cfg.wss_tls_path = getenv("HYRXMQ_WSS_TLS_PATH", "")
-    cfg.wss_tls_key_path = getenv("HYRXMQ_WSS_TLS_KEY", "")
-    cfg.wss_tls_cert_pem = getenv("HYRXMQ_WSS_TLS_CERT_PEM", "")
-    cfg.wss_tls_key_pem = getenv("HYRXMQ_WSS_TLS_KEY_PEM", "")
+    var wss_cert_path = getenv("HYRXMQ_WSS_TLS_PATH", "")
+    if len(wss_cert_path.bytes()) > 0:
+        cfg.wss_tls_path = wss_cert_path
+    var wss_key_path = getenv("HYRXMQ_WSS_TLS_KEY", "")
+    if len(wss_key_path.bytes()) > 0:
+        cfg.wss_tls_key_path = wss_key_path
+    var wss_cert_pem = getenv("HYRXMQ_WSS_TLS_CERT_PEM", "")
+    if len(wss_cert_pem.bytes()) > 0:
+        cfg.wss_tls_cert_pem = wss_cert_pem
+    var wss_key_pem = getenv("HYRXMQ_WSS_TLS_KEY_PEM", "")
+    if len(wss_key_pem.bytes()) > 0:
+        cfg.wss_tls_key_pem = wss_key_pem
     var origins = getenv("HYRXMQ_WSS_ORIGIN", "")
     if len(origins.bytes()) > 0:
+        cfg.wss_origin_allowlist = List[String]()
         var items = origins.split(",")
         for i in range(len(items)):
             var t = String(items[i].strip())
@@ -249,6 +265,115 @@ def _resolve_admin_http(mut cfg: HyrxMQConfig) raises:
     var admin = getenv("HYRXMQ_ADMIN_HTTP", "")
     if len(admin.bytes()) > 0:
         cfg.admin_http_port = Int(admin)
+
+
+def _require_config_file(path: String, setting: String) raises:
+    """Fail before listener bind when a configured certificate file is unreadable."""
+    try:
+        var contents = open(path, "r").read()
+        if len(contents.bytes()) == 0:
+            raise "config: " + setting + " file is empty"
+    except:
+        raise "config: " + setting + " file is not readable"
+
+
+def _validate_config_files(ref cfg: HyrxMQConfig) raises:
+    """Check external file references without exposing their contents."""
+    if cfg.tls_enabled:
+        _require_config_file(cfg.tls_cert_path, "tls_cert_path")
+        _require_config_file(cfg.tls_key_path, "tls_key_path")
+        if cfg.tls_verify_peer and len(cfg.tls_ca_path.bytes()) > 0:
+            _require_config_file(cfg.tls_ca_path, "tls_ca_path")
+    if cfg.wss_tls_mode == "path":
+        _require_config_file(cfg.wss_tls_path, "wss_tls_path")
+        _require_config_file(cfg.wss_tls_key_path, "wss_tls_key_path")
+
+
+def _build_config(ignore_cli_args: Bool = False) raises -> HyrxMQConfig:
+    """Build the effective config in deterministic precedence order.
+
+    Versioned file values are the baseline; non-empty environment variables
+    override them; the positional port remains a developer convenience when
+    no environment port is set. Credentials are always supplied separately.
+    """
+    var config_path = getenv("HYRXMQ_CONFIG_FILE", "")
+    var has_config_file = len(config_path.bytes()) > 0
+    var cfg = HyrxMQConfig()
+    if has_config_file:
+        cfg = HyrxMQConfig.from_versioned_file(config_path)
+    else:
+        # Preserve the historical development listener loopback default.
+        cfg.listen_host = "127.0.0.1"
+
+    var host = getenv("HYRXMQ_HOST", "")
+    if len(host.bytes()) > 0:
+        cfg.listen_host = host
+
+    var fallback_port = 5673
+    if has_config_file:
+        fallback_port = cfg.port
+    cfg.port = _resolve_port(fallback_port, ignore_cli_args)
+
+    var log_level = getenv("HYRXMQ_LOG_LEVEL", "INFO")
+    if log_level_rank(log_level) < 0:
+        raise "main_listen: invalid HYRXMQ_LOG_LEVEL (DEBUG|INFO|WARN|ERROR)"
+
+    var hb = getenv("HYRXMQ_HEARTBEAT_SECS", "")
+    if len(hb.bytes()) > 0:
+        try:
+            cfg.heartbeat_secs = Int(hb)
+        except:
+            raise "main_listen: invalid HYRXMQ_HEARTBEAT_SECS"
+
+    var fm = getenv("HYRXMQ_FRAME_MAX", "")
+    if len(fm.bytes()) > 0:
+        var frame_max = Int(fm)
+        if frame_max < 4096:
+            raise "main_listen: HYRXMQ_FRAME_MAX below the AMQP frame_min 4096"
+        cfg.frame_max = frame_max
+
+    # Reject legacy storage environment knobs and in-file storage selection.
+    _ = _resolve_storage_mode()
+    _resolve_tls_config(cfg)
+    _resolve_wss_config(cfg)
+    _resolve_admin_http(cfg)
+
+    var users_file = getenv("HYRXMQ_USERS_FILE", "")
+    var users_env = getenv("HYRXMQ_USERS", "")
+    if len(users_file.bytes()) > 0:
+        cfg.parse_users_file(users_file)
+    else:
+        cfg.parse_users_env(users_env)
+
+    cfg.validate()
+    _validate_config_files(cfg)
+
+    var require_explicit_auth = getenv("HYRXMQ_REQUIRE_EXPLICIT_AUTH", "false")
+    if require_explicit_auth == "true" or require_explicit_auth == "1":
+        if len(users_file.bytes()) == 0 and len(users_env.strip().bytes()) == 0:
+            raise "main_listen: explicit production credentials are required"
+        cfg.validate_production_auth()
+    elif require_explicit_auth != "false" and require_explicit_auth != "0":
+        raise "main_listen: invalid HYRXMQ_REQUIRE_EXPLICIT_AUTH (true|false|1|0)"
+    return cfg^
+
+
+def _run_config_validate() raises:
+    """Validation-only command; it never installs signals or binds sockets."""
+    var cfg = _build_config(True)
+    if _admin_http_requested(cfg):
+        _refuse_admin_http(cfg)
+    if cfg.wss_listen != 0 and cfg.wss_tls_mode == "none":
+        raise "config: wss_listen requires wss_tls_mode=path or injected"
+    var source = "defaults+environment"
+    if len(getenv("HYRXMQ_CONFIG_FILE", "").bytes()) > 0:
+        source = "versioned-file+environment"
+    print("HYRXMQ_CONFIG_VALID=PASS")
+    print("config_source=" + source)
+    print("listen_host=" + cfg.listen_host)
+    print("port=" + String(cfg.port))
+    print("tls_enabled=" + ("true" if cfg.tls_enabled else "false"))
+    print("configured_users=" + String(len(cfg.users)))
 
 
 def _admin_http_requested(ref cfg: HyrxMQConfig) -> Bool:
@@ -314,64 +439,14 @@ def _run_wss_maybe(var cfg: HyrxMQConfig) raises -> Bool:
 
 
 def main() raises:
-    var cfg = HyrxMQConfig()
-    cfg.listen_host = getenv("HYRXMQ_HOST", "127.0.0.1")
-    cfg.port = _resolve_port()
-    var log_level = getenv("HYRXMQ_LOG_LEVEL", "INFO")
-    if log_level_rank(log_level) < 0:
-        raise "main_listen: invalid HYRXMQ_LOG_LEVEL '" + log_level + "' (DEBUG|INFO|WARN|ERROR)"
-    # AMQP heartbeat interval override; zero disables heartbeat negotiation.
-    var hb = getenv("HYRXMQ_HEARTBEAT_SECS", "")
-    if len(hb.bytes()) > 0:
-        try:
-            cfg.heartbeat_secs = Int(hb)
-        except:
-            raise "main_listen: invalid HYRXMQ_HEARTBEAT_SECS '" + hb + "'"
-    # frame_max override (interop content-frame gate): when HYRXMQ_FRAME_MAX is
-    # set it becomes BOTH the advertised connection.tune frame-max AND the
-    # per-connection codec ceiling, so a real client splits its publish into
-    # multiple BODY frames and our outbound deliver/get-ok chunks the body
-    # across multiple frames too — exercising the §2.3.5 reassembly/chunking in
-    # BOTH directions over the socket. When unset, keep the config default. The
-    # AMQP 0-9-1 frame_min is 4096, so a smaller override is rejected (fail
-    # loud, never advertise an illegal frame-max a real client would refuse).
-    var fm = getenv("HYRXMQ_FRAME_MAX", "")
-    if len(fm.bytes()) > 0:
-        var frame_max = Int(fm)
-        if frame_max < 4096:
-            raise "main_listen: HYRXMQ_FRAME_MAX below the AMQP frame_min 4096"
-        cfg.frame_max = frame_max
-    # HyrxMQ is strictly volatile and in-memory. Reject legacy storage
-    # environment variables before any listener is bound.
-    _ = _resolve_storage_mode()
-    cfg.storage_mode = "disabled"
-    cfg.storage_path = ""
-    cfg.storage_checkpoint_records = 0
-    # TCP-tier TLS (env overrides; additive, OFF by default).
-    _resolve_tls_config(cfg)
-    # 0023: the WSS tier configuration (env overrides; additive).
-    _resolve_wss_config(cfg)
-    # 0023 T3: the admin-HTTP tier configuration (env override; additive).
-    _resolve_admin_http(cfg)
-    # Operator-supplied credentials: a credential file is authoritative
-    # when configured; otherwise retain the existing inline environment path.
-    var users_file = getenv("HYRXMQ_USERS_FILE", "")
-    var users_env = getenv("HYRXMQ_USERS", "")
-    if len(users_file.bytes()) > 0:
-        cfg.parse_users_file(users_file)
-    else:
-        cfg.parse_users_env(users_env)
-    cfg.validate()
-    # Production images opt into an explicit-authentication policy. The
-    # development default remains available to local tests, but a production
-    # boot must supply a credential source and must not retain admin/password.
-    var require_explicit_auth = getenv("HYRXMQ_REQUIRE_EXPLICIT_AUTH", "false")
-    if require_explicit_auth == "true" or require_explicit_auth == "1":
-        if len(users_file.bytes()) == 0 and len(users_env.strip().bytes()) == 0:
-            raise "main_listen: explicit production credentials are required"
-        cfg.validate_production_auth()
-    elif require_explicit_auth != "false" and require_explicit_auth != "0":
-        raise "main_listen: invalid HYRXMQ_REQUIRE_EXPLICIT_AUTH (true|false|1|0)"
+    var args = argv()
+    if len(args) > 1 and args[1] == "config":
+        if len(args) > 2 and args[2] == "validate":
+            _run_config_validate()
+            return
+        raise "usage: hyrxmq-listen config validate"
+
+    var cfg = _build_config(False)
     # TLS uses the serial OpenSSL blocking-read path, so the serving thread
     # cannot poll the graceful-shutdown flag while a peer is stalled. Select
     # the async-signal-safe immediate-exit handler for TLS listeners: the OS
