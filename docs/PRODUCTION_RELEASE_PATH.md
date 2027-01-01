@@ -299,7 +299,7 @@ back a release using versioned artefacts and documented procedures.
   record source commit, build inputs and image digest.
 - [ ] Build and scan release artefacts; publish SBOM and vulnerability results.
 - [x] Validate manifests against Kubernetes 1.36.8, 1.37.0 and 1.38.0,  including commit-addressed image, security scans, SBOM, digest enforcement,
-  TCP listener probes, resource declaration and termination behaviour ([run #56](https://github.com/zharia/HyrxMQ/actions/runs/53184590859)); no persistent volume is required. The current code requalification is pending [Kubernetes run #72](https://github.com/zharia/HyrxMQ/actions/runs/53190937600).
+  TCP listener probes, resource declaration and termination behaviour ([run #56](https://github.com/zharia/HyrxMQ/actions/runs/53184590859)); no persistent volume is required. The current code requalification is pending [Kubernetes run #73](https://github.com/zharia/HyrxMQ/actions/runs/53191258107).
 - [ ] Document container filesystem requirements only for executable/configuration/logging concerns; no broker-state volume or fsync contract exists.
 - [ ] Qualify fresh install, restart and pod reschedule, confirming that broker state starts empty after process replacement.
 - [x] Broker-state backup/restore is excluded by product scope.
