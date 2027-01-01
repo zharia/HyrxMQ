@@ -126,7 +126,7 @@ export class AMQPEmbeddedChannel {
   unbindQueue(queue, exchange, routingKey = '', options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['arguments']);
-      if (options.arguments && Object.keys(options.arguments).length) {
+      if (hasUnsupportedArguments(options.arguments)) {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Argument-bearing unbind is outside the embedded profile', 50, 50);
       }
       if (!this.engine.unbindQueue(queue, exchange, routingKey)) {
