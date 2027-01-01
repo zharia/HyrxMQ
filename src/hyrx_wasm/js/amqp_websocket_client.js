@@ -896,8 +896,8 @@ export class AMQPWebSocketChannel {
 
   async recover(requeue = true) {
     this._assertOpen();
-    this.client._sendMethod(this.id, 60, 100, writer => writer.u8(requeue ? 1 : 0));
-    await this.client._expectMethod(60, 101, this.id);
+    this.client._sendMethod(this.id, 60, 110, writer => writer.u8(requeue ? 1 : 0));
+    await this.client._expectMethod(60, 111, this.id);
     return true;
   }
 
