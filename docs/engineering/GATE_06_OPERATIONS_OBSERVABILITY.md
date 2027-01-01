@@ -122,8 +122,12 @@ The current focused metrics and logging regression sources are:
 - `tests/phase10/logging_test.mojo`
 
 The historical **52/0 PASS** count is retained only as a dated 2026 baseline;
-it is not a current 2027 qualification receipt. Current qualification must
-be linked to the CI run for the commit containing the cumulative-bucket fix.
+it is not a current 2027 qualification receipt. The metrics-exporter and
+structured-logging regression tests are now explicit steps in fast CI. Both
+`PHASE10_METRICS_EXPORT_TEST=PASS` and `PHASE10_LOGGING_TEST=PASS` were
+observed in the Build and Router regression job of
+[fast CI #536](https://github.com/zharia/HyrxMQ/actions/runs/53141815376).
+The other fast-CI jobs are completing independently; this focused job passed.
 
 ## 8. Gate artifacts
 
