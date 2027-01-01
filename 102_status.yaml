@@ -205,11 +205,17 @@ verification:
 
 engineering_exit_review:
   report: program-increments/v0.0.5/reports/V0.0.5_ENGINEERING_EXIT_REVIEW.md
+  roadmap_status: engineering_exit_complete
   disposition: implemented_and_qualified_within_recorded_scope
   production_release_approval: not_approved
   open_release_programme: docs/PRODUCTION_RELEASE_PATH.md
+  production_release_open_checklist_items: 21
   owner_approval_and_target_host_capacity: outstanding
   wss_close_ordering: pass_fast_ci_723
+  completed_release_documentation:
+    - docs/CONTAINER_FILESYSTEM.md
+    - docs/UPGRADE_POLICY.md
+    - docs/OPERATIONS_RUNBOOK.md
 
 evidence:
   tests:
