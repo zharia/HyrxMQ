@@ -198,7 +198,9 @@ def scenario_consumer_storm(url, queue_name, body_size, num_consumers,
     body = _make_body(body_size)
     publisher = _connect(url)
     publisher_ch = publisher.channel()
-    publisher_ch.queue_declare(queue=queue_name, durable=False, auto_delete=True)
+    # Keep the queue alive after the final consumer is cancelled so the
+    # second publish batch can be accounted for by a later basic.get drain.
+    publisher_ch.queue_declare(queue=queue_name, durable=False, auto_delete=False)
 
     consumed = [0] * num_consumers
     consumer_tags = [None] * num_consumers
@@ -414,72 +416,99 @@ def scenario_queue_exhaustion(url, queue_name, body_size, publish_count,
 # Scenario: malformed AMQP frame (raw socket)
 # ---------------------------------------------------------------------------
 def scenario_malformed_frame(host, port, num_frames, metrics):
-    """Send raw garbage bytes to the AMQP port to test frame parser resilience."""
+    """Inject malformed frames after a valid AMQP protocol-header handshake.
+
+    A fresh connection is used for each hostile frame because a correct broker
+    is expected to close the offending connection. After the complete input
+    budget, a final valid AMQP header proves that the broker is still serving.
+    """
+    amqp_header = b"AMQP\\x00\\x00\\x09\\x01"
     start = time.monotonic()
-    accepted = 0
-    errors = 0
-    sock = None
+    attempted = 0
+    sent = 0
+    send_errors = 0
+    handshake_errors = 0
+    connections = 0
 
-    try:
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        sock.settimeout(2.0)
-        sock.connect((host, port))
+    def malformed_payload(index):
+        if index % 4 == 0:
+            # Invalid frame-type octet, otherwise complete frame envelope.
+            body = os.urandom(16)
+            return struct.pack(">BHI", 99, 0, len(body)) + body + b"\\xCE"
+        if index % 4 == 1:
+            # Legal frame type, impossible channel/payload layout.
+            body = b"\\x00\\x3C"  # too short to hold class + method + args
+            return struct.pack(">BHI", 1, 1, len(body)) + body + b"\\xCE"
+        if index % 4 == 2:
+            # Complete zero-body heartbeat with invalid frame-end marker.
+            return struct.pack(">BHI", 8, 0, 0) + b"\\x00"
+        # Truncated declared body: declared 64 bytes, send only 7.
+        body = os.urandom(7)
+        return struct.pack(">BHI", 1, 1, 64) + body
 
-        # read AMQP protocol header
+    for index in range(num_frames):
+        sock = None
         try:
-            sock.recv(256)
-        except Exception:
-            pass
+            sock = socket.create_connection((host, port), timeout=2.0)
+            sock.settimeout(2.0)
+            sock.sendall(amqp_header)
+            response = sock.recv(4096)
+            if not response:
+                handshake_errors += 1
+                continue
+            connections += 1
 
-        for i in range(num_frames):
+            payload = malformed_payload(index)
+            attempted += 1
             try:
-                if i % 3 == 0:
-                    # random garbage
-                    frame = os.urandom(64)
-                elif i % 3 == 1:
-                    # partially valid AMQP frame header + garbage
-                    frame = struct.pack('>BI', 1, 64) + os.urandom(64)
-                else:
-                    # valid length prefix but wrong type
-                    frame = struct.pack('>BIB', 1, 32, 99) + os.urandom(32)
-                sock.sendall(frame)
-                accepted += 1
-                time.sleep(0.01)
-            except (socket.error, BrokenPipeError, ConnectionResetError):
-                errors += 1
-                # reconnect
+                sock.sendall(payload)
+                sent += 1
+            except (OSError, BrokenPipeError, ConnectionResetError):
+                # The peer may reject the frame as soon as its header arrives;
+                # this is an expected transport outcome for malformed input.
+                send_errors += 1
+        except (OSError, TimeoutError, ConnectionError):
+            handshake_errors += 1
+        finally:
+            if sock is not None:
                 try:
                     sock.close()
-                except Exception:
+                except OSError:
                     pass
-                try:
-                    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-                    sock.settimeout(2.0)
-                    sock.connect((host, port))
-                    try:
-                        sock.recv(256)
-                    except Exception:
-                        pass
-                except Exception:
-                    break
 
-    except Exception as e:
-        metrics.record_error('malformed_frame', str(e),
-                             time.monotonic() - start)
+    # Confirm the broker did not merely survive by refusing all subsequent
+    # clients. The final well-formed header must receive an AMQP start frame.
+    survived = False
+    probe = None
+    try:
+        probe = socket.create_connection((host, port), timeout=3.0)
+        probe.settimeout(3.0)
+        probe.sendall(amqp_header)
+        survived = bool(probe.recv(4096))
+    except OSError:
+        survived = False
     finally:
-        if sock:
-            try:
-                sock.close()
-            except Exception:
-                pass
+        if probe is not None:
+            probe.close()
 
     elapsed = time.monotonic() - start
     metrics.record_scenario('malformed_frame', {
-        'frames_sent': accepted,
+        'frames_attempted': attempted,
+        'frames_sent': sent,
         'target': num_frames,
-        'errors': errors,
+        'connections_handshaken': connections,
+        'handshake_errors': handshake_errors,
+        'send_errors': send_errors,
+        'broker_survived': survived,
         'elapsed_s': round(elapsed, 3),
     })
+    if attempted != num_frames:
+        raise AssertionError(
+            f"only {attempted}/{num_frames} malformed frame cases reached "
+            f"the established protocol state"
+        )
+    if not survived:
+        raise AssertionError("broker did not accept a fresh AMQP connection after malformed frames")
 
 
 # ---------------------------------------------------------------------------
