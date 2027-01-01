@@ -48,7 +48,7 @@ The WSS path may terminate at the HyrxMQ broker or another compatible AMQP 0-9-1
 6. **Existing ABI stability:** inventory the current raw C/WASM ABI and JavaScript facade before changing them. Prefer additive, versioned exports and facade methods. No silent ABI break.
 7. **Browser execution:** the embedded path must work in supported browser runtimes and Web Workers where feasible. Threading/shared-memory requirements must be stated separately; do not infer concurrency support from browser compatibility.
 8. **No application-specific policy:** no Chronos Aquarium, simulation, biological, or other consumer-specific concepts belong in HyrxWASM.
-9. **No speculative wire binding:** AMQP 0-9-1 over WebSocket requires a defined and tested framing/subprotocol profile. Do not assume that an arbitrary WebSocket binary message boundary is an AMQP frame boundary or that an undocumented `amqp` subprotocol is universally interoperable.
+9. **No speculative wire binding:** AMQP 0-9-1 over WebSocket requires a defined and tested framing/subprotocol profile. Do not assume that an arbitrary WebSocket binary message boundary is an AMQP frame boundary or that an undocumented `hyrx-amqp091` subprotocol is universally interoperable.
 10. **No feature laundering:** AMQP extensions (including `basic.nack` and publisher confirms) must be labelled as extensions, not core 0-9-1 methods.
 
 ## 3. Baseline and known implementation
@@ -334,7 +334,7 @@ The earlier HyrxWASM assessment and package documentation must be reconciled as 
 - [x] Inspected the native Hyrx AMQP adapter and core: headers exchange and binding-argument semantics already exist there as a reuse candidate.
 - [x] Inspected native message/property handling: `publish_with_props` carries property flags and raw bytes, while ordinary publish documents the incomplete content-property path.
 - [x] Inspected the field-table implementation and confirmed it is a limited subset, not a complete AMQP field-value algebra.
-- [x] Inspected the Go benchmark transport seam: TCP and RFC 7395 WebSocket with `amqp` subprotocol and `/ws` endpoint precedent exists, but no browser JS/WASM client is established by that code.
+- [x] Inspected the Go benchmark transport seam: TCP and custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket with `hyrx-amqp091` subprotocol and `/ws` endpoint precedent exists, but no browser JS/WASM client is established by that code.
 - [x] Added [M0 source audit and architecture decisions](../../docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md).
 - [x] Added the [initial AMQP semantic requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
 
@@ -342,13 +342,13 @@ The earlier HyrxWASM assessment and package documentation must be reconciled as 
 - [x] Select the normative AMQP 0-9-1 edition (original 13 November 2008 specification) and document source/licensing references in [HYRXWASM_AMQP_SPEC_BASELINE.md](../../docs/engineering/HYRXWASM_AMQP_SPEC_BASELINE.md).
 - [ ] Vendor or immutably pin the PDF/XML artefacts with SHA-256 and exact XML revision; record the applicable errata set.
 - [ ] Expand the initial domain-level matrix into a method/field-level traceability matrix for every in-scope class and method.
-- [ ] Verify the WSS endpoint's deployed RFC 7395 negotiation and browser CORS/origin/authentication behaviour against source and live integration tests.
+- [ ] Verify the WSS endpoint's deployed custom Hyrx AMQP 0-9-1 WebSocket binding negotiation and browser CORS/origin/authentication behaviour against source and live integration tests.
 - [ ] Finalise the exact embedded profile and extension policy with explicit dispositions for all optional, deprecated and broker-specific methods.
 
 **Corrected baseline facts:**
 - Headers exchange is not wholly absent from the repository: canonical Hyrx core routing supports it, but the WASM exchange matcher and public ABI do not yet expose header binding arguments or matching.
 - Native AMQP property-byte preservation exists in the adapter path; it is not currently exposed as a complete typed WASM message model.
-- A Go RFC 7395 transport example exists; it is not a browser-ready HyrxWASM client and does not complete M7.
+- A Go custom Hyrx AMQP 0-9-1 WebSocket binding transport example exists; it is not a browser-ready HyrxWASM client and does not complete M7.
 - The existing HyrxWASM qualification evidence validates engine-level scenarios, not the normative AMQP requirements in the new matrix.
 
 **Milestone disposition:** M0 is IN PROGRESS. M1–M8 remain NOT STARTED. No later milestone is marked complete by virtue of pre-existing broker or benchmark code.
@@ -431,13 +431,13 @@ Source: [RabbitMQ AMQP 0-9-1 errata](https://www.rabbitmq.com/amqp-0-9-1-errata)
 
 ### M7 transport substrate batch
 
-Added `src/hyrx_wasm/js/amqp_websocket.js`, a browser-native RFC 7395 binary WebSocket transport substrate. It requires `wss://` by default, offers and verifies the `amqp` subprotocol, sends only binary AMQP bytes (no JSON framing), receives ArrayBuffer/typed-array/Blob binary messages, and rejects text messages. An explicit localhost-only insecure mode exists for tests.
+Added `src/hyrx_wasm/js/amqp_websocket.js`, a browser-native custom Hyrx AMQP 0-9-1 WebSocket binding binary WebSocket transport substrate. It requires `wss://` by default, offers and verifies the `hyrx-amqp091` subprotocol, sends only binary AMQP bytes (no JSON framing), receives ArrayBuffer/typed-array/Blob binary messages, and rejects text messages. An explicit localhost-only insecure mode exists for tests.
 
-Added `src/hyrx_wasm/tests/amqp_websocket.test.mjs` covering secure URL policy, subprotocol negotiation, binary-only transport, text-frame rejection and connection state. The module has not yet been exported or wired into CI; it is only the transport substrate, not a complete AMQP protocol client or RFC 7395 interoperability qualification.
+Added `src/hyrx_wasm/tests/amqp_websocket.test.mjs` covering secure URL policy, subprotocol negotiation, binary-only transport, text-frame rejection and connection state. The module has not yet been exported or wired into CI; it is only the transport substrate, not a complete AMQP protocol client or custom Hyrx AMQP 0-9-1 WebSocket binding interoperability qualification.
 
 ### M7 transport integration update
 
-The RFC 7395 byte transport is now exported as `hyrx-wasm/amqp/websocket` and its browser-independent mock tests are included in the HyrxWASM CI semantic test command. The transport is not a complete protocol client: it does not yet send the AMQP protocol header, encode/decode AMQP frames or methods, negotiate connection.start/tune/open, implement heartbeats, or qualify against the deployed HyrxMQ WSS endpoint and a browser AMQP client.
+The custom Hyrx AMQP 0-9-1 WebSocket binding byte transport is now exported as `hyrx-wasm/amqp/websocket` and its browser-independent mock tests are included in the HyrxWASM CI semantic test command. The transport is not a complete protocol client: it does not yet send the AMQP protocol header, encode/decode AMQP frames or methods, negotiate connection.start/tune/open, implement heartbeats, or qualify against the deployed HyrxMQ WSS endpoint and a browser AMQP client.
 
 ### Consolidated milestone status at this checkpoint
 
@@ -496,9 +496,9 @@ Native tests now verify message-property clone ownership, byte-exact delivery, N
 
 The field-table decoder also preserves binary long-string values and accepts valid short-string keys such as x-death and connection.blocked; it enforces the protocol's 255-octet short-string limit and preserves embedded NUL rather than imposing a narrower invented identifier grammar.
 
-### M7 connection bootstrap — RFC 7395 over WebSocket
+### M7 connection bootstrap — custom Hyrx AMQP 0-9-1 WebSocket binding over WebSocket
 
-Added `src/hyrx_wasm/js/amqp_websocket_client.js` and exported it as `hyrx-wasm/amqp/websocket-client`. The client now performs the AMQP 0-9-1 connection bootstrap over the RFC 7395 binary WebSocket frame stream: protocol header, connection.start/start-ok with SASL PLAIN, connection.tune/tune-ok negotiation, connection.open/open-ok and channel.open/open-ok. It validates AMQP version, offered mechanisms, locale, frame-max and channel-max, and maps server connection.close into structured AMQP errors.
+Added `src/hyrx_wasm/js/amqp_websocket_client.js` and exported it as `hyrx-wasm/amqp/websocket-client`. The client now performs the AMQP 0-9-1 connection bootstrap over the custom Hyrx AMQP 0-9-1 WebSocket binding binary WebSocket frame stream: protocol header, connection.start/start-ok with SASL PLAIN, connection.tune/tune-ok negotiation, connection.open/open-ok and channel.open/open-ok. It validates AMQP version, offered mechanisms, locale, frame-max and channel-max, and maps server connection.close into structured AMQP errors.
 
 Mock-broker tests exercise the handshake, channel opening, close sequence and rejection when PLAIN is not offered. The transport still has no live broker/browser interoperability qualification. Message/topology method coverage, consumer delivery dispatch, heartbeat scheduling, channel close/error handling, broker authentication variants and a deployed WSS endpoint remain outstanding; M7 is PARTIAL, not complete.
 
@@ -510,7 +510,7 @@ The public C ABI is now version 1.3 with 39 exports. Rows 36–39 in `HYRXWASM_A
 
 The Basic content-property model is now integrated with the WASM message ABI (1.3/39 exports). The message envelope stores encoded Basic content headers, and cloning/delivery preserve them. The JS facade exposes decoded Basic properties and typed field-table headers. Native and actual-WASM tests cover round-trip, ownership, short-buffer no-write, invalid-delivery sentinels, the 1 MiB cap and allocation-failure rollback.
 
-The WebSocket client now completes the AMQP 0-9-1 connection bootstrap and channel-open handshake over RFC 7395: protocol header, SASL PLAIN start/start-ok, tune/tune-ok, connection open/open-ok and channel open/open-ok. Mock-broker tests exercise the negotiation and refusal of unsupported SASL.
+The WebSocket client now completes the AMQP 0-9-1 connection bootstrap and channel-open handshake over custom Hyrx AMQP 0-9-1 WebSocket binding: protocol header, SASL PLAIN start/start-ok, tune/tune-ok, connection open/open-ok and channel open/open-ok. Mock-broker tests exercise the negotiation and refusal of unsupported SASL.
 
 **Milestone status remains:** M1 implementation advanced; normative/differential qualification pending. M7 PARTIAL; no complete exchange/queue/basic method surface, delivery dispatch, heartbeat scheduler or live WSS broker/browser qualification. M2/M3 remain partial, M4 and M6 remain unstarted, and M5/M8 remain partial.
 
@@ -541,7 +541,7 @@ The remote WebSocket channel now implements confirm.select/confirm.select-ok, se
 
 ### M7 negotiated heartbeat support
 
-The RFC 7395 frame stream now schedules heartbeat frames at half the negotiated interval and closes the stream if no inbound AMQP frame arrives within two heartbeat intervals. The heartbeat timer is cleared on normal close and protocol failure. A timed mock-transport test verifies heartbeat emission. Mandatory returns, unsolicited multi-channel dispatch, broker authentication variants and live broker/browser interoperability remain outstanding.
+The custom Hyrx AMQP 0-9-1 WebSocket binding frame stream now schedules heartbeat frames at half the negotiated interval and closes the stream if no inbound AMQP frame arrives within two heartbeat intervals. The heartbeat timer is cleared on normal close and protocol failure. A timed mock-transport test verifies heartbeat emission. Mandatory returns, unsolicited multi-channel dispatch, broker authentication variants and live broker/browser interoperability remain outstanding.
 
 
 ### M7 mandatory Basic returns
@@ -562,7 +562,7 @@ The WebSocket channel now permits mandatory Basic publishes and assembles basic.
 | M4 — returns/confirms/transactions | PARTIAL | Embedded mandatory returns and synchronous confirms; remote mandatory returns, publisher confirms and tx methods. Embedded atomic transactions remain unimplemented. |
 | M5 — operation facade/errors | PARTIAL | Structured AMQP errors, channel-scoped delivery validation, broker-initiated channel/connection close handling and per-channel async dispatch. Complete method-by-method error scope/precondition choreography and error precedence. |
 | M6 — conformance/differential qualification | NOT COMPLETE | Turn the 53-method/122-field inventory into executable normative obligations; complete protocol vectors, broker differential tests and actual browser/WSS interoperability. |
-| M7 — RFC 7395 WebSocket client | IMPLEMENTED SUBSET | RFC 7395 binary transport, AMQP 0-9-1 handshake, SASL PLAIN, negotiated tune, heartbeat, topology, Basic publish/get/consume, returns, confirms, transactions and channel-isolated async events. Additional SASL mechanisms and live broker/browser WSS proof remain. |
+| M7 — custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket client | IMPLEMENTED SUBSET | custom Hyrx AMQP 0-9-1 WebSocket binding binary transport, AMQP 0-9-1 handshake, SASL PLAIN, negotiated tune, heartbeat, topology, Basic publish/get/consume, returns, confirms, transactions and channel-isolated async events. Additional SASL mechanisms and live broker/browser WSS proof remain. |
 | M8 — release/handover | NOT COMPLETE | Green full CI, conformance report, version/release artefacts, support matrix and final handover checklist. |
 
 The PI remains **open**. A documented profile restriction is not counted as implementation of the omitted feature; every required method/field must end with either tested implementation or an explicit, approved profile disposition. The remaining blockers are normative/differential qualification, incomplete embedded semantics and live browser/broker WSS proof.
