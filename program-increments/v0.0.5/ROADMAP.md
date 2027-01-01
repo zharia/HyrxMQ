@@ -293,12 +293,21 @@ finished successfully. The legacy persistence FFI workflow is manual-only.
 **Gate:** F (Interoperability)
 
 ### M6.1 Extended client matrix
-- **Gap:** pika, amqplib, RabbitMQ Java and `amqp091-go` pass; the protocol
-  matrix (confirms, QoS, mandatory/return, heartbeat, reconnect) is not run for
-  every client.
-- **Cost:** M · **Risk:** low.
-- **Acceptance:** each client exercises the full protocol matrix.
-- **Evidence:** an interop matrix report per client × feature.
+- **Status:** AUTOMATION ADDED; first CI qualification pending.
+- **Gap:** existing individual probes cover a useful but non-uniform feature
+  subset. Confirms, QoS, mandatory/return, heartbeat, reconnect, nack/requeue,
+  transactions and TLS are not yet exercised consistently for every client.
+- **Automation:** added `.github/workflows/hyrx-client-interop.yml`. It builds
+  the listener, runs the Node `amqplib`, RabbitMQ Java and Go
+  `amqp091-go` suites, then runs Pika's content-frame, get/ack and large-body
+  suite. The first workflow result is authoritative; a workflow start alone
+  is not a PASS.
+- **Acceptance:** each advertised client × feature cell has a named test,
+  machine-readable result and explicit PASS / FAIL / NOT PROVEN disposition.
+  Extend the matrix to confirms, QoS, mandatory/return, heartbeat, TLS,
+  multiple consumers, nack/requeue, transactions where supported and reconnect.
+- **Evidence required:** per-client report and workflow link; do not infer
+  untested feature cells from a basic publish/consume pass.
 
 ### M6.2 Long-running reconnect / failover
 - **Status:** PASS — Pika baseline; cross-client completion NOT PROVEN.
