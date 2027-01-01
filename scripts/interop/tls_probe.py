@@ -422,9 +422,9 @@ def main():
         client_ext = os.path.join(workdir, "expired-client.ext")
         with open(client_ext, "w") as ext:
             ext.write(
-                "basicConstraints=critical,CA:FALSE\\n"
-                "keyUsage=critical,digitalSignature,keyEncipherment\\n"
-                "extendedKeyUsage=clientAuth\\n"
+                "basicConstraints=critical,CA:FALSE\n"
+                "keyUsage=critical,digitalSignature,keyEncipherment\n"
+                "extendedKeyUsage=clientAuth\n"
             )
         try:
             subprocess.run(
@@ -455,7 +455,7 @@ def main():
                 ftype, payload = read_frame(expired_sock)
                 rejected = not (
                     ftype == 1 and len(payload) >= 4
-                    and payload[0:4] == b"\\x00\\x0a\\x00\\x0a"
+                    and payload[0:4] == b"\x00\x0a\x00\x0a"
                 )
                 detail = "no AMQP connection.start received" if rejected else "server accepted expired client certificate"
             except (ssl.SSLError, OSError, socket.timeout) as exc:
