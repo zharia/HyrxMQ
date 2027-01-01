@@ -60,6 +60,17 @@ implementation:
       license: MIT
       version: v0.10.0-2-g07dbfcb
 
+verification:
+  latest_scope_enforcement:
+    commit: 16bde2f85637c5fe8ed778f92dc24a6162641887
+    fast_ci_run: 53119336407
+    fast_ci_run_number: 513
+    broker_build_and_regressions: passed
+    docker_image_and_authentication: passed
+    volatile_restart_state_reset: passed
+    product_qualification_filter_syntax: passed
+    hyrxwasm_extended_soak: in_progress_at_recording
+
 evidence:
   tests:
     command: pixi run test
