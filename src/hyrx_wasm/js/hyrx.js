@@ -236,6 +236,46 @@ export class HyrxEngine {
     }
   }
 
+  /// Atomically publish one message to a unique set of queues.
+  publishToQueues(routingKey, payload, queueNames, metadata = {}) {
+    if (!Array.isArray(queueNames) || queueNames.length === 0 || queueNames.length > 256) {
+      throw new RangeError('queueNames must contain between 1 and 256 queue names');
+    }
+    const exp = this._exports();
+    const rkBytes = this._encodeString(routingKey, 'routingKey');
+    const queueBytes = queueNames.map(name => this._encodeString(name, 'queueName'));
+    const payloadBytes = this._encodePayload(payload);
+    const meta = this._encodeMetadata(metadata);
+    const stringBytes = rkBytes.length + 1 + queueBytes.reduce((sum, bytes) => sum + bytes.length + 1, 0);
+    const dataBytes = stringBytes + payloadBytes.length + meta.headerBytes.length + meta.contentPropertiesBytes.length;
+    const pointerOffset = (dataBytes + 3) & ~3;
+    const total = pointerOffset + queueNames.length * 4;
+    const ptr = this._allocate(total);
+    try {
+      const memory = new Uint8Array(exp.memory.buffer);
+      let offset = ptr;
+      memory.set(rkBytes, offset); offset += rkBytes.length; memory[offset++] = 0;
+      const pointerArray = new Uint32Array(exp.memory.buffer, ptr + pointerOffset, queueNames.length);
+      for (let i = 0; i < queueBytes.length; i++) {
+        pointerArray[i] = offset;
+        memory.set(queueBytes[i], offset); offset += queueBytes[i].length; memory[offset++] = 0;
+      }
+      const payloadStart = offset;
+      memory.set(payloadBytes, offset); offset += payloadBytes.length;
+      const headersStart = offset;
+      memory.set(meta.headerBytes, offset); offset += meta.headerBytes.length;
+      const propertiesStart = offset;
+      memory.set(meta.contentPropertiesBytes, offset);
+      return exp.hyrx_publish_to_queues_with_envelope(
+        ptr, payloadStart, payloadBytes.length, ptr + pointerOffset, queueNames.length,
+        meta.messageId, headersStart, meta.headerBytes.length,
+        propertiesStart, meta.contentPropertiesBytes.length
+      );
+    } finally {
+      exp.hyrx_free(ptr);
+    }
+  }
+
   /// Register a consumer. Returns consumer id.
   consume(queueName, prefetch = 256) {
     if (!Number.isInteger(prefetch) || prefetch < 1 || prefetch > 65536) {
