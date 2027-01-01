@@ -355,7 +355,10 @@ def _build_config(ignore_cli_args: Bool = False) raises -> HyrxMQConfig:
     var fallback_port = 5673
     if has_config_file:
         fallback_port = cfg.port
-    cfg.port = _resolve_port(fallback_port, ignore_cli_args)
+    # A versioned file is the configuration authority; positional port is
+    # retained only for the no-file development invocation. Environment PORT
+    # remains the explicit override for either mode.
+    cfg.port = _resolve_port(fallback_port, ignore_cli_args or has_config_file)
 
     var log_level = getenv("HYRXMQ_LOG_LEVEL", "INFO")
     if log_level_rank(log_level) < 0:
