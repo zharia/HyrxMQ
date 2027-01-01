@@ -33,25 +33,46 @@ jobs:
         # present kind publishes v1.36.4 and v1.37.0 node images; Kubernetes
         # 1.38 has no kindest/node image yet, so 1.38 is not claimed tested.
         include:
-          - kubernetes_version: "1.36"
+          - kubernetes_version: "v1.36.8"
             kubectl_version: "v1.36.8"
             node_image: "kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed"
-          - kubernetes_version: "1.37"
+            build_node_image: false
+          - kubernetes_version: "v1.37.0"
             kubectl_version: "v1.37.4"
             node_image: "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5"
+            build_node_image: false
+          - kubernetes_version: "v1.38.0"
+            kubectl_version: "v1.38.0"
+            node_image: "kindest/node:ci-v1.38.0"
+            build_node_image: true
     steps:
       - name: Check out repository and submodules
         uses: actions/checkout@v5
         with:
           submodules: recursive
 
-      - name: Create ephemeral kind cluster
+      - name: Install kind
         uses: helm/kind-action@v1.15.2
         with:
-          cluster_name: hyrxmq-${{ matrix.kubernetes_version }}
-          node_image: ${{ matrix.node_image }}
-          kubectl_version: ${{ matrix.kubectl_version }}
-          wait: 120s
+          install_only: true
+
+      - name: Install matching kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: ${{ matrix.kubectl_version }}
+
+      - name: Build exact Kubernetes node image where kind has no published image
+        if: matrix.build_node_image
+        env:
+          KUBERNETES_VERSION: ${{ matrix.kubernetes_version }}
+          NODE_IMAGE: ${{ matrix.node_image }}
+        run: kind build node-image --image "${NODE_IMAGE}" "${KUBERNETES_VERSION}"
+
+      - name: Create ephemeral kind cluster
+        env:
+          NODE_IMAGE: ${{ matrix.node_image }}
+          CLUSTER_NAME: hyrxmq-${{ matrix.kubernetes_version }}
+        run: kind create cluster --name "${CLUSTER_NAME}" --image "${NODE_IMAGE}" --wait 120s
 
       - name: Build commit-addressed test image
         id: build
