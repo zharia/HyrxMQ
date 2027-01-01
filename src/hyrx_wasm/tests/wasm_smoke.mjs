@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { HyrxEngine } from '../js/hyrx.js';
 import { encodeBasicContentHeader, decodeBasicContentHeader } from '../js/amqp_content_header.js';
+import { AMQPEmbeddedConnection } from '../js/amqp_embedded.js';
+import { field } from '../js/amqp_semantics.js';
 
 const wasmBytes = await readFile(new URL('../dist/hyrx.wasm', import.meta.url));
 globalThis.fetch = async () => new Response(wasmBytes, { status: 200 });
@@ -1794,6 +1796,29 @@ const uninitializedStatsView = new DataView(wasmExports.memory.buffer);
 for (let i = 0; i < 4; i++) assert.equal(uninitializedStatsView.getBigUint64(uninitializedStatsPointers[i], true), 0n);
 for (let i = 4; i < 6; i++) assert.equal(uninitializedStatsView.getUint32(uninitializedStatsPointers[i], true), 0);
 for (const pointer of uninitializedStatsPointers) wasmExports.hyrx_free(pointer);
+
+// The embedded headers exchange must not partially route when one matched
+// destination is full. This exercises the JS semantic facade over real WASM.
+const atomicEngine = new HyrxEngine();
+assert.equal(await atomicEngine.init(1, 'hyrx-headers-atomic-smoke'), true);
+const embedded = new AMQPEmbeddedConnection(atomicEngine);
+const embeddedChannel = embedded.createChannel();
+embeddedChannel.declareQueue('headers-atomic-a');
+embeddedChannel.declareQueue('headers-atomic-b');
+embeddedChannel.declareExchange('headers-atomic', 'headers');
+const headerBinding = new Map([['x-match', field('longstr', 'all')], ['x-tenant', field('longstr', 'a')]]);
+embeddedChannel.bindQueue('headers-atomic-a', 'headers-atomic', '', { arguments: headerBinding });
+embeddedChannel.bindQueue('headers-atomic-b', 'headers-atomic', '', { arguments: headerBinding });
+embeddedChannel.publish('', 'headers-atomic-b', 'occupy');
+const atomicFailure = embeddedChannel.publish('headers-atomic', 'route', 'payload', {
+  mandatory: true, properties: { headers: new Map([['x-tenant', field('longstr', 'a')]]) }
+});
+assert.equal(atomicFailure.routed, 0);
+assert.equal(atomicFailure.returned.replyCode, 312);
+assert.equal(atomicEngine.getQueueDepth('headers-atomic-a'), 0);
+assert.equal(atomicEngine.getQueueDepth('headers-atomic-b'), 1);
+embedded.close();
+atomicEngine.shutdown();
 
 const allocationWhileShutdown = wasmExports.hyrx_alloc(16);
 assert.ok(allocationWhileShutdown > 0, 'host allocator remains independent of engine lifecycle');
