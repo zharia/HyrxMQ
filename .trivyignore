@@ -4,3 +4,7 @@
 # it contains no credentials, tokens, keys or user-provided secret material.
 DS-0031
 KSV-01010
+# KSV-0125: release manifest intentionally specifies the project's own GHCR namespace.
+# Registry trust is established by the organisation's GHCR ownership and release
+# publishing controls; the manifest is rendered with a digest, never a tag.
+KSV-0125
