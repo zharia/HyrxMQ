@@ -291,6 +291,13 @@ export class HyrxEngine {
     );
   }
 
+  /// Discard a delivery without requeueing.
+  discard(consumerId, deliveryTag) {
+    return this._exports().hyrx_discard(
+      this._toUint64(consumerId, 'consumerId'), this._toUint64(deliveryTag, 'deliveryTag')
+    );
+  }
+
   /// Unregister a consumer.
   unregisterConsumer(consumerId) {
     return this._exports().hyrx_unregister_consumer(this._toUint64(consumerId, 'consumerId'));
