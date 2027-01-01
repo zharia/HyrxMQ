@@ -518,3 +518,17 @@ The WebSocket client now completes the AMQP 0-9-1 connection bootstrap and chann
 ### M2 ABI 1.4 — queue.purge
 
 The native queue and engine now expose a ready-message purge operation. It removes inbox/outbox messages, reports the number removed, and does not touch in-flight deliveries. The additive `hyrx_purge_queue` WASM export and JavaScript `HyrxEngine.purgeQueue` wrapper are integrated into `AMQPEmbeddedChannel.purgeQueue`. Native C and actual-WASM tests cover the purge count and invalid queue/engine lifecycle. ABI 1.4 now contains 40 exports. A live in-flight preservation partition and CI qualification remain outstanding.
+
+### M2/M3/M4 implementation tranche — embedded semantics
+
+The embedded facade now includes headers-exchange routing with typed x-match=all|any binding arguments; AMQP field-table keys follow short-string semantics (255 UTF-8 octets, NUL rejected) rather than an invented identifier grammar. Queue purge is implemented in the native queue/engine and exposed through ABI 1.4. It removes ready inbox/outbox messages and leaves in-flight deliveries intact.
+
+The embedded channel now assigns channel-scoped delivery tags and maps them to engine consumer deliveries. It supports basic.get, no-ack delivery settlement, exclusive consumers, per-consumer and channel-global prefetch-count limits, multi-ack, basic.nack/requeue and basic.recover(requeue=true). Publisher confirms are synchronous in-process acknowledgements; mandatory unroutable publishes return the original message and properties with NO_ROUTE. Transactions, requeue=false/dead-letter handling, no-local, byte-based QoS, full declaration argument equivalence and durable recovery remain incomplete.
+
+### M7 remote operation subset
+
+The WebSocket client now implements connection and channel negotiation plus exchange/queue declaration, binding/unbinding, queue purge/delete, Basic publish/get/consume, content-frame assembly, QoS, ack/reject/nack/recover and channel close. Consumer delivery is polled with nextDelivery(); unsolicited delivery events are not yet dispatched to independent per-channel queues. Mandatory returns, publisher confirms, transactions, heartbeat scheduling, multi-channel interleaving, and live broker/browser interoperability remain outstanding.
+
+### ABI 1.4 current state
+
+The current ABI is 1.4 with 40 exports. ABI 1.3/39-export entries above are historical milestones. ABI 1.4 adds hyrx_purge_queue; the 40-export matrix is authoritative. Native and actual-WASM tests have been extended for queue purge, but the complete CI run for the accumulated source changes remains pending. No CI pass is claimed.
