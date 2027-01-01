@@ -1,0 +1,273 @@
+import { AMQPWebSocketFrameStream } from './amqp_websocket.js';
+import { AMQP_FRAME, encodeFrame } from './amqp_frame_codec.js';
+import { encodeFieldTable, decodeFieldTable } from './amqp_field_codec.js';
+import { field, fieldTable, AMQPError, AMQP_REPLY } from './amqp_semantics.js';
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder('utf-8', { fatal: true });
+
+class Writer {
+  constructor() { this.parts = []; this.length = 0; }
+  push(bytes) { this.parts.push(bytes); this.length += bytes.length; }
+  u8(v) { this.push(Uint8Array.of(v)); }
+  u16(v) { this.push(Uint8Array.of(v >>> 8, v)); }
+  u32(v) { this.push(Uint8Array.of(v >>> 24, v >>> 16, v >>> 8, v)); }
+  shortstr(value) {
+    if (value.includes('\0')) throw new TypeError('AMQP short strings cannot contain NUL');
+    const bytes = encoder.encode(value);
+    if (bytes.length > 255) throw new RangeError('AMQP short string exceeds 255 octets');
+    this.u8(bytes.length); this.push(bytes);
+  }
+  longstr(bytes) {
+    const value = typeof bytes === 'string' ? encoder.encode(bytes) : bytes;
+    this.u32(value.length); this.push(value);
+  }
+  result() { const out = new Uint8Array(this.length); let offset = 0; for (const p of this.parts) { out.set(p, offset); offset += p.length; } return out; }
+}
+
+class Reader {
+  constructor(bytes) { this.bytes = bytes; this.offset = 0; }
+  take(n) {
+    if (this.offset + n > this.bytes.length) throw new RangeError('Truncated AMQP method payload');
+    const value = this.bytes.subarray(this.offset, this.offset + n);
+    this.offset += n; return value;
+  }
+  u8() { return this.take(1)[0]; }
+  u16() { return this.u8() * 256 + this.u8(); }
+  u32() { return this.u8() * 0x1000000 + this.u8() * 0x10000 + this.u8() * 0x100 + this.u8(); }
+  shortstr() { const value = decoder.decode(this.take(this.u8())); if (value.includes('\0')) throw new TypeError('AMQP short string contains NUL'); return value; }
+  longstr() { return this.take(this.u32()).slice(); }
+  table() {
+    const length = this.u32();
+    const bytes = new Uint8Array(length + 4);
+    new DataView(bytes.buffer).setUint32(0, length, false);
+    bytes.set(this.take(length), 4);
+    return decodeFieldTable(bytes);
+  }
+  get remaining() { return this.bytes.length - this.offset; }
+}
+
+function methodPayload(classId, methodId, writeFields) {
+  const writer = new Writer();
+  writer.u16(classId); writer.u16(methodId);
+  writeFields?.(writer);
+  return writer.result();
+}
+
+function minNonZero(left, right) {
+  if (left === 0) return right;
+  if (right === 0) return left;
+  return Math.min(left, right);
+}
+
+/**
+ * Minimal AMQP 0-9-1 connection/session bootstrap over RFC 7395 WebSocket.
+ * Implements connection.start/start-ok, tune/tune-ok, open/open-ok and
+ * channel.open/open-ok. Message methods are intentionally layered separately.
+ */
+export class AMQPWebSocketClient {
+  constructor(transport, {
+    username,
+    password,
+    virtualHost = '/',
+    locale = 'en_US',
+    clientProperties = null,
+    channelMax = 0,
+    frameMax = 131072,
+    heartbeat = 60,
+    timeoutMs = 10000
+  } = {}) {
+    if (typeof username !== 'string' || typeof password !== 'string') {
+      throw new TypeError('AMQP username and password are required');
+    }
+    if (username.includes('\0') || password.includes('\0')) throw new TypeError('AMQP PLAIN credentials cannot contain NUL');
+    if (typeof virtualHost !== 'string' || virtualHost.includes('\0')) throw new TypeError('virtualHost must be an AMQP short string');
+    if (!Number.isInteger(channelMax) || channelMax < 0 || channelMax > 0xffff) throw new RangeError('channelMax must be uint16');
+    if (!Number.isInteger(frameMax) || frameMax < 0 || (frameMax !== 0 && frameMax < 4096)) throw new RangeError('frameMax must be zero or at least 4096');
+    if (!Number.isInteger(heartbeat) || heartbeat < 0 || heartbeat > 0xffff) throw new RangeError('heartbeat must be uint16');
+    if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) throw new RangeError('timeoutMs must be positive');
+    this.stream = transport instanceof AMQPWebSocketFrameStream ? transport : new AMQPWebSocketFrameStream(transport);
+    this.credentials = { username, password };
+    this.virtualHost = virtualHost;
+    this.locale = locale;
+    this.clientProperties = clientProperties ?? fieldTable({
+      product: field('longstr', 'HyrxMQ'),
+      version: field('longstr', '1.0'),
+      platform: field('longstr', 'JavaScript/WebAssembly'),
+      capabilities: field('table', fieldTable({
+        publisher_confirms: field('bool', false),
+        consumer_cancel_notify: field('bool', true),
+        connection_blocked: field('bool', false)
+      }))
+    });
+    this.requested = { channelMax, frameMax, heartbeat };
+    this.timeoutMs = timeoutMs;
+    this.state = 'idle';
+    this.serverProperties = new Map();
+    this.channels = new Set();
+    this.frames = [];
+    this.waiters = [];
+    this.stream.onFrame(frame => {
+      const waiter = this.waiters.shift();
+      if (waiter) waiter.resolve(frame);
+      else this.frames.push(frame);
+    });
+    this.stream.onClose(detail => {
+      this.state = 'closed';
+      while (this.waiters.length) this.waiters.shift().reject(new Error('AMQP WebSocket session closed'));
+      this.closeDetail = detail;
+    });
+  }
+
+  async connect() {
+    if (this.state !== 'idle') throw new Error('AMQP client can only connect once');
+    this.state = 'connecting';
+    try {
+      await this.stream.connect();
+      const start = await this._expectMethod(10, 10, 0);
+      const startReader = new Reader(start.fields);
+      const major = startReader.u8();
+      const minor = startReader.u8();
+      this.serverProperties = startReader.table();
+      const mechanisms = decoder.decode(startReader.longstr()).split(' ').filter(Boolean);
+      const locales = decoder.decode(startReader.longstr()).split(' ').filter(Boolean);
+      if (startReader.remaining !== 0) throw new TypeError('Trailing bytes in connection.start');
+      if (major !== 0 || minor !== 9) throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED, `Server offered AMQP ${major}.${minor}; client requires 0-9-1`, 10, 10, 'connection');
+      if (!mechanisms.includes('PLAIN')) throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED, 'Server does not offer SASL PLAIN', 10, 10, 'connection');
+      const selectedLocale = locales.includes(this.locale) ? this.locale : locales[0];
+      if (!selectedLocale) throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED, 'Server offered no locales', 10, 10, 'connection');
+
+      const user = encoder.encode(this.credentials.username);
+      const pass = encoder.encode(this.credentials.password);
+      const response = new Uint8Array(user.length + pass.length + 2);
+      response.set(user, 1);
+      response[user.length + 1] = 0;
+      response.set(pass, user.length + 2);
+      this._sendMethod(0, 10, 11, writer => {
+        writer.push(encodeFieldTable(this.clientProperties));
+        writer.shortstr('PLAIN');
+        writer.longstr(response);
+        writer.shortstr(selectedLocale);
+      });
+
+      const tune = await this._expectMethod(10, 30, 0);
+      const tuneReader = new Reader(tune.fields);
+      const serverChannelMax = tuneReader.u16();
+      const serverFrameMax = tuneReader.u32();
+      const serverHeartbeat = tuneReader.u16();
+      if (tuneReader.remaining !== 0) throw new TypeError('Malformed connection.tune payload');
+      if (serverFrameMax !== 0 && serverFrameMax < 4096) {
+        throw new AMQPError(AMQP_REPLY.FRAME_ERROR, 'Server frame-max is below the AMQP minimum', 10, 30, 'connection');
+      }
+      this.channelMax = minNonZero(this.requested.channelMax, serverChannelMax);
+      this.frameMax = minNonZero(this.requested.frameMax, serverFrameMax);
+      this.heartbeat = minNonZero(this.requested.heartbeat, serverHeartbeat);
+      this.stream.parser.frameMax = this.frameMax;
+      this._sendMethod(0, 10, 31, writer => {
+        writer.u16(this.requested.channelMax);
+        writer.u32(this.requested.frameMax);
+        writer.u16(this.requested.heartbeat);
+      });
+
+      this._sendMethod(0, 10, 40, writer => {
+        writer.shortstr(this.virtualHost);
+        writer.shortstr('');
+        writer.u8(0);
+      });
+      const opened = await this._expectMethod(10, 41, 0);
+      const openReader = new Reader(opened.fields);
+      this.knownHosts = openReader.shortstr();
+      if (openReader.remaining !== 0) throw new TypeError('Trailing bytes in connection.open-ok');
+      this.state = 'open';
+      return Object.freeze({
+        serverProperties: this.serverProperties,
+        mechanisms,
+        locales,
+        channelMax: this.channelMax,
+        frameMax: this.frameMax,
+        heartbeat: this.heartbeat,
+        knownHosts: this.knownHosts
+      });
+    } catch (error) {
+      this.state = 'failed';
+      this.stream.close(1002, 'AMQP connection negotiation failed');
+      throw error;
+    }
+  }
+
+  async openChannel(channelId) {
+    if (this.state !== 'open') throw new Error('AMQP connection is not open');
+    if (!Number.isInteger(channelId) || channelId < 1 || channelId > 0xffff) throw new RangeError('channelId must be in 1..65535');
+    if (this.channelMax !== 0 && channelId > this.channelMax) {
+      throw new AMQPError(AMQP_REPLY.CHANNEL_ERROR, 'Channel exceeds negotiated channel-max', 20, 10, 'connection');
+    }
+    if (this.channels.has(channelId)) throw new AMQPError(AMQP_REPLY.RESOURCE_LOCKED, 'Channel is already open', 20, 10, 'connection');
+    this._sendMethod(channelId, 20, 10, writer => writer.shortstr(''));
+    const opened = await this._expectMethod(20, 11, channelId);
+    const reader = new Reader(opened.fields);
+    const outOfBand = reader.longstr();
+    if (outOfBand.length !== 0 || reader.remaining !== 0) throw new TypeError('Malformed channel.open-ok payload');
+    this.channels.add(channelId);
+    return channelId;
+  }
+
+  async close() {
+    if (this.state === 'closed') return;
+    if (this.state === 'open') {
+      this._sendMethod(0, 10, 50, writer => {
+        writer.u16(200);
+        writer.shortstr('Goodbye');
+        writer.u16(0);
+        writer.u16(0);
+      });
+      try { await this._expectMethod(10, 51, 0); } catch {}
+    }
+    this.stream.close(1000, 'AMQP connection closed');
+    this.state = 'closed';
+    this.channels.clear();
+  }
+
+  _sendMethod(channel, classId, methodId, writeFields) {
+    this.stream.sendFrame(AMQP_FRAME.METHOD, channel, methodPayload(classId, methodId, writeFields));
+  }
+
+  async _nextFrame() {
+    if (this.frames.length) return this.frames.shift();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        const index = this.waiters.findIndex(item => item.resolve === wrappedResolve);
+        if (index >= 0) this.waiters.splice(index, 1);
+        reject(new Error('Timed out waiting for AMQP server frame'));
+      }, this.timeoutMs);
+      const wrappedResolve = frame => { clearTimeout(timer); resolve(frame); };
+      const wrappedReject = error => { clearTimeout(timer); reject(error); };
+      this.waiters.push({ resolve: wrappedResolve, reject: wrappedReject });
+    });
+  }
+
+  async _expectMethod(classId, methodId, channel) {
+    while (true) {
+      const frame = await this._nextFrame();
+      if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
+      if (frame.type !== AMQP_FRAME.METHOD || frame.channel !== channel || frame.payload.length < 4) {
+        throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Unexpected AMQP frame during method negotiation', 0, 0, channel === 0 ? 'connection' : 'channel');
+      }
+      const reader = new Reader(frame.payload);
+      const receivedClass = reader.u16();
+      const receivedMethod = reader.u16();
+      if (receivedClass === classId && receivedMethod === methodId) {
+        return { fields: reader.take(reader.remaining), frame };
+      }
+      if (receivedClass === 10 && receivedMethod === 50 && channel === 0) {
+        const replyCode = reader.u16();
+        const replyText = reader.shortstr();
+        const failedClass = reader.u16();
+        const failedMethod = reader.u16();
+        throw new AMQPError(replyCode, replyText, failedClass, failedMethod, 'connection');
+      }
+      throw new AMQPError(AMQP_REPLY.COMMAND_INVALID,
+        `Expected AMQP method ${classId}.${methodId}, received ${receivedClass}.${receivedMethod}`,
+        receivedClass, receivedMethod, channel === 0 ? 'connection' : 'channel');
+    }
+  }
+}
