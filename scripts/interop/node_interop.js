@@ -23,6 +23,8 @@ const URL = `amqp://${encodeURIComponent(USER)}:${encodeURIComponent(PASS)}@${HO
 
 const EXCH = 'node-ex';
 const QUEUE = 'node-q';
+const GET_QUEUE = 'node-get-q';
+const GET_BODY = 'node-basic-get-body';
 const RK = 'node-key';
 const N = 10;
 const UNROUTABLE_RK = 'node-no-route';
@@ -71,7 +73,8 @@ async function main() {
     await withTimeout(ch.assertExchange(EXCH, 'direct', { durable: false, autoDelete: true }), 10000, 'exchange.declare');
     await withTimeout(ch.assertQueue(QUEUE, { durable: false, exclusive: true }), 10000, 'queue.declare');
     await withTimeout(ch.bindQueue(QUEUE, EXCH, RK), 10000, 'queue.bind');
-    note(`declared direct '${EXCH}', queue '${QUEUE}', bind '${RK}'`);
+    await withTimeout(ch.prefetch(10), 10000, 'basic.qos');
+    note(`declared direct '${EXCH}', queue '${QUEUE}', bind '${RK}'; prefetch=10`);
 
     const received = [];
     await withTimeout(
@@ -106,6 +109,28 @@ async function main() {
     }
     if (received.length !== N) fail(`expected ${N} deliveries, got ${received.length}`);
     if (failures.length === 0) note(`consumed ${received.length} messages, bodies verified`);
+
+    // ---- basic.get and get-empty on a queue without a consumer ----
+    await withTimeout(ch.assertQueue(GET_QUEUE, { durable: false, exclusive: true }), 10000, 'get queue.declare');
+    await withTimeout(
+      new Promise((res, rej) => {
+        ch.sendToQueue(GET_QUEUE, Buffer.from(GET_BODY, 'utf8'), { persistent: false },
+          (err) => (err ? rej(err) : res()));
+      }),
+      10000, 'get queue publish'
+    );
+    await withTimeout(ch.waitForConfirms(), 10000, 'get queue publisher confirm');
+    const got = await withTimeout(ch.get(GET_QUEUE, { noAck: false }), 10000, 'basic.get');
+    if (got === false) {
+      fail('basic.get returned empty after publish');
+    } else {
+      const body = got.content.toString('utf8');
+      if (body !== GET_BODY) fail(`basic.get body mismatch: expected ${JSON.stringify(GET_BODY)}, got ${JSON.stringify(body)}`);
+      ch.ack(got);
+      const empty = await withTimeout(ch.get(GET_QUEUE, { noAck: false }), 10000, 'basic.get empty');
+      if (empty !== false) fail('basic.get did not return empty after ack');
+      else note('basic.get body verified, acked, then get-empty verified');
+    }
 
     // ---- basic.return for a mandatory unroutable publish ----
     let returned = null;
