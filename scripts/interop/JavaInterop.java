@@ -3,6 +3,7 @@ import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.ConnectionFactory;
 import com.rabbitmq.client.DefaultConsumer;
 import com.rabbitmq.client.Envelope;
+import com.rabbitmq.client.GetResponse;
 import com.rabbitmq.client.AMQP;
 
 import java.nio.charset.StandardCharsets;
@@ -35,6 +36,8 @@ public class JavaInterop {
 
     static final String EXCH = "java-ex";
     static final String QUEUE = "java-q";
+    static final String GET_QUEUE = "java-get-q";
+    static final String GET_BODY = "java-basic-get-body";
     static final String RK = "java-key";
     static final String UNROUTABLE_RK = "java-no-route";
     static final String MSG_PREFIX = "java-msg-";
@@ -71,6 +74,8 @@ public class JavaInterop {
             ch.queueBind(QUEUE, EXCH, RK);
             note("declared direct '" + EXCH + "', queue '" + QUEUE + "', bind '" + RK + "'");
 
+            ch.basicQos(10);
+            note("basic.qos prefetch=10 OK");
             ch.confirmSelect();
 
             final BlockingQueue<String> received = new LinkedBlockingQueue<>();
@@ -103,6 +108,25 @@ public class JavaInterop {
             }
             if (failures.isEmpty()) {
                 note("consumed " + consumed + " messages, bodies verified");
+            }
+
+            // ---- basic.get and get-empty on a queue without a consumer ----
+            ch.queueDeclare(GET_QUEUE, false, true, true, (Map<String, Object>) null);
+            ch.basicPublish("", GET_QUEUE, null, GET_BODY.getBytes(StandardCharsets.UTF_8));
+            GetResponse get = ch.basicGet(GET_QUEUE, false);
+            if (get == null) {
+                fail("basic.get returned empty after publish");
+            } else {
+                String getBody = new String(get.getBody(), StandardCharsets.UTF_8);
+                if (!GET_BODY.equals(getBody)) {
+                    fail("basic.get body mismatch: expected " + quote(GET_BODY) + ", got " + quote(getBody));
+                }
+                ch.basicAck(get.getEnvelope().getDeliveryTag(), false);
+                if (ch.basicGet(GET_QUEUE, false) != null) {
+                    fail("basic.get did not return empty after ack");
+                } else {
+                    note("basic.get body verified, acked, then get-empty verified");
+                }
             }
 
             // ---- basic.return for a mandatory unroutable publish ----
