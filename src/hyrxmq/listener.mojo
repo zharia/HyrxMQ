@@ -1760,7 +1760,7 @@ struct WSSAMQPListener[Ops: FileSystemOps]:
 
     Thin WSS front end, structurally the TCP/UDS twins: it owns a
     WSSListener (bind/start/accept + the TLS setup + the RFC 6455 /
-    RFC 7395 upgrade — ALL of them inside hyrx.transport so THIS file
+    custom AMQP 0-9-1 WebSocket upgrade — ALL of them inside hyrx.transport so THIS file
     never imports flare) and delegates ALL frame/header/handshake
     serving to the shared `AMQPConnServing[WSSConnection]`. The on-wire
     AMQP behavior is byte-identical to the TCP front end; only the byte
