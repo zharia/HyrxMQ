@@ -105,6 +105,10 @@ class BrokerSocket {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(40, 11)));
     } else if (classId === 40 && methodId === 20) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(40, 21)));
+    } else if (classId === 40 && methodId === 30) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(40, 31)));
+    } else if (classId === 40 && methodId === 40) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(40, 51)));
     } else if (classId === 50 && methodId === 10) {
       if (this.closeOnQueueDeclare) {
         this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(20, 40, w => {
@@ -219,6 +223,8 @@ test('WebSocket channel encodes topology, Basic publish and settlement methods',
     queue: 'generated-q', messageCount: 0, consumerCount: 0
   });
   assert.equal(await channel.bindQueue('generated-q', 'events', 'events.created'), true);
+  assert.equal(await channel.bindExchange('archive', 'events', 'events.created'), true);
+  assert.equal(await channel.unbindExchange('archive', 'events', 'events.created'), true);
   assert.equal(await channel.unbindQueue('generated-q', 'events', 'events.created'), true);
   assert.deepEqual(await channel.purgeQueue('generated-q'), { messageCount: 0 });
   assert.deepEqual(await channel.deleteQueue('generated-q'), { messageCount: 0 });
