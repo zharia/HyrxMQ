@@ -294,3 +294,13 @@ Full-repository CI [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/5
 ## AMQP semantic programme status
 
 The embedded AMQP semantic objective is first-class product scope; no TCP or network dependency is required for embedded operation. The current ABI 1.2 API remains an engine-level messaging interface rather than a complete AMQP semantic facade. The source audit found reusable native Hyrx headers-exchange and raw content-property paths, but neither is yet exposed as a complete typed WASM envelope. See [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md), the [M0 source audit](../../docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md) and the [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
+
+
+## Embedded AMQP semantic modules
+
+The package exposes two transport-independent modules in addition to the low-level engine facade:
+
+- `hyrx-wasm/amqp` — canonical typed field values, field tables, basic content properties, message envelope validation, AMQP reply errors and explicit capability declarations.
+- `hyrx-wasm/amqp/field-codec` — AMQP 0-9-1 field-table and field-array byte encoding/decoding.
+
+These modules do not open sockets and are suitable for an in-process browser application. They are not yet a complete AMQP connection/channel implementation, and the field codec is not yet connected to the current WASM message ABI. The embedded engine currently stores only its existing payload/metadata representation. Do not infer publisher confirms, mandatory returns, transactions, full AMQP property preservation, or RFC 7395 transport support from these modules.
