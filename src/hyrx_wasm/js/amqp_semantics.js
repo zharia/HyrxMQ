@@ -38,7 +38,7 @@ export function field(type, value) {
     if (value < min || value > max) throw new RangeError(`${type} value is out of range`);
   } else if (type === 'bool') {
     if (typeof value !== 'boolean') throw new TypeError('bool requires a boolean');
-  } else if (type === 'string' || type === 'longstr') {
+  } else if (type === 'longstr') {
     assertText(value, type);
   } else if (type === 'float32' || type === 'float64') {
     if (typeof value !== 'number' || !Number.isFinite(value)) {
