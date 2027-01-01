@@ -50,6 +50,9 @@ jobs:
       - name: Qualify runtime structured logging and connection correlation
         run: python scripts/interop/logging_probe.py
 
+      - name: Qualify bounded shutdown with an active TCP peer
+        run: python scripts/interop/shutdown_probe.py
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
