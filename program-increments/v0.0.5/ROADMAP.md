@@ -441,6 +441,8 @@ envelope in PR5.
 - `program-increments/v0.0.4/reports/PERF_OPTIMIZATION.md` — hot-path history
 - `KUBERNETES.md`, `CHANGELOG.md`, `RELEASE_NOTES.md`
 
-### Latest WSS fixture correction
+### Latest WSS close-code regression
 
-The WSS test fixture now uses the AMQP minimum valid `frame_max` of 4096; the prior 512-byte fixture was invalid under the production configuration validator. [Fast CI #719](https://github.com/zharia/HyrxMQ/actions/runs/53199432720) compiled the fixture and passed the other WSS stages, but the close-code integration row still FAILS: `read_solo_method` receives a non-binary WS frame where it expects the AMQP `connection.close-ok` reply. This means the close-ok-before-WebSocket-CLOSE ordering is not yet proven. The WSS close path remains OPEN and is a release blocker until the AMQP close-ok binary message is observed before WS CLOSE code 1000, with a passing repeatable CI run. Temporary diagnostic prints have been removed; no success is claimed.
+The 4096-byte AMQP frame ceiling and valid heartbeat padding remain in place. Fast CI #719 exposed a failure in the close-code test fixture: its AMQP `connection.close` arguments contained the reply code, reply text and only the class-id, omitting the required two-byte method-id. The production service therefore rejected the malformed frame and failed closed; the observed WebSocket CLOSE was not evidence of incorrect close-ok ordering.
+
+The fixture now emits both 16-bit failing-method fields (zero/zero). The dose assertion now matches the listener contract: the valid connection.close request is dispatched, close-ok is written, the slot is torn down, and the following bounded dose observes EOF. The correction is under verification in [fast CI #720](https://github.com/zharia/HyrxMQ/actions/runs/53199939475). Status remains NOT PROVEN until the complete WSS/TLS job passes; no release sign-off is implied.
