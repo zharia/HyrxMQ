@@ -46,7 +46,7 @@ from hyrx.core.storage import (
 from hyrxmq.config import HyrxMQConfig
 from hyrxmq.listener import AMQPListener, UDSAMQPListener, WSSAMQPListener
 from hyrxmq.shutdown import install_shutdown_signal_handler
-from hyrxmq.logging import log_level_rank
+from hyrxmq.logging import emit_log, log_level_rank
 from hyrx.core.storage import FileSystemOps
 
 
@@ -300,13 +300,10 @@ def _run_wss_maybe(var cfg: HyrxMQConfig) raises -> Bool:
     _attach_storage_journal_wss(wlistener, _resolve_storage_mode())
     if not wlistener.start():
         raise "main_listen: wss listener failed to start"
-    print(
-        "HyrxMQ "
-        + node
-        + " listening on wss://"
-        + host
-        + ":"
-        + String(wlistener.port())
+    emit_log(
+        "INFO", "listener", "listener.started",
+        "\"transport\":\"wss\",\"port\":" + String(wlistener.port()),
+        "process",
     )
     wlistener.serve_forever()
     _ = wlistener.checkpoint_storage()
@@ -402,7 +399,11 @@ def main() raises:
         _attach_storage_journal_uds(ulistener, _resolve_storage_mode())
         if not ulistener.start():
             raise "main_listen: uds listener failed to start"
-        print("HyrxMQ " + node + " listening on uds:" + ulistener.path())
+        emit_log(
+            "INFO", "listener", "listener.started",
+            "\"transport\":\"uds\"",
+            "process",
+        )
         ulistener.serve_forever()
         _ = ulistener.checkpoint_storage()
         return
@@ -426,19 +427,19 @@ def main() raises:
             tls_allow_self_signed,
             tls_ca_path,
         )
-        if tls_verify_peer:
-            print("HyrxMQ " + node + " TCP TLS enabled (mutual TLS)")
-        else:
-            print("HyrxMQ " + node + " TCP TLS enabled")
+        emit_log(
+            "INFO", "listener", "listener.tls.enabled",
+            "\"transport\":\"tcp\",\"mutual_tls_required\":"
+            + String(tls_verify_peer),
+            "process",
+        )
     if not listener.start():
         raise "main_listen: listener failed to start"
-    print(
-        "HyrxMQ "
-        + node
-        + " listening on "
-        + host
-        + ":"
-        + String(listener.port())
+    emit_log(
+        "INFO", "listener", "listener.started",
+        "\"transport\":\"tcp\",\"port\":" + String(listener.port())
+        + ",\"tls_enabled\":" + String(tls_on),
+        "process",
     )
     listener.serve_forever()
     # Publish the topology checkpoint before reclaiming the covered Rust WAL
@@ -446,4 +447,8 @@ def main() raises:
     _ = listener.checkpoint_storage()
     listener.flush_storage()
     listener.stop()
-    print("HyrxMQ " + node + " shut down cleanly")
+    emit_log(
+        "INFO", "listener", "broker.process.stopped",
+        "\"exit_code\":0",
+        "process",
+    )
