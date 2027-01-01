@@ -138,7 +138,7 @@
       "global_ordering_under_concurrent_publishers",
       "acknowledgement_idempotence_across_ambiguous_network_failures",
       "certificate_revocation_checking_crl_or_ocsp",
-      "certificate_expiry_specific_negative_probe_pending_fast_ci_696_and_multi_client_160",
+      "certificate_expiry_specific_negative_probe_pending_fast_ci_696",
       "production_capacity_envelope_and_host_rss_headroom"
     ]
   }
