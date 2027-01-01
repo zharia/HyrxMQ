@@ -358,11 +358,10 @@ The package exports:
 
 #### Embedded semantic profile
 
-The embedded API has no TCP or WebSocket dependency. It currently implements direct/fanout/topic/default/headers routing, typed x-match headers bindings, queue purge/delete, Basic content properties, mandatory returns, synchronous publisher confirms, channel-scoped delivery tags, basic.get, consume/cancel, no-ack and exclusive consumers, count-based per-consumer/global QoS, ack/multi-ack, nack/reject requeue or discard, and basic.recover(requeue=true).
+The embedded API has no TCP or WebSocket dependency. It currently implements direct/fanout/topic/default/headers routing, typed x-match headers bindings, generated queue names, durable-as-volatile metadata, exclusive queue ownership, auto-delete queue/exchange lifecycle, declaration equivalence for implemented flags, if-unused/if-empty preconditions, queue purge/delete, Basic content properties, mandatory returns, synchronous publisher confirms, channel-scoped delivery tags, basic.get, consume/cancel, no-ack and exclusive consumers, count-based per-consumer/global QoS, ack/multi-ack, nack/reject requeue or discard, and basic.recover(requeue=true).
 
-This is a volatile in-process profile, not a durable broker. The following remain incomplete and are not implied by the current API:
-- Queue-exclusive ownership, generated queue names, queue auto-delete and full queue/exchange declaration equivalence.
-- General queue/exchange/consumer argument semantics, internal/alternate exchanges and exchange-to-exchange bindings.
+This is a volatile in-process profile, not a durable broker. Durable flags are metadata only and do not survive engine/process destruction. The following remain incomplete and are not implied by the current API:
+- Non-empty queue/exchange declaration argument semantics, alternate exchanges and exchange-to-exchange bindings. Queue-generated names, exclusive ownership, auto-delete and equivalence for implemented declaration flags are supported.
 - no-local consumers, byte-based QoS, recover(requeue=false) original-recipient redelivery and dead-letter routing.
 - Atomic embedded transactions and complete method-specific error/precondition choreography.
 - Full normative method/field conformance.
