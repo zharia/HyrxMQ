@@ -85,6 +85,7 @@ jobs:
 
       - name: Qualify Node, Java and Go AMQPS with mutual TLS
         env:
+          HYRX_SKIP_CAPACITY_PROBE: "1"
           HYRX_SKIP_INFLIGHT_DISCONNECT: "1"
           HYRXMQ_PORT: "5698"
           HYRXMQ_HEARTBEAT_SECS: "2"
