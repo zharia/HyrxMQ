@@ -59,3 +59,11 @@ struct Consumer(Copyable):
         """
         if self._active_deliveries > 0:
             self._active_deliveries -= 1
+
+    def record_ack_count(mut self, count: Int):
+        """Release the specified number of resolved deliveries from prefetch."""
+        if count <= 0:
+            return
+        self._active_deliveries -= count
+        if self._active_deliveries < 0:
+            self._active_deliveries = 0
