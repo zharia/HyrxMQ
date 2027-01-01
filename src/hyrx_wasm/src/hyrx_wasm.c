@@ -114,6 +114,15 @@ int hyrx_unbind_queue(const char *queue_name, const char *exchange_name, const c
 }
 
 /// Delete a queue. Returns message count or -1.
+uint32_t hyrx_purge_queue(const char *name) {
+    if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0xffffffffu; }
+    if (!name) { hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT); return 0xffffffffu; }
+    uint32_t result = hyrx_engine_purge_queue(g_engine, name);
+    if (result == 0xffffffffu) { hyrx_set_error(HYRX_WASM_ERROR_NOT_FOUND); return 0xffffffffu; }
+    hyrx_set_error(HYRX_WASM_ERROR_NONE);
+    return result;
+}
+
 int hyrx_delete_queue(const char *name) {
     if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return -1; }
     if (!name) { hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT); return -1; }
