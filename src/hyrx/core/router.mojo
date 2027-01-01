@@ -635,8 +635,9 @@ struct Router:
         exchange's pre-bound direct binding: exchange="" publishes to the
         queue named by the routing key).
 
-        Returns 0 when the queue is missing (silently unrouted — the
-        mandatory=1 wire path composes the basic.return; normative)."""
+        Returns 0 when the queue is missing (unrouted), -1 when the queue
+        exists but is at capacity. The AMQP service maps -1 to channel.close
+        RESOURCE_ERROR rather than silently discarding the message."""
         if queue_name not in self._queues:
             var buf = msg.take_payload()
             self._pool.release(buf^)
@@ -655,7 +656,7 @@ struct Router:
             return 1
         var buf = msg.take_payload()
         self._pool.release(buf^)
-        return 0
+        return -1
 
     # 0017 T1 additions (additive APIs — no existing method replaced):
     #
@@ -1016,12 +1017,18 @@ struct Router:
         copied and the payload bytes are COPIED per destination (no payload
         buffer is shared between queues).
 
-        Returns the number of queues the message was actually routed to,
-        i.e. the number of destinations whose enqueue() accepted the copy:
-        a destination at capacity silently drops its copy (audit §7).
+        Returns the number of queues accepted, 0 for an unroutable publish,
+        or -1 when any matched destination is at capacity.
 
-        Ownership: msg is consumed (destroyed after routing). Each queued
-        copy is owned by its destination Queue from enqueue() onwards.
+        Capacity is preflighted for EVERY matched destination before any
+        enqueue. A full fan-out destination therefore rejects the entire
+        publish atomically; no sibling queue receives a partial copy. The
+        AMQP service maps -1 to channel.close RESOURCE_ERROR (506), ensuring
+        the publisher never receives a false success/confirm for a dropped
+        message.
+
+        Ownership: msg is consumed (destroyed after routing), including on
+        capacity rejection. Each accepted queued copy is owned by its Queue.
         """
         if exchange_name not in self._exchanges:
             return 0
@@ -1082,19 +1089,24 @@ struct Router:
             queue_names = merged^
         var count = 0
 
-        # A single eligible queue can receive the consumed source Message
-        # directly. Preflight is non-consuming; Queue and Router are
-        # single-threaded, so this immediate enqueue cannot be displaced.
+        # Preflight ALL extant destinations before the first enqueue. A
+        # full destination rejects the whole publication, preserving atomic
+        # fan-out semantics and preventing a routed copy from disappearing
+        # silently while sibling queues receive theirs.
         var eligible_count = 0
         var only_queue = String("")
         for i in range(len(queue_names)):
-            if queue_names[i] in self._queues:
+            var candidate = queue_names[i]
+            if candidate in self._queues:
                 eligible_count += 1
-                only_queue = queue_names[i]
-        if (
-            eligible_count == 1
-            and self._queues[only_queue].has_capacity()
-        ):
+                only_queue = candidate
+                if not self._queues[candidate].has_capacity():
+                    return -1
+
+        # A single eligible queue can receive the consumed source Message.
+        # The preflight above and the single-threaded Router ensure this
+        # immediate enqueue cannot be displaced.
+        if eligible_count == 1:
             var journal_seq = self._journalize_enqueue(only_queue, msg)
             if journal_seq >= 0:
                 msg.set_storage_seq(journal_seq)
