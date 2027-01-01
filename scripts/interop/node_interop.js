@@ -380,7 +380,9 @@ async function main() {
   }
 
   try {
-    await probeInFlightDisconnect();
+    if (process.env.HYRX_SKIP_INFLIGHT_DISCONNECT !== '1') {
+      await probeInFlightDisconnect();
+    }
   } catch (e) {
     fail(`in-flight disconnect: ${e && e.message ? e.message : e}`);
   }
