@@ -289,9 +289,10 @@ and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions
 - **Implementation:** `emit_log()` writes one redacted JSON record to stdout.
   `HYRXMQ_LOG_LEVEL` accepts DEBUG/INFO/WARN/ERROR and is validated before
   startup. Connection accepted/refused/closed and AMQP method-dispatch events
-  carry the same per-connection correlation ID. Interop #120 passed the
+  carry the same per-connection correlation ID. Interop #127 passed the
   runtime probe with two simultaneous client connections, unique lifecycle
-  IDs, protocol-method correlation, severity filtering and secret redaction.
+  IDs, protocol-method and broker-operation correlation, severity filtering
+  and secret redaction.
 - **Broker-operation records:** source now emits correlated DEBUG/WARN events
   for queue declaration, successful publish routing, capacity rejection and
   acknowledgement requests. The strengthened per-connection runtime assertions
@@ -417,8 +418,6 @@ out of scope.
   in [interop #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475);
   connection-only in-flight redelivery also passes for all four clients.
   Queue cancellation requeues only the cancelled consumer's deliveries;
-  exact multi-consumer isolation passed in stress #21 / fast CI #652. Queue
-  cancellation now requeues only deliveries owned by the cancelled consumer;
   exact multi-consumer isolation passed in stress #21 and fast CI #652.
 - [x] Runtime volatile-only enforcement and product-qualification filtering
   passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/runs/53119336407).
