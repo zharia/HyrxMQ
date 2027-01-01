@@ -146,13 +146,20 @@ static void test_queue(void) {
     ASSERT(len == 3);
     ASSERT(payload[0] == 'a');
 
+    // Purge removes the remaining ready message but leaves tag1 in flight.
+    ASSERT(hyrx_queue_purge(q) == 1);
+    ASSERT(hyrx_queue_depth(q) == 0);
+    payload = hyrx_queue_read_payload(q, tag1, &len);
+    ASSERT(payload != NULL && len == 3 && memcmp(payload, "aaa", 3) == 0);
     ASSERT(hyrx_queue_acknowledge(q, tag1));
-    ASSERT(hyrx_queue_depth(q) == 1);
 
+    // Rejected deliveries return to the ready store and are purgeable.
+    hyrx_message_t *m3 = hyrx_message_create("key3", (uint8_t *)"ccc", 3);
+    ASSERT(m3 != NULL && hyrx_queue_enqueue(q, m3));
     uint64_t tag2 = hyrx_queue_dequeue(q);
     ASSERT(tag2 == 2);
     ASSERT(hyrx_queue_reject(q, tag2));
-    ASSERT(hyrx_queue_depth(q) == 1); // requeued to inbox, outbox empty
+    ASSERT(hyrx_queue_depth(q) == 1);
     ASSERT(hyrx_queue_purge(q) == 1);
     ASSERT(hyrx_queue_depth(q) == 0);
 
