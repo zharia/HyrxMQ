@@ -19,7 +19,7 @@
 #                       AMQPConnServing[WSSConnection]) — NO subprocess.
 #     wssamqp_refusal  the broker wrapper's normative "no cert source
 #                       configured" refusal (exact message shape).
-#   (b) subprotocol    RFC 7395: the 'amqp' subprotocol is REQUIRED (absent
+#   (b) subprotocol    custom Hyrx AMQP 0-9-1 WebSocket binding: the 'hyrx-amqp091' subprotocol is REQUIRED (absent
 #                       header / a wrong protocol list = HTTP 400).
 #   (c) roundtrip      publish + basic.get round trip through wss per the
 #                       listen-serve loop (byte-exact body; the broker's
@@ -353,7 +353,7 @@ def ws_upgrade_request(
     """One RFC 6455 browser-shape upgrade request.
 
     `origin` empty = no Origin header; `protocol` empty = the
-    Sec-WebSocket-Protocol header is ABSENT (the RFC 7395 negative row)."""
+    Sec-WebSocket-Protocol header is ABSENT (the custom Hyrx AMQP 0-9-1 WebSocket binding negative row)."""
     var req = (
         "GET " + resource + " HTTP/1.1\r\n"
         + "Host: localhost\r\n"
@@ -386,7 +386,7 @@ struct LiteWsMsg:
 
 struct WsClient:
     """The browser-side half: a TCP client speaking the upgrade + the
-    one-WS-message-per-AMQP-frame dialect (the RFC 7395 row shape). Every
+    one-WS-message-per-AMQP-frame dialect (the custom Hyrx AMQP 0-9-1 WebSocket binding row shape). Every
     reply the server writes is read back through real blocking reads."""
 
     var conn: TCPConnection
@@ -428,7 +428,7 @@ struct WsClient:
 
     def send_frame(mut self, var frame: List[UInt8]) raises:
         """ONE already-complete AMQP frame in ONE WS binary message (the
-        RFC 7395 row): the codec encoders (encode_method/header/body_frame)
+        custom Hyrx AMQP 0-9-1 WebSocket binding row): the codec encoders (encode_method/header/body_frame)
         already emit the full frame (type+channel+size+payload+0xCE), so the
         WS message payload IS the frame bytes — no re-wrapping."""
         self.send_ws_bin(frame^)
@@ -481,7 +481,7 @@ struct WsClient:
         return LiteWsMsg(opcode, payload^)
 
     def next_amqp_frame(mut self) raises -> AMQPFrame:
-        """The streaming RFC 7395 reader: pull WS messages into the codec
+        """The streaming custom Hyrx AMQP 0-9-1 WebSocket binding reader: pull WS messages into the codec
         until ONE complete AMQP frame parses (bounded, 64 messages). The
         server writes ONE WS message per send_bytes call and a broker
         response may carry SEVERAL AMQP frames (get-ok + header + body), so
@@ -521,7 +521,7 @@ struct WsClient:
         return mid^
 
     def read_solo_method(mut self) raises -> MethodID:
-        """RFC 7395 row: a single-frame reply rides EXACTLY ONE WS message
+        """custom Hyrx AMQP 0-9-1 WebSocket binding row: a single-frame reply rides EXACTLY ONE WS message
         with nothing left over inside it (the one-message-per-frame shape
         the handshake/declare rows require)."""
         var pending = self.codec.buffered_bytes()
@@ -535,7 +535,7 @@ struct WsClient:
         var mid = self.read_method()
         check(
             self.codec.buffered_bytes() == 0,
-            "one WS message == one complete AMQP frame (RFC 7395)",
+            "one WS message == one complete AMQP frame (custom Hyrx AMQP 0-9-1 WebSocket binding)",
         )
         return mid^
 
@@ -666,7 +666,7 @@ struct WsServer:
 
 def upgrade_check(mut client: WsClient, slot: Int) raises:
     """The 101 row: the upgrade's HTTP status, the RFC 6455 accept digest,
-    and the negotiated RFC 7395 subprotocol."""
+    and the negotiated custom Hyrx AMQP 0-9-1 WebSocket binding subprotocol."""
     check(slot >= 0, "the upgrade lands (a slot registers)")
     var row = client.read_http_row()
     check(row.find("HTTP/1.1 101") == 0, "upgrade answers with HTTP 101")
@@ -675,8 +675,8 @@ def upgrade_check(mut client: WsClient, slot: Int) raises:
         "the 101 carries the Sec-WebSocket-Accept digest",
     )
     check(
-        row.find("Sec-WebSocket-Protocol: amqp") > 0,
-        "the 101 negotiates the amqp subprotocol (RFC 7395)",
+        row.find("Sec-WebSocket-Protocol: hyrx-amqp091") > 0,
+        "the 101 negotiates the hyrx-amqp091 subprotocol (custom Hyrx AMQP 0-9-1 WebSocket binding)",
     )
 
 
@@ -686,7 +686,7 @@ def upgrade_check(mut client: WsClient, slot: Int) raises:
 # the CLOSE marker) forbids the TCP/UDS ping-pong interleave. The flow
 # therefore keeps the SAME semantics, only in three phases:
 #   WRITE  the client pre-writes the whole request session (every request
-#          in ONE WS binary message — the RFC 7395 client shape) plus the
+#          in ONE WS binary message — the custom Hyrx AMQP 0-9-1 WebSocket binding client shape) plus the
 #          release that makes the server's first exact-count read return:
 #          the final masked WS CLOSE (every row but (e), which uses the
 #          filler pad instead — see client_ws_pad);
@@ -999,10 +999,10 @@ def test_wssamqp_refusal() raises:
     )
 
 
-# ---- (b) the RFC 7395 subprotocol rows --------------------------------------
+# ---- (b) the custom Hyrx AMQP 0-9-1 WebSocket binding subprotocol rows --------------------------------------
 
 def test_wss_subprotocol_negative() raises:
-    """(b) RFC 7395: the upgrade MUST offer the amqp subprotocol. A request
+    """(b) custom Hyrx AMQP 0-9-1 WebSocket binding: the upgrade MUST offer the hyrx-amqp091 subprotocol. A request
     with NO Sec-WebSocket-Protocol and one offering ONLY other subprotocols
     are BOTH refused with the normative HTTP 400 row (the tier survives)."""
     var server = WsServer(0)
@@ -1031,7 +1031,7 @@ def test_wss_subprotocol_negative() raises:
     check(
         row2.find("HTTP/1.1 400") == 0,
         "subprotocol: an upgrade offering only OTHER subprotocols is "
-        "the normative HTTP 400 (RFC 7395)",
+        "the normative HTTP 400 (custom Hyrx AMQP 0-9-1 WebSocket binding)",
     )
     c2.conn.close()
 
@@ -1046,7 +1046,7 @@ def test_wss_subprotocol_negative() raises:
 
 def test_wss_roundtrip() raises:
     """(a+b+c+d-default) on ONE live connection: the in-proc boot, the
-    upgrade on the amqp subprotocol with an Origin NO allowlist contains
+    upgrade on the hyrx-amqp091 subprotocol with an Origin NO allowlist contains
     (the allow-all default row), then publish + basic.get + ack served
     byte-exact through the bounded doses (NO subprocess anywhere).
 
@@ -1061,7 +1061,7 @@ def test_wss_roundtrip() raises:
     # topology, publish, get, ack) + the final CLOSE, everything BEFORE the
     # blocking accept/doses — the pre-write batch (no threads, no short
     # read on this carrier until the CLOSE).
-    client.send_upgrade("/ws", "http://hyrxmq-browser.local", "amqp")
+    client.send_upgrade("/ws", "http://hyrxmq-browser.local", "hyrx-amqp091")
     write_handshake_session(client)
     write_declare_requests(client)
     write_publish_get_ack(client)
@@ -1102,7 +1102,7 @@ def test_wss_origin_rows() raises:
 
     # Row: a LISTED origin upgrades.
     var good = WsClient(listener.port())
-    good.send_upgrade("/ws", "http://listed.local", "amqp")
+    good.send_upgrade("/ws", "http://listed.local", "hyrx-amqp091")
     good.send_ws_bin(amqp_protocol_header())
     var slot = listener.accept_connection()
     check(slot.__bool__(), "origin: the LISTED origin upgrades")
@@ -1116,7 +1116,7 @@ def test_wss_origin_rows() raises:
 
     # Row: an UNLISTED origin gets the normative HTTP 403 row.
     var bad = WsClient(listener.port())
-    bad.send_upgrade("/ws", "http://unlisted.local", "amqp")
+    bad.send_upgrade("/ws", "http://unlisted.local", "hyrx-amqp091")
     check(
         serving_refuses_raises(listener),
         "origin: the unlisted origin is refused (the -1 contract)",
@@ -1163,7 +1163,7 @@ def test_wss_close_codes() raises:
     var server = WsServer(0)
     var p = server.bind()
     var client = WsClient(p)
-    client.send_upgrade("/ws", "http://hyrxmq-browser.local", "amqp")
+    client.send_upgrade("/ws", "http://hyrxmq-browser.local", "hyrx-amqp091")
     write_handshake_session(client)
     # The AMQP connection.close, channel 0, reply code 1000, "" text, then
     # the filler pad so the doses never park on a short read.
