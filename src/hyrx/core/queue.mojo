@@ -198,7 +198,7 @@ struct Queue:
         Router.queue_depth; this total feeds the x-max-length cap)."""
         return self._total_count()
 
-    def dequeue(mut self, consumer_id: UInt64 = UInt64(0)) -> Optional[Delivery]:
+    def dequeue(mut self, consumer_id: UInt64 = UInt64(18446744073709551615)) -> Optional[Delivery]:
         """Move next message to unacked, return delivery token.
 
         Returns None if no messages are available.
@@ -415,13 +415,13 @@ struct Queue:
     def ack_seqs_through(
         mut self,
         delivery_tag: UInt64,
-        consumer_id: UInt64 = UInt64(0),
+        consumer_id: UInt64 = UInt64(18446744073709551615),
     ) raises -> List[Int]:
         """Journal identities for the tag prefix owned by consumer_id.
 
-        consumer_id=0 retains the legacy queue-wide helper semantics for
-        low-level queue callers. Router callers pass the actual consumer so
-        sibling subscriptions' in-flight deliveries are not tombstoned.
+        consumer_id=UInt64::MAX is the low-level queue-wide sentinel.
+        Router callers pass the actual consumer ID (including zero) so sibling
+        subscriptions' in-flight deliveries are not tombstoned.
         """
         var out = List[Int]()
         for i in range(len(self._unacked_tags)):
@@ -431,7 +431,7 @@ struct Queue:
             if (
                 t in self._unacked
                 and (
-                    consumer_id == UInt64(0)
+                    consumer_id == UInt64(18446744073709551615)
                     or (
                         t in self._unacked_consumers
                         and self._unacked_consumers[t] == consumer_id
@@ -444,7 +444,7 @@ struct Queue:
     def _take_reclaim_through(
         mut self,
         delivery_tag: UInt64,
-        consumer_id: UInt64 = UInt64(0),
+        consumer_id: UInt64 = UInt64(18446744073709551615),
     ) raises -> List[Buffer]:
         """Pop every unacked message with tag <= delivery_tag, in tag order.
 
@@ -459,7 +459,7 @@ struct Queue:
             if t > delivery_tag:
                 break
             if (
-                consumer_id != UInt64(0)
+                consumer_id != UInt64(18446744073709551615)
                 and (
                     t not in self._unacked_consumers
                     or self._unacked_consumers[t] != consumer_id
@@ -475,7 +475,7 @@ struct Queue:
         return out^
 
     def ack_reclaim_through(
-        mut self, delivery_tag: UInt64, consumer_id: UInt64 = UInt64(0)
+        mut self, delivery_tag: UInt64, consumer_id: UInt64 = UInt64(18446744073709551615)
     ) raises -> List[Buffer]:
         """basic.ack (60,80) multiple=true: acknowledge every tag <= tag.
 
@@ -485,7 +485,7 @@ struct Queue:
         return self._take_reclaim_through(delivery_tag, consumer_id)
 
     def drop_unacked_through(
-        mut self, delivery_tag: UInt64, consumer_id: UInt64 = UInt64(0)
+        mut self, delivery_tag: UInt64, consumer_id: UInt64 = UInt64(18446744073709551615)
     ) raises -> List[Buffer]:
         """basic.nack (60,120) requeue=false, multiple=true: drop <= tag.
 
@@ -517,7 +517,7 @@ struct Queue:
         return msg^
 
     def take_unacked_through(
-        mut self, delivery_tag: UInt64, consumer_id: UInt64 = UInt64(0)
+        mut self, delivery_tag: UInt64, consumer_id: UInt64 = UInt64(18446744073709551615)
     ) raises -> List[Message]:
         """DLX-NACK multiple=true: every unacked message with tag <= tag,
         in tag order, handed out owned."""
@@ -528,7 +528,7 @@ struct Queue:
             if t > delivery_tag:
                 break
             if (
-                consumer_id != UInt64(0)
+                consumer_id != UInt64(18446744073709551615)
                 and (
                     t not in self._unacked_consumers
                     or self._unacked_consumers[t] != consumer_id
@@ -543,7 +543,7 @@ struct Queue:
         return out^
 
     def requeue_unacked_through(
-        mut self, delivery_tag: UInt64, consumer_id: UInt64 = UInt64(0)
+        mut self, delivery_tag: UInt64, consumer_id: UInt64 = UInt64(18446744073709551615)
     ) raises -> Int:
         """basic.nack requeue=true, multiple=true: requeue every tag <= tag.
 
@@ -560,7 +560,7 @@ struct Queue:
             if t > delivery_tag:
                 break
             if (
-                consumer_id != UInt64(0)
+                consumer_id != UInt64(18446744073709551615)
                 and (
                     t not in self._unacked_consumers
                     or self._unacked_consumers[t] != consumer_id
