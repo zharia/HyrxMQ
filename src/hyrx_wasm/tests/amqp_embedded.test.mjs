@@ -51,6 +51,25 @@ test('embedded connection exposes offline channels and core topology operations'
   assert.equal(connection.closed, true);
 });
 
+test('embedded mandatory publish returns unroutable messages and publisher confirms ack synchronously', () => {
+  const engine = fakeEngine();
+  engine.publish = () => 0;
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.confirmSelect();
+  const result = channel.publish('events', 'missing.route', 'payload', {
+    mandatory: true,
+    properties: { contentType: 'text/plain' }
+  });
+  assert.equal(result.routed, 0);
+  assert.equal(result.returned.replyCode, 312);
+  assert.equal(result.returned.exchange, 'events');
+  assert.equal(new TextDecoder().decode(result.returned.body), 'payload');
+  assert.deepEqual(result.confirm, { sequence: 1n, ack: true });
+  assert.equal(channel.waitForConfirms(), true);
+  connection.close();
+});
+
 test('non-mandatory unroutable publish is silently discarded', () => {
   const engine = fakeEngine();
   engine.publish = () => 0;
