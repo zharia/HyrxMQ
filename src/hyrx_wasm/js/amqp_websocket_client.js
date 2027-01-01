@@ -263,6 +263,8 @@ export class AMQPWebSocketClient {
         for (const channel of this.channelObjects.values()) channel.state = 'closed';
         this.channelObjects.clear();
         this.channels.clear();
+        this.frameQueues.clear();
+        this.asyncFrames.clear();
         while (this.waiters.length) this.waiters.shift().reject(error);
         while (this.eventWaiters.length) this.eventWaiters.shift().reject(error);
         this.stream.close(1002, 'AMQP connection closed by broker');
@@ -279,6 +281,8 @@ export class AMQPWebSocketClient {
         if (channel) channel.state = 'closed';
         this.channelObjects.delete(frame.channel);
         this.channels.delete(frame.channel);
+        this.frameQueues.delete(frame.channel);
+        this.asyncFrames.delete(frame.channel);
         for (let i = this.waiters.length - 1; i >= 0; i--) {
           if (this.waiters[i].channel === frame.channel) this.waiters.splice(i, 1)[0].reject(error);
         }
@@ -929,6 +933,8 @@ export class AMQPWebSocketChannel {
     this.state = 'closed';
     this.client.channels.delete(this.id);
     this.client.channelObjects.delete(this.id);
+    this.client.frameQueues.delete(this.id);
+    this.client.asyncFrames.delete(this.id);
   }
 
   _assertOpen() {
