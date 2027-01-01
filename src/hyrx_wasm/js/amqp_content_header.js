@@ -37,6 +37,7 @@ class Reader {
   }
   u8() { return this.take(1)[0]; }
   u16() { return (this.u8() << 8) | this.u8(); }
+  u32() { return this.u8() * 0x1000000 + (this.u8() << 16) + (this.u8() << 8) + this.u8(); }
   u64() { let value = 0n; for (let i = 0; i < 8; i++) value = (value << 8n) | BigInt(this.u8()); return value; }
   shortstr() { const value = decoder.decode(this.take(this.u8())); if (value.includes('\0')) throw new TypeError('AMQP short string contains NUL'); return value; }
   get remaining() { return this.bytes.length - this.offset; }
@@ -86,10 +87,12 @@ export function decodeBasicContentHeader(input) {
     if ((flags & PROPERTY_BITS[name]) === 0) continue;
     if (name === 'headers') {
       // The field table has its own uint32 length prefix.
-      const start = reader.offset;
-      const length = (bytes[start] << 24) | (bytes[start + 1] << 16) | (bytes[start + 2] << 8) | bytes[start + 3];
-      if (reader.remaining < 4 + length) throw new RangeError('Truncated AMQP Basic headers field table');
-      const tableBytes = reader.take(4 + length);
+      if (reader.remaining < 4) throw new RangeError('Truncated AMQP Basic headers field table');
+      const length = reader.u32();
+      if (reader.remaining < length) throw new RangeError('Truncated AMQP Basic headers field table');
+      const tableBytes = new Uint8Array(4 + length);
+      new DataView(tableBytes.buffer).setUint32(0, length, false);
+      tableBytes.set(reader.take(length), 4);
       properties.headers = decodeFieldTable(tableBytes);
     } else if (name === 'deliveryMode' || name === 'priority') {
       properties[name] = reader.u8();
