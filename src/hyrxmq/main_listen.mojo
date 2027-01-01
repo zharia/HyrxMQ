@@ -369,11 +369,18 @@ def main() raises:
         cfg.validate_production_auth()
     elif require_explicit_auth != "false" and require_explicit_auth != "0":
         raise "main_listen: invalid HYRXMQ_REQUIRE_EXPLICIT_AUTH (true|false|1|0)"
-    # v0.0.4: real SIGTERM/SIGINT handling. The linked C shim (shutdown_shim.c)
-    # installs the handlers; the serving loop polls the flag and calls
-    # begin_shutdown(), so the process drains and exits 0 within ~100 ms.
-    if not install_shutdown_signal_handler():
-        raise "main_listen: failed to install SIGTERM/SIGINT handlers"
+    # TLS uses the serial OpenSSL blocking-read path, so the serving thread
+    # cannot poll the graceful-shutdown flag while a peer is stalled. Select
+    # the async-signal-safe immediate-exit handler for TLS listeners: the OS
+    # closes the volatile process and all sockets promptly. Plaintext retains
+    # the poll-driven close-all path and its active-peer teardown guarantee.
+    var tls_on = cfg.tls_enabled
+    if tls_on:
+        if not install_shutdown_signal_handler_exit():
+            raise "main_listen: failed to install bounded TLS SIGTERM/SIGINT handlers"
+    else:
+        if not install_shutdown_signal_handler():
+            raise "main_listen: failed to install SIGTERM/SIGINT handlers"
     var node = cfg.node_name
     # 0023 T3: the admin-HTTP tier, when configured, FAILS LOUD here —
     # before ANY bind (including the WSS tier's) — because the serving
@@ -409,7 +416,6 @@ def main() raises:
         return
     var host = cfg.listen_host
     # Read the TLS settings BEFORE cfg is consumed by the listener ctor.
-    var tls_on = cfg.tls_enabled
     var tls_cert = cfg.tls_cert_path.copy()
     var tls_key = cfg.tls_key_path.copy()
     var tls_verify_peer = cfg.tls_verify_peer
