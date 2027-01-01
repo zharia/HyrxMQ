@@ -4,7 +4,7 @@
 **Component:** `src/hyrx_wasm`  
 **Status date:** 1 January 2027  
 **Latest passing qualification source commit:** `b26b7157fd9ca245b809746f06a0d55675db08f1` (ABI-12).  
-**Latest source qualification CI:** [run 53113366185](https://github.com/zharia/HyrxMQ/actions/runs/53113366185) — all four jobs passed. The preceding documentation reconciliation was verified by [run 53112939591](https://github.com/zharia/HyrxMQ/actions/runs/53112939591), all four jobs passed.
+**Latest source qualification CI:** [run 53113366185](https://github.com/zharia/HyrxMQ/actions/runs/53113366185) — all four jobs passed. The final documentation reconciliation was verified by [run 53113890729](https://github.com/zharia/HyrxMQ/actions/runs/53113890729), all four jobs passed.
 
 ## ABI inventory
 
