@@ -170,6 +170,15 @@ test('WebSocket client negotiates AMQP 0-9-1 connection and opens a channel', as
   assert.equal(result.frameMax, 131072);
   assert.equal(result.heartbeat, 30);
   assert.equal(result.knownHosts, 'localhost');
+  const tuneOk = socket.sent.map(decodeFrame).find(frame =>
+    frame.type === AMQP_FRAME.METHOD && frame.channel === 0 &&
+    new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(0, false) === 10 &&
+    new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(2, false) === 31);
+  assert.ok(tuneOk);
+  const tuneFields = new DataView(tuneOk.payload.buffer, tuneOk.payload.byteOffset + 4, tuneOk.payload.byteLength - 4);
+  assert.equal(tuneFields.getUint16(0, false), 16);
+  assert.equal(tuneFields.getUint32(2, false), 131072);
+  assert.equal(tuneFields.getUint16(6, false), 30);
   const channel = await client.openChannel(1);
   assert.equal(channel.id, 1);
   assert.equal(client.channels.has(1), true);
