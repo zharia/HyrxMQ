@@ -155,6 +155,77 @@ def test_unregister_requeues_only_own_deliveries() raises:
     )
 
 
+def test_bulk_ack_and_nack_are_consumer_scoped() raises:
+    """Bulk ack/nack tag prefixes must not resolve a sibling's deliveries."""
+    var router = Router()
+    router.declare_exchange("ex", ExchangeType.fanout())
+    router.declare_queue("q", 100)
+    router.bind_queue("q", "ex", "", HeaderArgs())
+
+    var first_consumer = router.register_consumer("q", 0)
+    var second_consumer = router.register_consumer("q", 0)
+
+    # A bulk ACK through the sibling's larger queue tag must resolve only
+    # the calling consumer's own delivery.
+    check(router.publish(_make_msg("", 0x41)^, "ex") == 1, "bulk-ack first publish")
+    check(router.publish(_make_msg("", 0x42)^, "ex") == 1, "bulk-ack second publish")
+    var first_delivery = router.consume(first_consumer)
+    var second_delivery = router.consume(second_consumer)
+    check(first_delivery.__bool__(), "bulk-ack first consumer delivery")
+    check(second_delivery.__bool__(), "bulk-ack second consumer delivery")
+    var first_tag = first_delivery.value().delivery_tag()
+    var second_tag = second_delivery.value().delivery_tag()
+    check(
+        router.bulk_ack(first_consumer, second_tag) == 1,
+        "bulk ack resolves only the caller's delivery",
+    )
+    check(
+        router.acknowledge(second_consumer, second_tag),
+        "bulk ack leaves sibling's delivery acknowledgeable",
+    )
+
+    # The same owner filter applies to multiple=true nack requeue.
+    check(router.publish(_make_msg("", 0x51)^, "ex") == 1, "bulk-nack first publish")
+    check(router.publish(_make_msg("", 0x52)^, "ex") == 1, "bulk-nack second publish")
+    var first_nack_delivery = router.consume(first_consumer)
+    var second_nack_delivery = router.consume(second_consumer)
+    check(first_nack_delivery.__bool__(), "bulk-nack first consumer delivery")
+    check(second_nack_delivery.__bool__(), "bulk-nack second consumer delivery")
+    var first_nack_tag = first_nack_delivery.value().delivery_tag()
+    var second_nack_tag = second_nack_delivery.value().delivery_tag()
+    var first_nack_body = router.read_payload(first_consumer, first_nack_tag)
+    check(
+        router.nack_through(first_consumer, second_nack_tag, True) == 1,
+        "bulk nack requeues only the caller's delivery",
+    )
+    check(
+        router.acknowledge(second_consumer, second_nack_tag),
+        "bulk nack leaves sibling's delivery acknowledgeable",
+    )
+    var redelivery = router.consume(first_consumer)
+    check(redelivery.__bool__(), "bulk-nacked message is available again")
+    check(
+        router.queue_redelivery(first_consumer, redelivery.value().delivery_tag()),
+        "bulk-nacked delivery is marked redelivered",
+    )
+    var redelivery_body = router.read_payload(
+        first_consumer, redelivery.value().delivery_tag()
+    )
+    check(
+        redelivery_body[0] == first_nack_body[0],
+        "bulk nack returns only the caller's original message",
+    )
+    check(
+        router.acknowledge(first_consumer, redelivery.value().delivery_tag()),
+        "caller acknowledges the redelivered message",
+    )
+    check(
+        not router.consume(first_consumer).__bool__()
+        and not router.consume(second_consumer).__bool__(),
+        "bulk ack/nack did not duplicate sibling messages",
+    )
+
+
 def test_consume_after_queue_delete() raises:
     """A stale consumer whose queue was deleted yields no delivery."""
     var router = Router()
@@ -318,6 +389,7 @@ def main() raises:
     test_publish_route_reject_redeliver()
     test_consumer_unregister()
     test_unregister_requeues_only_own_deliveries()
+    test_bulk_ack_and_nack_are_consumer_scoped()
     test_consume_after_queue_delete()
     test_backpressure()
     test_fanout_routing()
