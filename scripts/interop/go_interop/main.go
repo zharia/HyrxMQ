@@ -228,6 +228,37 @@ func run(ctx context.Context) error {
     }
     fmt.Println("  basic.nack(requeue=true) redelivered the same body with redelivered=true")
 
+    // ---- basic.reject(requeue=true) and redelivery flag ----
+    rejectQueue := "go-reject-q"
+    rejectBody := "go-reject-redelivery"
+    if _, err := ch.QueueDeclare(rejectQueue, false, true, true, false, nil); err != nil {
+        return fmt.Errorf("reject queue.declare: %w", err)
+    }
+    if err := ch.PublishWithContext(ctx, "", rejectQueue, false, false, amqp.Publishing{Body: []byte(rejectBody)}); err != nil {
+        return fmt.Errorf("reject publish: %w", err)
+    }
+    firstReject, ok, err := ch.Get(rejectQueue, false)
+    if err != nil || !ok {
+        return fmt.Errorf("reject basic.get: ok=%v err=%v", ok, err)
+    }
+    if err := firstReject.Reject(true); err != nil {
+        return fmt.Errorf("basic.reject(requeue=true): %w", err)
+    }
+    redelivery, ok, err := ch.Get(rejectQueue, false)
+    if err != nil || !ok {
+        return fmt.Errorf("reject redelivery get: ok=%v err=%v", ok, err)
+    }
+    if string(redelivery.Body) != rejectBody {
+        return fmt.Errorf("reject redelivery body mismatch: got %q", string(redelivery.Body))
+    }
+    if !redelivery.Redelivered {
+        return fmt.Errorf("reject redelivery flag was not set")
+    }
+    if err := redelivery.Ack(false); err != nil {
+        return fmt.Errorf("reject redelivery ack: %w", err)
+    }
+    fmt.Println("  basic.reject(requeue=true) redelivered the same body with redelivered=true")
+
 	if err := ch.PublishWithContext(ctx, exchangeName, unroutableRK, true, false, amqp.Publishing{
 		Body: []byte("go-unroutable"),
 	}); err != nil {
