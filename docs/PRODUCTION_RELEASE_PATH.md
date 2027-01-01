@@ -149,8 +149,11 @@ AMQP contract, including failure and reconnect.
   multiple consumers, ack/nack/requeue, transactions where supported,
   heartbeat, TLS, authentication and reconnect.
 - [ ] Automate the matrix and retain per-client machine-readable results.
-- [ ] Run sustained connection churn and repeated broker restart/reconnect
-  cycles.
+- [x] Pika baseline: ten Docker broker restart/reconnect cycles passed,
+  including volatile-topology loss and post-reconnect publish/get/ack
+  (`M6.2_RESTART_RECONNECT_CHURN.md`).
+- [ ] Extend restart/reconnect churn to Node, Java and Go clients and retain
+  per-client results.
 - [ ] Verify delivery tags, redelivery flags, unacked-message recovery,
   acknowledgement idempotence and ordering under disconnects.
 - [ ] Test slow consumers, blocked publishers, queue limits and resource
