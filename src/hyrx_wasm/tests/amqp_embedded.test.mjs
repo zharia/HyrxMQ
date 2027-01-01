@@ -75,6 +75,17 @@ test('consumer delivery settlement is scoped to its registered consumer', () => 
   connection.close();
 });
 
+test('exchange redeclaration rejects inequivalent or unknown topology', () => {
+  const connection = new AMQPEmbeddedConnection(fakeEngine());
+  const channel = connection.createChannel();
+  channel.declareExchange('events', 'topic');
+  assert.equal(channel.declareExchange('events', 'topic').exchange, 'events');
+  assert.throws(() => channel.declareExchange('events', 'fanout'),
+    error => error.replyCode === 406);
+  assert.equal(channel.closed, true);
+  connection.close();
+});
+
 test('empty queue deletion and zero-valued exchange deletion are successful', () => {
   const connection = new AMQPEmbeddedConnection(fakeEngine());
   const channel = connection.createChannel();
