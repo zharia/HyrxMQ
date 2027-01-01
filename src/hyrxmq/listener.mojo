@@ -1135,14 +1135,24 @@ struct AMQPListener:
             reset_os_credentials_reload_flag()
             var path = getenv("HYRXMQ_USERS_FILE", "")
             if len(path.bytes()) == 0:
-                print("hyrxmq: SIGHUP ignored; HYRXMQ_USERS_FILE is not configured")
+                emit_log(
+                    "WARN", "security", "credential.reload.ignored",
+                    "\"reason\":\"users_file_unset\"", "process",
+                )
             else:
                 try:
                     var candidate_users = HyrxMQConfig.users_from_file(path)
                     self._srv.replace_users(candidate_users^)
-                    print("hyrxmq: credential table reloaded")
+                    emit_log(
+                        "INFO", "security", "credential.reload.completed",
+                        "\"source\":\"file\"", "process",
+                    )
                 except:
-                    print("hyrxmq: credential reload rejected; active table unchanged")
+                    emit_log(
+                        "WARN", "security", "credential.reload.rejected",
+                        "\"reason\":\"candidate_invalid\",\"active_table\":\"unchanged\"",
+                        "process",
+                    )
 
     def health(mut self) -> String:
         return self._srv.health()
@@ -1466,9 +1476,16 @@ struct UDSAMQPListener:
                 try:
                     var candidate_users = HyrxMQConfig.users_from_file(path)
                     self._srv.replace_users(candidate_users^)
-                    print("hyrxmq: credential table reloaded")
+                    emit_log(
+                        "INFO", "security", "credential.reload.completed",
+                        "\"source\":\"file\"", "process",
+                    )
                 except:
-                    print("hyrxmq: credential reload rejected; active table unchanged")
+                    emit_log(
+                        "WARN", "security", "credential.reload.rejected",
+                        "\"reason\":\"candidate_invalid\",\"active_table\":\"unchanged\"",
+                        "process",
+                    )
 
     def stop(mut self):
         self._running = False
@@ -1810,9 +1827,16 @@ struct WSSAMQPListener[Ops: FileSystemOps]:
                 try:
                     var candidate_users = HyrxMQConfig.users_from_file(path)
                     self._srv.replace_users(candidate_users^)
-                    print("hyrxmq: credential table reloaded")
+                    emit_log(
+                        "INFO", "security", "credential.reload.completed",
+                        "\"source\":\"file\"", "process",
+                    )
                 except:
-                    print("hyrxmq: credential reload rejected; active table unchanged")
+                    emit_log(
+                        "WARN", "security", "credential.reload.rejected",
+                        "\"reason\":\"candidate_invalid\",\"active_table\":\"unchanged\"",
+                        "process",
+                    )
 
     def stop(mut self):
         self._running = False
