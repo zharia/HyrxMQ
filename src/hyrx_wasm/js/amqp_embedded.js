@@ -40,8 +40,9 @@ let nextEmbeddedConnectionId = 1;
 const ENGINE_STATES = new WeakMap();
 
 function stateForEngine(engine) {
+  const instanceIdentity = engine._instance ?? engine;
   let state = ENGINE_STATES.get(engine);
-  if (state) return state;
+  if (state && state.instanceIdentity === instanceIdentity) return state;
   const exchangeTypes = new Map([
     ['', 'direct'], ['amq.direct', 'direct'], ['amq.fanout', 'fanout'],
     ['amq.topic', 'topic'], ['amq.headers', 'headers']
@@ -51,6 +52,7 @@ function stateForEngine(engine) {
     arguments: new Map(), predeclared: true, hadBinding: false
   }]));
   state = {
+    instanceIdentity,
     exchangeTypes,
     exchangeMetadata,
     headersBindings: new Map([['amq.headers', []]]),
