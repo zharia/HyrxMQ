@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { AMQPWebSocketTransport } from '../js/amqp_websocket.js';
+
+class FakeWebSocket {
+  static latest;
+  constructor(url, protocols) {
+    this.url = url;
+    this.protocols = protocols;
+    this.protocol = '';
+    this.readyState = 0;
+    this.sent = [];
+    FakeWebSocket.latest = this;
+  }
+  send(bytes) { this.sent.push(bytes); }
+  close(code = 1000, reason = '') {
+    this.readyState = 3;
+    this.onclose?.({ code, reason, wasClean: true });
+  }
+  open(protocol = 'amqp') {
+    this.protocol = protocol;
+    this.readyState = 1;
+    this.onopen?.();
+  }
+  receive(data) { this.onmessage?.({ data }); }
+}
+
+test('RFC 7395 transport requires secure URL and AMQP subprotocol', () => {
+  assert.throws(() => new AMQPWebSocketTransport('ws://broker.example/ws', { WebSocketImpl: FakeWebSocket }), /requires wss/);
+  assert.throws(() => new AMQPWebSocketTransport('wss://broker.example/ws', {
+    WebSocketImpl: FakeWebSocket, protocols: ['json']
+  }), /amqp/);
+  assert.doesNotThrow(() => new AMQPWebSocketTransport('ws://localhost:8765/ws', {
+    WebSocketImpl: FakeWebSocket, allowInsecureLocalhost: true
+  }));
+});
+
+test('transport sends and receives binary AMQP payloads without JSON wrapping', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
+  const connected = transport.connect();
+  const socket = FakeWebSocket.latest;
+  socket.open('amqp');
+  await connected;
+  const received = [];
+  transport.onFrame(frame => received.push(frame));
+  const payload = new Uint8Array([65, 77, 81, 80, 0, 0, 9, 1]);
+  transport.send(payload);
+  assert.equal(socket.sent[0], payload);
+  socket.receive(payload.buffer);
+  assert.deepEqual([...received[0]], [...payload]);
+  assert.throws(() => transport.send('{"method":"publish"}'), /binary frames only/);
+  transport.close();
+  assert.equal(transport.state, 'closed');
+});
+
+test('transport rejects a server that does not negotiate amqp', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
+  const connected = transport.connect();
+  FakeWebSocket.latest.open('json');
+  await assert.rejects(connected);
+  assert.equal(transport.state, 'closed');
+});
+
+test('text WebSocket messages are rejected as non-AMQP frames', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
+  const connected = transport.connect();
+  const socket = FakeWebSocket.latest;
+  socket.open('amqp');
+  await connected;
+  let error;
+  transport.onFrame((frame, detail) => { if (detail?.error) error = detail.error; });
+  socket.receive('not an AMQP frame');
+  assert.ok(error instanceof TypeError);
+  assert.equal(transport.state, 'closed');
+});
