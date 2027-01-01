@@ -53,10 +53,11 @@ without disclosing credential values.
 
 The end-to-end acceptance probe passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523),
 including file/environment precedence, malformed values, effective resource
-limits and the AMQP frame minimum. Expired client and server certificate
-rejection also passed in that run. A live-listener regression for
-versioned-file versus positional-port precedence is pending
-[fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430).
+limits and the AMQP frame minimum. Expired client/server certificate rejection
+and live-listener port precedence also passed in
+[fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430):
+the versioned file overrides a positional port, while explicit
+`HYRXMQ_PORT` overrides both.
 
 ## Version 1 file schema and environment overrides
 
