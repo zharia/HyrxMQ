@@ -13,7 +13,11 @@ class Writer {
   u8(v) { this.push(Uint8Array.of(v)); }
   u16(v) { this.push(Uint8Array.of(v >>> 8, v)); }
   u32(v) { this.push(Uint8Array.of(v >>> 24, v >>> 16, v >>> 8, v)); }
-  u64(v) { const value = BigInt(v); for (let i = 7; i >= 0; i--) this.u8(Number(value >> BigInt(i * 8) & 255n)); }
+  u64(v) {
+    const value = typeof v === 'bigint' ? v : Number.isSafeInteger(v) ? BigInt(v) : -1n;
+    if (value < 0n || value > 0xffffffffffffffffn) throw new RangeError('AMQP delivery tag must be uint64');
+    for (let i = 7; i >= 0; i--) this.u8(Number(value >> BigInt(i * 8) & 255n));
+  }
   shortstr(value) {
     if (value.includes('\0')) throw new TypeError('AMQP short strings cannot contain NUL');
     const bytes = encoder.encode(value);
