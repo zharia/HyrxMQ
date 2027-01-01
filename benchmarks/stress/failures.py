@@ -189,81 +189,152 @@ def scenario_rapid_reconnect(url, queue_name, num_cycles, metrics):
 # ---------------------------------------------------------------------------
 def scenario_consumer_storm(url, queue_name, body_size, num_consumers,
                             num_messages, metrics):
-    """Start N consumers, publish messages, cancel all consumers mid-flight."""
+    """Cancel live consumers independently, then drain the remaining queue.
+
+    Each BlockingConnection is owned by its consumer thread. Cancellation is
+    performed by that same thread (Pika connections are not thread-safe), not
+    by sending another connection's consumer tag on the publisher channel.
+    """
     body = _make_body(body_size)
-    conn = _connect(url)
-    ch = conn.channel()
-    ch.queue_declare(queue=queue_name, durable=False, auto_delete=True)
+    publisher = _connect(url)
+    publisher_ch = publisher.channel()
+    publisher_ch.queue_declare(queue=queue_name, durable=False, auto_delete=True)
 
     consumed = [0] * num_consumers
+    consumer_tags = [None] * num_consumers
+    consumer_errors = []
     stop = threading.Event()
-    consumer_threads = []
-    tag_to_thread = {}
+    cancel = threading.Event()
+    lock = threading.Lock()
+    ready = threading.Event()
+    cancelled = threading.Event()
+    ready_count = 0
+    cancelled_count = 0
 
-    for i in range(num_consumers):
-        def consumer_fn(idx, counts):
-            c = _connect(url)
-            ch_ = c.channel()
-            ch_.basic_qos(prefetch_count=10)
-            tag = ch_.basic_consume(
-                queue=queue_name,
-                on_message_callback=lambda c_, m, p, b: (
-                    counts.__setitem__(idx, counts[idx] + 1),
-                    c_.basic_ack(delivery_tag=m.delivery_tag)
-                ),
-                auto_ack=False)
+    def consumer_fn(index):
+        nonlocal ready_count, cancelled_count
+        conn = None
+        try:
+            conn = _connect(url)
+            ch = conn.channel()
+            ch.basic_qos(prefetch_count=10)
 
+            def on_message(channel, method, properties, message_body):
+                with lock:
+                    consumed[index] += 1
+                channel.basic_ack(delivery_tag=method.delivery_tag)
+
+            tag = ch.basic_consume(
+                queue=queue_name, on_message_callback=on_message, auto_ack=False
+            )
+            with lock:
+                consumer_tags[index] = tag
+                ready_count += 1
+                if ready_count == num_consumers:
+                    ready.set()
+
+            did_cancel = False
             while not stop.is_set():
+                conn.process_data_events(time_limit=0.05)
+                if cancel.is_set() and not did_cancel:
+                    ch.basic_cancel(tag)
+                    did_cancel = True
+                    with lock:
+                        cancelled_count += 1
+                        if cancelled_count == num_consumers:
+                            cancelled.set()
+        except Exception as exc:
+            with lock:
+                consumer_errors.append(f"consumer-{index}: {type(exc).__name__}: {exc}")
+        finally:
+            if conn is not None:
                 try:
-                    c.process_data_events(time_limit=0.05)
+                    conn.close()
                 except Exception:
-                    break
-            try:
-                c.close()
-            except Exception:
-                pass
+                    pass
 
-        t = threading.Thread(target=consumer_fn, args=(i, consumed))
-        t.daemon = True
-        t.start()
-        consumer_threads.append(t)
+    threads = [
+        threading.Thread(target=consumer_fn, args=(i,), daemon=True)
+        for i in range(num_consumers)
+    ]
+    for thread in threads:
+        thread.start()
 
-    time.sleep(1.0)
+    if not ready.wait(timeout=10):
+        stop.set()
+        for thread in threads:
+            thread.join(timeout=3)
+        publisher.close()
+        raise TimeoutError(
+            f"only {ready_count}/{num_consumers} consumers registered"
+        )
 
-    # publish half the messages
-    half = num_messages // 2
-    for _ in range(half):
-        ch.basic_publish(exchange='', routing_key=queue_name, body=body)
+    first_batch = num_messages // 2
+    second_batch = num_messages - first_batch
+    for _ in range(first_batch):
+        publisher_ch.basic_publish("", queue_name, body)
 
-    # cancel all consumers mid-flight
-    t_cancel = time.monotonic()
-    for tag in list(tag_to_thread.keys()):
-        try:
-            ch.basic_cancel(tag)
-        except Exception:
-            pass
-
-    # publish remaining
-    for _ in range(num_messages - half):
-        try:
-            ch.basic_publish(exchange='', routing_key=queue_name, body=body)
-        except Exception:
+    # Wait for active consumers to take some work, but do not require every
+    # first-batch message to be consumed before issuing cancellation.
+    first_deadline = time.monotonic() + 2.0
+    while time.monotonic() < first_deadline:
+        with lock:
+            current = sum(consumed)
+        if current >= min(first_batch, num_consumers):
             break
+        time.sleep(0.02)
 
-    time.sleep(1.0)
+    cancel.set()
+    if not cancelled.wait(timeout=10):
+        stop.set()
+        for thread in threads:
+            thread.join(timeout=3)
+        publisher.close()
+        raise TimeoutError(
+            f"only {cancelled_count}/{num_consumers} consumers acknowledged cancellation"
+        )
+
+    # All consumer subscriptions are now cancelled. These messages must
+    # remain queued and be available to a subsequent consumer/get operation.
+    for _ in range(second_batch):
+        publisher_ch.basic_publish("", queue_name, body)
+
     stop.set()
-    for t in consumer_threads:
-        t.join(timeout=3)
+    for thread in threads:
+        thread.join(timeout=5)
 
-    try:
-        conn.close()
-    except Exception:
-        pass
+    # Drain what remains through basic.get on the publisher's own channel.
+    drained = 0
+    while True:
+        method, _properties, received_body = publisher_ch.basic_get(
+            queue=queue_name, auto_ack=False
+        )
+        if method is None:
+            break
+        if received_body != body:
+            publisher.close()
+            raise AssertionError("consumer-storm drain returned a corrupt body")
+        publisher_ch.basic_ack(method.delivery_tag)
+        drained += 1
+
+    total_consumed = sum(consumed) + drained
+    publisher.close()
+    if consumer_errors:
+        raise RuntimeError("; ".join(consumer_errors))
+    if total_consumed != num_messages:
+        raise AssertionError(
+            f"consumer storm lost/duplicated work: consumed={sum(consumed)} "
+            f"drained={drained} target={num_messages}"
+        )
 
     metrics.record_scenario('consumer_storm', {
         'consumers': num_consumers,
+        'registered': len([tag for tag in consumer_tags if tag is not None]),
+        'cancelled': cancelled_count,
         'messages_published': num_messages,
-        'messages_consumed': sum(consumed),
+        'messages_consumed_before_cancel': sum(consumed),
+        'messages_drained_after_cancel': drained,
+        'messages_accounted': total_consumed,
         'per_consumer': consumed,
     })
 
