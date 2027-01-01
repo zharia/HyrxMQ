@@ -18,7 +18,7 @@ Origin policy = **allow-all by default**, extensible via config
 
 - Ports: wss = `5678`, admin HTTP = `25673`; both default **off** (`none`).
 - wss: `TcpListener.accept` → `flare.tls.TlsStream` → WS handshake at
-  `/ws` with `Sec-WebSocket-Protocol: hyrx-amqp091` (custom Hyrx AMQP 0-9-1 WebSocket binding binding; one binary
+  `/ws` with `Sec-WebSocket-Protocol: hyrx-amqp091` (custom Hyrx AMQP 0-9-1 WebSocket binding; one binary
   WS message per AMQP frame) → `WSSConnection(AMQPConn)` bridge; the
   existing `AMQPConnServing` + 0017-protocol surface serves unchanged.
 - Certs: `injected` mode = PEM bytes via config callback (zero fs);
@@ -55,7 +55,7 @@ Origin policy = **allow-all by default**, extensible via config
   byte-precise at the 0013-family shape and may be adapted once the
   in-proc serving loop is understood);
 - the LIVE evidence recorded: the wss handshake verified end-to-end with
-  real PEM certs (101 + the amqp subprotocol + the accept key) — the
+  real PEM certs (101 + the `hyrx-amqp091` subprotocol + the accept key) — the
   transport rows are real; the phase9 fixture = the pending piece.
 - 0023-T4 remains the one OPEN item on the todo list.
 
