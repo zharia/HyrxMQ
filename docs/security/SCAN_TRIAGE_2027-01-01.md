@@ -75,7 +75,7 @@ This verifies the Flare TLS FFI's actual dynamic linkage; it does not prove
 that no other system utility in the container could load Ubuntu's libraries.
 
 The expired-client and expired-server negative TLS probes passed in
-[fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523).
+[fast CI #711](https://github.com/zharia/HyrxMQ/actions/runs/53194959655).
 Those tests prove certificate-time rejection on the exercised paths; they do
 not prove the listed CVEs are unreachable or remediate the package findings.
 Keep the OpenSSL update watch active and rerun the scan when Ubuntu publishes
@@ -122,7 +122,7 @@ runtime or every dependency cannot reach the functions. Keep the group as
 |---|---|
 | Confirm source-tree scan has zero reported vulnerability/misconfiguration records | PASS for the scan revision |
 | Confirm image has no High/Critical findings under the enforced CI threshold | PASS for the scan revision |
-| Verify expired client and server certificate rejection on the TLS paths | PASS in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523); this is certificate-time behaviour, not CVE closure |
+| Verify expired client and server certificate rejection on the TLS paths | PASS in [fast CI #711](https://github.com/zharia/HyrxMQ/actions/runs/53194959655); this is certificate-time behaviour, not CVE closure |
 | Verify the broker's actual runtime OpenSSL library resolution with a retained link-map assertion | PASS in [fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430); both OpenSSL libraries resolve from `/usr/local/lib` |
 | Record all 18 unique CVEs and distinguish package occurrences from unique IDs | DONE in this report |
 | Remove unnecessary runtime utilities where this can be done without breaking the broker | OPEN; requires image rebuild and complete matrix rerun |
