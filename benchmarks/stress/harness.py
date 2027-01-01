@@ -99,7 +99,7 @@ def run_workload_suite(url, broker_name, sizes, duration, metrics,
     return results
 
 
-def run_scenario_suite(url, broker_name, scenarios, body_size, metrics):
+def run_scenario_suite(url, broker_name, scenarios, body_size, metrics, scenario_messages):
     """Run failure scenarios against one broker."""
     print(f'\n  === {broker_name} failure scenarios ===')
     results = {}
@@ -112,8 +112,8 @@ def run_scenario_suite(url, broker_name, scenarios, body_size, metrics):
         try:
             if scenario_name == 'connection_drop':
                 failures.scenario_connection_drop(
-                    url, qname, body_size, num_messages=1000,
-                    drop_at=500, metrics=m)
+                    url, qname, body_size, num_messages=scenario_messages,
+                    drop_at=scenario_messages // 2, metrics=m)
             elif scenario_name == 'channel_error':
                 failures.scenario_channel_error(
                     url, body_size, num_messages=1000, error_at=300,
@@ -124,10 +124,10 @@ def run_scenario_suite(url, broker_name, scenarios, body_size, metrics):
             elif scenario_name == 'consumer_storm':
                 failures.scenario_consumer_storm(
                     url, qname, body_size, num_consumers=8,
-                    num_messages=5000, metrics=m)
+                    num_messages=scenario_messages, metrics=m)
             elif scenario_name == 'queue_exhaustion':
                 failures.scenario_queue_exhaustion(
-                    url, qname, body_size, publish_count=5000,
+                    url, qname, body_size, publish_count=scenario_messages,
                     prefetch=10, metrics=m)
             elif scenario_name == 'malformed_frame':
                 parsed = url.split('@')[-1] if '@' in url else url
@@ -238,6 +238,8 @@ def main():
     ap.add_argument('--scenarios', default=','.join(DEFAULT_SCENARIOS),
                     help=f'Comma-separated failure scenarios '
                          f'(default: all)')
+    ap.add_argument('--scenario-messages', type=int, default=5000,
+                    help='message count for connection-drop/consumer/queue scenarios')
     ap.add_argument('--skip-scenarios', action='store_true',
                     help='Skip failure scenario testing')
     ap.add_argument('--skip-workloads', action='store_true',
@@ -295,7 +297,8 @@ def main():
 
             if not args.skip_scenarios:
                 scenario_results = run_scenario_suite(
-                    url, broker, scenarios, 1024, MetricsCollector())
+                    url, broker, scenarios, 1024, MetricsCollector(),
+                    args.scenario_messages)
                 for scenario_name, scenario_data in scenario_results.items():
                     if 'error' in scenario_data or scenario_data.get('errors'):
                         suite_failures.append(f"{broker}/{scenario_name}: {scenario_data}")
