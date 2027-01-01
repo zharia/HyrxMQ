@@ -170,6 +170,64 @@ test('typed field-table arguments are rejected rather than silently ignored', ()
   connection.close();
 });
 
+test('embedded no-ack deliveries settle automatically and exclusive consumers are enforced', () => {
+  const connection = new AMQPEmbeddedConnection(fakeEngine());
+  const channel = connection.createChannel();
+  channel.declareQueue('jobs');
+  const { consumerTag } = channel.consume('jobs', { noAck: true });
+  const delivery = channel.nextDelivery(consumerTag);
+  assert.equal(delivery.deliveryTag, 1n);
+  assert.equal(channel.pendingDeliveries.size, 0);
+  assert.throws(() => delivery.acknowledge(), error => error.replyCode === 406);
+  const exclusiveConnection = new AMQPEmbeddedConnection(fakeEngine());
+  const owner = exclusiveConnection.createChannel();
+  const contender = exclusiveConnection.createChannel();
+  owner.declareQueue('exclusive-q');
+  owner.consume('exclusive-q', { exclusive: true });
+  assert.throws(() => contender.consume('exclusive-q'), error => error.replyCode === 405);
+  assert.equal(owner.closed, false);
+  owner.cancel([...owner.consumers.keys()][0]);
+  const next = exclusiveConnection.createChannel();
+  assert.ok(next.consume('exclusive-q').consumerTag);
+  exclusiveConnection.close();
+  connection.close();
+});
+
+test('embedded delivery tags are channel-scoped and multiple acknowledgement spans consumers', () => {
+  const engine = fakeEngine();
+  engine.nextMessage = (() => { let tag = 100n; return () => { const value = tag++; return value; }; })();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareQueue('one');
+  channel.declareQueue('two');
+  const one = channel.consume('one').consumerTag;
+  const two = channel.consume('two').consumerTag;
+  const d1 = channel.nextDelivery(one);
+  const d2 = channel.nextDelivery(two);
+  assert.equal(d1.deliveryTag, 1n);
+  assert.equal(d2.deliveryTag, 2n);
+  assert.equal(channel.acknowledge(2n, { multiple: true }), true);
+  assert.equal(channel.pendingDeliveries.size, 0);
+  connection.close();
+});
+
+test('embedded basic.get returns a delivery and settles its temporary consumer', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareQueue('get-q');
+  const delivery = channel.get('get-q');
+  assert.equal(delivery.deliveryTag, 1n);
+  assert.equal(new TextDecoder().decode(delivery.body), 'message');
+  assert.equal(channel.pendingDeliveries.size, 1);
+  assert.equal(channel.acknowledge(delivery.deliveryTag), true);
+  assert.equal(channel.pendingDeliveries.size, 0);
+  assert.equal(channel.temporaryConsumers.size, 0);
+  engine.nextMessage = () => 0;
+  assert.equal(channel.get('get-q'), null);
+  connection.close();
+});
+
 test('consumer delivery settlement is scoped to its registered consumer', () => {
   const connection = new AMQPEmbeddedConnection(fakeEngine());
   const channel = connection.createChannel();
