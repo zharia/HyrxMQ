@@ -329,9 +329,14 @@ The public raw ABI has advanced from 1.2/35 exports to 1.3/39 exports. Four addi
 
 Actual-WASM smoke now covers byte-exact content-property delivery, Basic property decoding, NULL and undersized output buffers with no partial write, invalid delivery sentinels, the 1 MiB property limit and rejection atomicity. Native C tests cover message clone preservation and direct/routed publish allocation-failure rollback with content-property buffers.
 
-Full CI is pending for this source head. ABI rows 36–39 in the [39-export matrix](HYRXWASM_ABI_QUALIFICATION_MATRIX.md) are implemented but not yet promoted to CI-qualified. Remaining semantic gaps include full AMQP method equivalence, headers exchanges/binding arguments, channel-scoped delivery tags, confirms/transactions, and complete RFC 7395 client/session behaviour.
+Full CI is pending for this source head. ABI rows 36–39 in the [41-export matrix](HYRXWASM_ABI_QUALIFICATION_MATRIX.md) are implemented but not yet promoted to CI-qualified. Remaining semantic gaps include full AMQP method equivalence, declaration flags/arguments, no-local and byte-based QoS, embedded transactions, full error choreography, and live RFC 7395 broker/browser interoperability.
 
 
 ## ABI 1.4 queue purge tranche — 1 January 2027
 
 The public ABI now reports version 1.4 and contains 40 exports. `hyrx_purge_queue` removes ready messages from both queue-ready stores while leaving in-flight deliveries untouched. The embedded facade exposes the AMQP queue.purge operation. Native queue/engine tests and actual-WASM smoke cover purge counts, zero ready depth, missing queue and uninitialised-engine behaviour. CI qualification remains pending.
+
+
+## ABI 1.5 — discard settlement tranche
+
+The public ABI is now version 1.5 with 41 exports. The new hyrx_discard export removes an in-flight delivery without requeueing and releases consumer outstanding/prefetch accounting. HyrxEngine.discard exposes the primitive to the embedded facade; basic.reject and basic.nack now support both requeue=true and requeue=false. Actual-WASM smoke tests cover discard, queue-depth removal and repeated-settlement rejection. Full CI for the accumulated ABI 1.5 and AMQP client changes remains pending.
