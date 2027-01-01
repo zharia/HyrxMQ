@@ -14,7 +14,7 @@ This is **not** a production certification, formal proof, financial-workload app
 
 | Area | Evidence | Qualification boundary |
 |---|---|---|
-| Full repository integration | [CI #475](https://github.com/zharia/HyrxMQ/actions/runs/53106438681) passed all four jobs on source commit 6b8dd22431713862f93162e50365ec619d3f7d37 | Qualifies the exchange-routed live-delivery allocation-failure sweep; later source commits require their own CI |
+| Full repository integration | [CI #475](https://github.com/zharia/HyrxMQ/actions/runs/53106438681) passed all four jobs on source commit 6b8dd22431713862f93162e50365ec619d3f7d37 | Qualifies the exchange-routed live-delivery allocation-failure sweep; ABI-08/09 and ABI-10 subsequently passed full CI #531081 and #531091 respectively |
 | Native and sanitizers | Native regression and ASan/UBSan in the HyrxWASM workflow | Finite test suites; not proof of all executions |
 | Fuzzing | Six seeded campaigns, 50,000 executions each, with retained corpus artifacts | Seeded and bounded campaigns; not exhaustive |
 | Delivery-state models | FSM-01: 1,555 traces; FSM-02: 16,105; FSM-03: 2,801; FSM-03B: 16,105 | Enumerated only within documented finite alphabets, topology and depth-four bounds |
@@ -69,7 +69,7 @@ Headers exchanges are deliberately rejected. Caller-supplied message IDs are opa
 The outstanding items are deployment/product decisions requiring owner input, plus explicitly identified residual ABI edge partitions and the optional question of whether a bounded multi-operation FSM-04 model adds material evidence. No test-only change can legitimately choose the deployment envelope on the owner's behalf.
 
 
-## Updated disposition after CI #531081
+## Updated disposition after CI #531091
 
 The ABI-08/09 and ABI-10 source increments are now fully green across all four repository jobs. Native regression and ASan/UBSan each report 15 passing tests. The 50,000-cycle smoke and 250,000-cycle soak both pass; the 250,000-cycle soak took 1,885.0 ms with 1,900,544 bytes stable post-warm-up linear memory. Bounded 16 MiB exhaustion/recovery passed with 14 allocations and 7 reuse operations at 15,990,784 bytes. Browser builds passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. The Router and persistent broker-image jobs passed.
 
@@ -103,7 +103,7 @@ A separate exhaustive operation-sequence model for allocation failure is therefo
 
 ## ABI-10 current source gate
 
-The latest source increment adds raw exact-maximum prefetch (65,536), over-limit prefetch (65,537), unknown nonzero consumer/valid tag inspection, UINT64_MAX message identity, and maximum 16-header / rejected 17-header metadata cases. Source commits `6119f0c6aed71c28d25d5385492c56f2fd3dda12`, `60a9e18e04af63b65d6f1ec82764c6fb9766d2a5`, `8e77d7dcd0d4b5473620c57eedcb2a2dbde498aa`. Full-repository CI is pending; the previous ABI-08/09 state remains qualified by CI #531081.
+The latest source increment adds raw exact-maximum prefetch (65,536), over-limit prefetch (65,537), unknown nonzero consumer/valid tag inspection, UINT64_MAX message identity, and maximum 16-header / rejected 17-header metadata cases. Source commits `6119f0c6aed71c28d25d5385492c56f2fd3dda12`, `60a9e18e04af63b65d6f1ec82764c6fb9766d2a5`, `8e77d7dcd0d4b5473620c57eedcb2a2dbde498aa`. Full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585) passed all four jobs, qualifying ABI-10; ABI-08/09 remain qualified by CI #531081.
 
 
 ## ABI-10 release evidence
