@@ -87,6 +87,7 @@ test('embedded headers exchanges match typed field-table binding arguments', () 
   assert.equal(channel.bindQueue('q-all', 'headers.events', '', { arguments: allArgs }), true);
   assert.equal(channel.bindQueue('q-any', 'headers.events', '', { arguments: anyArgs }), true);
   assert.equal(channel.bindQueue('q-any', 'headers.events', '', { arguments: anyArgs }), true);
+  assert.equal(channel.bindQueue('q-all', 'headers.events', '', { arguments: new Map([['x-match', field('longstr', 'any')], ['format', field('longstr', 'json')]]) }), true);
   const matched = channel.publish('headers.events', 'ignored', 'body', {
     properties: { headers: { format: field('longstr', 'json'), priority: field('uint8', 5) } }
   });
