@@ -184,7 +184,7 @@ test('AMQP Basic content properties and typed headers survive embedded publish a
   assert.equal(delivery.properties.priority, 7);
   assert.equal(delivery.properties.messageId, 'message-42');
   assert.equal(delivery.properties.headers.get('retry').value, 3);
-  assert.equal(new TextDecoder().decode(delivery.properties.headers.get('source').value), 'worker-a');
+  assert.equal(delivery.properties.headers.get('source').value, 'worker-a');
   connection.close();
 });
 
