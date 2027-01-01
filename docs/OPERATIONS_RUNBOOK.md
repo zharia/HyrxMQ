@@ -157,19 +157,78 @@ The rollout terminates the old process and therefore discards all broker
 state. Coordinate client topology recreation and republishing with the
 application owner.
 
-## 6. TLS certificate renewal
+## 6. TLS certificate lifecycle
 
-The broker's TLS certificate hot reload is not implemented. Renew the
-certificate/Secret, validate its chain and key permissions, then perform a
-controlled Pod restart/redeploy. Verify the server name, trust chain and (when
-enabled) client certificate policy using a live AMQPS client. A successful
-handshake does not prove expiry/revocation or renewal policy; those remain PR2
-security requirements.
+The TLS certificate and key are loaded at process startup. TLS certificate
+hot reload is **not implemented**; SIGHUP reloads only the configured
+credential file and does not reload TLS material or revoke established
+sessions.
 
-The TLS listener currently uses a serial blocking-read path. The bounded
-active-peer shutdown qualification applies to event-driven plaintext TCP, not
-to a TLS peer stalled during a blocking read. Do not promise the same
-termination bound for TLS until that path is qualified.
+### Certificate and trust-store requirements
+
+Use a CA-issued server certificate with a SAN matching the DNS name clients
+use, a corresponding private key, and the full issuing chain required by the
+client trust store. Keep the private key in a Kubernetes Secret or external
+secret manager, restrict file/secret access to the broker service account,
+and never place private keys in a ConfigMap, image layer, command argument or
+repository. The configured HYRXMQ_TLS_CA_PATH is the trust bundle used by the
+broker to validate client certificates when mTLS is enabled; clients
+independently validate the broker's server certificate.
+
+The current implementation delegates certificate-chain validation and
+certificate time-validity checks to OpenSSL's configured trust store. The
+repository does not configure a CRL or OCSP responder/checking policy.
+Accordingly, **revocation checking is not a claimed broker capability**.
+The owner/operator must define the issuing CA, trust-store ownership, expiry
+monitoring, renewal window, revocation handling, compromise response and
+rotation cadence before production approval. The exact policy remains a PR2
+sign-off item.
+
+### Renewal and rotation procedure
+
+1. Issue the replacement certificate/key from the approved CA. Ensure SAN,
+   EKU/key usage, validity period and chain are correct for the intended
+   server/client roles.
+2. Store the certificate, key and (where applicable) client CA bundle in the
+   approved secret manager. Apply restrictive filesystem permissions (for
+   example, 0600 for a mounted private-key file).
+3. Update the Kubernetes Secret or secret-manager version. Do not overwrite
+   the active key in place while assuming the process will reload it.
+4. Validate the new material outside the production rollout: verify chain,
+   SAN/hostname, dates and key/certificate match; test mTLS client acceptance
+   and rejection against the intended trust bundle.
+5. Perform a controlled Pod restart/redeploy so the process loads the new
+   certificate/key and CA bundle. A restart discards all volatile broker
+   queues, messages, consumers and unacknowledged deliveries; coordinate
+   clients to pause publishers and recreate topology.
+6. Verify the new AMQPS server identity from an ordinary TLS client and,
+   when mTLS is enabled, verify a trusted client succeeds while an untrusted
+   or missing client certificate is rejected.
+7. Retain the old certificate only for the approved overlap period, then
+   revoke/retire it through the issuing CA's process and remove old trust
+   material according to the operator's policy.
+
+A successful positive handshake alone does not establish expiry, revocation,
+renewal or compromise-response policy. The release owner must record how
+expired/not-yet-valid certificates are handled by the deployed OpenSSL
+configuration, how revocation is performed operationally in the absence of a
+broker CRL/OCSP check, and who authorises emergency key rotation.
+
+### Shutdown behaviour during certificate operations
+
+The TLS listener uses a serial blocking-read path. If SIGTERM/SIGINT arrives
+while OpenSSL is blocked reading from an idle TLS peer, the TLS-specific
+async-signal-safe handler calls _exit(0). This bounds process termination
+and lets the operating system close the listening and peer sockets, but it
+does **not** perform a TLS close_notify exchange, drain messages or preserve
+unacknowledged deliveries. This is deliberately different from plaintext
+event-driven TCP shutdown, which stops accepting, closes active peer sockets
+and exits after the bounded serving dose.
+
+The idle-TLS-peer process-exit probe passed its dedicated step in
+[multi-client workflow #142](https://github.com/zharia/HyrxMQ/actions/runs/53188238517);
+the full client workflow is still the retained end-to-end qualification.
+Never document this as graceful TLS shutdown or message draining.
 
 ## 7. Planned termination / restart
 
@@ -182,10 +241,13 @@ Before a planned restart:
 1. Notify application owners and stop or pause publishers at the application
    layer.
 2. Arrange client reconnect and topology declaration.
-3. Perform the rollout/restart.
-4. Confirm readiness and authenticated AMQP connectivity.
-5. Verify application topology and resume publishers.
-6. Republish any application data that must exist in the new process.
+3. For plaintext event-driven TCP, allow the tested bounded peer-close path.
+   For TLS, expect an immediate process exit without TLS close_notify; do not
+   assume the client receives a graceful close alert.
+4. Perform the rollout/restart.
+5. Confirm readiness and authenticated AMQP connectivity.
+6. Verify application topology and resume publishers.
+7. Republish any application data that must exist in the new process.
 
 ## 8. Escalation evidence
 
