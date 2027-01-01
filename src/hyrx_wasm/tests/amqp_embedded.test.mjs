@@ -208,6 +208,13 @@ test('embedded delivery tags are channel-scoped and multiple acknowledgement spa
   assert.equal(d2.deliveryTag, 2n);
   assert.equal(channel.acknowledge(2n, { multiple: true }), true);
   assert.equal(channel.pendingDeliveries.size, 0);
+  channel.nextDelivery(one);
+  channel.nextDelivery(two);
+  assert.equal(channel.negativeAcknowledge(4n, { multiple: true, requeue: true }), true);
+  assert.equal(channel.pendingDeliveries.size, 0);
+  channel.nextDelivery(one);
+  assert.equal(channel.recover(true), true);
+  assert.equal(channel.pendingDeliveries.size, 0);
   connection.close();
 });
 
@@ -223,6 +230,9 @@ test('embedded basic.get returns a delivery and settles its temporary consumer',
   assert.equal(channel.acknowledge(delivery.deliveryTag), true);
   assert.equal(channel.pendingDeliveries.size, 0);
   assert.equal(channel.temporaryConsumers.size, 0);
+  const noAckDelivery = channel.get('get-q', { noAck: true });
+  assert.equal(noAckDelivery.deliveryTag, 2n);
+  assert.equal(channel.pendingDeliveries.size, 0);
   engine.nextMessage = () => 0;
   assert.equal(channel.get('get-q'), null);
   connection.close();
