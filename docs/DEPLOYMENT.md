@@ -22,6 +22,8 @@ HyrxMQ runs as an independently managed broker accessed over TCP/TLS and AMQP 0-
 
 Containers may be supported as packaging targets, but container orchestration is not an architectural dependency.
 
+Broker state is volatile and process-lifetime-bound. Do not provision a broker-state volume or configure a persistence mode.
+
 ## Hardware qualification
 
 Performance reports must record:
@@ -30,8 +32,6 @@ Performance reports must record:
 - core/thread count
 - RAM
 - NUMA topology
-- storage device
-- filesystem
 - kernel
 - systemd
 - Mojo version
