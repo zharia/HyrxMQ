@@ -176,7 +176,7 @@ export class AMQPCapabilities {
       publisherConfirms: false,
       mandatoryReturns: false,
       typedFieldTables: true,
-      contentProperties: true,
+      contentProperties: false,
       ...values
     });
     Object.freeze(this);
