@@ -161,7 +161,7 @@ export class AMQPEmbeddedChannel {
       this._assertOptions(options, ['passive', 'durable', 'exclusive', 'autoDelete', 'noWait', 'arguments']);
       if (options.passive) {
         if (!this.engine.hasQueue(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${name} does not exist`, 50, 10);
-        return { queue: name, messageCount: this.engine.getQueueDepth(name) };
+        return { queue: name, messageCount: this.engine.getQueueDepth(name), consumerCount: this.connection.queueConsumers.get(name)?.size ?? 0 };
       }
       if (!name) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Server-generated queue names are not supported by the embedded profile', 50, 10);
       if (options.durable || options.exclusive || options.autoDelete || options.noWait ||
@@ -171,7 +171,7 @@ export class AMQPEmbeddedChannel {
       if (!this.engine.hasQueue(name) && !this.engine.declareQueue(name)) {
         this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Queue declaration failed', 50, 10);
       }
-      return { queue: name, messageCount: this.engine.getQueueDepth(name), consumerCount: 0 };
+      return { queue: name, messageCount: this.engine.getQueueDepth(name), consumerCount: this.connection.queueConsumers.get(name)?.size ?? 0 };
     });
   }
 
@@ -236,17 +236,19 @@ export class AMQPEmbeddedChannel {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Conditional and no-wait queue deletion are outside the embedded profile', 50, 40);
       }
       if (this.engine.deleteQueue(name) < 0) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${name} does not exist`, 50, 40);
-      for (const [tag, consumer] of this.consumers) {
-        if (consumer.queue === name) {
-          this.engine.unregisterConsumer(consumer.id);
-          this._releaseConsumer(tag, consumer);
+      for (const channel of this.connection.channels.values()) {
+        for (const [tag, consumer] of channel.consumers) {
+          if (consumer.queue === name) {
+            channel.engine.unregisterConsumer(consumer.id);
+            channel._releaseConsumer(tag, consumer);
+          }
         }
-      }
-      for (const [tag, item] of this.pendingDeliveries) {
-        if (item.queue === name) {
-          if (item.autoCancel) this.engine.unregisterConsumer(item.consumerId);
-          this.pendingDeliveries.delete(tag);
-          this.temporaryConsumers.delete(item.consumerId);
+        for (const [tag, item] of channel.pendingDeliveries) {
+          if (item.queue === name) {
+            if (item.autoCancel) channel.engine.unregisterConsumer(item.consumerId);
+            channel.pendingDeliveries.delete(tag);
+            channel.temporaryConsumers.delete(item.consumerId);
+          }
         }
       }
       this.connection.queueConsumers.delete(name);
