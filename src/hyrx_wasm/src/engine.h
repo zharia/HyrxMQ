@@ -338,8 +338,8 @@ static inline uint32_t hyrx_engine_publish_to_queues(
             for (uint32_t j = i; j < count; j++) if (copies[j]) hyrx_message_destroy(copies[j]);
             return 0;
         }
-        copies[i] = NULL;
     }
+    for (uint32_t i = 0; i < count; i++) copies[i] = NULL; // queues own all committed clones
     if (e->messages_published != ~(uint64_t)0) e->messages_published++;
     return count;
 
