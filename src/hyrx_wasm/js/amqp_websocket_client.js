@@ -19,7 +19,6 @@ class Writer {
     for (let i = 7; i >= 0; i--) this.u8(Number(value >> BigInt(i * 8) & 255n));
   }
   shortstr(value) {
-    if (value.includes('\0')) throw new TypeError('AMQP short strings cannot contain NUL');
     const bytes = encoder.encode(value);
     if (bytes.length > 255) throw new RangeError('AMQP short string exceeds 255 octets');
     this.u8(bytes.length); this.push(bytes);
@@ -42,7 +41,7 @@ class Reader {
   u16() { return this.u8() * 256 + this.u8(); }
   u32() { return this.u8() * 0x1000000 + this.u8() * 0x10000 + this.u8() * 0x100 + this.u8(); }
   u64() { let value = 0n; for (let i = 0; i < 8; i++) value = (value << 8n) | BigInt(this.u8()); return value; }
-  shortstr() { const value = decoder.decode(this.take(this.u8())); if (value.includes('\0')) throw new TypeError('AMQP short string contains NUL'); return value; }
+  shortstr() { const value = decoder.decode(this.take(this.u8())); return value; }
   longstr() { return this.take(this.u32()).slice(); }
   table() {
     const length = this.u32();
