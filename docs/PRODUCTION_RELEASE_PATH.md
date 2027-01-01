@@ -57,8 +57,9 @@ runtime, with which ports, security policy and operational limits.
 - [ ] Pass kind lifecycle requalification with TCP socket probes against the
   AMQP listener. Semantic health remains a PR3 requirement (DP-02).
 - [x] PVC/storage requirements excluded by product scope; no durable backend or persistent volume is required (DP-03/DP-05 superseded).
-- [ ] Pass process-level CI proving production boot rejects missing credentials
-  and the built-in `admin/password` credential (DP-04).
+- [x] Pass process-level CI proving production boot rejects missing credentials
+  and the built-in `admin/password` credential (DP-04); verified in
+  [fast CI #535](https://github.com/zharia/HyrxMQ/actions/runs/53141021196).
 
 - [ ] Replace mutable `:latest` deployment with immutable version/digest
   provenance (DP-07).
@@ -115,11 +116,16 @@ configuration and stop the broker predictably.
   the bounded profile promises one AMQP TCP serving tier only. UDS, WSS and
   admin HTTP are not promised to coexist in one process (DP-10). Reopen only
   if a later release profile advertises multi-tier operation.
-- [x] Structured JSON record formatting, severity filtering, escaping
-  and conservative secret redaction are implemented and regression-tested
-  ([fast CI #536](https://github.com/zharia/HyrxMQ/actions/runs/53141815376)).
-- [ ] Complete structured log sinks and rotation, with per-connection
-  correlation propagated through protocol and broker execution paths.
+- [x] Structured JSON records, validated severity filtering, stdout emission,
+  escaping and conservative secret redaction are implemented. Runtime probes
+  verify the sink and redaction in [interop run #41](https://github.com/zharia/HyrxMQ/actions/runs/53146897758).
+- [x] Connection lifecycle events (accepted/refused/closed) carry the stable
+  connection ID; the runtime probe verifies accept/close correlation.
+- [x] Container-runtime/journald collection and rotation are the supported
+  first-release log-retention model; HyrxMQ does not open or rotate broker
+  log files.
+- [ ] Extend correlation to protocol and broker-operation records; M5.2 is
+  therefore PARTIAL, not closed.
 - [x] Basic Prometheus and JSON status formatters expose broker health,
   queue/consumer counts, message counters, listener connection/error counters,
   buffer-pool statistics and publish/consume fixed-bucket histograms. The
@@ -130,14 +136,23 @@ configuration and stop the broker predictably.
 - [ ] Define liveness versus readiness. Readiness must fail when the broker
   cannot safely accept work; liveness must not trigger restart loops for
   recoverable dependency or capacity conditions.
-- [x] SIGTERM/SIGINT handler wiring and the listener shutdown seam are
-  implemented; this does not yet prove bounded draining.
+- [x] SIGTERM/SIGINT handler wiring is implemented; event-driven plaintext
+  TCP/UDS shutdown closes live peers and releases session state.
+- [x] Active plaintext TCP peer shutdown exits within three seconds with
+  peer EOF, tested by `scripts/interop/shutdown_probe.py` in
+  [interop run #41](https://github.com/zharia/HyrxMQ/actions/runs/53146897758).
+- [ ] Qualify the TLS serial-read shutdown path; a stalled TLS read can still
+  delay signal polling. Shutdown does not preserve volatile queued or unacked
+  messages.
 - [x] Credential-file SIGHUP reload passed the live credential-rotation probe
   in [fast CI #536](https://github.com/zharia/HyrxMQ/actions/runs/53141815376).
   TLS certificate hot reload is not provided.
-- [ ] Define and qualify graceful shutdown: stop admission, handle in-flight
-  work, enforce a bounded drain deadline, then exit with an observable result.
-  Broker state is discarded.
+- [x] Define and qualify bounded plaintext TCP shutdown: finish the current
+  bounded serving dose, stop accepting, close active peers, release session
+  state, then exit within three seconds. This is connection teardown, not
+  queue draining; volatile and unacked state is discarded.
+- [ ] Qualify bounded termination while a TLS connection is blocked in the
+  serial TLS read path.
 - [ ] Establish resource requests/limits and capacity guidance from measured
   workloads. Test behaviour at and beyond configured limits.
 - [ ] Provide a validated, versioned configuration path. Invalid or
@@ -157,10 +172,11 @@ envelope report.
 AMQP contract, including failure and reconnect.
 
 - [ ] Complete the feature matrix for Pika, amqplib, RabbitMQ Java client
-  and amqp091-go. The matrix is automated and machine-readable, but TLS/mTLS,
-  transactions, multiple consumers, per-client heartbeat/liveness, Pika
-  publisher confirms/mandatory returns and automatic client recovery remain
-  NOT PROVEN.
+  and amqp091-go. Run #41 passed transactions and multiple-consumer probes
+  for all four clients, plus Pika mandatory return; the Pika confirm probe's
+  assertion was corrected because Pika's ACK path returns None and raises only
+  on NACK/unroutable outcomes. TLS/mTLS and per-client heartbeat remain NOT
+  PROVEN; the corrected confirm test is rerunning.
 - [x] Baseline automation passes for Pika, Node, Java and Go: publish/
   consume/ack, basic.get/get-empty, publisher confirms and mandatory return
   for Node/Java/Go; Pika 9,000-byte multi-frame body and asynchronous consumer
