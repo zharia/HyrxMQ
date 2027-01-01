@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AMQPWebSocketTransport, AMQPWebSocketFrameStream } from '../js/amqp_websocket.js';
+import { AMQPWebSocketTransport, AMQPWebSocketFrameStream, HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL } from '../js/amqp_websocket.js';
 import { AMQP_FRAME, decodeFrame, encodeFrame, encodeProtocolHeader } from '../js/amqp_frame_codec.js';
 
 class FakeWebSocket {
@@ -18,7 +18,7 @@ class FakeWebSocket {
     this.readyState = 3;
     this.onclose?.({ code, reason, wasClean: true });
   }
-  open(protocol = 'amqp') {
+  open(protocol = HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL) {
     this.protocol = protocol;
     this.readyState = 1;
     this.onopen?.();
@@ -27,12 +27,12 @@ class FakeWebSocket {
 }
 
 
-test('RFC 7395 frame stream sends protocol header and exposes complete AMQP frames', async () => {
+test('Hyrx AMQP 0-9-1 WebSocket frame stream sends protocol header and exposes complete AMQP frames', async () => {
   const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
   const stream = new AMQPWebSocketFrameStream(transport);
   const connected = stream.connect();
   const socket = FakeWebSocket.latest;
-  socket.open('amqp');
+  socket.open(HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL);
   await connected;
   assert.deepEqual([...socket.sent[0]], [...encodeProtocolHeader()]);
   const outboundPayload = new Uint8Array([0, 10, 0, 10]);
@@ -53,7 +53,7 @@ test('AMQP frame stream schedules heartbeat frames at half the negotiated interv
   const stream = new AMQPWebSocketFrameStream(transport);
   const connected = stream.connect();
   const socket = FakeWebSocket.latest;
-  socket.open('amqp');
+  socket.open(HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL);
   await connected;
   stream.startHeartbeat(1);
   await new Promise(resolve => setTimeout(resolve, 550));
@@ -67,7 +67,7 @@ test('AMQP frame stream schedules heartbeat frames at half the negotiated interv
   const stream2 = new AMQPWebSocketFrameStream(transport2);
   const connecting2 = stream2.connect();
   const socket2 = FakeWebSocket.latest;
-  socket2.open('amqp');
+  socket2.open(HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL);
   await connecting2;
   stream2.startHeartbeat(1);
   socket2.close();
@@ -80,7 +80,7 @@ test('AMQP heartbeat monitoring begins only after connection.open-ok', async () 
   const stream = new AMQPWebSocketFrameStream(transport);
   const connecting = stream.connect();
   const socket = FakeWebSocket.latest;
-  socket.open('amqp');
+  socket.open(HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL);
   await connecting;
   stream.startHeartbeat(1);
   await new Promise(resolve => setTimeout(resolve, 2200));
@@ -90,11 +90,11 @@ test('AMQP heartbeat monitoring begins only after connection.open-ok', async () 
   assert.equal(stream.state, 'closed', 'missing inbound heartbeats must time out after monitoring begins');
 });
 
-test('RFC 7395 transport requires secure URL and AMQP subprotocol', () => {
+test('Hyrx AMQP 0-9-1 WebSocket transport requires secure URL and AMQP subprotocol', () => {
   assert.throws(() => new AMQPWebSocketTransport('ws://broker.example/ws', { WebSocketImpl: FakeWebSocket }), /requires wss/);
   assert.throws(() => new AMQPWebSocketTransport('wss://broker.example/ws', {
     WebSocketImpl: FakeWebSocket, protocols: ['json']
-  }), /amqp/);
+  }), /hyrx-amqp091/);
   assert.doesNotThrow(() => new AMQPWebSocketTransport('ws://localhost:8765/ws', {
     WebSocketImpl: FakeWebSocket, allowInsecureLocalhost: true
   }));
@@ -104,7 +104,7 @@ test('transport sends and receives binary AMQP payloads without JSON wrapping', 
   const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
   const connected = transport.connect();
   const socket = FakeWebSocket.latest;
-  socket.open('amqp');
+  socket.open(HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL);
   await connected;
   const received = [];
   transport.onFrame(frame => received.push(frame));
@@ -118,7 +118,7 @@ test('transport sends and receives binary AMQP payloads without JSON wrapping', 
   assert.equal(transport.state, 'closed');
 });
 
-test('transport rejects a server that does not negotiate amqp', async () => {
+test('transport rejects a server that does not negotiate hyrx-amqp091', async () => {
   const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
   const connected = transport.connect();
   FakeWebSocket.latest.open('json');
@@ -130,7 +130,7 @@ test('text WebSocket messages are rejected as non-AMQP frames', async () => {
   const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
   const connected = transport.connect();
   const socket = FakeWebSocket.latest;
-  socket.open('amqp');
+  socket.open(HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL);
   await connected;
   let error;
   transport.onFrame((frame, detail) => { if (detail?.error) error = detail.error; });
