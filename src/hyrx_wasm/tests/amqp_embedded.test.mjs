@@ -126,6 +126,9 @@ test('embedded headers exchanges match typed field-table binding arguments', () 
   assert.equal(returned.returned.replyCode, 312);
   assert.deepEqual(routed, []);
   assert.equal(channel.unbindQueue('q-any', 'headers.events', '', { arguments: anyArgs }), true);
+  assert.throws(() => channel.unbindExchange('missing-destination', 'headers.events', '', {
+    arguments: new Map([['x-match', field('longstr', 'all')]])
+  }), error => error.replyCode === 540);
   connection.close();
 });
 
@@ -203,6 +206,30 @@ test('embedded basic.recover(false) redelivers to the original consumer with a n
   assert.equal(second.redelivered, true);
   assert.notEqual(second.deliveryTag, first.deliveryTag);
   assert.equal(channel.acknowledge(second.deliveryTag), true);
+  connection.close();
+});
+
+
+test('embedded no-local is explicitly rejected instead of silently ignored', () => {
+  const connection = new AMQPEmbeddedConnection(fakeEngine());
+  const channel = connection.createChannel();
+  channel.declareQueue('no-local-q');
+  assert.throws(() => channel.consume('no-local-q', { noLocal: true }),
+    error => error.replyCode === 540);
+  assert.equal(channel.closed, true);
+  connection.close();
+});
+
+test('basic.recover(false) requeues basic.get deliveries because there is no consumer recipient', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareQueue('get-recover-q');
+  const first = channel.get('get-recover-q');
+  assert.ok(first);
+  assert.equal(channel.recover(false), true);
+  assert.equal(channel.pendingDeliveries.size, 0);
+  assert.equal(engine.deliveries.size, 0);
   connection.close();
 });
 
