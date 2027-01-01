@@ -1,4 +1,4 @@
-> **HISTORICAL / NON-NORMATIVE — NOT A HYRXMQ PRODUCT SPECIFICATION.** HyrxMQ is an in-memory broker. Persistence is explicitly outside product scope and is not an optional mode, supported capability, roadmap item or release gate. This document records legacy persistence implementation and research only. It is subordinate to [Project Mandate](PROJECT_MANDATE.md); none of the implementation details or open items below create product obligations.
+> **HISTORICAL / NON-NORMATIVE — NOT A HYRXMQ PRODUCT SPECIFICATION.** HyrxMQ is an in-memory broker. Persistence is explicitly outside product scope and is not an optional mode, supported capability, roadmap item or release gate. This document records legacy persistence implementation and research only. It is subordinate to [Project Mandate](PROJECT_MANDATE.md); none of the implementation details or open items below create product obligations. Any `OPEN` labels below describe the historical state of that research at the time it was written; they are not current HyrxMQ backlog or release gates.
 
 # Historical persistence implementation notes
 
