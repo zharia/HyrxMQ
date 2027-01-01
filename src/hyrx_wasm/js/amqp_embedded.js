@@ -65,7 +65,16 @@ export class AMQPEmbeddedConnection {
       exchangeArguments: false,
       publisherConfirms: true,
       mandatoryReturns: true,
-      transactions: false
+      transactions: false,
+      channelScopedDeliveryTags: true,
+      basicGet: true,
+      consumerNoAck: true,
+      exclusiveConsumers: true,
+      qosPerConsumer: true,
+      qosGlobal: true,
+      multiAck: true,
+      recover: true,
+      negativeAcknowledge: true
     });
   }
 
