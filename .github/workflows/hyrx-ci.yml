@@ -75,6 +75,9 @@ jobs:
       - name: Build listener broker
         run: pixi run hyrxmq-listen
 
+      - name: Qualify versioned configuration file and validation-only command
+        run: python scripts/interop/config_validate_probe.py
+
       - name: Verify production authentication rejects implicit/default credentials
         run: bash scripts/production_auth_guard.sh
 
