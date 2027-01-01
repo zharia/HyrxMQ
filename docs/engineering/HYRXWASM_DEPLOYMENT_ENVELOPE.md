@@ -1,7 +1,7 @@
 # HyrxWASM Deployment Envelope
 
 **Status:** technical limits documented; deployment-specific session and memory budgets remain undecided.  
-**Current CI evidence:** full-repository run [53108101320](https://github.com/zharia/HyrxMQ/actions/runs/53108101320), all four jobs passed; browser engine results are in [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md).
+**Current CI evidence:** full-repository run [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585), all four jobs passed; browser engine results are in [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md).
 
 ## Established component contract
 
@@ -68,3 +68,6 @@ The latest full-repository verification [53106438681](https://github.com/zharia/
 
 
 Full-repository CI [53108101320](https://github.com/zharia/HyrxMQ/actions/runs/53108101320) passed all four jobs, including the latest ABI-08/09 source increment. The 250,000-cycle soak completed in 1,885.0 ms with stable post-warm-up linear memory of 1,900,544 bytes; bounded-memory exhaustion/recovery passed at 15,990,784 bytes after 14 allocations and 7 reuse operations. These remain CI workload measurements, not deployment budgets or time-based session guarantees.
+
+
+Full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585) passed all four jobs including the ABI-10 raw ABI boundary tranche. The 250,000-cycle soak passed in 1,282.8 ms with 1,900,544 bytes stable post-warm-up memory; bounded exhaustion/recovery passed with 14 allocations and 7 reuse operations at 15,990,784 bytes. These are CI workload measurements, not deployment memory/session budgets.
