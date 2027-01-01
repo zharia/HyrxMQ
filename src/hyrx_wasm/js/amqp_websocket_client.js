@@ -829,6 +829,12 @@ export class AMQPWebSocketChannel {
     if (!this.confirmMode || target < 1n || target > this.publishSequence) {
       throw new RangeError('No publisher-confirm sequence is outstanding');
     }
+    // A prior waitForConfirm() may already have consumed this acknowledgement.
+    // Confirm state is cumulative and must remain queryable by waitForConfirms().
+    if (target <= this.nackedThrough || this.nackedSequences.has(target)) {
+      throw new AMQPError(AMQP_REPLY.INTERNAL_ERROR, `Broker negatively acknowledged publish sequence ${target}`, 60, 120, 'channel');
+    }
+    if (target <= this.confirmedThrough || this.confirmedSequences.has(target)) return true;
     while (true) {
       const frame = await this.client._nextEventFrame(this.id, frame => {
         const method = methodTuple(frame);
