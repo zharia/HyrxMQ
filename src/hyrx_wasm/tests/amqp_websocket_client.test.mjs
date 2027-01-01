@@ -20,6 +20,13 @@ class Writer {
 function method(classId, methodId, fields) {
   const w = new Writer(); w.u16(classId); w.u16(methodId); fields?.(w); return w.result();
 }
+function sentMethod(socket, classId, methodId) {
+  return socket.sent.map(decodeFrame).find(frame => {
+    if (frame.type !== AMQP_FRAME.METHOD || frame.payload.length < 4) return false;
+    const view = new DataView(frame.payload.buffer, frame.payload.byteOffset, frame.payload.byteLength);
+    return view.getUint16(0, false) === classId && view.getUint16(2, false) === methodId;
+  });
+}
 
 class BrokerSocket {
   static latest;
@@ -229,6 +236,27 @@ test('WebSocket channel encodes topology, Basic publish and settlement methods',
   assert.deepEqual(await channel.purgeQueue('generated-q'), { messageCount: 0 });
   assert.deepEqual(await channel.deleteQueue('generated-q'), { messageCount: 0 });
   assert.equal(await channel.deleteExchange('events'), true);
+  const exchangeDeclare = sentMethod(socket, 40, 10).payload;
+  assert.equal(exchangeDeclare[4], 0); assert.equal(exchangeDeclare[5], 0);
+  assert.equal(exchangeDeclare[6], 6, 'exchange.declare reserved-1 is a uint16');
+  const queueDeclare = sentMethod(socket, 50, 10).payload;
+  assert.equal(queueDeclare[4], 0); assert.equal(queueDeclare[5], 0);
+  assert.equal(queueDeclare[6], 0); assert.equal(queueDeclare[7], 4);
+  const queueBind = sentMethod(socket, 50, 20).payload;
+  assert.equal(queueBind[4], 0); assert.equal(queueBind[5], 0);
+  assert.equal(queueBind[6], 'generated-q'.length);
+  const exchangeBind = sentMethod(socket, 40, 30).payload;
+  assert.equal(exchangeBind[4], 0); assert.equal(exchangeBind[5], 0);
+  assert.equal(exchangeBind[6], 'archive'.length);
+  const exchangeUnbind = sentMethod(socket, 40, 40).payload;
+  assert.equal(exchangeUnbind[4], 0); assert.equal(exchangeUnbind[5], 0);
+  assert.equal(exchangeUnbind[6], 'archive'.length);
+  const queuePurge = sentMethod(socket, 50, 30).payload;
+  assert.equal(queuePurge[4], 0); assert.equal(queuePurge[5], 0);
+  assert.equal(queuePurge[6], 'generated-q'.length);
+  const queueDelete = sentMethod(socket, 50, 40).payload;
+  assert.equal(queueDelete[4], 0); assert.equal(queueDelete[5], 0);
+  assert.equal(queueDelete[6], 'generated-q'.length);
   assert.equal(await channel.cancel('consumer-1'), 'consumer-1');
   assert.throws(() => channel.acknowledge(-1n), RangeError);
   channel.acknowledge(1n);
@@ -267,6 +295,9 @@ test('WebSocket channel implements basic.get and assembles AMQP content frames',
   await connecting;
   const channel = await client.openChannel(1);
   const delivery = await channel.get('jobs');
+  const getFrame = sentMethod(socket, 60, 70).payload;
+  assert.equal(getFrame[4], 0); assert.equal(getFrame[5], 0);
+  assert.equal(getFrame[6], 4, 'basic.get reserved-1 is a uint16');
   assert.equal(delivery.deliveryTag, 7n);
   assert.equal(delivery.exchange, 'events');
   assert.equal(delivery.routingKey, 'events.created');
@@ -304,6 +335,9 @@ test('WebSocket channel registers consumers and assembles basic.deliver frames',
   const channel = await client.openChannel(1);
   assert.equal(await channel.qos({ prefetchCount: 5, global: false }), true);
   assert.equal(await channel.consume('jobs'), 'consumer-1');
+  const consumeFrame = sentMethod(socket, 60, 20).payload;
+  assert.equal(consumeFrame[4], 0); assert.equal(consumeFrame[5], 0);
+  assert.equal(consumeFrame[6], 4, 'basic.consume reserved-1 is a uint16');
   const delivery = await channel.nextDelivery();
   assert.equal(delivery.consumerTag, 'consumer-1');
   assert.equal(delivery.deliveryTag, 9n);
