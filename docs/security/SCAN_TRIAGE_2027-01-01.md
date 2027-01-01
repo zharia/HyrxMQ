@@ -49,9 +49,11 @@ production Dockerfile copies the pinned Pixi `libssl.so.3` and
 `LD_LIBRARY_PATH=/usr/local/lib:/app/build`. This is intended to make the
 broker's Flare TLS FFI resolve to the Pixi OpenSSL libraries rather than the
 Ubuntu `libssl3t64` package reported by Trivy. The Ubuntu OpenSSL packages
-remain in the image, however, and no retained `ldd`/loader-map assertion yet
-proves the actual runtime resolution. Add that assertion before closing the
-OpenSSL reachability review.
+remain in the image. The runtime Dockerfile now contains an `ldd` assertion
+requiring both `libssl.so.3` and `libcrypto.so.3` to resolve from
+`/usr/local/lib`; the assertion remains unqualified until the new image build
+passes. This verifies the broker's intended linkage, not the absence of every
+possible system-library consumer in the container.
 
 The expired-client and expired-server negative TLS probes passed in
 [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523).
@@ -99,7 +101,7 @@ pending*, not as an accepted exception.
 | Confirm source-tree scan has zero reported vulnerability/misconfiguration records | PASS for the scan revision |
 | Confirm image has no High/Critical findings under the enforced CI threshold | PASS for the scan revision |
 | Verify expired client and server certificate rejection on the TLS paths | PASS in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523); this is certificate-time behaviour, not CVE closure |
-| Verify the broker's actual runtime OpenSSL library resolution with a retained link-map assertion | OPEN; Dockerfile copy/loader-path evidence exists, runtime proof does not |
+| Verify the broker's actual runtime OpenSSL library resolution with a retained link-map assertion | OPEN; Dockerfile `ldd` assertion added, pending successful image build |
 | Record all 18 unique CVEs and distinguish package occurrences from unique IDs | DONE in this report |
 | Remove unnecessary runtime utilities where this can be done without breaking the broker | OPEN; requires image rebuild and complete matrix rerun |
 | Review OpenSSL FFI and runtime provider configuration for TLS key-share, AES-SIV, encoding and protocol reachability | OPEN; security review required |
