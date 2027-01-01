@@ -124,6 +124,7 @@ struct BrokerStatus:
     var refused_connections: Int
     var content_errors: Int
     var memory_rejections: Int
+    var queue_rejections: Int
     # 0025 M2: SASL auth failure counter.
     var auth_failures: Int
     var pool_stats: PoolStats
@@ -149,6 +150,7 @@ struct BrokerStatus:
         self.refused_connections = 0
         self.content_errors = 0
         self.memory_rejections = 0
+        self.queue_rejections = 0
         self.auth_failures = 0
         self.pool_stats = PoolStats(0, 0, 0, 0)
         self.publish_latency = LatencyHistogram()
@@ -173,6 +175,7 @@ struct BrokerStatus:
         self.refused_connections = existing.refused_connections
         self.content_errors = existing.content_errors
         self.memory_rejections = existing.memory_rejections
+        self.queue_rejections = existing.queue_rejections
         self.auth_failures = existing.auth_failures
         self.pool_stats = existing.pool_stats
         self.publish_latency = existing.publish_latency
@@ -243,6 +246,9 @@ struct BrokerStatus:
         parts.append("# HELP hyrxmq_refused_connections Refused connections")
         parts.append("# TYPE hyrxmq_refused_connections counter")
         parts.append("hyrxmq_refused_connections " + String(self.refused_connections))
+        parts.append("# HELP hyrxmq_queue_rejections Publishes rejected because a destination queue was full")
+        parts.append("# TYPE hyrxmq_queue_rejections counter")
+        parts.append("hyrxmq_queue_rejections " + String(self.queue_rejections))
         parts.append("# HELP hyrxmq_memory_rejections Publishes rejected by memory admission limit")
         parts.append("# TYPE hyrxmq_memory_rejections counter")
         parts.append("hyrxmq_memory_rejections " + String(self.memory_rejections))
@@ -332,6 +338,7 @@ struct BrokerStatus:
         parts.append("\"refused_connections\":" + String(self.refused_connections))
         parts.append("\"content_errors\":" + String(self.content_errors))
         parts.append("\"memory_rejections\":" + String(self.memory_rejections))
+        parts.append("\"queue_rejections\":" + String(self.queue_rejections))
         parts.append("\"auth_failures\":" + String(self.auth_failures))
         parts.append("\"pool_stats\":{\"allocations\":" + String(self.pool_stats.allocations)
         + ",\"reuses\":" + String(self.pool_stats.reuses)
