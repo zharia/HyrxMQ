@@ -191,12 +191,11 @@ configuration and stop the broker predictably.
   queue draining; volatile and unacked state is discarded.
 - [ ] Establish resource requests/limits and capacity guidance from measured
   workloads. Test behaviour at and beyond configured limits.
-- [ ] Qualify the implemented versioned configuration path. The v1 file
+- [x] Qualify the implemented versioned configuration path. The v1 file
   schema, deterministic environment overrides, validation-only command and
   complete key/default/restart reference are present. The acceptance probe
-  covers resource overrides, malformed values and the AMQP frame minimum;
-  final fast-CI qualification is pending
-  [run #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523).
+  passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523),
+  including resource overrides, malformed values and the AMQP frame minimum.
 - [x] Concurrent admin/AMQP testing is not applicable to the first-release
   profile because no in-process admin HTTP tier is exposed (DP-10). Continue
   to test graceful shutdown of the single supported AMQP serving tier.
