@@ -1,8 +1,10 @@
 # HyrxWASM
 
-HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembly and exposed through a JavaScript wrapper.
+HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembly and exposed through a JavaScript wrapper. Its intended product contract includes **AMQP-compatible messaging semantics inside a web application without requiring TCP or any network connection**. AMQP 0-9-1 over WebSocket is a subsequent remote-transport capability, not a prerequisite for embedded operation.
 
-**It is not an AMQP network client or AMQP 0-9-1 protocol implementation.** It does not connect to a broker, WebSocket, TCP socket, another browser tab, or another WASM instance. Each `HyrxEngine` instance owns its own engine state. The definitive protocol-scope decision is recorded in the [HyrxWASM AMQP conformance assessment](../../docs/engineering/HYRXWASM_AMQP_CONFORMANCE.md).
+The current implementation is a substantial engine foundation, but complete AMQP semantic conformance is not yet established. Its current ABI and implementation limits remain documented below. The programme of record is [PI-HW-AMQP-001 — HyrxWASM AMQP Semantics and WebSocket Integration](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md); the current assessment is in the [AMQP semantic conformance record](../../docs/engineering/HYRXWASM_AMQP_CONFORMANCE.md).
+
+Each `HyrxEngine` instance currently owns its own engine state. The existing embedded API does not connect to a broker, another browser tab, or another WASM instance; this is a current transport boundary, not an exclusion of AMQP semantics.
 
 ## Current implementation status
 
