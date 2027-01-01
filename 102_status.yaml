@@ -75,8 +75,11 @@ verification:
   latest_fast_ci:
     workflow_run: 53131110036
     workflow_run_number: 517
-    conclusion: in_progress
+    conclusion: success
     workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53131110036
+    broker_build_and_router_regression: passed
+    hyrxwasm_native_module_and_extended_soak: passed
+    browser_compatibility_chromium_firefox_webkit: passed
     includes: "Pixi runtime-library and obsolete-volume corrections; Java interop counter correction."
     previous_successful_run: 53129977664
     previous_successful_run_number: 514
