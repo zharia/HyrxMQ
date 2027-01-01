@@ -2,6 +2,14 @@ import { AMQP_FRAME, AMQPFrameParser, encodeFrame, encodeProtocolHeader } from '
 
 export const HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL = 'hyrx-amqp091';
 
+function validWebSocketCloseCode(code) {
+  if (code === 1000 || (Number.isInteger(code) && code >= 3000 && code <= 4999)) return code;
+  // The WebSocket API forbids applications from sending protocol-reserved
+  // close codes such as 1002/1003. Preserve the diagnostic suffix in the
+  // application-defined 4xxx range instead.
+  return 4000 + (Number.isInteger(code) ? Math.abs(code) % 1000 : 0);
+}
+
 /**
  * Hyrx's AMQP 0-9-1 WebSocket binding. This is deliberately distinct from
  * the OASIS AMQP 1.0 WebSocket binding, whose registered subprotocol is 'amqp'.
@@ -48,7 +56,7 @@ export class AMQPWebSocketTransport {
         if (socket.protocol !== HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL) {
           const error = new Error(`Server did not negotiate Hyrx AMQP 0-9-1 subprotocol (selected: ${socket.protocol || 'none'})`);
           this.state = 'closed';
-          try { socket.close(1002, 'AMQP subprotocol required'); } catch {}
+          try { socket.close(4002, 'AMQP subprotocol required'); } catch {}
           if (!settled) { settled = true; reject(error); }
           return;
         }
@@ -100,7 +108,7 @@ export class AMQPWebSocketTransport {
       return;
     }
     this.state = 'closing';
-    this.socket?.close(code, reason);
+    this.socket?.close(validWebSocketCloseCode(code), reason);
   }
 
   async _receive(data) {
