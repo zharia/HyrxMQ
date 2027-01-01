@@ -20,8 +20,7 @@ substrate.
 - Performance: fastest of HyrxMQ, RabbitMQ 4.x and LavinMQ in a fair same-host
   Docker comparison (overall geomean 1.041 vs 1.244 vs 6.918); fastest in 50 of
   80 throughput cells.
-- Persistence: WAL with CRC, recovery, compaction; SIGKILL and disk-failure
-  harnesses pass; 1-hour soak pass; 1M-iteration fuzz bar pass.
+- Historical persistence experiment: WAL/recovery work was explored in the earlier programme. It is excluded from the HyrxMQ product and is not a capability, requirement or release gate.
 - Security: SASL PLAIN, per-user vhost + ACLs, auth rate limiting, OpenSSL-backed
   TLS/mTLS through Flare, and `HYRXMQ_USERS` env. Client-certificate chain
   verification is performed by OpenSSL; HyrxMQ has no custom verifier.
@@ -44,62 +43,7 @@ The active in-scope items below are the outstanding gaps, with the evidence that
 
 ## M1 — Persistence research (retired; historical record only)
 
-**Status: EXCLUDED FROM PRODUCT SCOPE — CLOSED AS NOT APPLICABLE, NOT AS A COMPLETED PRODUCT FEATURE.** The following section records prior implementation/research history only. No acceptance criteria remain for HyrxMQ. Do not resume this work without an explicit owner-approved scope change.
-
-**Gate:** D (Durability)
-
-### M1.1 WAL segment rotation
-- **Gap:** the opt-in Rust WAL backend is integrated into the broker, including
-  checkpoint publication and durable prefix reclamation. It is not yet the
-  default backend; broader disk-failure qualification, target-host performance
-  evidence and sustained rotation/recovery soak remain open.
-- **Cost:** M · **Risk:** medium (recovery must span segments).
-- **Design:** accepted in [ADR-0007](../../docs/decisions/0007-segmented-wal-and-checkpoint-compaction.md).
-  The implementation adopts the reusable Rust WAL through the HyrxMQ C ABI;
-  legacy single-file storage remains available and unchanged.
-- **Acceptance:** [x] size-based rotation; [x] ordered recovery across ≥3
-  segments; [x] fail-closed corruption and invalid segment ranges; [x] final-tail
-  truncation; [x] checkpoint commit before durable prefix reclamation;
-  [x] checkpoint and reclamation process-crash matrices; [x] fail-closed
-  recovery when a reclaimed WAL prefix lacks its checkpoint; [x] Router
-  checkpoint-publication EIO containment probe wired into fast CI; [ ] remaining broker-level disk-failure matrix; [ ] target-host A/B
-  benchmark; [ ] sustained rotation/recovery soak.
-- **Implementation plan:** The native-Mojo design is retained as historical
-  context in [M1.1 WAL segment design](../../docs/engineering/M1.1_WAL_SEGMENT_DESIGN.md).
-  Rust WAL adoption gates and remaining work are tracked in
-  [M1.1 Rust WAL adoption gates](../../docs/engineering/M1.1_RUST_WAL_ADOPTION_GATES.md)
-  and [checkpoint design](../../docs/engineering/M1.1_RUST_WAL_CHECKPOINT_DESIGN.md).
-- **Progress:** A Rust C-ABI spike using the published durability 0.10.1 release has been added under rust/hyrxmq-persistence-ffi. It stores each complete HyrxMQ frame as an opaque payload and maps the library's 1-based entry IDs to HyrxMQ's zero-based ordinals. The isolated GitHub Actions workflow now runs the Rust tests and compiles/executes a standalone C consumer against the generated static library and public header. The Rust tests, release static-library build, and C link-boundary smoke test passed in [Persistence FFI run 48016668083](https://github.com/zharia/HyrxMQ/actions/runs/48016668083). The Mojo/Pixi static-link and runtime smoke test passed in [run 48017706522](https://github.com/zharia/HyrxMQ/actions/runs/48017706522). A reusable `RustWal` / `RustWalReplay` wrapper was then added at `src/hyrx/core/persistence_ffi.mojo`; it directly calls the Rust C ABI for open, append, sync, replay, buffer release, and close. The wrapper-level test passed in [run 48018132161](https://github.com/zharia/HyrxMQ/actions/runs/48018132161). The adapter's MSRV was corrected from 1.80 to 1.85 after CI showed the resolved test dependency graph requires Cargo's Edition 2024 support; the declared 1.85 MSRV and the complete Rust/C/Mojo test suite passed in [run 48018660784](https://github.com/zharia/HyrxMQ/actions/runs/48018660784). The wrappers now use current Mojo `Pointer` APIs and `__deinit__` RAII cleanup; scope-destruction passed in [run 48019098299](https://github.com/zharia/HyrxMQ/actions/runs/48019098299). Mojo `List[UInt8]` append and replay conversion then passed with the full Rust 1.85/C/Mojo suite in [run 48019658506](https://github.com/zharia/HyrxMQ/actions/runs/48019658506). The migration, recovery, and checkpoint gates are documented in `docs/engineering/M1.1_RUST_WAL_ADOPTION_GATES.md`. The adapter-level torn-tail test also passed in [run 48020286477](https://github.com/zharia/HyrxMQ/actions/runs/48020286477): it truncates the final physical record, verifies resume repair, appends at the next ordinal, and survives a second reopen. The complete-frame outer CRC corruption test passed in [run 48020688860](https://github.com/zharia/HyrxMQ/actions/runs/48020688860): reopen fails closed and leaves the damaged segment unchanged. Single-writer locking was verified in [run 48021502372](https://github.com/zharia/HyrxMQ/actions/runs/48021502372): a competing append is rejected and closing the owner releases the lock. Inner-frame corruption parity was then verified in [run 48021750980](https://github.com/zharia/HyrxMQ/actions/runs/48021750980): Rust replay accepts the intact outer payload, while Mojo `parse_journal` rejects its corrupted HyrxMQ frame. C ABI segment rotation and handle-restart ordinal continuity across at least three physical segments passed in [run 48022218175](https://github.com/zharia/HyrxMQ/actions/runs/48022218175). Legacy migration is not required: there are no deployed legacy WALs to preserve. The migration verifier remains useful as an isolated parser/import fixture, but production migration and rollback machinery are explicitly out of scope. Remaining M1.1 work is broader broker-level disk-failure qualification, target-host performance evidence and sustained rotation/recovery soak. The A/B harness now uses five isolated directory pairs and aligns file plus containing-directory sync barriers on both backends. Its first full runtime attempt (run 48023193717) passed every preceding Rust/C/Mojo check and compiled the benchmark, but failed during execution with `storage: open(parent directory) failed (errno 20)`. The harness now gives each native and Rust sample its own directory and syncs parent directories through a C helper. The five-sample benchmark passed in [run 48023740487](https://github.com/zharia/HyrxMQ/actions/runs/48023740487): native Mojo FileStorage measured 238,211 records/s and RustWal 230,539 records/s (0.968x). Subsequent shared-runner results varied: [run 48027771061](https://github.com/zharia/HyrxMQ/actions/runs/48027771061) measured 1.112x and [run 48028474558](https://github.com/zharia/HyrxMQ/actions/runs/48028474558) 1.352x. The instrumented [run 48028758212](https://github.com/zharia/HyrxMQ/actions/runs/48028758212) emitted five paired measurements: Rust/native ranged from 0.931x to 0.952x, with 0.942x aggregate (about 5.8% slower). The hosted-runner spread remains too large for an adoption decision; repeat on the target host. A separate migration verifier validates canonical source frames, exact staged-WAL replay after close/reopen, record identities and RecoveryBuilder topology; CI covers all seven non-empty complete-record prefixes, idempotent retries and corrupt-source rejection. The checkpoint-seeded RecoveryBuilder suffix parity test also passes in [Persistence FFI run 48034423940](https://github.com/zharia/HyrxMQ/actions/runs/48034423940). The migration verifier is retained solely as an isolated parser/import fixture; production migration, backend-selection publication and rollback are not required because no deployed legacy WALs exist. The Rust-specific checkpoint sidecar, filtered replay and reclamation contract is specified in [M1.1 Rust WAL checkpoint design](../../docs/engineering/M1.1_RUST_WAL_CHECKPOINT_DESIGN.md). Filtered replay, RecoveryBuilder seeding, deterministic checkpoint encoding, atomic sidecar publication, publication fault injection, checkpoint process-kill boundaries, broker lifecycle integration and durable prefix reclamation are implemented and covered by the referenced Persistence FFI and fast CI runs. The opt-in `rust-wal` production path is active and restart-validated; the native `file` and `memory` paths remain unchanged. Router checkpoint-publication EIO containment is now confirmed in the full fast CI run and the production image job, including persistent-volume restart recovery: [run #48136418661](https://github.com/zharia/HyrxMQ/actions/runs/48136418661). The checkpoint EIO probe, credential rotation, TLS/mTLS, Rust WAL recovery/crash matrices and AMQP regressions all passed. M1.1 remains OPEN pending the remaining broker-level failure, target-host performance and soak gates.
-
-### M1.2 Kill during flush / during recovery
-- **Gap:** none within the stated process-crash model. Host/device power-loss
-  semantics remain outside this SIGKILL-based test model.
-- **Cost:** S · **Risk:** low.
-- **Acceptance:** [x] Kill immediately before and after the real WAL `fsync`;
-  [x] kill during WAL replay read; [x] recover the complete accepted message
-  set; [x] preserve the WAL across interrupted recovery; [x] run torn-tail,
-  CRC, and partial-write regressions in development fast CI.
-- **Evidence:** 32/32 messages recovered after both pre-fsync and post-fsync
-  kills; 2,500/2,500 recovered after killing replay at the `pread` boundary,
-  with unchanged WAL SHA-256. The focused persistence regression and full fast
-  CI passed in [run 48007033634](https://github.com/zharia/HyrxMQ/actions/runs/48007033634).
-  See [M1.2 crash-boundary notes](../../docs/engineering/M1.2_CRASH_BOUNDARIES.md).
-
-### M1.3 Permission and read-only filesystem injection
-- **Gap:** none for the stated filesystem-failure model. Physical device
-  failure and host power-loss semantics remain separate concerns.
-- **Cost:** S · **Risk:** low.
-- **Acceptance:** [x] EACCES on an existing WAL append is surfaced as
-  `connection.close 541 INTERNAL_ERROR`; [x] injected EROFS during a live
-  append produces the same explicit protocol failure; [x] both leave the WAL
-  unchanged and the broker available to fresh connections; [x] generic
-  `FileStorage[FailingOps]` tests cover clean and partial append failures;
-  [x] the Router-facing fake-filesystem seam is deliberately retired by
-  [ADR-0006](../../docs/decisions/0006-storage-fault-injection-boundary.md).
-- **Evidence:** [M1.3 disk-failure notes](../../docs/engineering/M1.3_DISK_FAILURE_CONTAINMENT.md)
-  and [fast CI run](https://github.com/zharia/HyrxMQ/actions/runs/48009213413).
-
----
+**Disposition: excluded from HyrxMQ.** Earlier persistence/WAL research and implementation records remain in repository history and the `docs/engineering/` archive. They are not reproduced as active roadmap tasks here. There are no M1.1 open items: no disk-failure matrix, target-host storage benchmark, rotation/recovery soak, checkpoint scheduling or persistence-adoption decision is required. No future work is authorised by the historical code or records. See [Project Mandate](../../docs/PROJECT_MANDATE.md).
 
 ## M2 — Security completion
 
