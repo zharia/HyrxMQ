@@ -305,6 +305,9 @@ export class AMQPEmbeddedChannel {
     return this._operation(() => {
       if (typeof mandatory !== 'boolean') this._fail(AMQP_REPLY.SYNTAX_ERROR, 'mandatory must be boolean', 60, 40);
       const canonical = message({ body, properties, routingKey, exchange });
+      if (exchange !== '' && !this.exchangeTypes.has(exchange) && !this.engine.hasExchange(exchange)) {
+        this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${exchange} does not exist`, 60, 40);
+      }
       const contentProperties = encodeBasicContentHeader(canonical.properties, BigInt(canonical.body.byteLength));
       const metadata = { contentProperties };
       let count = 0;
