@@ -83,3 +83,33 @@ jobs:
         env:
           HYRXMQ_PORT: "5701"
         run: python scripts/interop/pika_push.py
+
+      - name: Build volatile broker image for Pika lifecycle qualification
+        run: docker build --tag hyrxmq:interop .
+
+      - name: Start broker for Pika lifecycle qualification
+        run: |
+          docker run -d --name hyrxmq-pika-lifecycle \
+            -p 5702:5672 \
+            -e HYRXMQ_USERS=admin:ci-test-only-credential \
+            hyrxmq:interop
+          for attempt in $(seq 1 50); do
+            if python -c 'import socket; s=socket.create_connection(("127.0.0.1", 5702), timeout=0.2); s.close()' 2>/dev/null; then
+              exit 0
+            fi
+            sleep 0.2
+          done
+          docker logs hyrxmq-pika-lifecycle
+          exit 1
+
+      - name: Run Pika lifecycle, nack/requeue and reconnect suite
+        env:
+          RABBIT_HOST: 127.0.0.1
+          RABBIT_PORT: "5702"
+          RABBIT_USER: admin
+          RABBIT_PASS: ci-test-only-credential
+        run: python scripts/interop/pika_lifecycle.py
+
+      - name: Stop lifecycle broker
+        if: always()
+        run: docker rm -f hyrxmq-pika-lifecycle || true
