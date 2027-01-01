@@ -6,6 +6,42 @@
 
 ---
 
+## Current-state reconciliation — 1 January 2027
+
+The September 2026 assessment below is retained as historical audit evidence;
+its implementation-status rows must not be read as the current product state.
+The normative current assessment is [SECURITY.md](../SECURITY.md).
+
+Current qualification receipts:
+
+- [Fast CI #652](https://github.com/zharia/HyrxMQ/actions/runs/53180640511)
+  passed the production authentication guard, authenticated identity,
+  per-user virtual-host ACL checks, authentication-rate limiting, TLS/mTLS
+  enforcement, cumulative metric/logging regressions and deterministic AMQP
+  frame, field-table, stateful-method and full service fuzz suites.
+- [Multi-client interop #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475)
+  passed validated AMQPS/mTLS for Pika, Node, Java and Go; runtime secret
+  redaction and per-connection lifecycle, method and selected broker-operation
+  correlation; bounded plaintext peer shutdown; and in-flight unacknowledged
+  delivery requeue/redelivery after connection-only loss for all four clients.
+- [Bounded stress #21](https://github.com/zharia/HyrxMQ/actions/runs/53180640445)
+  passed eight-consumer cancellation with isolated unacked ownership,
+  exact 200-message accounting, slow-consumer drain, 100 reconnects and
+  50 malformed-frame connections followed by a successful AMQP handshake.
+- [Kubernetes qualification #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566)
+  passed the 1.36.8, 1.37.0 and 1.38.0 matrix, Trivy source/image scans,
+  CycloneDX SBOM generation and the no-HIGH/no-CRITICAL threshold.
+
+**Current gate disposition:** implemented controls and the exercised security
+test surface pass. Production sign-off is still open for the CA/trust-store,
+certificate expiry/revocation/renewal/rotation policy; residual Medium/Low
+scanner findings; TLS blocked-read shutdown; production-targeted capacity and
+memory-pressure testing; and owner acceptance of the final release profile.
+A passing scan threshold is not a claim of zero vulnerabilities. Positive
+mTLS is not a claim that certificate lifecycle policy is complete.
+
+## Historical assessment baseline — 11 September 2026
+
 ## Gate verdict: PASS (for implemented scope)
 
 ---
