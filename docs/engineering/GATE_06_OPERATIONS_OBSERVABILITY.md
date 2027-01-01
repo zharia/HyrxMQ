@@ -11,11 +11,14 @@
 **Scope reconciliation — 1 January 2027:** the first-production-release
 profile is a single AMQP TCP listener. Concurrent TCP/UDS/WSS/admin-HTTP
 serving is explicitly deferred and is not a v0.0.5 or PR3 blocker (DP-10).
-The logger now has a runtime stdout sink and connection-lifecycle correlation;
-log retention/rotation is delegated to the container runtime or journald.
-Full protocol/broker correlation and full operational metrics remain open.
-The event-driven plaintext TCP/UDS shutdown path now closes active peers
-within a bounded deadline; TLS serial-read shutdown is not yet qualified.
+The logger has a runtime stdout sink and tested per-connection correlation
+for lifecycle, AMQP method-dispatch and selected broker-operation events.
+The two-session runtime probe passed in
+[interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475).
+Log retention/rotation is delegated to the container runtime or journald.
+Full operational metrics remain open. The event-driven plaintext TCP/UDS
+shutdown path closes active peers within a bounded deadline; TLS serial-read
+shutdown is not yet qualified.
 
 ## 1. Metrics
 
@@ -67,8 +70,15 @@ The JSON and Prometheus exporters are pure formatters. There is no HTTP
 | Container/systemd rotation and retention | OPERATOR RESPONSIBILITY | stdout/stderr are collected by container runtime or journald; no broker file rotation |
 | Protocol/broker operation correlation | TESTED for selected events | Queue declaration, publish routed/rejected and acknowledgement-request records carry the same connection correlation ID; two concurrent sessions are verified in [interop #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475) |
 
-**Assessment:** the runtime sink and lifecycle correlation are implemented and
-the workflow's focused probes passed in [interop run #41](https://github.com/zharia/HyrxMQ/actions/runs/53146897758). The workflow later failed in a separate Pika publisher-confirm assertion; that assertion has been corrected in commit `63180d7` and rerun. M5.2 is PARTIAL until protocol/broker events are correlated and the operator retention profile is documented.
+**Assessment:** M5.2 is PASS for the first-release structured-logging
+event contract. Runtime stdout, severity filtering, JSON escaping, redaction,
+and per-connection lifecycle/method/selected broker-operation correlation
+passed with two simultaneous client sessions in
+[interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475).
+The operator retention model is documented: container-runtime log collection
+or journald, with no broker-managed file sink or rotation. This is event
+correlation, not distributed tracing or complete engine-internal
+instrumentation.
 
 ## 3. Histograms
 
@@ -108,7 +118,7 @@ not yield exact percentile values.
 | Graceful shutdown seam | IMPLEMENTED (`AMQPListener.begin_shutdown()`) |
 | SIGTERM/SIGINT handler installation | IMPLEMENTED (`shutdown_shim.c` and `shutdown.mojo`) |
 | Active-peer teardown | TESTED for event-driven plaintext TCP/UDS; close_all releases service state |
-| Bounded shutdown | TESTED for active plaintext TCP peer; exit + peer EOF within 3 seconds in interop run #41 |
+| Bounded shutdown | TESTED for active plaintext TCP peer; exit + peer EOF within 3 seconds in [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475) |
 | Message drain / unacked preservation | NOT PROVIDED; volatile broker state is discarded on process exit |
 | TLS shutdown during blocked read | NOT PROVEN; serial TLS path can block signal polling |
 | Credential-file reload | IMPLEMENTED via SIGHUP; serving-thread reload |
