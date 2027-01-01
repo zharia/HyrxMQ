@@ -33,7 +33,8 @@
     "pending_fast_ci": "https://github.com/zharia/HyrxMQ/actions/runs/53191934523",
     "pending_multi_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53191934522",
     "latest_multi_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53190937610",
-    "latest_configuration_validation": "https://github.com/zharia/HyrxMQ/actions/runs/53191934523"
+    "latest_configuration_validation": "https://github.com/zharia/HyrxMQ/actions/runs/53191934523",
+    "certificate_expiry_negative_probes": "https://github.com/zharia/HyrxMQ/actions/runs/53191934523"
   },
   "clients": {
     "pika_1_4_4": {
@@ -132,15 +133,15 @@
       "cross_node_replication",
       "distributed_failover"
     ],
-    "latest_expanded_run": "PASS: multi-client workflow #160 completed every step successfully. Node, Java and Go AMQP suites; all-four-client AMQPS/mTLS; Pika content/push/lifecycle; three Node/Java/Go broker replacement cycles; four-client connection-only in-flight redelivery with redelivered=true; and bounded blocked-TLS-read SIGTERM exit passed. Certificate-expiry negative-probe qualification remains pending fast CI #700.",
+    "latest_expanded_run": "PASS: multi-client workflow #160 completed every step successfully. Node, Java and Go AMQP suites; all-four-client AMQPS/mTLS; Pika content/push/lifecycle; three Node/Java/Go broker replacement cycles; four-client connection-only in-flight redelivery with redelivered=true; and bounded blocked-TLS-read SIGTERM exit passed. Expired client/server certificate rejection probes also passed in fast CI #700.",
     "scope_boundary": "The first-release client matrix is complete for the explicitly advertised subset. Every unclaimed capability remains not_proven and is not implied by a baseline client PASS. TLS termination while blocked in SSL_read is bounded by immediate process exit; graceful TLS close_notify is not promised.",
     "not_proven_guarantees": [
       "automatic_client_connection_or_topology_recovery",
       "global_ordering_under_concurrent_publishers",
       "acknowledgement_idempotence_across_ambiguous_network_failures",
       "certificate_revocation_checking_crl_or_ocsp",
-      "certificate_expiry_specific_negative_probe_pending_fast_ci_700",
-      "production_capacity_envelope_and_host_rss_headroom"
+      "production_capacity_envelope_and_host_rss_headroom",
+      "certificate_lifecycle_policy_trust_ownership_not_yet_valid_renewal_rotation"
     ]
   }
 }
