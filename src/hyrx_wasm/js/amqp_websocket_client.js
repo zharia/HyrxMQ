@@ -279,6 +279,7 @@ export class AMQPWebSocketClient {
         const failedClass = reader.u16();
         const failedMethod = reader.u16();
         const error = new AMQPError(replyCode, replyText, failedClass, failedMethod, 'connection');
+        this._sendMethod(0, 10, 51);
         this.state = 'closed';
         for (const item of this.channelObjects.values()) item.state = 'closed';
         this.channelObjects.clear();
@@ -292,6 +293,7 @@ export class AMQPWebSocketClient {
         const failedClass = reader.u16();
         const failedMethod = reader.u16();
         const error = new AMQPError(replyCode, replyText, failedClass, failedMethod, 'channel');
+        this._sendMethod(channel, 20, 41);
         const item = this.channelObjects.get(channel);
         if (item) item.state = 'closed';
         this.channelObjects.delete(channel);
