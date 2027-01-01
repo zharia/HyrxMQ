@@ -23,9 +23,15 @@ concurrency:
 
 jobs:
   kind-lifecycle:
-    name: Build and qualify the production-shaped Kubernetes deployment
+    name: Kubernetes lifecycle ${{ matrix.kubernetes_version }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # These are the three minor branches currently maintained by the
+        # Kubernetes project (checked 1 January 2027).
+        kubernetes_version: ["v1.36.8", "v1.37.4", "v1.38.0"]
     steps:
       - name: Check out repository and submodules
         uses: actions/checkout@v5
@@ -35,7 +41,9 @@ jobs:
       - name: Create ephemeral kind cluster
         uses: helm/kind-action@v1.15.2
         with:
-          cluster_name: hyrxmq-e2e
+          cluster_name: hyrxmq-${{ matrix.kubernetes_version }}
+          node_image: kindest/node:${{ matrix.kubernetes_version }}
+          kubectl_version: ${{ matrix.kubernetes_version }}
           wait: 120s
 
       - name: Build commit-addressed test image
