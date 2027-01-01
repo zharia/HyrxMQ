@@ -1175,9 +1175,9 @@ def test_wss_close_codes() raises:
     check(server.step(slot) == 1, "the protocol-header dose dispatches")
     var dispatched = server.drive(slot, WSS_HANDSHAKE_FRAME_COUNT() + 2)
     check(
-        dispatched == WSS_HANDSHAKE_FRAME_COUNT() + 1,
-        "close: start-ok, tune-ok, open AND connection.close each "
-        "dispatch (the close dose is the last)",
+        dispatched == WSS_HANDSHAKE_FRAME_COUNT(),
+        "close: start-ok, tune-ok and open dispatch; connection.close "
+        "terminates the slot (its close result is EOF, not rc == 1)",
     )
     check(
         server.step(slot) == -1,
