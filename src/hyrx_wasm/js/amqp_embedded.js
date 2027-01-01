@@ -51,6 +51,8 @@ export class AMQPEmbeddedConnection {
     this.channels = new Map();
     this.exchangeTypes = new Map([['', 'direct'], ['amq.direct', 'direct'], ['amq.fanout', 'fanout'], ['amq.topic', 'topic'], ['amq.headers', 'headers']]);
     this.headersBindings = new Map([['amq.headers', []]]);
+    this.queueConsumers = new Map();
+    this.exclusiveConsumers = new Map();
     this.nextChannelId = 1;
     this.closed = false;
     this.capabilities = new AMQPCapabilities({
@@ -104,7 +106,9 @@ export class AMQPEmbeddedChannel {
     this.id = id;
     this.closed = false;
     this.consumers = new Map();
+    this.pendingDeliveries = new Map();
     this.nextConsumerTag = 1;
+    this.nextDeliveryTag = 1n;
     this.exchangeTypes = connection.exchangeTypes;
     this.headersBindings = connection.headersBindings;
     this.confirmMode = false;
@@ -280,14 +284,23 @@ export class AMQPEmbeddedChannel {
 
   consume(queue, { prefetch = 256, noAck = false, exclusive = false, noLocal = false, arguments: args = {} } = {}) {
     return this._operation(() => {
-      if (noAck || exclusive || noLocal || hasUnsupportedArguments(args)) {
-        this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'no-ack, exclusive, no-local and consumer arguments are outside the embedded profile', 60, 20);
+      if (noLocal || hasUnsupportedArguments(args)) {
+        this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'no-local and consumer arguments are outside the embedded profile', 60, 20);
       }
       if (!this.engine.hasQueue(queue)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${queue} does not exist`, 50, 20);
+      const active = this.connection.queueConsumers.get(queue) ?? new Set();
+      if ((exclusive && active.size > 0) || this.connection.exclusiveConsumers.has(queue)) {
+        this._fail(AMQP_REPLY.RESOURCE_LOCKED, `Queue ${queue} already has an incompatible consumer`, 60, 20);
+      }
       const id = this.engine.consume(queue, prefetch);
       if (!id) this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Consumer registration failed', 60, 20);
       const tag = `hyrx-${this.id}-${this.nextConsumerTag++}`;
-      this.consumers.set(tag, id);
+      const owner = `${this.id}:${tag}`;
+      const consumer = { id, queue, owner, noAck, exclusive };
+      this.consumers.set(tag, consumer);
+      active.add(owner);
+      this.connection.queueConsumers.set(queue, active);
+      if (exclusive) this.connection.exclusiveConsumers.set(queue, owner);
       return { consumerTag: tag };
     });
   }
@@ -295,17 +308,27 @@ export class AMQPEmbeddedChannel {
   /** Poll one delivery for a consumer tag; returns null when no message is ready. */
   nextDelivery(consumerTag) {
     return this._operation(() => {
-      const id = this.consumers.get(consumerTag);
-      if (!id) this._fail(AMQP_REPLY.NOT_FOUND, `Consumer ${consumerTag} does not exist`, 60, 60);
-      const deliveryTag = this.engine.nextMessage(id);
-      if (!deliveryTag) return null;
-      const body = this.engine.readPayload(id, deliveryTag);
-      const metadata = this.engine.readMetadata(id, deliveryTag);
+      const consumer = this.consumers.get(consumerTag);
+      if (!consumer) this._fail(AMQP_REPLY.NOT_FOUND, `Consumer ${consumerTag} does not exist`, 60, 60);
+      const engineTag = this.engine.nextMessage(consumer.id);
+      if (!engineTag) return null;
+      const body = this.engine.readPayload(consumer.id, engineTag);
+      const metadata = this.engine.readMetadata(consumer.id, engineTag);
       const decodedHeader = metadata.contentProperties.length
         ? decodeBasicContentHeader(metadata.contentProperties)
         : null;
       if (decodedHeader && decodedHeader.bodySize !== BigInt(body.byteLength)) {
         this._fail(AMQP_REPLY.INTERNAL_ERROR, 'Stored AMQP body-size property does not match payload length', 60, 0);
+      }
+      const deliveryTag = this.nextDeliveryTag++;
+      if (consumer.noAck) {
+        if (!this.engine.acknowledge(consumer.id, engineTag)) {
+          this._fail(AMQP_REPLY.INTERNAL_ERROR, 'Automatic no-ack settlement failed', 60, 80);
+        }
+      } else {
+        this.pendingDeliveries.set(deliveryTag, {
+          consumerId: consumer.id, engineTag, consumerTag, autoCancel: false
+        });
       }
       return Object.freeze({
         consumerTag,
@@ -313,47 +336,129 @@ export class AMQPEmbeddedChannel {
         body,
         properties: decodedHeader?.properties ?? basicProperties(),
         metadata,
-        acknowledge: () => this.acknowledge(consumerTag, deliveryTag),
-        reject: (requeue = true) => this.reject(consumerTag, deliveryTag, requeue)
+        acknowledge: () => consumer.noAck ? this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'no-ack delivery cannot be acknowledged', 60, 80) : this.acknowledge(deliveryTag),
+        reject: (requeue = true) => consumer.noAck ? this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'no-ack delivery cannot be rejected', 60, 90) : this.reject(deliveryTag, requeue)
       });
     });
   }
 
-  acknowledge(consumerTag, deliveryTag) {
+  /** Synchronous basic.get over the embedded queue engine. */
+  get(queue, { noAck = false } = {}) {
     return this._operation(() => {
-      const id = this.consumers.get(consumerTag);
-      if (!id || !this.engine.acknowledge(id, deliveryTag)) {
-        this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Delivery tag is not outstanding for this consumer', 60, 80);
+      if (!this.engine.hasQueue(queue)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${queue} does not exist`, 50, 70);
+      const consumerId = this.engine.consume(queue, 1);
+      if (!consumerId) this._fail(AMQP_REPLY.RESOURCE_ERROR, 'basic.get consumer allocation failed', 60, 70);
+      const engineTag = this.engine.nextMessage(consumerId);
+      if (!engineTag) {
+        this.engine.unregisterConsumer(consumerId);
+        return null;
+      }
+      const body = this.engine.readPayload(consumerId, engineTag);
+      const metadata = this.engine.readMetadata(consumerId, engineTag);
+      const decodedHeader = metadata.contentProperties.length
+        ? decodeBasicContentHeader(metadata.contentProperties)
+        : null;
+      if (decodedHeader && decodedHeader.bodySize !== BigInt(body.byteLength)) {
+        this._fail(AMQP_REPLY.INTERNAL_ERROR, 'Stored AMQP body-size property does not match payload length', 60, 0);
+      }
+      const deliveryTag = this.nextDeliveryTag++;
+      if (noAck) {
+        if (!this.engine.acknowledge(consumerId, engineTag)) {
+          this._fail(AMQP_REPLY.INTERNAL_ERROR, 'Automatic basic.get settlement failed', 60, 80);
+        }
+        this.engine.unregisterConsumer(consumerId);
+      } else {
+        this.pendingDeliveries.set(deliveryTag, {
+          consumerId, engineTag, consumerTag: null, autoCancel: true
+        });
+      }
+      return Object.freeze({
+        deliveryTag,
+        body,
+        properties: decodedHeader?.properties ?? basicProperties(),
+        metadata,
+        acknowledge: () => noAck ? this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'no-ack basic.get delivery cannot be acknowledged', 60, 80) : this.acknowledge(deliveryTag),
+        reject: (requeue = true) => noAck ? this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'no-ack basic.get delivery cannot be rejected', 60, 90) : this.reject(deliveryTag, requeue)
+      });
+    });
+  }
+
+  acknowledge(consumerTagOrDeliveryTag, deliveryTagOrOptions = {}, maybeOptions = {}) {
+    return this._operation(() => {
+      const consumerTag = typeof consumerTagOrDeliveryTag === 'string' ? consumerTagOrDeliveryTag : null;
+      const deliveryTag = BigInt(consumerTag ? deliveryTagOrOptions : consumerTagOrDeliveryTag);
+      const options = consumerTag ? maybeOptions : deliveryTagOrOptions;
+      const multiple = options?.multiple === true;
+      const targets = [...this.pendingDeliveries.entries()]
+        .filter(([tag, item]) => (multiple ? tag <= deliveryTag : tag === deliveryTag) &&
+          (!consumerTag || item.consumerTag === consumerTag));
+      if (!targets.length) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Delivery tag is not outstanding on this channel', 60, 80);
+      for (const [tag, item] of targets) {
+        if (!this.engine.acknowledge(item.consumerId, item.engineTag)) {
+          this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Engine rejected an outstanding delivery acknowledgement', 60, 80);
+        }
+        this.pendingDeliveries.delete(tag);
+        this._finishAutoCancel(item);
       }
       return true;
     });
   }
 
-  reject(consumerTag, deliveryTag, requeue = true) {
+  reject(consumerTagOrDeliveryTag, deliveryTagOrRequeue = true, maybeRequeue = true) {
     return this._operation(() => {
+      const consumerTag = typeof consumerTagOrDeliveryTag === 'string' ? consumerTagOrDeliveryTag : null;
+      const deliveryTag = BigInt(consumerTag ? deliveryTagOrRequeue : consumerTagOrDeliveryTag);
+      const requeue = consumerTag ? maybeRequeue : deliveryTagOrRequeue;
       if (requeue !== true) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Dead-letter/reject-without-requeue semantics are not implemented', 60, 90);
-      const id = this.consumers.get(consumerTag);
-      if (!id || !this.engine.reject(id, deliveryTag)) {
-        this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Delivery tag is not outstanding for this consumer', 60, 90);
+      const item = this.pendingDeliveries.get(deliveryTag);
+      if (!item || (consumerTag && item.consumerTag !== consumerTag)) {
+        this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Delivery tag is not outstanding on this channel', 60, 90);
       }
+      if (!this.engine.reject(item.consumerId, item.engineTag)) {
+        this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Engine rejected an outstanding delivery rejection', 60, 90);
+      }
+      this.pendingDeliveries.delete(deliveryTag);
+      this._finishAutoCancel(item);
       return true;
     });
   }
 
   cancel(consumerTag) {
     return this._operation(() => {
-      const id = this.consumers.get(consumerTag);
-      if (!id) this._fail(AMQP_REPLY.NOT_FOUND, `Consumer ${consumerTag} does not exist`, 60, 30);
-      this.engine.unregisterConsumer(id);
-      this.consumers.delete(consumerTag);
+      const consumer = this.consumers.get(consumerTag);
+      if (!consumer) this._fail(AMQP_REPLY.NOT_FOUND, `Consumer ${consumerTag} does not exist`, 60, 30);
+      this.engine.unregisterConsumer(consumer.id);
+      this._releaseConsumer(consumerTag, consumer);
+      for (const [tag, item] of this.pendingDeliveries) if (item.consumerTag === consumerTag) this.pendingDeliveries.delete(tag);
       return true;
     });
   }
 
+  _releaseConsumer(consumerTag, consumer) {
+    this.consumers.delete(consumerTag);
+    const active = this.connection.queueConsumers.get(consumer.queue);
+    if (active) {
+      active.delete(consumer.owner);
+      if (active.size === 0) this.connection.queueConsumers.delete(consumer.queue);
+    }
+    if (this.connection.exclusiveConsumers.get(consumer.queue) === consumer.owner) {
+      this.connection.exclusiveConsumers.delete(consumer.queue);
+    }
+  }
+
+  _finishAutoCancel(item) {
+    if (!item.autoCancel) return;
+    this.engine.unregisterConsumer(item.consumerId);
+  }
+
   close() {
     if (this.closed) return;
-    for (const id of this.consumers.values()) this.engine.unregisterConsumer(id);
-    this.consumers.clear();
+    for (const [tag, consumer] of this.consumers) {
+      this.engine.unregisterConsumer(consumer.id);
+      this._releaseConsumer(tag, consumer);
+    }
+    for (const item of this.pendingDeliveries.values()) if (item.autoCancel) this.engine.unregisterConsumer(item.consumerId);
+    this.pendingDeliveries.clear();
     this.closed = true;
     this.connection.channels.delete(this.id);
   }
