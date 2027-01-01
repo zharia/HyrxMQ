@@ -45,7 +45,7 @@ test('embedded connection exposes offline channels and core topology operations'
   assert.equal(channel.declareExchange('events', 'topic').exchange, 'events');
   assert.equal(channel.declareQueue('orders').queue, 'orders');
   assert.equal(channel.bindQueue('orders', 'events', 'orders.*'), true);
-  assert.deepEqual(channel.publish('events', 'orders.created', 'body'), { routed: 1 });
+  assert.deepEqual(channel.publish('events', 'orders.created', 'body'), { routed: 1, returned: null, confirm: null });
   channel.close();
   connection.close();
   assert.equal(connection.closed, true);
@@ -75,7 +75,7 @@ test('non-mandatory unroutable publish is silently discarded', () => {
   engine.publish = () => 0;
   const connection = new AMQPEmbeddedConnection(engine);
   const channel = connection.createChannel();
-  assert.deepEqual(channel.publish('events', 'unroutable.key', 'body'), { routed: 0 });
+  assert.deepEqual(channel.publish('events', 'unroutable.key', 'body'), { routed: 0, returned: null, confirm: null });
   assert.equal(channel.closed, false);
   connection.close();
 });
