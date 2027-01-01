@@ -33,6 +33,7 @@ function fakeEngine() {
     readMetadata: () => ({ messageId: 0n, deliveryCount: 1, headers: new Map(), contentProperties: contentProperties.slice() }),
     acknowledge: (id, tag) => consumers.has(id) && deliveries.delete(tag),
     reject: (id, tag) => consumers.has(id) && deliveries.delete(tag),
+    discard: (id, tag) => consumers.has(id) && deliveries.delete(tag),
     unregisterConsumer: id => consumers.delete(id),
     shutdown() {}
   };
@@ -297,6 +298,29 @@ test('consumer delivery settlement is scoped to its registered consumer', () => 
   assert.equal(channel.nextDelivery(consumerTag).deliveryTag, 2n);
   assert.equal(channel.cancel(consumerTag), true);
   assert.throws(() => channel.nextDelivery(consumerTag), error => error.replyCode === 404);
+  connection.close();
+});
+
+
+test('embedded Basic.Reject and RabbitMQ Basic.Nack discard when requeue is false', () => {
+  const engine = fakeEngine();
+  let discarded = 0;
+  engine.discard = (id, tag) => {
+    if (!engine.consumers.has(id) || !engine.deliveries.delete(tag)) return false;
+    discarded++;
+    return true;
+  };
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareQueue('discard-q');
+  const consumerTag = channel.consume('discard-q').consumerTag;
+  const rejected = channel.nextDelivery(consumerTag);
+  assert.equal(channel.reject(rejected.deliveryTag, false), true);
+  assert.equal(channel.pendingDeliveries.size, 0);
+  const nacked = channel.nextDelivery(consumerTag);
+  assert.equal(channel.negativeAcknowledge(nacked.deliveryTag, { requeue: false }), true);
+  assert.equal(channel.pendingDeliveries.size, 0);
+  assert.equal(discarded, 2);
   connection.close();
 });
 
