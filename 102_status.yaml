@@ -84,11 +84,11 @@ verification:
     previous_successful_run: 53131110036
     previous_successful_run_number: 517
   latest_fast_ci_attempt:
-    workflow_run: 53140405420
-    workflow_run_number: 526
+    workflow_run: 53140836868
+    workflow_run_number: 534
     status_at_update: in_progress
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53140405420
-    includes: "Cumulative Prometheus histogram bucket correction and regression test."
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53140836868
+    includes: "Cumulative Prometheus histogram bucket correction, client QoS and reject/requeue probes."
   latest_reconnect_churn:
     harness: scripts/interop/restart_reconnect_churn.py
     workflow: .github/workflows/hyrx-reconnect-churn.yml
@@ -106,7 +106,7 @@ verification:
     workflow: .github/workflows/hyrx-client-interop.yml
     workflow_run: 53140405339
     workflow_run_number: 15
-    workflow_status_at_update: in_progress
+    workflow_conclusion: success
     workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53140405339
     previous_successful_baseline_run: 53131732794
     previous_successful_baseline_run_number: 10
@@ -115,7 +115,10 @@ verification:
     pika_lifecycle_conclusion: success
     pika_lifecycle_assertions: 18
     pika_nack_redelivery_and_fresh_reconnect: pass
-    node_java_go_nack_requeue_probes: pending_qualification
+    all_four_clients_basic_nack_requeue: pass
+    next_feature_workflow: 53140836889
+    next_feature_workflow_number: 23
+    next_feature_workflow_status_at_update: pending
     clients: [pika, amqplib, rabbitmq-java-client, amqp091-go]
     qualification_status: expanded_baseline_pass
     initial_run: 53130494036
@@ -126,7 +129,7 @@ verification:
     all_clients_basic_get: pass
     all_clients_qos_method_acceptance: pass
     pika_async_push: pass
-    followup_note: "Node, Java, Go and Pika baseline suites passed in run #10. Pika lifecycle run #11 passed nack/requeue, redelivery flag and fresh reconnect (18/18). Node/Java/Go nack probes are in workflow run #15; QoS enforcement, TLS, transactions, per-client heartbeat and cross-client churn remain open."
+    followup_note: "Node, Java, Go and Pika baseline suites passed in run #10. Pika lifecycle run #11 passed nack/requeue, redelivery flag and fresh reconnect (18/18). Run #15 passed basic.nack(requeue=true) for all four clients. Run #23 adds prefetch-enforcement and basic.reject probes; TLS, transactions, per-client heartbeat and cross-client churn remain open."
     evidence_report: program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md
     machine_readable_matrix: program-increments/v0.0.5/reports/interop_client_feature_matrix.json
 
