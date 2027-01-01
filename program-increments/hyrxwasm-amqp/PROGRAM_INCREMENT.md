@@ -513,3 +513,8 @@ The Basic content-property model is now integrated with the WASM message ABI (1.
 The WebSocket client now completes the AMQP 0-9-1 connection bootstrap and channel-open handshake over RFC 7395: protocol header, SASL PLAIN start/start-ok, tune/tune-ok, connection open/open-ok and channel open/open-ok. Mock-broker tests exercise the negotiation and refusal of unsupported SASL.
 
 **Milestone status remains:** M1 implementation advanced; normative/differential qualification pending. M7 PARTIAL; no complete exchange/queue/basic method surface, delivery dispatch, heartbeat scheduler or live WSS broker/browser qualification. M2/M3 remain partial, M4 and M6 remain unstarted, and M5/M8 remain partial.
+
+
+### M2 ABI 1.4 — queue.purge
+
+The native queue and engine now expose a ready-message purge operation. It removes inbox/outbox messages, reports the number removed, and does not touch in-flight deliveries. The additive `hyrx_purge_queue` WASM export and JavaScript `HyrxEngine.purgeQueue` wrapper are integrated into `AMQPEmbeddedChannel.purgeQueue`. Native C and actual-WASM tests cover the purge count and invalid queue/engine lifecycle. ABI 1.4 now contains 40 exports. A live in-flight preservation partition and CI qualification remain outstanding.
