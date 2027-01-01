@@ -144,26 +144,27 @@ envelope report.
 **Outcome:** supported clients behave consistently across the documented
 AMQP contract, including failure and reconnect.
 
-- [ ] Build a feature matrix for Pika, amqplib, RabbitMQ Java client and
-  amqp091-go covering publish, confirms, mandatory/return, QoS/prefetch,
-  multiple consumers, ack/nack/requeue, transactions where supported,
-  heartbeat, TLS, authentication and reconnect.
-- [ ] Automate the matrix and retain per-client machine-readable results.
+- [ ] Complete the feature matrix for Pika, amqplib, RabbitMQ Java client
+  and amqp091-go. The matrix is automated and machine-readable, but TLS/mTLS,
+  transactions, multiple consumers, per-client heartbeat/liveness, Pika
+  publisher confirms/mandatory returns and automatic client recovery remain
+  NOT PROVEN.
 - [x] Baseline automation passes for Pika, Node, Java and Go: publish/
-  consume/ack, basic.get/get-empty and QoS method acceptance for all clients;
-  confirms and mandatory return for Node/Java/Go; Pika 9,000-byte multi-frame
-  body and asynchronous consumer push:
-  [M6.1 run #10](https://github.com/zharia/HyrxMQ/actions/runs/53131732794).
-  QoS prefetch enforcement remains unproven. This is a baseline, not the
-  complete feature matrix; the item above remains open until all advertised
-  feature cells are covered.
-- [x] Publish a machine-readable client × feature disposition with explicit
+  consume/ack, basic.get/get-empty, publisher confirms and mandatory return
+  for Node/Java/Go; Pika 9,000-byte multi-frame body and asynchronous consumer
+  push ([run #10](https://github.com/zharia/HyrxMQ/actions/runs/53131732794)).
+- [x] Four-client QoS prefetch enforcement, `basic.nack(requeue=true)` and
+  `basic.reject(requeue=true)`, including redelivery flag and body checks
+  ([run #24](https://github.com/zharia/HyrxMQ/actions/runs/53141021246)).
+- [x] Retain a machine-readable client × feature disposition with explicit
   `pass` / `not_proven` values:
   [interop_client_feature_matrix.json](../program-increments/v0.0.5/reports/interop_client_feature_matrix.json).
-
+- [x] Pika lifecycle probe: 20/20 assertions for authentication, channel/
+  connection lifecycle, QoS enforcement, nack/reject requeue and fresh
+  reconnect ([run #24](https://github.com/zharia/HyrxMQ/actions/runs/53141021246)).
 - [x] Pika baseline: ten Docker broker restart/reconnect cycles passed,
   including volatile-topology loss and post-reconnect publish/get/ack
-  (`M6.2_RESTART_RECONNECT_CHURN.md`).
+  ([M6.2 run #2](https://github.com/zharia/HyrxMQ/actions/runs/53140267137)).
 - [ ] Extend restart/reconnect churn to Node, Java and Go clients and retain
   per-client results.
 - [ ] Verify delivery tags, redelivery flags, unacked-message recovery,
