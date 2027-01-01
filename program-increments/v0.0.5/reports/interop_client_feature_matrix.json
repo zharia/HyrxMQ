@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "project": "HyrxMQ",
+  "increment": "v0.0.5",
+  "updated": "2027-01-01",
+  "evidence": {
+    "multi_client_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53131121997",
+    "restart_churn_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53130006190",
+    "baseline_report": "program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md"
+  },
+  "clients": {
+    "pika_1_4_4": {
+      "handshake": "pass",
+      "publish": "pass",
+      "consume": "pass",
+      "basic_get": "pass",
+      "ack": "pass",
+      "multi_frame_body_9000_bytes": "pass",
+      "async_consumer_push": "pass",
+      "publisher_confirms": "not_proven",
+      "mandatory_return": "not_proven",
+      "qos_prefetch": "not_proven",
+      "nack_reject_requeue": "not_proven",
+      "multiple_consumers": "not_proven",
+      "transactions": "not_proven",
+      "tls_mtls": "not_proven",
+      "heartbeat_liveness": "not_proven",
+      "broker_restart_reconnect": "pass_pika_ten_cycles",
+      "automatic_client_recovery": "not_proven"
+    },
+    "node_amqplib": {
+      "handshake": "pass",
+      "publish": "pass",
+      "consume": "pass",
+      "ack": "pass",
+      "publisher_confirms": "pass",
+      "mandatory_return_312": "pass",
+      "qos_prefetch": "not_proven",
+      "basic_get": "not_proven",
+      "nack_reject_requeue": "not_proven",
+      "multiple_consumers": "not_proven",
+      "transactions": "not_proven",
+      "tls_mtls": "not_proven",
+      "heartbeat_liveness": "not_proven",
+      "broker_restart_reconnect": "not_proven",
+      "automatic_client_recovery": "not_proven"
+    },
+    "rabbitmq_java_amqp_client_5_21_0": {
+      "handshake": "pass",
+      "publish": "pass",
+      "consume": "pass",
+      "ack": "pass",
+      "publisher_confirms": "pass",
+      "mandatory_return_312": "pass",
+      "qos_prefetch": "not_proven",
+      "basic_get": "not_proven",
+      "nack_reject_requeue": "not_proven",
+      "multiple_consumers": "not_proven",
+      "transactions": "not_proven",
+      "tls_mtls": "not_proven",
+      "heartbeat_liveness": "not_proven",
+      "broker_restart_reconnect": "not_proven",
+      "automatic_client_recovery": "not_proven"
+    },
+    "go_amqp091_go_1_10_0": {
+      "handshake": "pass",
+      "publish": "pass",
+      "consume": "pass",
+      "ack": "pass",
+      "publisher_confirms": "pass",
+      "mandatory_return_312": "pass",
+      "qos_prefetch_10": "pass",
+      "basic_get": "not_proven",
+      "nack_reject_requeue": "not_proven",
+      "multiple_consumers": "not_proven",
+      "transactions": "not_proven",
+      "tls_mtls": "not_proven",
+      "heartbeat_liveness": "not_proven",
+      "broker_restart_reconnect": "not_proven",
+      "automatic_client_recovery": "not_proven"
+    }
+  },
+  "interpretation": {
+    "baseline": "pass",
+    "feature_complete_matrix": "open",
+    "rule": "A client feature is PASS only when that client has a named executable probe and a successful retained result. Broker-level or other-client evidence does not transfer to another matrix cell.",
+    "non_goals": [
+      "broker_clustering",
+      "cross_node_replication",
+      "distributed_failover"
+    ]
+  }
+}
