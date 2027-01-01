@@ -39,7 +39,9 @@ export function field(type, value) {
   } else if (type === 'bool') {
     if (typeof value !== 'boolean') throw new TypeError('bool requires a boolean');
   } else if (type === 'longstr') {
-    assertText(value, type);
+    if (typeof value === 'string') assertText(value, type);
+    else if (value instanceof Uint8Array) value = value.slice();
+    else throw new TypeError('longstr requires a string or Uint8Array');
   } else if (type === 'float32' || type === 'float64') {
     if (typeof value !== 'number' || !Number.isFinite(value)) {
       throw new TypeError(`${type} requires a finite number`);
