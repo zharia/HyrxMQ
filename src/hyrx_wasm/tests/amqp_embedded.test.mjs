@@ -64,6 +64,20 @@ test('embedded queue.purge removes ready messages and reports the purged count',
   connection.close();
 });
 
+
+test('embedded default exchange is publish-only', () => {
+  const connection = new AMQPEmbeddedConnection(fakeEngine());
+  const channel = connection.createChannel();
+  channel.declareQueue('default-route');
+  assert.deepEqual(channel.publish('', 'default-route', 'body'), {
+    routed: 1, returned: null, confirm: null
+  });
+  assert.throws(() => channel.declareExchange('', 'direct'), error => error.replyCode === 403);
+  assert.throws(() => channel.bindQueue('default-route', '', 'default-route'), error => error.replyCode === 403);
+  assert.throws(() => channel.unbindQueue('default-route', '', 'default-route'), error => error.replyCode === 403);
+  connection.close();
+});
+
 test('embedded headers exchanges match typed field-table binding arguments', () => {
   const engine = fakeEngine();
   const routed = [];
