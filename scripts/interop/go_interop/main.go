@@ -102,6 +102,16 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("queue.bind: %w", err)
 	}
 	fmt.Printf("  declared direct '%s', queue '%s', bind '%s'\n", exchangeName, q.Name, routingKey)
+	// Idle for >2 negotiated heartbeat intervals; a passive RPC proves that
+	// the connection remains usable after server heartbeats.
+	time.Sleep(5500 * time.Millisecond)
+	if conn.IsClosed() {
+		return fmt.Errorf("connection closed during negotiated heartbeat idle window")
+	}
+	if _, err := ch.QueueInspect(queueName); err != nil {
+		return fmt.Errorf("heartbeat liveness passive queue inspect: %w", err)
+	}
+	fmt.Println("  heartbeat liveness PASS (2s negotiated; 5.5s idle; passive queue RPC succeeded)")
 
 	if err := ch.Qos(10, 0, false); err != nil {
 		return fmt.Errorf("basic.qos: %w", err)
