@@ -78,8 +78,17 @@ async function probeInFlightDisconnect() {
   const body = Buffer.from('node-inflight-redelivery');
   const first = await withTimeout(amqp.connect(URL, TLS_OPTIONS), 10000, 'in-flight first connect');
   let firstCh = null;
+  let intentionalDisconnect = false;
+  const onTransportError = (error) => {
+    if (!intentionalDisconnect) {
+      fail(`unexpected in-flight probe connection error: ${error && error.message ? error.message : error}`);
+    }
+  };
+  first.on('error', onTransportError);
+  first.connection.on('error', onTransportError);
   try {
     firstCh = await withTimeout(first.createChannel(), 10000, 'in-flight first channel');
+    firstCh.on('error', onTransportError);
     await withTimeout(firstCh.assertQueue(queue, {
       durable: false, exclusive: false, autoDelete: false,
     }), 10000, 'in-flight queue declare');
@@ -96,6 +105,7 @@ async function probeInFlightDisconnect() {
     }
 
     // Destroy the TCP/TLS stream without basic.ack or connection.close.
+    intentionalDisconnect = true;
     first.connection.stream.destroy();
     await sleep(150);
 
