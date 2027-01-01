@@ -1,8 +1,7 @@
 # Getting Started
 
 HyrxMQ is an AMQP 0-9-1 broker. The quickest supported deployment is Docker
-Compose. The container runs the dedicated TCP listener and enables the
-segmented Rust WAL backend with a persistent named volume.
+Compose. The container runs the dedicated TCP listener with volatile in-memory broker state.
 
 ## Run with Docker Compose
 
@@ -16,24 +15,14 @@ docker compose ps
 docker compose logs -f hyrxmq
 ```
 
-The broker listens on `localhost:5673`. Its durable data directory is
-`/var/lib/hyrxmq` inside the container and is backed by the named
-`hyrxmq-data` volume. Restarting or recreating the container does not remove
-that volume.
+The broker listens on `localhost:5673`. Queues, exchanges, messages and delivery state exist only in process memory. Stopping, restarting or replacing the container loses all broker state.
 
-To stop the broker without deleting its data:
+To stop the broker:
 
 ```sh
 docker compose down
 ```
 
-To deliberately remove the stored broker data as well:
-
-```sh
-docker compose down -v
-```
-
-Do not use `down -v` when you intend to retain messages and topology.
 
 ## Connect with a Python AMQP client
 
@@ -43,7 +32,7 @@ Install the independent Python client:
 python -m pip install pika
 ```
 
-Publish and consume a persistent message using a durable queue:
+Publish and consume a transient message:
 
 ```python
 import pika
@@ -52,12 +41,11 @@ connection = pika.BlockingConnection(
     pika.ConnectionParameters(host="localhost", port=5673)
 )
 channel = connection.channel()
-channel.queue_declare(queue="mvp-demo", durable=True)
+channel.queue_declare(queue="mvp-demo")
 channel.basic_publish(
     exchange="",
     routing_key="mvp-demo",
     body=b"HyrxMQ is running",
-    properties=pika.BasicProperties(delivery_mode=2),
 )
 method, properties, body = channel.basic_get("mvp-demo", auto_ack=False)
 if method:
@@ -67,9 +55,7 @@ connection.close()
 ```
 
 The example uses the AMQP default exchange to route directly to the queue.
-For a restart/recovery check, publish a persistent message and leave it
-unacknowledged or queued, restart the container, then reconnect and retrieve
-it. Acknowledged messages are expected to remain acknowledged.
+This example demonstrates live delivery only. A broker restart loses the queue and message; clients must recreate topology and republish work as appropriate.
 
 ## Configure ports and credentials
 
@@ -104,19 +90,7 @@ pixi install
 pixi run hyrxmq-listen
 ```
 
-The listener defaults to `127.0.0.1:5673`. To enable durable storage,
-provide a directory writable by the running user:
-
-```sh
-mkdir -p ./var/hyrxmq
-HYRXMQ_STORAGE_MODE=rust-wal \
-HYRXMQ_STORAGE_PATH="$PWD/var/hyrxmq" \
-pixi run hyrxmq-listen
-```
-
-Storage modes are `disabled`, `memory`, `file`, and `rust-wal`.
-The standalone binary defaults to `disabled`; the Docker image explicitly
-selects `rust-wal` and persists its data directory.
+The listener defaults to `127.0.0.1:5673`. It runs with volatile in-memory state; do not set `HYRXMQ_STORAGE_MODE` or `HYRXMQ_STORAGE_PATH`. Non-default storage modes are rejected because persistence is outside product scope.
 
 ## Current product boundary
 
