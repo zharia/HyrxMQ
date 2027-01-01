@@ -71,7 +71,7 @@ Status vocabulary:
 | Embedded API | Typed operation facade | PARTIAL | Ergonomic methods exist, not full semantic contract |
 | Embedded API | Offline execution | EXISTS | No network dependency in engine path |
 | Wire protocol | AMQP handshake/SASL/frame codec | TRANSPORT_ONLY | JS client implements protocol header, SASL PLAIN, tune/open/channel-open, frame parser and negotiated heartbeat |
-| Wire protocol | WebSocket RFC 7395 transport | EXISTS_NOT_AMQP_VERIFIED | JS WSS transport/frame stream and AMQP connection/channel client exist; per-channel asynchronous event queues and interleaving tests are implemented; live broker/browser qualification remains |
+| Wire protocol | WebSocket custom Hyrx AMQP 0-9-1 WebSocket binding transport | EXISTS_NOT_AMQP_VERIFIED | JS WSS transport/frame stream and AMQP connection/channel client exist; per-channel asynchronous event queues and interleaving tests are implemented; live broker/browser qualification remains |
 | Wire protocol | Browser WSS authentication/TLS/origin | TRANSPORT_ONLY | Implement and qualify in M7 |
 | Qualification | Normative conformance oracles | MISSING | Existing models are engine-contract models |
 | Qualification | Native/WASM/browser regression | EXISTS_NOT_AMQP_VERIFIED | Existing test infrastructure; extend per requirement |
@@ -100,7 +100,7 @@ AMQP queue.purge is now available through the embedded facade and ABI 1.4. It re
 
 The table above is the current disposition, superseding the initial M0 classification. Implemented subsets remain marked EXISTS_NOT_AMQP_VERIFIED or PARTIAL until normative vectors, method/field obligations and broker differential evidence pass. The 40-export ABI matrix records the C surface; this matrix records the semantic facade, including JS-only routing/settlement behaviour.
 
-Outstanding embedded scope includes durable/exclusive queue lifecycle, generated queue names, queue/exchange declaration arguments, no-local consumers, byte-based QoS, reject-without-requeue/dead-lettering, embedded transactions, complete channel/connection error choreography and full method equivalence. Remote WebSocket scope additionally lacks mandatory returns, unsolicited multi-channel dispatch and live browser/broker qualification.
+Outstanding embedded scope includes durable/exclusive queue lifecycle, generated queue names, queue/exchange declaration arguments, no-local consumers, byte-based QoS, reject-without-requeue/dead-lettering, embedded transactions, complete channel/connection error choreography and full method equivalence. Remote WebSocket scope additionally lacks additional SASL mechanisms and live broker/browser qualification and live browser/broker qualification.
 
 
 ## ABI 1.5 — discard settlement integration
