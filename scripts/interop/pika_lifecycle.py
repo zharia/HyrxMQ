@@ -93,14 +93,7 @@ def main():
             # lifecycle queue Q is declared later in the normal test sequence.
             heartbeat_queue = "hyrx.heartbeat.probe"
             ch.queue_declare(queue=heartbeat_queue, exclusive=True, auto_delete=True)
-            # Keep Pika's I/O loop active across >2 negotiated heartbeat
-            # intervals, then issue a passive RPC on the same channel.
-            until = time.monotonic() + 5.5
-            while time.monotonic() < until:
-                conn.process_data_events(time_limit=0.5)
-            ch.queue_declare(queue=heartbeat_queue, passive=True)
-            record("heartbeat liveness", conn.is_open and ch.is_open,
-                   "2s negotiated; 5.5s idle; passive queue declare succeeded")
+
         except Exception as e:
             record("channel.open", False, "%s: %s" % (type(e).__name__, e))
 
@@ -122,6 +115,14 @@ def main():
             record("queue.declare", True,
                    "msg_count=%s consumer_count=%s (exclusive)" % (qd.method.message_count,
                                                                     qd.method.consumer_count))
+            # Keep Pika's I/O loop active across >2 negotiated heartbeat
+            # intervals after the queue exists, then issue a passive RPC.
+            until = time.monotonic() + 5.5
+            while time.monotonic() < until:
+                conn.process_data_events(time_limit=0.5)
+            ch.queue_declare(queue=Q, passive=True)
+            record("heartbeat liveness", conn.is_open and ch.is_open,
+                   "2s negotiated; 5.5s idle; passive queue declare succeeded")
         except Exception as e:
             record("queue.declare", False, "%s: %s" % (type(e).__name__, e))
 
