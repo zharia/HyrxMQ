@@ -62,6 +62,7 @@ public class JavaInterop {
         factory.setPassword(PASS);
         factory.setVirtualHost(VHOST);
         factory.setConnectionTimeout(10000);
+        factory.setRequestedHeartbeat(2);
 
         Connection conn = null;
         try {
@@ -73,6 +74,15 @@ public class JavaInterop {
             ch.queueDeclare(QUEUE, false, true, true, (Map<String, Object>) null);
             ch.queueBind(QUEUE, EXCH, RK);
             note("declared direct '" + EXCH + "', queue '" + QUEUE + "', bind '" + RK + "'");
+            // Remain idle for >2 negotiated heartbeat intervals, then issue
+            // an RPC to prove that the same channel survived server heartbeats.
+            Thread.sleep(5500);
+            if (!conn.isOpen() || !ch.isOpen()) {
+                fail("connection/channel closed during negotiated heartbeat idle window");
+            } else {
+                ch.queueDeclarePassive(QUEUE);
+                note("heartbeat liveness PASS (2s negotiated; 5.5s idle; passive queue RPC succeeded)");
+            }
 
             ch.basicQos(10);
             note("basic.qos prefetch=10 OK");
