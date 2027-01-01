@@ -328,27 +328,12 @@ def main() raises:
         if frame_max < 4096:
             raise "main_listen: HYRXMQ_FRAME_MAX below the AMQP frame_min 4096"
         cfg.frame_max = frame_max
-    # 0018: pluggable storage bootstrap (the DEFAULT tier is disabled —
-    # byte-identical serving with NO fs activity anywhere). HYRXMQ_STORAGE
-    # _MODE in {disabled, memory, file}; a file mode REQUIRES a non-empty
-    # $HYRXMQ_STORAGE_PATH and wires the WAL through the supplied
-    # SystemFileSystemOps (the ONLY fs-seam impl used by the listen binary).
-    var storage_mode = getenv("HYRXMQ_STORAGE_MODE", "disabled")
-    if storage_mode == "disabled":
-        cfg.storage_mode = "disabled"
-    elif storage_mode == "memory":
-        cfg.storage_mode = "memory"
-    elif storage_mode == "file" or storage_mode == "rust-wal":
-        cfg.storage_mode = storage_mode
-        cfg.storage_path = getenv("HYRXMQ_STORAGE_PATH", "")
-        if len(cfg.storage_path.strip().bytes()) == 0:
-            raise "main_listen: persistent storage mode requires HYRXMQ_STORAGE_PATH"
-    else:
-        raise "main_listen: invalid HYRXMQ_STORAGE_MODE '" + storage_mode + "' (disabled|memory|file|rust-wal)"
-    # Checkpoint cadence is a count of appended journal records, not a wall
-    # clock timer. Zero disables periodic checkpoints; graceful shutdown
-    # still publishes one for the Rust WAL backend.
-    cfg.storage_checkpoint_records = Int(getenv("HYRXMQ_CHECKPOINT_RECORDS", "10000"))
+    # HyrxMQ is strictly volatile and in-memory. Reject legacy storage
+    # environment variables before any listener is bound.
+    _ = _resolve_storage_mode()
+    cfg.storage_mode = "disabled"
+    cfg.storage_path = ""
+    cfg.storage_checkpoint_records = 0
     # TCP-tier TLS (env overrides; additive, OFF by default).
     _resolve_tls_config(cfg)
     # 0023: the WSS tier configuration (env overrides; additive).
