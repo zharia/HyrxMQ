@@ -15,7 +15,7 @@ qualification.
 | Per-user virtual hosts and permissions | IMPLEMENTED | Configure/write/read ACLs are enforced at AMQP entry points; see `src/hyrxmq/amqp_service.mojo` and `src/hyrxmq/config.mojo`. |
 | Authenticated publisher identity | IMPLEMENTED | `BasicProperties.user_id` is checked against the SASL identity; live TCP probe passed in fast CI #535. |
 | TCP TLS 1.3 | PROVEN within probe scope | AMQP-over-TLS handshake and certificate checks in `scripts/interop/tls_probe.py`. |
-| Mutual TLS | PROVEN within probe scope | Live qualification covers required, rejected and trusted client-certificate cases; it is not yet a complete client-by-client policy matrix. |
+| Mutual TLS | PROVEN within positive client scope | All four clients passed live AMQPS/mTLS in [interop run #73](https://github.com/zharia/HyrxMQ/actions/runs/53152524580); required-client-certificate and trust cases passed. Expiry/revocation/renewal/rotation policy remains open. |
 | Certificate expiry/revocation policy | NOT FULLY QUALIFIED | OpenSSL performs chain validation; explicit expiry, revocation and renewal policy is still required for release. |
 | Credential-file rotation | IMPLEMENTED | SIGHUP reload is atomic with respect to the active user table; malformed candidates preserve the current table. |
 | TLS certificate hot reload | NOT IMPLEMENTED | Credential reload does not reload TLS certificates. |
