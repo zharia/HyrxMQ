@@ -37,7 +37,7 @@ Source commits:
 - Lifecycle precedence fix: 6add07343791ebc116db470ba44fcb8852c4e46a
 - Lifecycle precedence tests: 1aa534af07c718ac6564b44c42ce92cef72b09f3
 
-Full-repository CI [#53108101320](https://github.com/zharia/HyrxMQ/actions/runs/53108101320) passed all four jobs on main head `ae6ebe99c341822fa40d933dd459144f43607b27`. The new ABI-08 and ABI-09 assertions are qualified by this run. Earlier superseded runs #53107808521, #53107970915 and #53107975750 were cancelled and are not qualification passes.
+Full-repository CI [#53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585) passed all four jobs on main head `ae6ebe99c341822fa40d933dd459144f43607b27`. The new ABI-08 and ABI-09 assertions are qualified by this run. Earlier superseded runs #53107808521, #53107970915 and #53107975750 were cancelled and are not qualification passes.
 
 ## Release-blocking deployment decisions
 
@@ -62,7 +62,7 @@ Headers exchanges are deliberately rejected. Caller-supplied message IDs are opa
 ## Final disposition
 
 - **Component-level finite qualification:** substantially evidenced; the latest direct and exchange-routed live-delivery allocation-failure sequences passed full CI #475.
-- **Latest ABI-08/ABI-09 increment:** passed full CI #53108101320.
+- **Latest ABI-08/ABI-09 increment:** passed full CI #53108101320; ABI-10 boundary increment passed full CI #53109131585.
 - **Production deployment approval:** **not approved** until the target deployment envelope is explicitly selected and its additional qualification gates pass.
 - **Financial workload suitability:** not certified; application-level controls, persistence/durability requirements, operational controls and independent assurance are outside this component qualification.
 
@@ -71,7 +71,7 @@ The outstanding items are deployment/product decisions requiring owner input, pl
 
 ## Updated disposition after CI #531081
 
-The ABI-08/09 source increment is now fully green across all four repository jobs. Native regression and ASan/UBSan each report 15 passing tests. The 50,000-cycle smoke and 250,000-cycle soak both pass; the 250,000-cycle soak took 1,885.0 ms with 1,900,544 bytes stable post-warm-up linear memory. Bounded 16 MiB exhaustion/recovery passed with 14 allocations and 7 reuse operations at 15,990,784 bytes. Browser builds passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. The Router and persistent broker-image jobs passed.
+The ABI-08/09 and ABI-10 source increments are now fully green across all four repository jobs. Native regression and ASan/UBSan each report 15 passing tests. The 50,000-cycle smoke and 250,000-cycle soak both pass; the 250,000-cycle soak took 1,885.0 ms with 1,900,544 bytes stable post-warm-up linear memory. Bounded 16 MiB exhaustion/recovery passed with 14 allocations and 7 reuse operations at 15,990,784 bytes. Browser builds passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. The Router and persistent broker-image jobs passed.
 
 The remaining component work is now deliberately narrower: close selected per-export ABI edge partitions where the contract warrants them, decide whether a bounded FSM-04 sequence model adds value beyond the complete public allocation-site sweeps, and retain the explicit two-queue exhaustive topology bound rather than expanding it without a concrete need. Production deployment approval remains withheld pending the application/browser/session/memory/concurrency inputs listed above.
 
@@ -104,3 +104,8 @@ A separate exhaustive operation-sequence model for allocation failure is therefo
 ## ABI-10 current source gate
 
 The latest source increment adds raw exact-maximum prefetch (65,536), over-limit prefetch (65,537), unknown nonzero consumer/valid tag inspection, UINT64_MAX message identity, and maximum 16-header / rejected 17-header metadata cases. Source commits `6119f0c6aed71c28d25d5385492c56f2fd3dda12`, `60a9e18e04af63b65d6f1ec82764c6fb9766d2a5`, `8e77d7dcd0d4b5473620c57eedcb2a2dbde498aa`. Full-repository CI is pending; the previous ABI-08/09 state remains qualified by CI #531081.
+
+
+## ABI-10 release evidence
+
+Full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585) passed all four jobs on source commit `8e77d7dcd0d4b5473620c57eedcb2a2dbde498aa`. The raw actual-WASM smoke passed maximum prefetch 65,536, rejected 65,537, rejected an unknown nonzero consumer paired with a valid tag, round-tripped UINT64_MAX message identity, accepted 16 metadata headers and rejected 17 without partial publication. The 250,000-cycle soak passed in 1,282.8 ms with 1,900,544 bytes stable post-warm-up memory; bounded exhaustion/recovery passed with 14 allocations and 7 reuse operations.
