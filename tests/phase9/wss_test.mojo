@@ -1463,13 +1463,22 @@ def test_admin_http() raises:
 # ---- main -------------------------------------------------------------------
 
 def main() raises:
+    print("WSS_STAGE=boot")
     test_wss_boot()
+    print("WSS_STAGE=amqp-refusal")
     test_wssamqp_refusal()
+    print("WSS_STAGE=subprotocol-negative")
     test_wss_subprotocol_negative()
+    print("WSS_STAGE=roundtrip")
     test_wss_roundtrip()
+    print("WSS_STAGE=origin-rows")
     test_wss_origin_rows()
+    print("WSS_STAGE=close-codes")
     test_wss_close_codes()
+    print("WSS_STAGE=injected-context")
     test_wss_injected_context()
+    print("WSS_STAGE=path-mode-counts")
     test_wss_path_mode_counts()
+    print("WSS_STAGE=admin-http")
     test_admin_http()
     print("WSS_TRANSPORT_TEST=PASS")
