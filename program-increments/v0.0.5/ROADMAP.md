@@ -443,4 +443,4 @@ envelope in PR5.
 
 ### Latest WSS fixture correction
 
-The WSS test fixture now uses the AMQP minimum valid `frame_max` of 4096. The prior 512-byte fixture was invalid under the production configuration validator. Requalification is running in [fast CI #718](https://github.com/zharia/HyrxMQ/actions/runs/53198579679).
+The WSS test fixture now uses the AMQP minimum valid `frame_max` of 4096; the prior 512-byte fixture was invalid under the production configuration validator. [Fast CI #718](https://github.com/zharia/HyrxMQ/actions/runs/53198579679) compiled the fixture and passed the other WSS stages, but the close-code integration row still FAILS: `read_solo_method` receives a non-binary WS frame where it expects the AMQP `connection.close-ok` reply. This means the close-ok-before-WebSocket-CLOSE ordering is not yet proven. The WSS close path remains OPEN and is a release blocker until the AMQP close-ok binary message is observed before WS CLOSE code 1000, with a passing repeatable CI run. Temporary diagnostic prints have been removed; no success is claimed.
