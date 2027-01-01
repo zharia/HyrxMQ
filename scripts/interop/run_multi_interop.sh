@@ -68,7 +68,7 @@ fi
 
 # Start the binary DIRECTLY as the background job so BROKER_PID is the broker,
 # not a subshell holding the port.
-HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT="$PORT" "$BIN" >"$BROKER_LOG" 2>&1 &
+HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT="$PORT" HYRXMQ_HEARTBEAT_SECS="${HYRXMQ_HEARTBEAT_SECS:-2}" "$BIN" >"$BROKER_LOG" 2>&1 &
 BROKER_PID=$!
 
 bound=0
