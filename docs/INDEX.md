@@ -36,6 +36,9 @@
 - `SYSTEMD.md`
 - `CONFIGURATION.md`
 - `DEPLOYMENT.md`
+- `CONTAINER_FILESYSTEM.md`
+- `OPERATIONS_RUNBOOK.md`
+- `UPGRADE_POLICY.md`
 - `FAILURE_SEMANTICS.md`
 
 ## Engineering assurance
