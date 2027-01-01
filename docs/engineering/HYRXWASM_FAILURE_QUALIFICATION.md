@@ -8,6 +8,10 @@
 
 ## ABI inventory
 
+**Latest full-repository CI:** [#531081](https://github.com/zharia/HyrxMQ/actions/runs/53108101320), all four jobs passed. This run includes ABI-08 repeated zero-size allocation and invalid-delivery sentinels, ABI-09 lifecycle-first prefetch precedence, native/sanitizer/fuzz tests, actual-WASM soak/exhaustion and Chromium/Firefox/WebKit compatibility.
+
+**Current remaining work:** finish only the residual per-export argument/error/lifecycle partitions explicitly listed in the ABI matrix; select the deployment browser/device/session/memory/concurrency envelope; and reopen broader allocation-failure interleaving only if a new allocation-bearing path or concrete invariant justifies it. The direct and exchange-routed six-position live-delivery allocation sweeps are qualified. The invariant-to-evidence review and component release disposition are recorded in [HYRXWASM_RELEASE_DISPOSITION.md](HYRXWASM_RELEASE_DISPOSITION.md).
+
 The public header contains 35 exported function declarations. The export-by-export argument, return/error, evidence and remaining-test inventory is maintained in [HYRXWASM_ABI_QUALIFICATION_MATRIX.md](HYRXWASM_ABI_QUALIFICATION_MATRIX.md). The matrix is a plan/evidence index; entries marked targeted or partial must not be read as exhaustive qualification.
 
 ## Purpose and qualification boundary
@@ -84,7 +88,7 @@ The first run exposed two test-fixture issues: a raw string helper initially emi
 5. Reconcile every public invariant with test evidence and record exclusions.
 6. Review application-level idempotency, transaction boundaries and operational controls before any financial-message deployment decision.
 
-**Disposition:** the latest qualification tranche passes, but failure qualification remains open. Do not claim exhaustive coverage, formal verification, crash-free operation, financial-sector certification or production financial-message readiness.
+**Current disposition (1 January 2027):** the latest component qualification tranche passes full CI #531081. The documented finite failure and state-model evidence is green; residual per-export ABI partitions and deployment-owner decisions remain open. Do not claim exhaustive coverage, formal verification, crash-free operation, financial-sector certification or production financial-message readiness.
 
 
 ## Maximum-capacity and maximum-payload tranche — implemented, awaiting CI
