@@ -323,3 +323,21 @@ connection.close();
 ```
 
 This is an offline, in-process API. It implements a deliberately bounded subset over the current WASM engine. Unsupported protocol flags and operations fail with AMQP reply errors; consult PI-HW-AMQP-001 for the precise profile and remaining conformance work. In particular, this facade does not claim full AMQP 0-9-1 conformance or remote WebSocket transport.
+
+
+### RFC 7395 WebSocket transport
+
+The transport substrate is exported as `hyrx-wasm/amqp/websocket`:
+
+```js
+import { AMQPWebSocketTransport } from 'hyrx-wasm/amqp/websocket';
+
+const transport = new AMQPWebSocketTransport('wss://broker.example/ws');
+await transport.connect();
+transport.onFrame(bytes => {
+  // Feed binary AMQP protocol frames to the protocol codec.
+});
+transport.send(new Uint8Array([/* encoded AMQP frame bytes */]));
+```
+
+The transport negotiates the `amqp` WebSocket subprotocol and carries binary messages only. It is not itself the AMQP connection protocol: the AMQP protocol header, frame/method codec, session state machine, heartbeats and broker interoperability qualification remain separate work.
