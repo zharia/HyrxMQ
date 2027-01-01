@@ -197,7 +197,7 @@ configuration and stop the broker predictably.
   passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523),
   including resource overrides, malformed values and the AMQP frame minimum.
   A follow-up live-listener port-precedence regression is pending
-  [fast CI #704](https://github.com/zharia/HyrxMQ/actions/runs/53192604986).
+  [fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430).
 - [x] Concurrent admin/AMQP testing is not applicable to the first-release
   profile because no in-process admin HTTP tier is exposed (DP-10). Continue
   to test graceful shutdown of the single supported AMQP serving tier.
@@ -300,7 +300,7 @@ back a release using versioned artefacts and documented procedures.
   record source commit, build inputs and image digest.
 - [ ] Build and scan release artefacts; publish SBOM and vulnerability results.
 - [x] Validate manifests against Kubernetes 1.36.8, 1.37.0 and 1.38.0,  including commit-addressed image, security scans, SBOM, digest enforcement,
-  TCP listener probes, resource declaration and termination behaviour ([run #56](https://github.com/zharia/HyrxMQ/actions/runs/53184590859)); no persistent volume is required. The current code requalification is pending [Kubernetes run #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604).
+  TCP listener probes, resource declaration and termination behaviour ([run #56](https://github.com/zharia/HyrxMQ/actions/runs/53184590859)); no persistent volume is required. The current code requalification is pending [Kubernetes run #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386).
 - [ ] Document container filesystem requirements only for executable/configuration/logging concerns; no broker-state volume or fsync contract exists.
 - [ ] Qualify fresh install, restart and pod reschedule, confirming that broker state starts empty after process replacement.
 - [x] Broker-state backup/restore is excluded by product scope.
