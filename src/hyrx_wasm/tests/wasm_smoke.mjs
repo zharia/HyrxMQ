@@ -1471,6 +1471,11 @@ assert.equal(wasmExports.hyrx_consume(0), 0n);
 assert.equal(wasmExports.hyrx_last_error(), 1);
 assert.equal(wasmExports.hyrx_consume_with_prefetch(0, 1), 0n);
 assert.equal(wasmExports.hyrx_last_error(), 1);
+// Lifecycle state takes precedence over invalid prefetch values.
+assert.equal(wasmExports.hyrx_consume_with_prefetch(0, 0), 0n);
+assert.equal(wasmExports.hyrx_last_error(), 1);
+assert.equal(wasmExports.hyrx_consume_with_prefetch(0, 65537), 0n);
+assert.equal(wasmExports.hyrx_last_error(), 1);
 assert.equal(wasmExports.hyrx_next_message(0n), 0n);
 assert.equal(wasmExports.hyrx_last_error(), 1);
 assert.equal(wasmExports.hyrx_payload_size(0n, 0n), -1);
