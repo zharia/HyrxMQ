@@ -1,0 +1,84 @@
+name: HyrxMQ bounded failure and backpressure qualification
+
+on:
+  push:
+    paths:
+      - "Dockerfile"
+      - "pixi.toml"
+      - "pixi.lock"
+      - "src/hyrxmq/**"
+      - "src/hyrx/**"
+      - "vendor/flare"
+      - "benchmarks/stress/**"
+      - ".github/workflows/hyrx-stress-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyrxmq-stress-acceptance-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bounded-failures:
+    name: Slow consumer, cancellation, reconnect and malformed-frame acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Install Pixi
+        uses: prefix-dev/setup-pixi@v0.9.4
+        with:
+          pixi-version: v0.63.2
+          cache: true
+
+      - name: Compile stress harness sources
+        run: python3 -m py_compile benchmarks/stress/*.py
+
+      - name: Run bounded broker failure scenarios
+        run: |
+          pixi run python benchmarks/stress/harness.py \
+            --broker hyrx \
+            --skip-workloads \
+            --scenarios consumer_storm,queue_exhaustion,rapid_reconnect,malformed_frame \
+            --scenario-messages 200 \
+            --output /tmp/hyrxmq-stress-acceptance.json
+
+      - name: Require retained scenario receipts
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          result = json.loads(Path("/tmp/hyrxmq-stress-acceptance.json").read_text())
+          scenarios = result.get("scenarios", {})
+          expected = {"consumer_storm", "queue_exhaustion", "rapid_reconnect", "malformed_frame"}
+          missing = expected - set(scenarios)
+          assert not missing, f"missing stress scenarios: {sorted(missing)}"
+          for name, receipt in scenarios.items():
+              assert "error" not in receipt, f"{name}: {receipt}"
+          storm = scenarios["consumer_storm"]
+          assert storm["registered"] == storm["consumers"] == 8
+          assert storm["cancelled"] == 8
+          assert storm["messages_accounted"] == storm["messages_published"] == 200
+          queue = scenarios["queue_exhaustion"]
+          assert queue["consumed"] == queue["published"] == 200
+          reconnect = scenarios["rapid_reconnect"]
+          assert reconnect["failures"] == 0 and reconnect["successes"] == reconnect["cycles"] == 100
+          malformed = scenarios["malformed_frame"]
+          assert malformed["frames_sent"] == malformed["target"] == 50
+          print("HYRXMQ_STRESS_ACCEPTANCE=PASS")
+          PY
+
+      - name: Retain bounded failure results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyrxmq-stress-acceptance-${{ github.sha }}
+          path: /tmp/hyrxmq-stress-acceptance.json
+          if-no-files-found: warn
+          retention-days: 30
