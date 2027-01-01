@@ -1,3 +1,5 @@
+> **Normative scope correction (1 January 2027):** HyrxMQ is an in-memory broker. Persistence and durability are outside product scope. M1 and all WAL/storage/recovery work below are historical engineering records, **not active backlog**. The remaining M1.1 disk-failure, target-host A/B and rotation/recovery-soak items are explicitly retired and must not be reported as outstanding, release-blocking or production-blocking. See [Project Mandate](../../docs/PROJECT_MANDATE.md).
+
 # HyrxMQ v0.0.5 Roadmap
 
 **Baseline:** v0.0.4 — commit `f4d646e`
@@ -29,7 +31,7 @@ substrate.
 - Deployment: Kubernetes manifests validated live on kind (probes, rollout,
   graceful termination exit 0).
 
-The items below are the outstanding gaps, with the evidence that motivated each.
+The active in-scope items below are the outstanding gaps, with the evidence that motivated each. Historical persistence material above is excluded.
 
 ---
 
@@ -40,7 +42,9 @@ The items below are the outstanding gaps, with the evidence that motivated each.
 
 ---
 
-## M1 — Durability completeness
+## M1 — Persistence research (retired; historical record only)
+
+**Status: EXCLUDED FROM PRODUCT SCOPE — CLOSED AS NOT APPLICABLE, NOT AS A COMPLETED PRODUCT FEATURE.** The following section records prior implementation/research history only. No acceptance criteria remain for HyrxMQ. Do not resume this work without an explicit owner-approved scope change.
 
 **Gate:** D (Durability)
 
@@ -348,12 +352,12 @@ It defines PR0–PR6, release-blocking versus conditional work, evidence rules
 and the final release decision. The golden path is:
 
 1. PR0 — freeze the product, protocol and deployment contract.
-2. PR1 — qualify durability, failure containment and recovery.
+2. PR1 — retired; persistence/durability qualification is out of scope.
 3. PR2 — qualify security, authorization and isolation.
 4. PR3 — complete operational lifecycle and observability.
 5. PR4 — qualify client interoperability and resilience.
 6. PR5 — establish the supported capacity envelope.
-7. PR6 — certify deployment, backup/restore, upgrade policy and release
+7. PR6 — certify deployment, upgrade policy and release
    artefacts.
 
 Work may proceed in parallel where the production path permits, but release
@@ -363,9 +367,9 @@ out of scope.
 
 ## v0.0.5 engineering exit criteria
 
-**Status update — 1 January 2027:** M2.1–M2.3 and M3.1–M3.3 remain closed within their stated scopes; M4.3 is implemented and measured on its owning workstream. HyrxWASM ABI stabilisation has advanced through ABI-12 with full-repository CI #531133. The increment remains open: M1.1 broker-level storage failure/target-host/soak evidence, M5 operationalisation and M6 client-matrix/churn evidence are still outstanding. Production PR0–PR6 remain separately gated by the production release path.
+**Status update — 1 January 2027:** M2.1–M2.3 and M3.1–M3.3 remain closed within their stated scopes; M4.3 is implemented and measured on its owning workstream. HyrxWASM ABI stabilisation has advanced through ABI-12 with full-repository CI #531133. The increment remains open for in-scope work only: M5 operationalisation and M6 client-matrix/churn evidence remain outstanding. M1.1 persistence/storage evidence is retired and excluded. Production PR0–PR6 remain separately gated by the production release path.
 
-- [ ] Remaining M1.1 broker-level storage failure matrix, target-host A/B
+- [x] M1.1 persistence/storage qualification — retired as out of scope; no further work
   evidence and sustained rotation/recovery soak are complete.
 - [ ] M2 security and credential/TLS operational boundaries are accurately
   documented and qualified.
