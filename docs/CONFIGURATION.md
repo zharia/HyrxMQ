@@ -52,7 +52,7 @@ are rejected before listener startup. Diagnostics identify the failing setting
 without disclosing credential values.
 
 The end-to-end acceptance probe is wired into fast CI. The current qualification
-run is recorded in [fast CI #698](https://github.com/zharia/HyrxMQ/actions/runs/53191478518);
+run is recorded in [fast CI #699](https://github.com/zharia/HyrxMQ/actions/runs/53191692991);
 retain the production-release checklist as NOT PROVEN until that run completes
 successfully.
 
