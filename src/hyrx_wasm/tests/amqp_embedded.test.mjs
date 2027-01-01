@@ -178,15 +178,76 @@ test('AMQP Basic content properties and typed headers survive embedded publish a
   connection.close();
 });
 
-test('embedded profile fails closed for unsupported AMQP flags and closes channel', () => {
-  const connection = new AMQPEmbeddedConnection(fakeEngine());
+test('embedded durable flags are accepted as volatile metadata, not persistence guarantees', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
   const channel = connection.createChannel();
-  assert.equal(channel.declareExchange('headers-x', 'headers').exchange, 'headers-x');
+  assert.equal(channel.declareExchange('durable-x', 'direct', { durable: true }).exchange, 'durable-x');
+  assert.equal(channel.declareQueue('durable-q', { durable: true }).queue, 'durable-q');
+  assert.equal(engine.hasQueue('durable-q'), true);
   assert.equal(channel.closed, false);
-  const replacement = connection.createChannel();
-  assert.throws(() => replacement.declareQueue('durable-q', { durable: true }),
-    error => error.replyCode === 540);
-  assert.equal(replacement.closed, true);
+  connection.close();
+});
+
+
+test('embedded generated queues, exclusive ownership and connection cleanup', () => {
+  const engine = fakeEngine();
+  const ownerConnection = new AMQPEmbeddedConnection(engine);
+  const owner = ownerConnection.createChannel();
+  const generated = owner.declareQueue();
+  assert.match(generated.queue, /^hyrx\.gen-/);
+  assert.equal(engine.hasQueue(generated.queue), true);
+  owner.declareQueue('exclusive-owned', { exclusive: true });
+
+  const otherConnection = new AMQPEmbeddedConnection(engine);
+  const other = otherConnection.createChannel();
+  assert.throws(() => other.declareQueue('exclusive-owned', { passive: true }),
+    error => error.replyCode === 405);
+  assert.equal(other.closed, true);
+  otherConnection.close();
+  ownerConnection.close();
+  assert.equal(engine.hasQueue('exclusive-owned'), false);
+  assert.equal(engine.hasQueue(generated.queue), true,
+    'non-exclusive generated queues remain until explicitly deleted');
+});
+
+test('embedded auto-delete queues are removed after their last consumer leaves', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareQueue('auto-q', { autoDelete: true });
+  assert.equal(engine.hasQueue('auto-q'), true);
+  const { consumerTag } = channel.consume('auto-q');
+  assert.equal(channel.cancel(consumerTag), true);
+  assert.equal(engine.hasQueue('auto-q'), false);
+  connection.close();
+});
+
+test('embedded queue declaration equivalence and delete preconditions are enforced', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const declare = connection.createChannel();
+  declare.declareQueue('equivalent', { durable: true });
+  assert.equal(declare.declareQueue('equivalent', { durable: true }).queue, 'equivalent');
+  assert.throws(() => declare.declareQueue('equivalent', { durable: false }),
+    error => error.replyCode === 406);
+  assert.equal(declare.closed, true);
+
+  const unused = connection.createChannel();
+  unused.declareQueue('unused-check');
+  const consumer = unused.consume('unused-check').consumerTag;
+  assert.throws(() => unused.deleteQueue('unused-check', { ifUnused: true }),
+    error => error.replyCode === 406);
+  assert.equal(engine.hasQueue('unused-check'), true);
+  assert.equal(unused.closed, true);
+
+  const empty = connection.createChannel();
+  empty.declareQueue('empty-check');
+  engine.publishToQueue('r', new Uint8Array([1]), 'empty-check');
+  assert.throws(() => empty.deleteQueue('empty-check', { ifEmpty: true }),
+    error => error.replyCode === 406);
+  assert.equal(engine.hasQueue('empty-check'), true);
+  assert.equal(empty.closed, true);
   connection.close();
 });
 
