@@ -424,8 +424,9 @@ out of scope.
   passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/runs/53119336407).
 - [x] Every completed M5/M6 item links reproducible evidence; remaining
   work is listed as FAIL or NOT PROVEN, not implied complete.
-- [ ] v0.0.5 engineering sign-off records remaining production blockers and
-  links the PR0–PR6 release programme.
+- [x] v0.0.5 engineering exit review records the remaining production
+  blockers and links PR0–PR6. This is an engineering hand-off, not production
+  approval; see [V0.0.5 engineering exit review](reports/V0.0.5_ENGINEERING_EXIT_REVIEW.md).
 
 M4.1 all-cell benchmark parity and M4.2 multi-core serving are not automatic
 v0.0.5 exit blockers. They are decided against the production capacity
