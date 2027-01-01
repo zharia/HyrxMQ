@@ -386,7 +386,7 @@ struct LiteWsMsg:
 
 struct WsClient:
     """The browser-side half: a TCP client speaking the upgrade + the
-    one-WS-message-per-AMQP-frame dialect (the custom Hyrx AMQP 0-9-1 WebSocket binding row shape). Every
+    frame-aligned fixture (not a protocol requirement); WebSocket message boundaries are arbitrary byte-stream chunk boundaries. Every
     reply the server writes is read back through real blocking reads."""
 
     var conn: TCPConnection
@@ -427,8 +427,8 @@ struct WsClient:
         check(sent == want, "ws padding fully written")
 
     def send_frame(mut self, var frame: List[UInt8]) raises:
-        """ONE already-complete AMQP frame in ONE WS binary message (the
-        custom Hyrx AMQP 0-9-1 WebSocket binding row): the codec encoders (encode_method/header/body_frame)
+        """one complete AMQP frame in one WS binary message for this fixture (the
+        binding does not require frame-aligned message boundaries): the codec encoders (encode_method/header/body_frame)
         already emit the full frame (type+channel+size+payload+0xCE), so the
         WS message payload IS the frame bytes — no re-wrapping."""
         self.send_ws_bin(frame^)
@@ -521,7 +521,7 @@ struct WsClient:
         return mid^
 
     def read_solo_method(mut self) raises -> MethodID:
-        """custom Hyrx AMQP 0-9-1 WebSocket binding row: a single-frame reply rides EXACTLY ONE WS message
+        """custom Hyrx AMQP 0-9-1 WebSocket binding row: this fixture sends the single-frame reply in ONE WS message
         with nothing left over inside it (the one-message-per-frame shape
         the handshake/declare rows require)."""
         var pending = self.codec.buffered_bytes()
@@ -535,7 +535,7 @@ struct WsClient:
         var mid = self.read_method()
         check(
             self.codec.buffered_bytes() == 0,
-            "one WS message == one complete AMQP frame (custom Hyrx AMQP 0-9-1 WebSocket binding)",
+            "frame-aligned test fixture; message boundaries are not AMQP frame boundaries",
         )
         return mid^
 
@@ -832,7 +832,7 @@ def write_declare_requests(mut client: WsClient) raises:
 
 
 def write_publish_get_ack(mut client: WsClient) raises:
-    """basic.publish (method+header+body, one WS message each), basic.get,
+    """basic.publish (method+header+body, frame-aligned test messages), basic.get,
     then basic.ack PINNED to the deterministic first wire tag
     (WSS_ACK_TAG); the verify phase asserts the get-ok carried exactly it."""
     client.send_method(UInt16(1), BASIC_PUBLISH(), wss_publish_args())
