@@ -181,15 +181,12 @@ struct HyrxMQConfig:
     var node_name: String
     # 0017 T4: SASL PLAIN credentials table (default: admin/password).
     var users: List[UserRecord]
-    # 0018: pluggable storage. DEFAULT = "disabled" (zero fs writes/reads
-    # anywhere); "memory" = the byte-identical RAM WAL; "file" = the
-    # native file WAL through FileSystemOps or the opt-in Rust segmented WAL
-    # (storage_path required for both). storage_path EMPTY = unset (a non-empty value in the
-    # disabled/memory tiers is REJECTED in validate()).
+    # Historical storage fields retained only for old research/test
+    # compatibility. HyrxMQ supports volatile in-memory state only;
+    # validate() rejects non-disabled modes, storage paths and checkpoints.
     var storage_mode: String
     var storage_path: String
-    # Periodic Rust WAL checkpoint threshold in appended journal records.
-    # Zero disables periodic checkpoints; graceful shutdown still checkpoints.
+    # Historical field; only zero is accepted by product configuration.
     var storage_checkpoint_records: Int
 
     # TCP-tier TLS (optional, off by default). When tls_enabled is True
