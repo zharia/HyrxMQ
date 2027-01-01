@@ -99,7 +99,7 @@ security posture.
   rate-limit regressions passed in [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600).
 - [x] Qualify TLS server validation and positive mTLS client-certificate use
   for Pika, Node, Java and Go, with negative wrong-hostname/untrusted-issuer
-  and required-client-certificate checks ([interop #142](https://github.com/zharia/HyrxMQ/actions/runs/53188238517), [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600)).
+  and required-client-certificate checks ([interop #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610), [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600)).
 - [ ] Define the production trust-store, not-yet-valid, revocation, renewal
   and rotation policy. Explicit expired server/client certificate test vectors
   are implemented; corrected negative-probe qualification is pending
@@ -107,7 +107,7 @@ security posture.
   TLS certificates are restart/redeploy-required; SIGHUP currently reloads
   credentials only.
 - [x] Verify structured log output and conservative redaction do not emit the
-  probe secret; runtime check passed in interop [run #142](https://github.com/zharia/HyrxMQ/actions/runs/53188238517). Process arguments and diagnostic bundles must continue to exclude secret material.
+  probe secret; runtime check passed in interop [run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610). Process arguments and diagnostic bundles must continue to exclude secret material.
 - [x] Qualify the implemented authentication-rate, ACL, frame/message parser,
   field-table, stateful method-sequence and AMQP service fuzz regressions in
   [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600).
@@ -142,7 +142,7 @@ configuration and stop the broker predictably.
   if a later release profile advertises multi-tier operation.
 - [x] Structured JSON records, validated severity filtering, stdout emission,
   escaping and conservative secret redaction are implemented. Runtime probes
-  verify the sink and redaction in [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53188238517).
+  verify the sink and redaction in [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
 - [x] Connection lifecycle events (accepted/refused/closed) carry the stable
   connection ID; the runtime probe verifies accept/close correlation.
 - [x] Container-runtime/journald collection and rotation are the supported
@@ -150,7 +150,7 @@ configuration and stop the broker predictably.
   log files.
 - [x] Extend correlation to protocol method-dispatch and selected broker
   operation records. Lifecycle events, method dispatch, queue declaration,  publish routed/rejected and ack-request records carry the same connection
-  ID. The two-concurrent-session probe passed in [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53188238517).
+  ID. The two-concurrent-session probe passed in [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
 - [x] Basic Prometheus and JSON status formatters expose broker health,
   queues, consumers, ready/unacked messages, channel count, published/
   delivered/acked/rejected counters, active/refused connections, AMQP
@@ -176,10 +176,10 @@ configuration and stop the broker predictably.
   TCP/UDS shutdown closes live peers and releases session state.
 - [x] Active plaintext TCP peer shutdown exits within three seconds with
   peer EOF, tested by `scripts/interop/shutdown_probe.py` in
-  [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53188238517).
+  [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
 - [x] Bound TLS shutdown while the serial OpenSSL read is blocked: TLS listeners
   use an async-signal-safe SIGTERM/SIGINT handler that calls `_exit(0)`.
-  The live idle-TLS-peer probe passed in [multi-client run #142](https://github.com/zharia/HyrxMQ/actions/runs/53188238517).
+  The live idle-TLS-peer probe passed in [multi-client run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
   This is immediate volatile-process exit and OS socket closure, not graceful
   TLS close-notify or queue drain; no queued/unacked state is preserved.
 - [x] Credential-file SIGHUP reload passed the live credential-rotation probe
@@ -216,7 +216,7 @@ AMQP contract, including failure and reconnect.
   certificates; QoS, nack/reject requeue, transactions, multiple consumers,
   2-second heartbeat / 5.5-second idle liveness, in-flight unacked redelivery
   after connection-only loss, and the Pika lifecycle (25/25) passed in
-  [interop run #142](https://github.com/zharia/HyrxMQ/actions/runs/53188238517).
+  [interop run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
   See the [machine-readable matrix](../program-increments/v0.0.5/reports/interop_client_feature_matrix.json).
   This is a scoped client matrix, not a claim of complete AMQP 0-9-1 conformance.
   Automatic client-library recovery remains NOT PROVEN and is not advertised.
@@ -249,7 +249,7 @@ AMQP contract, including failure and reconnect.
   process-replacement cycles per client, with volatile topology reset and
   complete fresh-connection client suites, passed in [run #53](https://github.com/zharia/HyrxMQ/actions/runs/53148907270).
 - [x] Verify in-flight unacknowledged delivery requeue and redelivery flags
-  after connection-only loss for Pika, Node, Java and Go in [interop run #142](https://github.com/zharia/HyrxMQ/actions/runs/53188238517). Delivery-tag namespace and the tested redelivery path pass.
+  after connection-only loss for Pika, Node, Java and Go in [interop run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610). Delivery-tag namespace and the tested redelivery path pass.
 - [ ] Qualify acknowledgement idempotence and ordering under concurrent
   publishers / ambiguous ack loss before advertising stronger guarantees.
 - [x] Test bounded slow consumers, consumer cancellation, queue capacity,
