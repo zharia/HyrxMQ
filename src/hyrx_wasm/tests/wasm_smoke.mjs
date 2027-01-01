@@ -186,6 +186,26 @@ assert.ok(zeroSizeAllocation > 0, 'hyrx_alloc(0) must return a freeable allocati
 new Uint8Array(wasmExports.memory.buffer, zeroSizeAllocation, 1)[0] = 0x5a;
 assert.equal(new Uint8Array(wasmExports.memory.buffer, zeroSizeAllocation, 1)[0], 0x5a);
 wasmExports.hyrx_free(zeroSizeAllocation);
+
+// Repeated zero-size requests must produce independently freeable regions;
+// freeing them in reverse order must leave the allocator reusable.
+const zeroSizeAllocations = Array.from({ length: 32 }, (_, index) => {
+  const pointer = wasmExports.hyrx_alloc(0);
+  assert.ok(pointer > 0, `repeated hyrx_alloc(0) failed at index ${index}`);
+  assert.equal(pointer % 8, 0);
+  new Uint8Array(wasmExports.memory.buffer, pointer, 1)[0] = index;
+  return pointer;
+});
+assert.equal(new Set(zeroSizeAllocations).size, zeroSizeAllocations.length,
+  'simultaneously live zero-size allocations must not alias');
+for (let index = zeroSizeAllocations.length - 1; index >= 0; index--) {
+  assert.equal(new Uint8Array(wasmExports.memory.buffer, zeroSizeAllocations[index], 1)[0], index);
+  wasmExports.hyrx_free(zeroSizeAllocations[index]);
+}
+const zeroSizeReuse = wasmExports.hyrx_alloc(0);
+assert.ok(zeroSizeReuse > 0, 'allocator did not recover after repeated zero-size allocations');
+wasmExports.hyrx_free(zeroSizeReuse);
+
 const withRawStrings = (values, callback) => {
   const pointers = values.map(rawCString);
   try {
@@ -393,6 +413,21 @@ assert.equal(wasmExports.hyrx_read_payload(BigInt(abiConsumer), BigInt(abiTag), 
 assert.equal(wasmExports.hyrx_last_error(), 2); // NULL output with a valid non-empty delivery
 assert.equal(wasmExports.hyrx_delivery_message_id(BigInt(abiConsumer), BigInt(abiTag)), 79n);
 assert.equal(wasmExports.hyrx_delivery_count(BigInt(abiConsumer), BigInt(abiTag)), 1);
+
+// Invalid delivery identifiers must return each accessor's documented
+// sentinel and set INVALID_DELIVERY without disturbing the live delivery.
+assert.equal(wasmExports.hyrx_payload_size(BigInt(abiConsumer), 0n), -1);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_delivery_message_id(BigInt(abiConsumer), 0n), 0n);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_delivery_count(BigInt(abiConsumer), 0n), 0);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_delivery_headers_size(BigInt(abiConsumer), 0n), -1);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_read_payload(BigInt(abiConsumer), 0n, 0, 0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), 0n, 0, 0), -1);
+assert.equal(wasmExports.hyrx_last_error(), 8);
 const tooSmallPayload = wasmExports.hyrx_alloc(1);
 assert.ok(tooSmallPayload > 0);
 new Uint8Array(wasmExports.memory.buffer, tooSmallPayload, 1)[0] = 0xa5;
@@ -1220,6 +1255,10 @@ assert.equal(engine.publishToQueue('empty', new Uint8Array(0), 'smoke'), 1);
 const emptyTag = engine.nextMessage(consumer);
 assert.equal(emptyTag, 3);
 assert.equal(engine.readPayload(consumer, emptyTag).byteLength, 0);
+assert.equal(wasmExports.hyrx_payload_size(BigInt(consumer), BigInt(emptyTag)), 0);
+assert.equal(wasmExports.hyrx_delivery_message_id(BigInt(consumer), BigInt(emptyTag)), 0n);
+assert.equal(wasmExports.hyrx_delivery_count(BigInt(consumer), BigInt(emptyTag)), 1);
+assert.equal(wasmExports.hyrx_delivery_headers_size(BigInt(consumer), BigInt(emptyTag)), 0);
 assert.equal(engine.acknowledge(consumer, emptyTag), 1);
 
 // Payloads larger than the former 64 KiB wrapper limit round-trip intact.
