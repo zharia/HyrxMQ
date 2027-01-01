@@ -1,29 +1,49 @@
 ---
 layout: page
-title: Reliability and persistence
-description: Durability is an explicit cost centre, and recovery semantics are part of the contract.
+title: Reliability and volatile delivery
+description: Delivery, acknowledgement, backpressure and process-lifecycle semantics for an in-memory broker.
 permalink: /reliability/
 ---
-## Ephemeral and durable messaging
-Not every message needs disk durability. Persistence adds latency, storage work and operational complexity. Hyrx keeps the in-memory path conceptually distinct from durable broker operation. Choose a durability mode deliberately and understand what it promises under process, operating-system and storage failure.
+## The volatile-state contract
 
-## Persistence architecture
-The documented design considers a write-ahead journal, append-only segments, indexes, checkpoints, recovery scanning and compaction where justified. Exact semantics must be read from implementation and release evidence; an architectural component list is not proof that every mechanism is complete.
+HyrxMQ is an in-memory broker. Queues, exchanges, messages, consumers and
+delivery state exist only for the lifetime of the running process. Process
+termination or replacement loses broker state. There is no supported durable
+queue mode, write-ahead log, checkpoint, disk-backed state, restart recovery,
+backup/restore or persistent-volume contract.
 
-## Recovery questions
+AMQP queue and message durability flags do not change this product boundary.
+They may be accepted as protocol metadata for interoperability, but they do
+not cause broker state to survive process termination. Applications must not
+infer durability from a successful publish, publisher confirm or durable
+queue declaration.
+
+## Reliability within the supported contract
+
+Reliability work concerns the behaviour of the live in-memory broker:
+
 - What has been acknowledged to the producer?
-- Which messages survive process termination?
-- What happens to unacknowledged deliveries?
-- How are incomplete or corrupt records detected?
-- What is replayed after restart?
-- What happens on disk full, permission failure or interrupted sync?
-- Which recovery scenarios have executable tests?
+- Which messages are ready, unacknowledged or in flight?
+- What happens to unacknowledged deliveries when a connection closes?
+- How are redelivery, acknowledgement and ordering semantics maintained?
+- What happens under queue exhaustion, memory pressure or slow consumers?
+- How are malformed frames and per-connection failures contained?
+- Does graceful shutdown stop admission, drain bounded in-flight work and exit?
+- What state is deliberately lost when the process terminates?
 
-## Failure semantics
-Failure classes include client disconnects, consumer cancellation, unroutable publication, queue exhaustion, memory pressure, storage errors, process crashes and malformed network input. Each needs an observable result and a documented recovery path.
+Failure classes include client disconnects, consumer cancellation, unroutable
+publication, queue exhaustion, memory pressure, process crashes and malformed
+network input. Each needs an observable result and a documented recovery path
+appropriate to volatile operation. After restart, applications must recreate
+topology and republish work according to their own business-state policy.
 
-The repository includes crash/recovery tests, but the test matrix also records scenarios that remain untested or partially tested. Do not infer a complete durability guarantee from the existence of a journal.
+## Historical research
 
-- [Persistence](https://github.com/zharia/HyrxMQ/blob/main/docs/PERSISTENCE.md)
+The repository retains persistence and crash-recovery experiments from an
+earlier engineering direction. They are historical artefacts only; their code,
+tests and reports do not describe supported HyrxMQ capabilities and are not
+release gates. See the [Project Mandate](https://github.com/zharia/HyrxMQ/blob/main/docs/PROJECT_MANDATE.md)
+for the normative boundary.
+
 - [Failure semantics](https://github.com/zharia/HyrxMQ/blob/main/docs/FAILURE_SEMANTICS.md)
 - [Quality gates](https://github.com/zharia/HyrxMQ/blob/main/docs/QUALITY_GATES.md)
