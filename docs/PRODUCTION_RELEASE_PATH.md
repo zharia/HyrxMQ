@@ -157,6 +157,10 @@ AMQP contract, including failure and reconnect.
   QoS prefetch enforcement remains unproven. This is a baseline, not the
   complete feature matrix; the item above remains open until all advertised
   feature cells are covered.
+- [x] Publish a machine-readable client × feature disposition with explicit
+  `pass` / `not_proven` values:
+  [interop_client_feature_matrix.json](../program-increments/v0.0.5/reports/interop_client_feature_matrix.json).
+
 - [x] Pika baseline: ten Docker broker restart/reconnect cycles passed,
   including volatile-topology loss and post-reconnect publish/get/ack
   (`M6.2_RESTART_RECONNECT_CHURN.md`).
