@@ -22,6 +22,9 @@ def known_status() -> BrokerStatus:
     s.listening = False
     s.queues = 2
     s.consumers = 1
+    s.messages_ready = 7
+    s.messages_unacked = 3
+    s.channels = 2
     s.messages_published = 42
     s.messages_delivered = 42
     s.messages_acked = 42
@@ -33,7 +36,11 @@ def test_prometheus_lines() raises:
     var text = s.to_prometheus()
 
     check(text.find("hyrxmq_queues 2") >= 0, "queues gauge value")
+    check(text.find("hyrxmq_messages_ready 7") >= 0, "ready message gauge")
+    check(text.find("hyrxmq_messages_unacked 3") >= 0, "unacked message gauge")
+    check(text.find("hyrxmq_channels 2") >= 0, "channel gauge")
     check(text.find("hyrxmq_consumers 1") >= 0, "consumers gauge value")
+    check(text.find("hyrxmq_memory_rejections 0") >= 0, "memory rejections counter")
     check(
         text.find("hyrxmq_messages_published 42") >= 0,
         "published counter value",
@@ -111,10 +118,12 @@ def test_json_fields() raises:
     var json = s.to_json()
     var want = "{\"node_name\":\"hyrxmq@localhost\",\"vhost\":\"/\","
     want += "\"uptime\":true,\"ready\":true,\"listening\":false,"
-    want += "\"queues\":2,\"consumers\":1,\"messages_published\":42,"
+    want += "\"queues\":2,\"consumers\":1,\"messages_ready\":7,"
+    want += "\"messages_unacked\":3,\"channels\":2,\"messages_published\":42,"
     want += "\"messages_delivered\":42,\"messages_acked\":42,"
     want += "\"messages_rejected\":0,\"active_connections\":0,"
     want += "\"refused_connections\":0,\"content_errors\":0,"
+    want += "\"memory_rejections\":0,"
     want += "\"auth_failures\":0,"
     want += "\"pool_stats\":{\"allocations\":0,"
     want += "\"reuses\":0,\"capacity\":0,\"in_use\":0},"
