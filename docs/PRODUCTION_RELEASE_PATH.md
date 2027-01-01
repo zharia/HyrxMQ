@@ -142,7 +142,7 @@ configuration and stop the broker predictably.
   if a later release profile advertises multi-tier operation.
 - [x] Structured JSON records, validated severity filtering, stdout emission,
   escaping and conservative secret redaction are implemented. Runtime probes
-  verify the sink and redaction in [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
+  verify the sink and redaction in [interop run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
 - [x] Connection lifecycle events (accepted/refused/closed) carry the stable
   connection ID; the runtime probe verifies accept/close correlation.
 - [x] Container-runtime/journald collection and rotation are the supported
@@ -150,7 +150,7 @@ configuration and stop the broker predictably.
   log files.
 - [x] Extend correlation to protocol method-dispatch and selected broker
   operation records. Lifecycle events, method dispatch, queue declaration,  publish routed/rejected and ack-request records carry the same connection
-  ID. The two-concurrent-session probe passed in [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
+  ID. The two-concurrent-session probe passed in [interop run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
 - [x] Basic Prometheus and JSON status formatters expose broker health,
   queues, consumers, ready/unacked messages, channel count, published/
   delivered/acked/rejected counters, active/refused connections, AMQP
@@ -176,7 +176,7 @@ configuration and stop the broker predictably.
   TCP/UDS shutdown closes live peers and releases session state.
 - [x] Active plaintext TCP peer shutdown exits within three seconds with
   peer EOF, tested by `scripts/interop/shutdown_probe.py` in
-  [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
+  [interop run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
 - [x] Bound TLS shutdown while the serial OpenSSL read is blocked: TLS listeners
   use an async-signal-safe SIGTERM/SIGINT handler that calls `_exit(0)`.
   The live idle-TLS-peer probe passed in [multi-client run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
