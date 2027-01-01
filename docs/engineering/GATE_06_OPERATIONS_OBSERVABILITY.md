@@ -10,10 +10,11 @@
 
 The first-release observability and operations contract is now materially
 qualified. The broker exposes live channel, unacknowledged-message,
-authentication-failure, queue-rejection and memory-rejection status in
-addition to queue/consumer, message, listener, pool and histogram values.
-The Prometheus/JSON formatter regression now asserts non-zero security and
-resource counters. Runtime structured logging, selected broker-operation
+authentication-failure, queue-rejection and memory-rejection status, AMQP
+transport byte counters, and in-flight publish-reassembly bytes against the
+configured admission ceiling, in addition to queue/consumer, message, listener,
+pool and histogram values. The Prometheus/JSON formatter regression asserts
+non-zero values for these counters and gauges. Runtime structured logging, selected broker-operation
 correlation, secret redaction and bounded active plaintext TCP shutdown passed
 with two concurrent sessions in [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710).
 
@@ -21,10 +22,9 @@ The production Kubernetes probes are explicitly transport-level startup,
 readiness and liveness checks on AMQP TCP 5672. The three-version lifecycle,
 resource and shutdown matrix passed in [Kubernetes run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624).
 
-PR3 remains open for absent byte/routing/redelivery/confirm/protocol-error
-metrics, host/process pressure being supplied by the orchestrator rather than
-the broker, incomplete structured diagnostics, and bounded termination while
-the serial TLS reader is blocked. These are documented limitations; the
+PR3 remains open for separate routing/redelivery/nack/reject/confirm metrics,
+protocol-error taxonomy, host/process pressure supplied by the orchestrator
+rather than the broker, and incomplete structured diagnostics. These are documented limitations; the
 first-release profile does not claim an HTTP metrics endpoint or distributed
 tracing.
 
@@ -42,17 +42,19 @@ tracing.
 | Content errors | IMPLEMENTED | AMQP service/listener status |
 | Queue-capacity rejections | IMPLEMENTED | AMQP service counter, Prometheus/JSON fields |
 | Memory-admission rejections | IMPLEMENTED | AMQP service counter, Prometheus/JSON fields |
+| In-flight publish reassembly bytes/current admission limit | IMPLEMENTED | AMQP service status snapshot; formatter fields and non-zero fixture in metrics exporter regression |
 | SASL authentication failures | IMPLEMENTED | AMQP service counter, Prometheus/JSON fields |
 | Buffer-pool allocations/reuses/capacity/in-use | IMPLEMENTED | `PoolStats` |
 | Publish/consume latency buckets | IMPLEMENTED | `LatencyHistogram`, fixed buckets/count/sum |
 | Cumulative Prometheus histogram exposition | IMPLEMENTED and regression-tested | `metrics_export_test.mojo` checks every bucket and `+Inf` |
-| Raw bytes in/out | NOT IMPLEMENTED | — |
+| AMQP transport bytes received/sent | IMPLEMENTED | Listener counters include AMQP header/frame/heartbeat octets; TCP/TLS record overhead excluded |
 | Separate routed-message counter | NOT IMPLEMENTED | — |
 | Redelivery and nack/reject reason counters | NOT IMPLEMENTED | — |
 | Publisher-confirm counters/latency | NOT IMPLEMENTED | — |
 | Delayed-message gauge | NOT APPLICABLE to advertised feature set | No delayed-message feature is promised |
 | Protocol-error taxonomy | NOT IMPLEMENTED | — |
-| Host CPU/RSS/cgroup/scheduler pressure | HOST/ORCHESTRATOR RESPONSIBILITY | Broker exports pool counters only |
+| Per-connection byte breakdowns | NOT IMPLEMENTED | Aggregate listener counters only |
+| Host CPU/RSS/cgroup/scheduler pressure | HOST/ORCHESTRATOR RESPONSIBILITY | Broker exports pool and active in-flight publish gauges, not process RSS/cgroup pressure |
 | Direct p50/p95/p99/p99.9 estimates | NOT IMPLEMENTED | Consumers may estimate from fixed buckets |
 
 The current regression populates non-zero channel, unacked, rejected-message,
@@ -116,27 +118,29 @@ resource requests/limits and process termination in
 | SIGTERM/SIGINT installation | IMPLEMENTED (`shutdown_shim.c`, `shutdown.mojo`) |
 | Active plaintext TCP peer teardown | TESTED — peer EOF/process exit within three seconds in [interop #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710) |
 | Volatile queue drain / unacked preservation | NOT PROVIDED — process exit discards broker state by contract |
-| TLS shutdown while blocked in serial read | NOT PROVEN |
+| TLS shutdown while blocked in serial read | QUALIFICATION IN PROGRESS |
 | Credential-file SIGHUP reload | IMPLEMENTED and regression-tested |
 | General configuration reload | NOT IMPLEMENTED |
 | TLS certificate hot reload | NOT IMPLEMENTED; restart/redeploy required |
 | Log rotation | OPERATOR RESPONSIBILITY |
 
-The Kubernetes termination workflow passed its process termination checks in
-all three supported minors. This does not prove that OpenSSL/TLS reads are
-interrupted gracefully while blocked. The configured termination grace
-period bounds orchestration; if the process does not exit gracefully, the
-orchestrator's final kill is a forced termination, not a graceful TLS result.
+The TLS serving path now installs an async-signal-safe signal handler that
+uses `_exit(0)` while the process is blocked in serial OpenSSL read. This is a
+bounded immediate process exit; it is not a graceful TLS `close_notify` or
+message drain, and volatile queued/unacked state is discarded. The live
+`tls_shutdown_probe.py` result is being qualified in the current interop run.
+The Kubernetes termination grace period remains an orchestration ceiling,
+not a promise of a TLS close handshake.
 
 ## 6. Regression evidence
 
-- Fast CI [run #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600):
+- Fast CI [run #670](https://github.com/zharia/HyrxMQ/actions/runs/53187279273) compiled the listener and passed the non-zero metrics exporter regression; its later Router test failed on the then-current, subsequently corrected FIFO test count. A full rerun is required before recording an overall fast-CI PASS.
   broker/Router regressions, authentication guard, volatile-only startup,
   credential-file rotation, TCP TLS/mTLS, WSS TLS, metrics and logging,
   ACL/vhost authorization, authentication rate limiting, AMQP frame,
   field-table, stateful-method and end-to-end service fuzz tests; native
   module and Chromium/Firefox/WebKit compatibility all passed.
-- Interoperability [run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710):
+- Interoperability [run #141](https://github.com/zharia/HyrxMQ/actions/runs/53188027843), TLS blocked-read shutdown probe step: PASS; the workflow's client-suite tail was still running at this update.
   runtime JSON logging, two-connection correlation, secret redaction,
   severity filtering and bounded active plaintext TCP shutdown passed.
 - Kubernetes [run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624):
