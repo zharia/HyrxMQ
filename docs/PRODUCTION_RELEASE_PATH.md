@@ -43,7 +43,7 @@ safe, but a later gate cannot compensate for a failed earlier one.
 capacity remain outstanding. The proposed contract is documented in
 [the first production deployment profile](PRODUCTION_DEPLOYMENT_PROFILE.md).
 The Kubernetes lifecycle, security scan and supported-minor matrix passed in
-[run #50](https://github.com/zharia/HyrxMQ/actions/runs/53180640527); this does
+[run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624); this does
 not itself approve the production profile or publish a release image.
 
 **Outcome:** everyone can state exactly what is being released, on which
@@ -54,22 +54,22 @@ runtime, with which ports, security policy and operational limits.
   state, and no clustering or in-process admin HTTP promise.
 - [x] Requalify the production container, Service, probes and harness on AMQP
   port 5672; the developer host mapping remains 5673:5672 solely to avoid local
-  RabbitMQ port conflicts (DP-01). Verified in Kubernetes matrix [run #50](https://github.com/zharia/HyrxMQ/actions/runs/53180640527).
+  RabbitMQ port conflicts (DP-01). Verified in Kubernetes matrix [run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624).
 - [x] Pass kind lifecycle requalification with TCP socket probes against the
-  AMQP listener in Kubernetes 1.36.8, 1.37.0 and 1.38.0 ([run #50](https://github.com/zharia/HyrxMQ/actions/runs/53180640527)). Semantic health remains a PR3 limitation.
+  AMQP listener in Kubernetes 1.36.8, 1.37.0 and 1.38.0 ([run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624)). Semantic health remains a PR3 limitation.
 - [x] PVC/storage requirements excluded by product scope; no durable backend or persistent volume is required (DP-03/DP-05 superseded).
 - [x] Pass process-level CI proving production boot rejects missing credentials
   and the built-in `admin/password` credential (DP-04); reverified in
-  [fast CI #652](https://github.com/zharia/HyrxMQ/actions/runs/53180640511).
+  [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600).
 - [x] Require immutable `image@sha256:<digest>` references in the release
-  renderer and reject mutable tags; verified in Kubernetes [run #50](https://github.com/zharia/HyrxMQ/actions/runs/53180640527).
+  renderer and reject mutable tags; verified in Kubernetes [run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624).
 - [ ] Build and publish the actual versioned application image digest with
   source-to-image provenance/attestation (PR6); renderer enforcement is not
   a published release identity (DP-07).
 - [ ] Define a memory ceiling with measured headroom below the cgroup limit
   after PR5 workload qualification (DP-08).
 - [x] Declare and qualify the bounded Kubernetes minor range 1.36–1.38; the
-  executed matrix used 1.36.8, 1.37.0 and 1.38.0 (DP-09; [run #50](https://github.com/zharia/HyrxMQ/actions/runs/53180640527)).
+  executed matrix used 1.36.8, 1.37.0 and 1.38.0 (DP-09; [run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624)).
 - [x] First-release scope explicitly excludes admin HTTP and other concurrent
   listener tiers; M5.1 remains future scope, not a release blocker (DP-10).
 - [x] Publish the client-feature matrix for the supported AMQP subset, with
@@ -96,10 +96,10 @@ security posture.
 
 - [x] Audit the implemented SASL identity binding, per-user vhost isolation and
   configure/write/read authorization at AMQP entry points; ACL and authentication
-  rate-limit regressions passed in [fast CI #652](https://github.com/zharia/HyrxMQ/actions/runs/53180640511).
+  rate-limit regressions passed in [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600).
 - [x] Qualify TLS server validation and positive mTLS client-certificate use
   for Pika, Node, Java and Go, with negative wrong-hostname/untrusted-issuer
-  and required-client-certificate checks ([interop #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475), [fast CI #652](https://github.com/zharia/HyrxMQ/actions/runs/53180640511)).
+  and required-client-certificate checks ([interop #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710), [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600)).
 - [ ] Define the production trust-store, expiry/not-yet-valid, revocation,
   renewal and rotation policy. TLS certificates are restart/redeploy-required;
   SIGHUP currently reloads credentials only.
@@ -107,18 +107,22 @@ security posture.
   probe secret; runtime check passed in interop [run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475). Process arguments and diagnostic bundles must continue to exclude secret material.
 - [x] Qualify the implemented authentication-rate, ACL, frame/message parser,
   field-table, stateful method-sequence and AMQP service fuzz regressions in
-  [fast CI #652](https://github.com/zharia/HyrxMQ/actions/runs/53180640511).
+  [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600).
 - [x] Qualify bounded live queue/consumer failure behaviour: queue-capacity
   rejection, 8-consumer cancellation with exact ownership/requeue semantics,
   exact message accounting, slow-consumer drain, 100 reconnects and 50
-  malformed-frame connections passed in [stress run #21](https://github.com/zharia/HyrxMQ/actions/runs/53180640445).
+  malformed-frame connections passed in [stress run #25](https://github.com/zharia/HyrxMQ/actions/runs/53183536643).
   The Router regression explicitly proves cancelling one consumer leaves
   sibling in-flight deliveries acknowledgeable (fast CI #652).
 - [x] Run dependency/source and image vulnerability scans, generate CycloneDX
-  SBOMs and enforce no HIGH/CRITICAL findings in Kubernetes [run #50](https://github.com/zharia/HyrxMQ/actions/runs/53180640527).
-- [ ] Triage residual Medium/Low findings and record remediation or risk-owned
-  exceptions for the final release artefact. Sustained adversarial overload,
-  memory exhaustion/recovery and production-host capacity remain PR5 work.
+  SBOMs and enforce no HIGH/CRITICAL findings in Kubernetes [run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624).
+- [ ] Complete package/API reachability review and obtain owner disposition
+  for residual scan findings. The image report contains 51 package-level
+  occurrences across 18 unique CVEs (15 Medium, 3 Low); the source scan reports
+  zero findings. The detailed classification is in
+  [scan triage](security/SCAN_TRIAGE_2027-01-01.md). No blanket exception is
+  implied by the passed CI threshold. Sustained adversarial overload, memory
+  exhaustion/recovery and production-host capacity remain PR5 work.
 
 **Exit evidence:** security review, automated negative tests, scan reports,
 and an operator-facing TLS/credential procedure. Any accepted exception must
@@ -135,7 +139,7 @@ configuration and stop the broker predictably.
   if a later release profile advertises multi-tier operation.
 - [x] Structured JSON records, validated severity filtering, stdout emission,
   escaping and conservative secret redaction are implemented. Runtime probes
-  verify the sink and redaction in [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475).
+  verify the sink and redaction in [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710).
 - [x] Connection lifecycle events (accepted/refused/closed) carry the stable
   connection ID; the runtime probe verifies accept/close correlation.
 - [x] Container-runtime/journald collection and rotation are the supported
@@ -144,27 +148,33 @@ configuration and stop the broker predictably.
 - [x] Extend correlation to protocol method-dispatch and selected broker
   operation records. Lifecycle events, method dispatch, queue declaration,
   publish routed/rejected and ack-request records carry the same connection
-  ID. The two-concurrent-session probe passed in [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475).
+  ID. The two-concurrent-session probe passed in [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710).
 - [x] Basic Prometheus and JSON status formatters expose broker health,
-  queue/consumer counts, message counters, listener connection/error counters,
-  buffer-pool statistics and publish/consume fixed-bucket histograms. The
-  Prometheus cumulative-bucket contract is regression-tested in fast CI #652.
-- [ ] Verify metrics cover broker health, connections, channels, queues,
-  consumers, message rates, unacked/delayed messages, resource pressure,
-  in-memory resource pressure, lifecycle events and protocol errors.
-- [ ] Define liveness versus readiness. Readiness must fail when the broker
-  cannot safely accept work; liveness must not trigger restart loops for
-  recoverable dependency or capacity conditions.
+  queues, consumers, ready/unacked messages, channel count, published/
+  delivered/acked/rejected counters, active/refused connections, content
+  errors, authentication failures, queue/memory rejections, buffer-pool
+  statistics and publish/consume fixed-bucket histograms. Non-zero metric
+  values and cumulative Prometheus buckets are checked in fast CI #657.
+- [ ] Extend metrics for raw bytes in/out, distinct routing/redelivery/nack/
+  reject/confirm observations and protocol-error taxonomy where operational
+  decisions require them. Host CPU/RSS/cgroup pressure remains an
+  orchestrator responsibility.
+- [x] Define and qualify the first-release startup/readiness/liveness contract:
+  Kubernetes TCP probes target only AMQP listener 5672. Startup and readiness
+  mean the process has bound/accepts TCP; liveness detects listener
+  unavailability. These are transport-level checks, not queue-capacity or
+  semantic-health checks. The three-minor matrix passed in
+  [Kubernetes run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624).
 - [x] SIGTERM/SIGINT handler wiring is implemented; event-driven plaintext
   TCP/UDS shutdown closes live peers and releases session state.
 - [x] Active plaintext TCP peer shutdown exits within three seconds with
   peer EOF, tested by `scripts/interop/shutdown_probe.py` in
-  [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475).
+  [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710).
 - [ ] Qualify the TLS serial-read shutdown path; a stalled TLS read can still
   delay signal polling. Shutdown does not preserve volatile queued or unacked
   messages.
 - [x] Credential-file SIGHUP reload passed the live credential-rotation probe
-  in [fast CI #652](https://github.com/zharia/HyrxMQ/actions/runs/53180640511).
+  in [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600).
   TLS certificate hot reload is not provided.
 - [x] Define and qualify bounded plaintext TCP shutdown: finish the current
   bounded serving dose, stop accepting, close active peers, release session
@@ -182,8 +192,8 @@ configuration and stop the broker predictably.
   to test graceful shutdown of the single supported AMQP serving tier.
 
 **Exit evidence:** operator runbook, configuration reference, log/metrics
-examples, health/readiness probes, shutdown qualification and resource
-envelope report.
+examples, transport-level health/readiness probes, shutdown qualification
+including the TLS-read boundary, and resource envelope report.
 
 ### PR4 — Protocol interoperability and resilience
 
@@ -196,7 +206,7 @@ AMQP contract, including failure and reconnect.
   certificates; QoS, nack/reject requeue, transactions, multiple consumers,
   2-second heartbeat / 5.5-second idle liveness, in-flight unacked redelivery
   after connection-only loss, and the Pika lifecycle (25/25) passed in
-  [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475).
+  [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710).
   See the [machine-readable matrix](../program-increments/v0.0.5/reports/interop_client_feature_matrix.json).
   This is a scoped client matrix, not a claim of complete AMQP 0-9-1 conformance.
   Automatic client-library recovery remains NOT PROVEN and is not advertised.
@@ -229,12 +239,12 @@ AMQP contract, including failure and reconnect.
   process-replacement cycles per client, with volatile topology reset and
   complete fresh-connection client suites, passed in [run #53](https://github.com/zharia/HyrxMQ/actions/runs/53148907270).
 - [x] Verify in-flight unacknowledged delivery requeue and redelivery flags
-  after connection-only loss for Pika, Node, Java and Go in [interop run #118](https://github.com/zharia/HyrxMQ/actions/runs/53176155148). Delivery-tag namespace and the tested redelivery path pass.
+  after connection-only loss for Pika, Node, Java and Go in [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710). Delivery-tag namespace and the tested redelivery path pass.
 - [ ] Qualify acknowledgement idempotence and ordering under concurrent
   publishers / ambiguous ack loss before advertising stronger guarantees.
 - [x] Test bounded slow consumers, consumer cancellation, queue capacity,
   publisher fail-closed behaviour, rapid reconnect and malformed network
-  frames without cross-connection corruption in [stress run #21](https://github.com/zharia/HyrxMQ/actions/runs/53180640445). Larger open-loop saturation, memory exhaustion and production load remain PR5.
+  frames without cross-connection corruption in [stress run #25](https://github.com/zharia/HyrxMQ/actions/runs/53183536643). Larger open-loop saturation, memory exhaustion and production load remain PR5.
 - [x] Document client-feature dispositions and unproven recovery/ordering
   guarantees in the [machine-readable matrix](../program-increments/v0.0.5/reports/interop_client_feature_matrix.json)
   and [known-gaps register](KNOWN_GAPS.md); do not infer automatic recovery
@@ -280,7 +290,7 @@ back a release using versioned artefacts and documented procedures.
 - [ ] Build and scan release artefacts; publish SBOM and vulnerability results.
 - [x] Validate manifests against Kubernetes 1.36.8, 1.37.0 and 1.38.0,
   including commit-addressed image, security scans, SBOM, digest enforcement,
-  TCP listener probes, resource declaration and termination behaviour ([run #50](https://github.com/zharia/HyrxMQ/actions/runs/53180640527)); no persistent volume is required.
+  TCP listener probes, resource declaration and termination behaviour ([run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624)); no persistent volume is required.
 - [ ] Document container filesystem requirements only for executable/configuration/logging concerns; no broker-state volume or fsync contract exists.
 - [ ] Qualify fresh install, restart and pod reschedule, confirming that broker state starts empty after process replacement.
 - [x] Broker-state backup/restore is excluded by product scope.
