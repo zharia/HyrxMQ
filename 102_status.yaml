@@ -6,6 +6,15 @@ name: HyrxMQ
 status: implemented
 definition_status: adopted
 last_updated: 2027-01-01
+product_scope:
+  state_model: in_memory_volatile
+  persistence: excluded
+  durability: excluded
+  restart_recovery: excluded
+  backup_restore: excluded
+  persistent_volumes: excluded
+  scope_authority: docs/PROJECT_MANDATE.md
+  historical_persistence_artifacts_are_product_requirements: false
 milestones: []
 
 source_topology:
@@ -62,7 +71,7 @@ evidence:
     G1_semantic_correctness: conditional-pass
     G2_ownership_memory: pass
     G3_amqp_interop: partial-pass
-    G4_persistence_recovery: pass
+    G4_persistence_recovery: historical_non_product_evidence
     G5_security_isolation: pass-implemented-scope
     G6_operations_observability: partial-pass
   performance:
