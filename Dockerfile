@@ -6,7 +6,7 @@
 # The container runs the dedicated network listener, not the web demo
 # executable. Broker messages and topology exist only in process memory.
 
-FROM ubuntu:22.04 AS build
+FROM ubuntu:24.04 AS build
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -44,7 +44,7 @@ RUN set -eux; \
     fi; \
     cp /usr/local/lib/libcut_preload.so /runtime-libs/
 
-FROM ubuntu:22.04 AS runtime
+FROM ubuntu:24.04 AS runtime
 
 RUN apt-get update && apt-get -y upgrade && apt-get install -y --no-install-recommends \
       libgomp1 ca-certificates bash && \
