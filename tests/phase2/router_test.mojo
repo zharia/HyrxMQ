@@ -265,11 +265,22 @@ def test_bulk_ack_nack_release_full_prefetch_window() raises:
         n3.__bool__() and n4.__bool__(),
         "bulk nack releases both prefetch slots",
     )
-    check(router.acknowledge(cid, n3.value().delivery_tag()), "ack first redelivery")
-    check(router.acknowledge(cid, n4.value().delivery_tag()), "ack second redelivery")
+    check(router.acknowledge(cid, n3.value().delivery_tag()), "ack first post-nack delivery")
+    check(router.acknowledge(cid, n4.value().delivery_tag()), "ack second post-nack delivery")
+
+    # The two nacked messages are appended to the queue behind the four
+    # messages that were already ready. Drain that FIFO tail as well: stopping
+    # after n3/n4 would mistake legitimate requeued/ready messages for ghosts.
+    for i in range(4):
+        var remaining = router.consume(cid)
+        check(remaining.__bool__(), "remaining ready/requeued message is delivered")
+        check(
+            router.acknowledge(cid, remaining.value().delivery_tag()),
+            "remaining ready/requeued message is acknowledged",
+        )
     check(
         not router.consume(cid).__bool__(),
-        "bulk resolution and redelivery do not leave phantom active deliveries",
+        "bulk resolution and redelivery leave no phantom active deliveries",
     )
 
 
