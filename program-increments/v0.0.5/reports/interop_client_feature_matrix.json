@@ -35,7 +35,8 @@
     "latest_configuration_validation": "https://github.com/zharia/HyrxMQ/actions/runs/53193330768",
     "certificate_expiry_negative_probes": "https://github.com/zharia/HyrxMQ/actions/runs/53197097362",
     "latest_configuration_precedence": "https://github.com/zharia/HyrxMQ/actions/runs/53193330768",
-    "pending_wss_fixture_requalification": "https://github.com/zharia/HyrxMQ/actions/runs/53198579679"
+    "pending_wss_fixture_requalification": "https://github.com/zharia/HyrxMQ/actions/runs/53198579679",
+    "wss_close_ordering": "FAIL: fast CI #718 receives a non-binary WS frame before the expected AMQP connection.close-ok; close-ok-before-WS-CLOSE code 1000 is not proven."
   },
   "clients": {
     "pika_1_4_4": {
