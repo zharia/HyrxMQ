@@ -9,6 +9,7 @@ function fakeEngine() {
   let nextConsumer = 1;
   let nextDelivery = 1;
   const deliveries = new Map();
+  let contentProperties = new Uint8Array(0);
   return {
     ready: true, queues, exchanges, consumers, deliveries,
     hasQueue: n => queues.has(n), hasExchange: n => exchanges.has(n),
@@ -18,7 +19,8 @@ function fakeEngine() {
     deleteQueue: n => queues.delete(n) ? 0 : -1,
     deleteExchange: n => exchanges.delete(n) ? 0 : -1,
     getQueueDepth: () => 0,
-    publish: () => 1, publishToQueue: () => 1,
+    publish: (_routingKey, _body, _exchange, metadata = {}) => (contentProperties = metadata.contentProperties?.slice() ?? new Uint8Array(0), 1),
+    publishToQueue: (_routingKey, _body, _queue, metadata = {}) => (contentProperties = metadata.contentProperties?.slice() ?? new Uint8Array(0), 1),
     consume: q => { const id = nextConsumer++; consumers.set(id, q); return id; },
     nextMessage: id => {
       if (!consumers.has(id)) return 0;
@@ -27,7 +29,7 @@ function fakeEngine() {
       return tag;
     },
     readPayload: () => new Uint8Array([1, 2]),
-    readMetadata: () => ({ messageId: 0n, deliveryCount: 1, headers: new Map() }),
+    readMetadata: () => ({ messageId: 0n, deliveryCount: 1, headers: new Map(), contentProperties: contentProperties.slice() }),
     acknowledge: (id, tag) => consumers.has(id) && deliveries.delete(tag),
     reject: (id, tag) => consumers.has(id) && deliveries.delete(tag),
     unregisterConsumer: id => consumers.delete(id),
@@ -55,6 +57,31 @@ test('non-mandatory unroutable publish is silently discarded', () => {
   const channel = connection.createChannel();
   assert.deepEqual(channel.publish('events', 'unroutable.key', 'body'), { routed: 0 });
   assert.equal(channel.closed, false);
+  connection.close();
+});
+
+test('AMQP Basic content properties and typed headers survive embedded publish and delivery', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareQueue('property-q');
+  const { consumerTag } = channel.consume('property-q');
+  channel.publish('events', 'property.created', 'payload', {
+    properties: {
+      contentType: 'application/json',
+      deliveryMode: 2,
+      priority: 7,
+      messageId: 'message-42',
+      headers: { retry: field('uint8', 3), source: field('longstr', 'worker-a') }
+    }
+  });
+  const delivery = channel.nextDelivery(consumerTag);
+  assert.equal(delivery.properties.contentType, 'application/json');
+  assert.equal(delivery.properties.deliveryMode, 2);
+  assert.equal(delivery.properties.priority, 7);
+  assert.equal(delivery.properties.messageId, 'message-42');
+  assert.equal(delivery.properties.headers.get('retry').value, 3);
+  assert.equal(new TextDecoder().decode(delivery.properties.headers.get('source').value), 'worker-a');
   connection.close();
 });
 
