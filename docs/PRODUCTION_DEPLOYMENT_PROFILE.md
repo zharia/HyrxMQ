@@ -2,7 +2,7 @@
 
 # HyrxMQ first production deployment profile
 
-**Status:** proposed contract; technical deployment qualification has advanced, but the release profile still requires owner approval and PR5 capacity sizing.
+**Status:** proposed contract; technical deployment qualification is green across Kubernetes 1.36.8, 1.37.0 and 1.38.0, but owner approval and PR5 capacity sizing remain outstanding.
 
 **Purpose:** turn PR0 of the
 [production release path](PRODUCTION_RELEASE_PATH.md) into one bounded,
@@ -34,7 +34,7 @@ The first production release is one independent HyrxMQ broker process:
 | Build/runtime base | Ubuntu 26.04 LTS | Both Dockerfile stages pin the official multi-platform manifest digest `sha256:2431ef40ba297198424288808116592542a461063c4abe97e2bbe048582b8d49`; CI upgrades packages and scans the resulting image |
 | Application language | Mojo 1.x | Pixi constraint is `mojo >=1.0.0,<2`; exact release toolchain must be pinned |
 | Rust toolchain | Rust 1.85.0 for image build | Dockerfile pins 1.85.0; adapter MSRV is 1.85 |
-| Deployment orchestrator | Kubernetes | kind lifecycle passes on the default qualification cluster; CI now matrices the three actively maintained upstream minors: 1.36.8, 1.37.4 and 1.38.0 |
+| Deployment orchestrator | Kubernetes | kind lifecycle matrix passed on Kubernetes 1.36.8, 1.37.0 and 1.38.0 in [run #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566); this qualifies the selected 1.36–1.38 minor range for the exercised deployment profile |
 | Replica count | Exactly one | Deployment uses one replica and `Recreate` |
 | Broker state | Volatile process memory | State is lost on process termination; no PVC or storage backend is required |
 
@@ -145,15 +145,15 @@ probe or scrape endpoint that the production binary does not serve.
 
 | ID | Current repository state | Required resolution | Gate |
 |---|---|---|---|
-| DP-01 | Docker image and local Docker task previously used container port 5673; Kubernetes uses 5672 | Image exposes container 5672, healthcheck targets 5672, Service targets 5672 and a live kind pod accepts TCP on 5672; verified in [kind run #16](https://github.com/zharia/HyrxMQ/actions/runs/53151549697) | Closed (qualification baseline) |
-| DP-02 | Initial Kubernetes probes assumed HTTP 8080 although admin HTTP cannot run concurrently | Manifests and kind harness use TCP probes on AMQP 5672; rollout, readiness, resources and bounded pod termination passed in [kind run #16](https://github.com/zharia/HyrxMQ/actions/runs/53151549697) | Closed (qualification baseline) |
+| DP-01 | Docker image and local Docker task previously used container port 5673; Kubernetes uses 5672 | Image exposes container 5672, healthcheck targets 5672, Service targets 5672 and a live kind pod accepts TCP on 5672; matrix verified in [kind run #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566) | Closed (three-version qualification) |
+| DP-02 | Initial Kubernetes probes assumed HTTP 8080 although admin HTTP cannot run concurrently | Manifests and kind harness use TCP probes on AMQP 5672; rollout, readiness, resources and bounded pod termination passed in [kind run #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566) | Closed (three-version qualification) |
 | DP-03 | Inherited notes requested durable storage and an exclusive PVC | Superseded: persistence is out of scope; no PVC required | Closed by scope correction |
-| DP-04 | The broker retains a development default unless explicitly overridden | Docker image enables explicit-auth mode; process-level regression rejects missing credentials and built-in `admin/password`; full fast CI passed [run #585](https://github.com/zharia/HyrxMQ/actions/runs/53151549627). The checked-in Secret remains qualification-only | Closed (implementation/test); operator secret procedure remains PR2 |
+| DP-04 | The broker retains a development default unless explicitly overridden | Docker image enables explicit-auth mode; process-level regression rejects missing credentials and built-in `admin/password`; reverified in [fast CI #642](https://github.com/zharia/HyrxMQ/actions/runs/53176148212). The checked-in Secret remains qualification-only | Closed (implementation/test); operator secret procedure remains PR2 |
 | DP-05 | Legacy Docker/Kubernetes storage-mode mismatch | Not a product-contract issue; persistence implementation is historical and unsupported | Out of product scope |
 | DP-06 | Legacy storage modes were selectable through the broker startup environment | TCP, UDS and WSS startup reject non-`disabled` modes and legacy storage path/checkpoint variables; config validation rejects non-volatile settings. Startup/config/filter tests and Docker restart-reset qualification passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/runs/53119336407). | Closed |
 | DP-07 | Kubernetes previously used mutable `:latest` | Manifest template is a placeholder; `scripts/render_k8s_release.sh` rejects tags and requires `registry/name@sha256:<64 hex>`. Renderer test passed in kind [run #16](https://github.com/zharia/HyrxMQ/actions/runs/53151549697); a real published release digest and source attestation remain PR6 | Implemented; release provenance open |
 | DP-08 | Kubernetes resource memory ceiling equals the 512Mi cgroup limit | Establish broker headroom from measured runtime overhead | PR0 / PR5 |
-| DP-09 | Supported Kubernetes versions were unspecified | Bounded policy now targets the three upstream-maintained minors (1.36, 1.37, 1.38); matrix qualification is running in [kind workflow #18](https://github.com/zharia/HyrxMQ/actions/runs/53152023380). No older/EOL minor is in the support claim | PR0 / PR6; matrix pending |
+| DP-09 | Supported Kubernetes versions were unspecified | Bounded policy targets minors 1.36, 1.37 and 1.38; exact tested patch releases 1.36.8, 1.37.0 and 1.38.0 all passed the kind lifecycle and security-scan matrix in [run #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566). No older/EOL minor is in the support claim | Closed (qualification); final support-policy approval remains PR0 |
 | DP-10 | Current single-tier process cannot serve AMQP and admin HTTP concurrently | Resolved by first-release scope: AMQP TCP only; management HTTP is explicitly excluded, with no false concurrent-listener claim | Scope decision |
 
 These are release blockers or explicit profile constraints, not reasons to
@@ -165,21 +165,25 @@ manifests.
 - [ ] Approve this first-release deployment shape and its non-goals.
 - [x] Standardise AMQP port 5672 across the binary, Docker image, manifests,
   probes and test harness; kind qualification verified a live listener.
-- [x] Define a bounded supported Kubernetes range as upstream-maintained
-  minor branches 1.36, 1.37 and 1.38; CI matrix qualification is pending.
-- [ ] Decide whether the first release exposes only AMQP TCP; management HTTP
-  remains excluded unless concurrent serving is delivered.
+- [x] Define and qualify a bounded Kubernetes range covering minors 1.36,
+  1.37 and 1.38; tested patches 1.36.8, 1.37.0 and 1.38.0 passed in [kind
+  run #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566).
+- [x] Define the proposed first release as AMQP TCP only; management HTTP and
+  concurrent listener tiers are excluded by scope.
 - [x] Pass process-level production-auth regression rejecting missing and
-  built-in default credentials in CI (DP-04); full fast CI #585 passed.
+  built-in default credentials in [fast CI #642](https://github.com/zharia/HyrxMQ/actions/runs/53176148212) (DP-04).
 - [x] Persistence backend selection is not applicable; no backend is part of the product contract.
 - [x] Require immutable application image digests in the release manifest
   renderer; publish the actual release image, digest and provenance at PR6.
 - [ ] Approve workload envelope targets for PR5 measurement.
-- [ ] Publish a versioned release contract and known-gap disposition.
+- [x] Publish the severity-ranked [known-gaps register](KNOWN_GAPS.md).
+- [ ] Approve and version the final release contract and workload envelope.
 
-**PR0 status: OPEN.** The deployment baseline (single-node volatile AMQP TCP
-on 5672, non-root/read-only hardened container, TCP probes, immutable digest
-rendering and a bounded Kubernetes version policy) is now implemented and
-has a passing single-cluster qualification. The multi-version matrix is
-running. The contract still needs owner approval, a published support/known-gap
-register, base-image digest pinning, and PR5 capacity targets before sign-off.
+**PR0 status: OPEN — technical exit artefacts now largely complete.** The
+single-node volatile AMQP TCP baseline on 5672, production authentication
+guard, immutable-digest renderer, digest-pinned base image, severity-ranked
+known-gaps register and Kubernetes 1.36/1.37/1.38 matrix are implemented and
+qualified in [run #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566).
+The remaining PR0 blockers are owner approval of the final support/contract
+wording and PR5 production workload/capacity targets. The actual application
+image digest and signed provenance belong to PR6.
