@@ -188,6 +188,43 @@ test('AMQP Basic content properties and typed headers survive embedded publish a
   connection.close();
 });
 
+
+test('embedded basic.recover(false) redelivers to the original consumer with a new tag', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareQueue('recover-q');
+  const { consumerTag } = channel.consume('recover-q');
+  const first = channel.nextDelivery(consumerTag);
+  assert.equal(first.redelivered, false);
+  assert.equal(channel.recover(false), true);
+  assert.throws(() => channel.acknowledge(first.deliveryTag), error => error.replyCode === 406);
+  const second = channel.nextDelivery(consumerTag);
+  assert.equal(second.redelivered, true);
+  assert.notEqual(second.deliveryTag, first.deliveryTag);
+  assert.equal(channel.acknowledge(second.deliveryTag), true);
+  connection.close();
+});
+
+test('embedded byte-based QoS defers additional deliveries while outstanding bytes exceed the limit', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareQueue('qos-size-q');
+  channel.qos({ prefetchSize: 3, prefetchCount: 0 });
+  const { consumerTag } = channel.consume('qos-size-q');
+  const first = channel.nextDelivery(consumerTag);
+  assert.ok(first);
+  assert.equal(first.body.byteLength, 2);
+  assert.equal(channel.nextDelivery(consumerTag), null,
+    'a second two-byte message must be deferred while two bytes remain outstanding under a three-byte limit');
+  assert.equal(channel.pendingDeliveries.size, 1);
+  channel.acknowledge(first.deliveryTag);
+  const next = channel.nextDelivery(consumerTag);
+  assert.ok(next);
+  connection.close();
+});
+
 test('embedded durable flags are accepted as volatile metadata, not persistence guarantees', () => {
   const engine = fakeEngine();
   const connection = new AMQPEmbeddedConnection(engine);
