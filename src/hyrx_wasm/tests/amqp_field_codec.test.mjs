@@ -11,11 +11,11 @@ test('field-table wire codec round-trips AMQP scalar and compound types', () => 
     decimal: field('decimal', { scale: 2, value: -12345 }),
     ratio: field('float64', 3.141592653589793),
     enabled: field('bool', true),
-    text: field('string', 'héllo'),
+    text: field('longstr', 'héllo'),
     binary: field('bytes', new Uint8Array([0, 255, 17])),
     instant: field('timestamp', 1700000000n),
     absent: field('void', null),
-    list: field('array', [field('uint8', 4), field('string', 'v')]),
+    list: field('array', [field('uint8', 4), field('longstr', 'v')]),
     nested: field('table', fieldTable({ ok: field('bool', true) }))
   });
   const decoded = decodeFieldTable(encodeFieldTable(source));
@@ -45,7 +45,7 @@ test('field arrays round-trip and reject unknown or malformed types', () => {
 test('RabbitMQ field tags use signed short s, signed long l, and long-string S', () => {
   const vector = encodeFieldTable(new Map([['a', field('int16', -1)]]));
   assert.deepEqual([...vector], [0, 0, 0, 5, 1, 97, 115, 255, 255]);
-  const stringVector = encodeFieldTable(new Map([['b', field('string', 'x')]]));
+  const stringVector = encodeFieldTable(new Map([['b', field('longstr', 'x')]]));
   assert.deepEqual([...stringVector], [0, 0, 0, 8, 1, 98, 83, 0, 0, 0, 1, 120]);
   assert.throws(() => encodeFieldTable(new Map([['bad-key', field('bool', true)]])), TypeError);
 });
