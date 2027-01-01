@@ -215,7 +215,7 @@ static void test_engine_batch_publish(void) {
 
     // Fail every clone-allocation boundary. No destination may be mutated.
     published_before = e->messages_published;
-    for (long fail_after = 0; fail_after < 8; fail_after++) {
+    for (long fail_after = 0; fail_after < 10; fail_after++) {
         hyrx_test_allocator_fail_after(fail_after);
         ASSERT(hyrx_engine_publish_to_queues(e, msg, destinations, 2) == 0);
         hyrx_test_allocator_reset();
