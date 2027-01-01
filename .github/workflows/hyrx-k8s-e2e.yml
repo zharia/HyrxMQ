@@ -81,6 +81,15 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      - name: Verify release manifest renderer rejects mutable tags
+        run: |
+          if bash scripts/render_k8s_release.sh ghcr.io/zharia/hyrxmq:latest >/dev/null 2>&1; then
+            echo "renderer accepted mutable tag"; exit 1
+          fi
+          DIGEST="ghcr.io/zharia/hyrxmq@sha256:$(printf '0%.0s' {1..64})"
+          bash scripts/render_k8s_release.sh "${DIGEST}" > /tmp/hyrxmq-release-deployment.yaml
+          grep -F "image: ${DIGEST}" /tmp/hyrxmq-release-deployment.yaml
+
       - name: Validate kind lifecycle, AMQP port, resources and shutdown
         env:
           IMAGE: hyrxmq:ci-${{ github.sha }}
