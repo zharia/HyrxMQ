@@ -5,7 +5,8 @@ import { encodeFieldTable, decodeFieldTable, encodeFieldArray, decodeFieldArray 
 
 test('field-table wire codec round-trips AMQP scalar and compound types', () => {
   const source = fieldTable({
-    signed: field('int32', -2147483648),\n    shortSigned: field('int16', -32768),
+    signed: field('int32', -2147483648),
+    shortSigned: field('int16', -32768),
     unsigned: field('uint32', 0xffffffff),
     decimal: field('decimal', { scale: 2, value: -12345 }),
     ratio: field('float64', 3.141592653589793),
@@ -18,7 +19,8 @@ test('field-table wire codec round-trips AMQP scalar and compound types', () => 
     nested: field('table', fieldTable({ ok: field('bool', true) }))
   });
   const decoded = decodeFieldTable(encodeFieldTable(source));
-  assert.equal(decoded.get('signed').value, -2147483648);\n  assert.equal(decoded.get('shortSigned').value, -32768);
+  assert.equal(decoded.get('signed').value, -2147483648);
+  assert.equal(decoded.get('shortSigned').value, -32768);
   assert.equal(decoded.get('unsigned').value, 0xffffffff);
   assert.deepEqual(decoded.get('decimal').value, { scale: 2, value: -12345 });
   assert.equal(decoded.get('ratio').value, 3.141592653589793);
@@ -35,7 +37,7 @@ test('field arrays round-trip and reject unknown or malformed types', () => {
   const values = [field('int8', -2), field('float32', 1.25), field('longstr', 'payload')];
   const decoded = decodeFieldArray(encodeFieldArray(values));
   assert.deepEqual(decoded.map(v => v.value), [-2, 1.25, 'payload']);
-  assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 2, 1, 97])), /Trailing bytes/);
+  assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 2, 1, 97])), /Truncated/);
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 3, 1, 97, 0xff])), /Unknown AMQP field type/);
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 6, 1, 120, 83, 0, 0, 0])), /Truncated/);
 });
