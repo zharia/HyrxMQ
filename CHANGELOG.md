@@ -3,6 +3,11 @@
 ## Unreleased (development)
 
 ### Added
+- Versioned `config_version = 1` configuration files and the validation-only
+  `hyrxmq-listen config validate` command, with deterministic file/environment
+  precedence and a non-secret effective-resource summary. The acceptance probe
+  covers scalar overrides, malformed values and the AMQP 4096-byte frame floor;
+  final fast-CI qualification is pending.
 - `HYRXMQ_USERS_FILE` startup credential loading and SIGHUP-triggered credential-table replacement. Reload candidates are parsed independently before installation; live rotation passed in [CI run #48134638600](https://github.com/zharia/HyrxMQ/actions/runs/48134638600).
 - Focused live credential-rotation probe wired into fast CI.
 - Paired plaintext/TLS transport benchmark with CI-recorded baseline: TLS measured 22.20% lower throughput and 37.04% higher p50 latency in a three-repetition loopback run; see `program-increments/v0.0.5/reports/M2.2_TLS_BENCHMARK.md`.
@@ -10,7 +15,20 @@
 - Live negotiated-heartbeat expiry qualification for event-driven TCP and UDS.
 - Multiple independent consumers per connection, confirmed by project-owner runtime testing.
 
+### Fixed
+- Enforced the AMQP minimum frame size for both file and environment
+  configuration sources.
+- Corrected the expired-client-certificate acceptance fixture: it now writes
+  real PEM extension-file line breaks and compares actual AMQP header octets.
+  The probe requires an explicit certificate-expired TLS alert; unrelated
+  transport failures no longer count as a successful rejection.
+
 ### Documentation
+- Published the v1 configuration schema, supported keys, defaults,
+  environment overrides and restart/reload boundaries.
+- Reconciled interoperability, TLS shutdown and production-release status
+  against the latest retained CI evidence; persistence remains explicitly
+  outside the HyrxMQ product scope.
 - Added and updated the M2.3 credential-rotation operational contract, implementation notes, and CI qualification status.
 - Corrected README capability and known-gap statements to reflect verified v0.0.5 development work.
 - Removed completed mTLS, heartbeat and multi-consumer work from the remaining roadmap sequence.
