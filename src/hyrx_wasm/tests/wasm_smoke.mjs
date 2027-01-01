@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { HyrxEngine } from '../js/hyrx.js';
+import { encodeBasicContentHeader, decodeBasicContentHeader } from '../js/amqp_content_header.js';
 
 const wasmBytes = await readFile(new URL('../dist/hyrx.wasm', import.meta.url));
 globalThis.fetch = async () => new Response(wasmBytes, { status: 200 });
@@ -8,7 +9,7 @@ globalThis.fetch = async () => new Response(wasmBytes, { status: 200 });
 const engine = new HyrxEngine();
 assert.equal(await engine.init(32, 'hyrx-wasm-smoke'), true);
 assert.equal(engine.ready, true);
-assert.equal(engine._exports().hyrx_abi_version(), 0x00010002);
+assert.equal(engine._exports().hyrx_abi_version(), 0x00010003);
 assert.equal(engine.getLastError().name, 'NONE');
 
 // A failed replacement artifact must not destroy the currently working instance.
@@ -154,10 +155,10 @@ assert.equal(engine.unregisterConsumer(prefetchConsumer), 1);
 const wasmExports = engine._exports();
 
 // Keep the raw WASM export surface synchronized with the authoritative public
-// header and the 35-row ABI qualification matrix.
+// header and the 39-row ABI qualification matrix.
 const abiHeader = await readFile(new URL('../src/hyrx_wasm.h', import.meta.url), 'utf8');
 const declaredAbiExports = [...abiHeader.matchAll(/\b(hyrx_[A-Za-z0-9_]+)\s*\(/g)].map(match => match[1]);
-assert.equal(declaredAbiExports.length, 35, 'Update the ABI qualification matrix when the public export inventory changes');
+assert.equal(declaredAbiExports.length, 39, 'Update the ABI qualification matrix when the public export inventory changes');
 assert.equal(new Set(declaredAbiExports).size, declaredAbiExports.length, 'duplicate public ABI declaration');
 const actualWasmExports = new Set(Object.keys(wasmExports));
 for (const name of declaredAbiExports) {
@@ -216,7 +217,7 @@ const withRawStrings = (values, callback) => {
 };
 
 // ABI-01: scalar status, declaration, lookup and topology lifecycle exports.
-assert.equal(wasmExports.hyrx_abi_version(), 0x00010002);
+assert.equal(wasmExports.hyrx_abi_version(), 0x00010003);
 assert.equal(wasmExports.hyrx_last_error(), 0);
 assert.equal(wasmExports.hyrx_clear_error(), undefined);
 assert.equal(wasmExports.hyrx_last_error(), 0);
@@ -371,6 +372,8 @@ withRawStrings(['abi-publish-queue', 'abi-publish-direct', 'abi.publish.route'],
     0x61, 0x70, 0x70, 0x6c, 0x69, 0x63, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2f, 0x6f, 0x63, 0x74, 0x65, 0x74, 0x2d, 0x73, 0x74, 0x72, 0x65, 0x61, 0x6d, 0
   ]);
   const headers = rawBytes(headerBlob);
+  const contentPropertiesBytes = encodeBasicContentHeader({ contentType: 'application/octet-stream', priority: 7 }, 3n);
+  const contentProperties = rawBytes(contentPropertiesBytes);
   const maximumHeaderBytes = new TextEncoder().encode(
     Array.from({ length: 16 }, (_, index) => `key-${index}\0value-${index}\0`).join('')
   );
@@ -381,11 +384,11 @@ withRawStrings(['abi-publish-queue', 'abi-publish-direct', 'abi.publish.route'],
   const excessiveHeaders = rawBytes(excessiveHeaderBytes);
   try {
     assert.equal(wasmExports.hyrx_publish(route, payload, 3, exchange), 1);
-    assert.equal(wasmExports.hyrx_publish_with_metadata(route, payload, 3, exchange,
-      0x123456789abcdef0n, headers, headerBlob.byteLength), 1);
+    assert.equal(wasmExports.hyrx_publish_with_envelope(route, payload, 3, exchange,
+      0x123456789abcdef0n, headers, headerBlob.byteLength, contentProperties, contentPropertiesBytes.byteLength), 1);
     assert.equal(wasmExports.hyrx_publish_to_queue(route, payload, 3, queue), 1);
-    assert.equal(wasmExports.hyrx_publish_to_queue_with_metadata(route, payload, 3, queue,
-      0xfedcba9876543210n, headers, headerBlob.byteLength), 1);
+    assert.equal(wasmExports.hyrx_publish_to_queue_with_envelope(route, payload, 3, queue,
+      0xfedcba9876543210n, headers, headerBlob.byteLength, contentProperties, contentPropertiesBytes.byteLength), 1);
     assert.equal(wasmExports.hyrx_get_queue_depth(queue), 4);
 
     for (const [routing, payloadPointer, payloadLength, exchangePointer] of [
@@ -427,6 +430,7 @@ withRawStrings(['abi-publish-queue', 'abi-publish-direct', 'abi.publish.route'],
   } finally {
     wasmExports.hyrx_free(payload);
     wasmExports.hyrx_free(headers);
+    wasmExports.hyrx_free(contentProperties);
     wasmExports.hyrx_free(maximumHeaders);
     wasmExports.hyrx_free(excessiveHeaders);
   }
@@ -434,11 +438,11 @@ withRawStrings(['abi-publish-queue', 'abi-publish-direct', 'abi.publish.route'],
 const publishConsumer = engine.consume('abi-publish-queue', 1);
 assert.ok(publishConsumer > 0);
 const publishExpectations = [
-  { messageId: 0n, headers: 0 },
-  { messageId: 0x123456789abcdef0n, headers: 1 },
-  { messageId: 0n, headers: 0 },
-  { messageId: 0xfedcba9876543210n, headers: 1 },
-  { messageId: 0xffffffffffffffffn, headers: 16 }
+  { messageId: 0n, headers: 0, properties: false },
+  { messageId: 0x123456789abcdef0n, headers: 1, properties: true },
+  { messageId: 0n, headers: 0, properties: false },
+  { messageId: 0xfedcba9876543210n, headers: 1, properties: true },
+  { messageId: 0xffffffffffffffffn, headers: 16, properties: false }
 ];
 for (const expected of publishExpectations) {
   const tag = engine.nextMessage(publishConsumer);
@@ -447,6 +451,13 @@ for (const expected of publishExpectations) {
   const metadata = engine.readMetadata(publishConsumer, tag);
   assert.equal(metadata.messageId, expected.messageId);
   assert.equal(metadata.headers.size, expected.headers);
+  assert.equal(metadata.contentProperties.length > 0, expected.properties);
+  if (expected.properties) {
+    const decoded = decodeBasicContentHeader(metadata.contentProperties);
+    assert.equal(decoded.bodySize, 3n);
+    assert.equal(decoded.properties.contentType, 'application/octet-stream');
+    assert.equal(decoded.properties.priority, 7);
+  }
   if (expected.headers === 16) {
     for (let index = 0; index < 16; index++) {
       assert.equal(metadata.headers.get(`key-${index}`), `value-${index}`);
