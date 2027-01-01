@@ -227,6 +227,12 @@ test('WebSocket channel encodes topology, Basic publish and settlement methods',
   assert.throws(() => channel.acknowledge(-1n), RangeError);
   channel.acknowledge(1n);
   channel.reject(2n, false);
+  const beforeInvalidPublish = socket.sent.length;
+  assert.throws(() => channel.publish('events', 'events.created', 'bad', {
+    properties: { priority: 256 }
+  }), RangeError);
+  assert.equal(socket.sent.length, beforeInvalidPublish,
+    'invalid content properties must not leave a dangling Basic.Publish method frame');
   assert.deepEqual(channel.publish('events', 'events.created', 'hello', {
     properties: { contentType: 'text/plain', priority: 4 }
   }), { sent: true, bytes: 5, sequence: null });
