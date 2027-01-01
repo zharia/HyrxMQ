@@ -28,7 +28,7 @@ Current qualification receipts:
   passed eight-consumer cancellation with isolated unacked ownership,
   exact 200-message accounting, slow-consumer drain, 100 reconnects and
   50 malformed-frame connections followed by a successful AMQP handshake.
-- [Kubernetes qualification #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566)
+- [Kubernetes qualification #50](https://github.com/zharia/HyrxMQ/actions/runs/53180640527)
   passed the 1.36.8, 1.37.0 and 1.38.0 matrix, Trivy source/image scans,
   CycloneDX SBOM generation and the no-HIGH/no-CRITICAL threshold.
 
