@@ -44,7 +44,7 @@ def new_conn(vhost=VHOST, user=USER, pw=PW, timeout=6):
     params = pika.ConnectionParameters(
         host=HOST, port=PORT, virtual_host=vhost, credentials=creds,
         connection_attempts=1, retry_delay=0.2, socket_timeout=timeout,
-        blocked_connection_timeout=timeout, heartbeat=60,
+        blocked_connection_timeout=timeout, heartbeat=2,
     )
     return pika.BlockingConnection(params)
 
@@ -89,6 +89,14 @@ def main():
         try:
             ch = conn.channel()
             record("channel.open", ch.is_open, "channel_number=%s" % ch.channel_number)
+            # Keep Pika's I/O loop active across >2 negotiated heartbeat
+            # intervals, then issue a passive RPC on the same channel.
+            until = time.monotonic() + 5.5
+            while time.monotonic() < until:
+                conn.process_data_events(time_limit=0.5)
+            ch.queue_declare(queue=Q, passive=True)
+            record("heartbeat liveness", conn.is_open and ch.is_open,
+                   "2s negotiated; 5.5s idle; passive queue declare succeeded")
         except Exception as e:
             record("channel.open", False, "%s: %s" % (type(e).__name__, e))
 
