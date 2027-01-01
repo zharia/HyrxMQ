@@ -13,6 +13,8 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"net"
 	"os"
@@ -61,13 +63,42 @@ func run(ctx context.Context) error {
 	port := getenv("HYRX_PORT", "5698")
 	user := getenv("HYRX_USER", "admin")
 	password := getenv("HYRX_PASS", "password")
-	url := fmt.Sprintf("amqp://%s:%s@%s:%s/", user, password, host, port)
+	tlsEnabled := getenv("HYRX_TLS_ENABLED", "false") == "true"
+	scheme := "amqp"
+	if tlsEnabled {
+		scheme = "amqps"
+	}
+	url := fmt.Sprintf("%s://%s:%s@%s:%s/", scheme, user, password, host, port)
 
 	dialer := &net.Dialer{Timeout: 10 * time.Second}
 	cfg := amqp.Config{
+		Heartbeat: 2 * time.Second,
 		Dial: func(network, addr string) (net.Conn, error) {
 			return dialer.DialContext(ctx, network, addr)
 		},
+	}
+	if tlsEnabled {
+		caPath := os.Getenv("HYRX_TLS_CA")
+		certPath := os.Getenv("HYRX_TLS_CERT")
+		keyPath := os.Getenv("HYRX_TLS_KEY")
+		caPEM, err := os.ReadFile(caPath)
+		if err != nil {
+			return fmt.Errorf("read TLS CA %q: %w", caPath, err)
+		}
+		roots := x509.NewCertPool()
+		if !roots.AppendCertsFromPEM(caPEM) {
+			return fmt.Errorf("TLS CA %q contains no usable certificate", caPath)
+		}
+		certificate, err := tls.LoadX509KeyPair(certPath, keyPath)
+		if err != nil {
+			return fmt.Errorf("load TLS client identity: %w", err)
+		}
+		cfg.TLSClientConfig = &tls.Config{
+			MinVersion: tls.VersionTLS12,
+			ServerName: getenv("HYRX_TLS_SERVER_NAME", "localhost"),
+			RootCAs: roots,
+			Certificates: []tls.Certificate{certificate},
+		}
 	}
 	conn, err := amqp.DialConfig(url, cfg)
 	if err != nil {
