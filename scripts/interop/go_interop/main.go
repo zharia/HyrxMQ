@@ -197,6 +197,37 @@ func run(ctx context.Context) error {
 	}
 	fmt.Println("  basic.get body verified, acked, then get-empty verified")
 
+    // ---- basic.nack(requeue=true) and redelivery flag ----
+    nackQueue := "go-nack-q"
+    nackBody := "go-nack-redelivery"
+    if _, err := ch.QueueDeclare(nackQueue, false, true, true, false, nil); err != nil {
+        return fmt.Errorf("nack queue.declare: %w", err)
+    }
+    if err := ch.PublishWithContext(ctx, "", nackQueue, false, false, amqp.Publishing{Body: []byte(nackBody)}); err != nil {
+        return fmt.Errorf("nack publish: %w", err)
+    }
+    firstNack, ok, err := ch.Get(nackQueue, false)
+    if err != nil || !ok {
+        return fmt.Errorf("nack basic.get: ok=%v err=%v", ok, err)
+    }
+    if err := firstNack.Nack(false, true); err != nil {
+        return fmt.Errorf("basic.nack(requeue=true): %w", err)
+    }
+    redelivery, ok, err := ch.Get(nackQueue, false)
+    if err != nil || !ok {
+        return fmt.Errorf("nack redelivery get: ok=%v err=%v", ok, err)
+    }
+    if string(redelivery.Body) != nackBody {
+        return fmt.Errorf("nack redelivery body mismatch: got %q", string(redelivery.Body))
+    }
+    if !redelivery.Redelivered {
+        return fmt.Errorf("nack redelivery flag was not set")
+    }
+    if err := redelivery.Ack(false); err != nil {
+        return fmt.Errorf("nack redelivery ack: %w", err)
+    }
+    fmt.Println("  basic.nack(requeue=true) redelivered the same body with redelivered=true")
+
 	if err := ch.PublishWithContext(ctx, exchangeName, unroutableRK, true, false, amqp.Publishing{
 		Body: []byte("go-unroutable"),
 	}); err != nil {
