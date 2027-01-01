@@ -80,7 +80,9 @@ jobs:
           reconnect = scenarios["rapid_reconnect"]
           assert reconnect["failures"] == 0 and reconnect["successes"] == reconnect["cycles"] == 100
           malformed = scenarios["malformed_frame"]
-          assert malformed["frames_sent"] == malformed["target"] == 50
+          assert malformed["frames_attempted"] == malformed["target"] == 50
+          assert malformed["broker_survived"] is True
+          assert malformed["connections_handshaken"] == 50
           print("HYRXMQ_STRESS_ACCEPTANCE=PASS")
           PY
 
