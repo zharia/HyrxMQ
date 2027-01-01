@@ -128,7 +128,9 @@ security posture.
   DTLS and OpenSSL QUIC transport/peer-detection); no calls were found in
   the pinned wrapper or HyrxMQ call sites. The generic QUIC AEAD helper
   exports have no HyrxMQ callers.
-- [ ] Complete package/API reachability review and obtain owner disposition
+- [ ] Complete remaining GCC/libstdc++/glibc binary-runtime reachability review,
+  remove unnecessary base-image utilities where dependency constraints permit,
+  and obtain owner disposition for all residual Medium/Low findings.
   for residual scan findings. The image report contains 51 package-level
   occurrences across 18 unique CVEs (15 Medium, 3 Low); the source scan reports
   zero findings. The detailed classification is in
