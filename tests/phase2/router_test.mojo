@@ -273,9 +273,10 @@ def test_bulk_ack_nack_release_full_prefetch_window() raises:
     check(router.acknowledge(cid, n3.value().delivery_tag()), "ack first queued delivery")
     check(router.acknowledge(cid, n4.value().delivery_tag()), "ack second queued delivery")
 
-    # The two messages originally nacked are now the FIFO tail. Both must
-    # reappear exactly once, retain their original bodies and carry the
-    # redelivery marker.
+    # The two messages originally nacked are now the FIFO tail, behind the
+    # two messages that were already ready when the nack was issued. Both
+    # must reappear exactly once, retain their original bodies and be marked
+    # redelivered.
     var found_n1 = False
     var found_n2 = False
     for i in range(2):
