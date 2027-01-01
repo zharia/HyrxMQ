@@ -603,6 +603,21 @@ export class AMQPEmbeddedChannel {
     return total;
   }
 
+  txSelect() {
+    return this._operation(() => this._fail(AMQP_REPLY.NOT_IMPLEMENTED,
+      'AMQP transactions are excluded from the embedded profile', 90, 10));
+  }
+
+  txCommit() {
+    return this._operation(() => this._fail(AMQP_REPLY.NOT_IMPLEMENTED,
+      'AMQP transactions are excluded from the embedded profile', 90, 20));
+  }
+
+  txRollback() {
+    return this._operation(() => this._fail(AMQP_REPLY.NOT_IMPLEMENTED,
+      'AMQP transactions are excluded from the embedded profile', 90, 30));
+  }
+
   confirmSelect() {
     this._assertOpen();
     this.confirmMode = true;
