@@ -453,8 +453,13 @@ test('WebSocket channel surfaces broker-initiated basic.cancel independently', a
   const channel = await client.openChannel(1);
   assert.equal(await channel.consume('jobs'), 'consumer-1');
   const cancellation = await channel.nextCancel();
-  assert.deepEqual(cancellation, { consumerTag: 'consumer-1', noWait: false });
+  assert.equal(cancellation, 'consumer-1');
   assert.equal(channel.consumerTags.has('consumer-1'), false);
+  const cancelOkSent = socket.sent.map(decodeFrame).some(frame =>
+    frame.type === AMQP_FRAME.METHOD && frame.channel === 1 &&
+    new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(0, false) === 60 &&
+    new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(2, false) === 31);
+  assert.equal(cancelOkSent, true);
   await channel.close();
   await client.close();
 });
