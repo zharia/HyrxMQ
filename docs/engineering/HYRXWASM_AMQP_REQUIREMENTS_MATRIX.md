@@ -52,7 +52,7 @@ Status vocabulary:
 | Consumer | Consumer tag and generated tag | EXISTS_NOT_AMQP_VERIFIED | Stable generated channel-scoped consumer tags wrap numeric engine consumer IDs |
 | Delivery | Push delivery | EXISTS_NOT_AMQP_VERIFIED | Polling next-message API; no AMQP delivery envelope |
 | Delivery | Basic.get | EXISTS_NOT_AMQP_VERIFIED | Synchronous embedded basic.get with no-ack or channel-scoped settlement and temporary-consumer cleanup |
-| Delivery | Redelivered flag | PARTIAL | Delivery count is available in metadata; explicit boolean redelivered projection remains to be added |
+| Delivery | Redelivered flag | EXISTS_NOT_AMQP_VERIFIED | Embedded get/consume project deliveryCount > 1; WebSocket client decodes Basic.get/basic.deliver redelivered bits |
 | Delivery | Delivery tags scoped to channel | EXISTS_NOT_AMQP_VERIFIED | Channel-local sequence maps to engine consumer/delivery identifiers |
 | QoS | Prefetch count | EXISTS_NOT_AMQP_VERIFIED | Per-consumer and channel-global prefetch-count limits enforced by embedded facade |
 | QoS | Prefetch size | MISSING | Not represented |
