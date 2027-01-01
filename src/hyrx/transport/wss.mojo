@@ -15,8 +15,8 @@
 # codec reassembles across arbitrary chunk boundaries — routing
 # semantics are unchanged).
 #
-# RFC 7395 binding: the upgrade handshake requires
-# `Sec-WebSocket-Protocol: amqp` (a request offering only other
+# custom Hyrx AMQP 0-9-1 WebSocket binding binding: the upgrade handshake requires
+# `Sec-WebSocket-Protocol: hyrx-amqp091` (a request offering only other
 # subprotocols is rejected with the normative HTTP 400 row); the
 # resource must be `/ws` (anything else → HTTP 404). RFC 6455
 # accept-key math is NOT reimplemented — `flare.ws.server` already
@@ -244,7 +244,7 @@ def _drop_prefix(buf: List[UInt8], n: Int) -> List[UInt8]:
 # ── WSSConnection ────────────────────────────────────────────────────────
 
 struct WSSConnection(Movable, AMQPConn):
-    """One upgraded (RFC 6455 + RFC 7395) connection carrying Hyrx bytes.
+    """One upgraded (RFC 6455 + custom Hyrx AMQP 0-9-1 WebSocket binding) connection carrying Hyrx bytes.
 
     The carrier is either a `TcpStream` (tls_mode "none" — ws://, used
     by the ws-layer rows) or the accepted socket after the server-side
@@ -635,20 +635,20 @@ def _resource_of(var request_line: String) -> String:
     return out^
 
 
-def _has_amqp_subprotocol(var value: String) -> Bool:
-    """True when the `Sec-WebSocket-Protocol` value lists ``amqp``."""
+def _has_hyrx_amqp091_subprotocol(var value: String) -> Bool:
+    """True when the `Sec-WebSocket-Protocol` value lists ``hyrx-amqp091``."""
     var n = value.byte_length()
     var token = String(capacity=n)
     var ptr = value.unsafe_ptr()
     for i in range(n):
         var c = ptr[i]
         if c == UInt8(44):  # ',' — protocol list separator
-            if String(token.strip()) == "amqp":
+            if String(token.strip()) == "hyrx-amqp091":
                 return True
             token = String(capacity=n)
         else:
             token += chr(Int(c))
-    return String(token.strip()) == "amqp"
+    return String(token.strip()) == "hyrx-amqp091"
 
 
 def _http_reject(mut conn: WSSConnection, code: String) raises:
@@ -661,19 +661,19 @@ def _http_reject(mut conn: WSSConnection, code: String) raises:
 
 
 def _ws_handshake(mut conn: WSSConnection, ref cfg: WssConfig) raises -> Bool:
-    """Drive RFC 6455 §4.2 + RFC 7395 on the established carrier.
+    """Drive RFC 6455 §4.2 + custom Hyrx AMQP 0-9-1 WebSocket binding on the established carrier.
 
     Normative rows (0023):
     - request line not ``GET`` → HTTP 400;
     - resource other than ``/ws`` → HTTP 404;
     - missing/malformed `Upgrade`/`Connection: Upgrade`/
       `Sec-WebSocket-Key` → 400;
-    - `Sec-WebSocket-Protocol` absent or not offering ``amqp`` → 400
-      (RFC 7395: the AMQP subprotocol is required);
+    - `Sec-WebSocket-Protocol` absent or not offering ``hyrx-amqp091`` → 400
+      (custom Hyrx AMQP 0-9-1 WebSocket binding: the AMQP subprotocol is required);
     - an ``Origin`` refused by the 0023 policy → HTTP 403 + close;
     - success → HTTP 101 with `Sec-WebSocket-Accept` computed by
       flare's own SHA-1/base64 helper (NO local RFC 6455 crypto) and
-      `Sec-WebSocket-Protocol: amqp`.
+      `Sec-WebSocket-Protocol: hyrx-amqp091`.
 
     Returns True when upgraded. On a rejection the status row is written
     and the carrier is closed. EOF/transport failure mid-request simply
@@ -732,7 +732,7 @@ def _ws_handshake(mut conn: WSSConnection, ref cfg: WssConfig) raises -> Bool:
 
         if not found_upgrade or not found_connection or len(ws_key.bytes()) == 0:
             status = "400 Bad Request"
-        elif not _has_amqp_subprotocol(ws_proto):
+        elif not _has_hyrx_amqp091_subprotocol(ws_proto):
             status = "400 Bad Request"
         elif not cfg.origin_allowed(origin):
             status = "403 Forbidden"
@@ -752,7 +752,7 @@ def _ws_handshake(mut conn: WSSConnection, ref cfg: WssConfig) raises -> Bool:
         + "Sec-WebSocket-Accept: "
         + accept
         + "\r\n"
-        + "Sec-WebSocket-Protocol: amqp\r\n"
+        + "Sec-WebSocket-Protocol: hyrx-amqp091\r\n"
         + "\r\n"
     )
     var rb = response.as_bytes()
