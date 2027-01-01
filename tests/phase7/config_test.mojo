@@ -107,26 +107,27 @@ def test_production_auth_policy() raises:
     check(True, "production auth accepts explicitly configured non-default credentials")
 
 
-def test_rust_wal_storage_mode() raises:
-    var entries = List[KeyValuePair]()
-    entries.append(KeyValuePair("storage_mode", "rust-wal"))
-    entries.append(KeyValuePair("storage_path", "build/config-rust-wal/wal"))
-    entries.append(KeyValuePair("storage_checkpoint_records", "42"))
-    var cfg = HyrxMQConfig.from_key_values(entries^)
-    cfg.validate()
-    check(cfg.storage_mode == "rust-wal", "rust-wal is an accepted opt-in mode")
-    check(cfg.storage_path == "build/config-rust-wal/wal", "rust-wal requires a storage path")
-    check(cfg.storage_checkpoint_records == 42, "checkpoint cadence is configurable in journal records")
+def test_storage_backends_are_out_of_scope() raises:
+    for mode in ["memory", "file", "rust-wal"]:
+        var entries = List[KeyValuePair]()
+        entries.append(KeyValuePair("storage_mode", mode))
+        var rejected = False
+        try:
+            var cfg = HyrxMQConfig.from_key_values(entries^)
+            cfg.validate()
+        except:
+            rejected = True
+        check(rejected, "HyrxMQ rejects out-of-scope storage mode " + mode)
 
-    var missing_path = List[KeyValuePair]()
-    missing_path.append(KeyValuePair("storage_mode", "rust-wal"))
-    var raised = False
+    var path_entries = List[KeyValuePair]()
+    path_entries.append(KeyValuePair("storage_path", "build/unsupported"))
+    var path_rejected = False
     try:
-        var invalid = HyrxMQConfig.from_key_values(missing_path^)
-        invalid.validate()
+        var path_cfg = HyrxMQConfig.from_key_values(path_entries^)
+        path_cfg.validate()
     except:
-        raised = True
-    check(raised, "rust-wal without a storage path is rejected")
+        path_rejected = True
+    check(path_rejected, "HyrxMQ rejects storage paths")
 
 
 def main() raises:
@@ -137,6 +138,6 @@ def main() raises:
     test_from_lines_and_comments()
     test_bad_int_raises()
     test_validate()
-    test_rust_wal_storage_mode()
+    test_storage_backends_are_out_of_scope()
     test_production_auth_policy()
     print("PHASE7_CONFIG_TEST=PASS")
