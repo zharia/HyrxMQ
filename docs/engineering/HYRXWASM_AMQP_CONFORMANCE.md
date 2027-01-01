@@ -74,9 +74,20 @@ The source audit and initial requirement classification are recorded in [HYRXWAS
 - The native field-table implementation is a subset, not a complete AMQP field-value algebra. It must not be represented as full typed-field support.
 - A Go benchmark client implements a TCP/WebSocket transport seam with RFC 7395 `amqp` subprotocol and `/ws` path. It is not a browser client and does not qualify the WSS milestone.
 
-ABI 1.3 now preserves AMQP Basic content-header bytes end-to-end through the WASM message envelope; the embedded facade and codecs are present but the protocol method surface and broker-level conformance remain incomplete. The requirements matrix now classifies the major semantic domains. M0 has immutable XML/PDF pins, SHA-256 checksums and a 6-class/53-method/122-field inventory; method/field implementation disposition, final errata crosswalk and deployed WSS verification remain open.
+ABI 1.4 is the current baseline. It preserves AMQP Basic content-header bytes through the WASM message envelope and exposes queue purge; the embedded facade and WebSocket client implement substantial semantic subsets but are not full protocol conformance. The requirements matrix now classifies the major semantic domains. M0 has immutable XML/PDF pins, SHA-256 checksums and a 6-class/53-method/122-field inventory; method/field implementation disposition, final errata crosswalk and deployed WSS verification remain open.
 
 
 ## ABI 1.3 message-envelope evidence
 
-The canonical field-value and Basic content-header codecs are now connected to the raw WASM message lifecycle. The additive 1.3 ABI carries opaque Basic content-header bytes, enforces a 1 MiB cap, preserves the bytes across queue/fanout cloning and exposes delivery size/read. The JS facade reconstructs Basic properties and typed headers. The new native/actual-WASM tests cover round-trip, clone ownership, invalid delivery, short-buffer no-write and allocation rollback. CI qualification is pending; see the 39-export ABI matrix.
+The canonical field-value and Basic content-header codecs are now connected to the raw WASM message lifecycle. The additive 1.3 ABI carries opaque Basic content-header bytes, enforces a 1 MiB cap, preserves the bytes across queue/fanout cloning and exposes delivery size/read. The JS facade reconstructs Basic properties and typed headers. The new native/actual-WASM tests cover round-trip, clone ownership, invalid delivery, short-buffer no-write and allocation rollback. CI qualification is pending; see the 40-export ABI matrix.
+
+
+## Current implementation status — ABI 1.4
+
+The raw ABI is version 1.4 with 40 exports. Basic content-header bytes are preserved through publish, queue/fanout cloning and delivery. The embedded facade supports direct/fanout/topic routing plus headers exchanges with typed x-match=all/any binding arguments; Basic properties; mandatory returns; synchronous publisher confirms; channel-scoped delivery tags; basic.get; no-ack and exclusive consumers; per-consumer and global prefetch counts; multi-ack; basic.nack/requeue; basic.recover(requeue=true); and queue.purge.
+
+The WebSocket client uses RFC 7395 binary frames and now performs AMQP connection negotiation, SASL PLAIN, tune/open/channel-open, heartbeat scheduling, exchange/queue declaration and binding, Basic publish/get/consume, content-frame assembly, QoS, ack/reject/nack/recover, publisher confirms and transactions. Delivery dispatch is currently polled; independent per-channel unsolicited frame dispatch is not complete.
+
+Remaining gaps include embedded transactions, remote mandatory returns, no-local consumers, byte-based QoS, complete queue/exchange argument equivalence, complete AMQP method preconditions/error choreography, publisher-return integration, multi-channel interleaving, additional SASL mechanisms, durable recovery (excluded by volatile product scope), and live broker/browser interoperability. The method/field inventory is a source map, not proof that every normative field rule has passed.
+
+The XML/PDF source baseline is pinned to immutable upstream commit b8e975a762b8677263ebbbba1e70654b5263af81 with Git blob IDs and SHA-256 digests recorded in HYRXWASM_AMQP_SPEC_BASELINE.md. The artefacts are not vendored. CI for the accumulated ABI 1.4, embedded-semantic and WebSocket-client changes remains pending; no green result is claimed here.
