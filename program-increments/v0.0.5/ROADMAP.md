@@ -296,7 +296,7 @@ and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions
 - **Broker-operation records:** source now emits correlated DEBUG/WARN events
   for queue declaration, successful publish routing, capacity rejection and
   acknowledgement requests. The strengthened per-connection runtime assertions
-  passed in [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475).
+  passed in [interop run #133](https://github.com/zharia/HyrxMQ/actions/runs/53184590968).
 - **Retention decision:** no broker-managed file sink or rotation is added.
   Containers delegate collection/rotation/retention to the container runtime;
   systemd delegates it to journald. The operator procedure is documented in
@@ -305,7 +305,7 @@ and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions
 - **Remaining boundary:** the stdout/event-correlation contract is the
   supported first-release scope; engine-internal tracing and a broker-managed
   file sink are not promised.
-- **Evidence:** [interop #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475)
+- **Evidence:** [interop #133](https://github.com/zharia/HyrxMQ/actions/runs/53184590968)
   passed concurrent connection, protocol-method and broker-operation
   correlation.
 
@@ -323,7 +323,7 @@ and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions
   listener, runs Node `amqplib`, RabbitMQ Java, Go `amqp091-go`, Pika
   content/get and asynchronous push probes, a Docker-backed Pika lifecycle
   suite, mTLS, heartbeat, restart and in-flight disconnect probes.
-- **Current evidence:** [run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475)
+- **Current evidence:** [run #133](https://github.com/zharia/HyrxMQ/actions/runs/53184590968)
   completed all steps. Pika, Node, Java and Go passed mTLS with server
   validation and required client certificates; QoS prefetch, nack/reject
   requeue, transactions, multiple consumers, 2s/5.5s heartbeat liveness,
@@ -348,7 +348,7 @@ and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions
   `amqplib`, RabbitMQ Java and Go `amqp091-go` each passed three broker
   replacements, topology-loss (404) assertions and a complete fresh-connection
   client suite after each replacement.
-- **Connection-only failure:** in [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475),
+- **Connection-only failure:** in [interop run #133](https://github.com/zharia/HyrxMQ/actions/runs/53184590968),
   all four clients also passed the separate unacknowledged-in-flight delivery
   test after a dropped connection without broker restart; the same body was
   requeued and redelivered with `redelivered=true`.
@@ -399,7 +399,7 @@ out of scope.
 
 ## v0.0.5 engineering exit criteria
 
-**Status update — 1 January 2027:** M2.1–M2.3 and M3.1–M3.3 remain closed within their stated scopes; M4.3 is implemented and measured on its owning workstream. M5 stdout logging, filtering, redaction, lifecycle, method and selected broker-operation correlation passed in interop #127. M6.1's advertised four-client feature subset and M6.2 manual reconnect/in-flight redelivery are qualified in run #127. The bounded backpressure/failure suite passed in stress run #21, including consumer-owner isolation; fast CI #652 passed the new Router regression. M1.1 persistence/storage evidence is retired and excluded. Production PR0–PR6 remain separately gated by the production release path.
+**Status update — 1 January 2027:** M2.1–M2.3 and M3.1–M3.3 remain closed within their stated scopes; M4.3 is implemented and measured on its owning workstream. M5.2 stdout logging, redaction, lifecycle, method and selected broker-operation correlation passed in interop #133. M6.1's advertised four-client feature subset and M6.2 manual reconnect/in-flight redelivery are qualified in run #133; Pika's ten broker-restart cycles passed again in churn #49. The bounded backpressure/failure suite passed in stress #27, including consumer-owner isolation and exact message accounting. Kubernetes #56 passed the 1.36.8/1.37.0/1.38.0 matrix and image/source security scan threshold. M1.1 persistence/storage evidence is retired and excluded. Production PR0–PR6 remain separately gated by the production release path; owner approval, CVE reachability/exception decisions, TLS blocked-read shutdown, capacity-envelope approval and published release artefacts remain outstanding.
 
 - [x] M1.1 persistence/storage qualification — RETIRED as out of scope. This
   checkbox records scope disposition only; it does not assert that persistence
@@ -409,16 +409,16 @@ out of scope.
 - [x] M3 protocol behaviour remains regression-clean within the supported
   protocol contract (M3.1–M3.3 evidence above).
 - [x] M5.2 stdout logging, redaction, lifecycle, method and selected
-  broker-operation correlation passed in [interop #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475). The operator retention model is documented; M5.1 is explicitly deferred.
+  broker-operation correlation passed in [interop #133](https://github.com/zharia/HyrxMQ/actions/runs/53184590968). The operator retention model is documented; M5.1 is explicitly deferred.
 - [x] M6.1 machine-readable client-feature matrix for the advertised subset is
   complete for the first-release advertised subset and passed in [interop
-  #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475); automatic
+  #127](https://github.com/zharia/HyrxMQ/actions/runs/53184590968); automatic
   library recovery remains NOT PROVEN and is not promised.
 - [x] M6.2 Pika 10-cycle and Node/Java/Go three-cycle reconnect procedures pass
-  in [interop #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475);
+  in [interop #133](https://github.com/zharia/HyrxMQ/actions/runs/53184590968);
   connection-only in-flight redelivery also passes for all four clients.
   Queue cancellation requeues only the cancelled consumer's deliveries;
-  exact multi-consumer isolation passed in stress #21 and fast CI #652.
+  exact multi-consumer isolation passed in stress #27 and fast CI #657.
 - [x] Runtime volatile-only enforcement and product-qualification filtering
   passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/runs/53119336407).
 - [x] Every completed M5/M6 item links reproducible evidence; remaining
