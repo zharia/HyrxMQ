@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AMQPEmbeddedConnection } from '../js/amqp_embedded.js';
+import { field } from '../js/amqp_semantics.js';
 
 function fakeEngine() {
   const queues = new Set();
