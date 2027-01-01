@@ -4,6 +4,7 @@ import { AMQPWebSocketTransport } from '../js/amqp_websocket.js';
 import { AMQPWebSocketClient } from '../js/amqp_websocket_client.js';
 import { AMQP_FRAME, encodeFrame, decodeFrame } from '../js/amqp_frame_codec.js';
 import { encodeFieldTable } from '../js/amqp_field_codec.js';
+import { decodeBasicContentHeader } from '../js/amqp_content_header.js';
 
 class Writer {
   constructor() { this.bytes = []; }
@@ -52,6 +53,24 @@ class BrokerSocket {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, 0, method(10, 41, w => w.shortstr('localhost'))));
     } else if (classId === 20 && methodId === 10) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(20, 11, w => w.longstr(''))));
+    } else if (classId === 20 && methodId === 40) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(20, 41)));
+    } else if (classId === 40 && methodId === 10) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(40, 11)));
+    } else if (classId === 40 && methodId === 20) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(40, 21)));
+    } else if (classId === 50 && methodId === 10) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(50, 11, w => {
+        w.shortstr('generated-q'); w.u32(0); w.u32(0);
+      })));
+    } else if (classId === 50 && methodId === 20) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(50, 21)));
+    } else if (classId === 50 && methodId === 30) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(50, 31, w => w.u32(0))));
+    } else if (classId === 50 && methodId === 40) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(50, 41, w => w.u32(0))));
+    } else if (classId === 60 && methodId === 30) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 31, w => w.shortstr('consumer-1'))));
     } else if (classId === 10 && methodId === 50) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, 0, method(10, 51)));
     }
@@ -76,7 +95,8 @@ test('WebSocket client negotiates AMQP 0-9-1 connection and opens a channel', as
   assert.equal(result.frameMax, 131072);
   assert.equal(result.heartbeat, 30);
   assert.equal(result.knownHosts, 'localhost');
-  assert.equal(await client.openChannel(1), 1);
+  const channel = await client.openChannel(1);
+  assert.equal(channel.id, 1);
   assert.equal(client.channels.has(1), true);
   await client.close();
   assert.equal(client.state, 'closed');
@@ -87,6 +107,45 @@ test('WebSocket client negotiates AMQP 0-9-1 connection and opens a channel', as
       new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(2, false)];
   });
   assert.deepEqual(methods, [[10, 11], [10, 31], [10, 40], [20, 10], [10, 50]]);
+});
+
+
+test('WebSocket channel encodes topology, Basic publish and settlement methods', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: BrokerSocket });
+  const client = new AMQPWebSocketClient(transport, { username: 'guest', password: 'guest' });
+  const connecting = client.connect();
+  const socket = BrokerSocket.latest;
+  socket.open();
+  await connecting;
+  const channel = await client.openChannel(1);
+
+  assert.deepEqual(await channel.declareExchange('events', 'topic', { durable: true }), { exchange: 'events' });
+  assert.deepEqual(await channel.declareQueue('', { exclusive: true }), {
+    queue: 'generated-q', messageCount: 0, consumerCount: 0
+  });
+  assert.equal(await channel.bindQueue('generated-q', 'events', 'events.created'), true);
+  assert.deepEqual(await channel.purgeQueue('generated-q'), { messageCount: 0 });
+  assert.deepEqual(await channel.deleteQueue('generated-q'), { messageCount: 0 });
+  assert.equal(await channel.deleteExchange('events'), true);
+  assert.equal(await channel.cancel('consumer-1'), 'consumer-1');
+  channel.acknowledge(1n);
+  channel.reject(2n, false);
+  assert.deepEqual(channel.publish('events', 'events.created', 'hello', {
+    properties: { contentType: 'text/plain', priority: 4 }
+  }), { sent: true, bytes: 5 });
+
+  const frames = socket.sent.slice(-3).map(decodeFrame);
+  assert.equal(frames[0].type, AMQP_FRAME.METHOD);
+  assert.equal(frames[1].type, AMQP_FRAME.HEADER);
+  assert.equal(frames[2].type, AMQP_FRAME.BODY);
+  const header = decodeBasicContentHeader(frames[1].payload);
+  assert.equal(header.bodySize, 5n);
+  assert.equal(header.properties.contentType, 'text/plain');
+  assert.deepEqual([...frames[2].payload], [...new TextEncoder().encode('hello')]);
+
+  await channel.close();
+  await client.close();
+  assert.equal(channel.state, 'closed');
 });
 
 test('WebSocket client refuses a server without SASL PLAIN', async () => {
