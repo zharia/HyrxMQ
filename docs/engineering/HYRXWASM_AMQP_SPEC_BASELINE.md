@@ -56,3 +56,14 @@ The machine-readable XML source is now pinned to:
 - Immutable URL: https://github.com/rabbitmq/amqp-0.9.1-spec/blob/b8e975a762b8677263ebbbba1e70654b5263af81/xml/amqp0-9-1.xml
 
 The corresponding method/field inventory is in [HYRXWASM_AMQP_METHOD_TRACEABILITY.md](HYRXWASM_AMQP_METHOD_TRACEABILITY.md). The XML is pinned by immutable repository commit and Git blob identity; a separately computed SHA-256 and a PDF checksum remain outstanding.
+
+## Reproducible artefact checksums
+
+Both primary source artefacts are now pinned to the same immutable upstream repository revision:
+
+| Artefact | Immutable path | Git blob SHA-1 | SHA-256 | Byte length |
+|---|---|---|---|---:|
+| AMQP 0-9-1 XML | [xml/amqp0-9-1.xml](https://github.com/rabbitmq/amqp-0.9.1-spec/blob/b8e975a762b8677263ebbbba1e70654b5263af81/xml/amqp0-9-1.xml) | `a5dcf5fca283231309a7263c472bd8afe160ce73` | `09e7fd9c5483b4b8adc73385915745e862ba61b587f1942fff52cbe067877902` | 118,425 |
+| Original AMQP 0-9-1 PDF | [pdf/amqp0-9-1.pdf](https://github.com/rabbitmq/amqp-0.9.1-spec/blob/b8e975a762b8677263ebbbba1e70654b5263af81/pdf/amqp0-9-1.pdf) | `0231664b3e6d7f4b9d43f0e5cf519191816cded4` | `fdb2b345980f201106ccd57135a725c0fc09cb774800f57c9c4a8bb27203f56e` | 398,839 |
+
+The SHA-256 values were calculated over the exact decoded artefact bytes from the pinned commit. The XML carries the original AMQP copyright and licence notice; the PDF is the corresponding specification artefact from the same source revision. Preserve those notices with any vendored copy. The RabbitMQ-hosted official PDF link in the normative-source section remains the human-facing reference.
