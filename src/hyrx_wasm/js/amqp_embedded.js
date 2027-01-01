@@ -128,7 +128,7 @@ export class AMQPEmbeddedChannel {
       if (options.ifUnused || options.ifEmpty || options.noWait) {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Conditional and no-wait queue deletion are outside the embedded profile', 50, 40);
       }
-      if (!this.engine.deleteQueue(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${name} does not exist`, 50, 40);
+      if (this.engine.deleteQueue(name) < 0) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${name} does not exist`, 50, 40);
       return true;
     });
   }
@@ -137,7 +137,7 @@ export class AMQPEmbeddedChannel {
     return this._operation(() => {
       this._assertOptions(options, ['ifUnused', 'noWait']);
       if (options.ifUnused || options.noWait) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Conditional and no-wait exchange deletion are outside the embedded profile', 40, 20);
-      if (!this.engine.deleteExchange(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${name} does not exist`, 40, 20);
+      if (this.engine.deleteExchange(name) < 0) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${name} does not exist`, 40, 20);
       return true;
     });
   }
