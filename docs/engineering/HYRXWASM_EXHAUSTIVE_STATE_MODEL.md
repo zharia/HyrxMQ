@@ -140,3 +140,8 @@ This completes the CI gate for the direct-queue and exchange-routed live-deliver
 ## Latest source increment — ABI-08, CI pending
 
 Commit `62e2383ed03c7dca251a010dea96e01f17b02795` adds repeated zero-size allocation checks and raw invalid-delivery sentinel/error checks across delivery accessors, including valid empty-payload/no-header delivery values. The new test code is not yet qualified by CI. The existing FSM-01/02/03/03B bounds and trace counts are unchanged; no larger state space is claimed.
+
+
+## Lifecycle-precedence correction — CI pending
+
+Source review found and corrected one inconsistency in `hyrx_consume_with_prefetch`: it checked prefetch validity before checking engine initialisation. It now follows lifecycle-first precedence. The raw smoke checks uninitialised calls with prefetch 0, 1 and 65,537. Implementation commit `6add07343791ebc116db470ba44fcb8852c4e46a`; test commit `1aa534af07c718ac6564b44c42ce92cef72b09f3`. CI is pending.
