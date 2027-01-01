@@ -260,21 +260,31 @@ finished successfully. The legacy persistence FFI workflow is manual-only.
 **Gate:** E (Operational readiness)
 
 ### M5.1 Multi-tier concurrency (thread model)
-- **Gap:** `main_listen` serves one transport tier at a time (UDS **or** TCP);
-  running the admin HTTP tier concurrently needs a thread model and a
-  synchronised shutdown.
-- **Cost:** L · **Risk:** high.
-- **Acceptance:** AMQP (TCP), UDS, WSS and admin HTTP serve concurrently in one
-  process with a single graceful-shutdown sequence.
-- **Evidence:** a live test enabling all tiers.
+- **Disposition:** DEFERRED; not a v0.0.5 exit requirement or first-production-
+  release blocker. The approved bounded first-release shape is one AMQP TCP
+  serving tier; UDS, WSS and admin HTTP are not promised to coexist in one
+  process. The production release path explicitly records this boundary
+  (DP-10). No multi-threaded listener implementation is authorised merely to
+  satisfy the historical all-tier acceptance statement.
+- **Remaining future work:** if a later product profile promises concurrent
+  listener tiers, define shared-state ownership, thread safety, snapshot
+  consistency and one coordinated shutdown protocol before implementation.
+- **Evidence:** [production release path, PR0 / PR3](../../docs/PRODUCTION_RELEASE_PATH.md).
 
 ### M5.2 Structured log sinks
-- **Gap:** structured logging renders records but has no sink or rotation;
-  correlation IDs exist but are not threaded through the frame paths.
-- **Cost:** M · **Risk:** low.
-- **Acceptance:** configurable sink (file/stdout) with size-based rotation;
-  correlation ID per connection on every record.
-- **Evidence:** log-rotation test.
+- **Status:** OPEN.
+- **Gap:** `logging.mojo` renders JSON and filters severity, but has no sink or
+  rotation. The formatter accepts a correlation-ID field; no per-connection
+  ID is generated or propagated through frame, broker and lifecycle paths.
+- **Cost:** M · **Risk:** medium (file lifecycle, rotation boundaries and
+  secret-safe diagnostics).
+- **Acceptance:** configurable stdout/file sink; bounded size-based rotation
+  with safe rename/reopen behaviour; generated connection ID propagated to
+  every connection-scoped record; redaction regression tests; deterministic
+  shutdown flush.
+- **Evidence required:** unit tests for escaping/redaction/thresholds, file
+  rotation integration test, concurrent-connection correlation test and
+  operator configuration documentation.
 
 ---
 
@@ -291,10 +301,19 @@ finished successfully. The legacy persistence FFI workflow is manual-only.
 - **Evidence:** an interop matrix report per client × feature.
 
 ### M6.2 Long-running reconnect / failover
-- **Gap:** reconnect is exercised per-client, not under sustained churn.
-- **Cost:** S · **Risk:** low.
-- **Acceptance:** clients reconnect and resume through repeat broker restarts.
-- **Evidence:** a churn harness report.
+- **Status:** IMPLEMENTED; CI qualification pending.
+- **Gap addressed:** added `scripts/interop/restart_reconnect_churn.py`. It
+  drives a real Pika client through ten Docker broker restarts, verifies each
+  pre-restart queue disappears (the required volatile-state boundary), then
+  reconnects, recreates topology and completes publish/get/ack before and
+  after the churn sequence.
+- **Automation:** `.github/workflows/hyrx-reconnect-churn.yml` builds the
+  production image and runs the bounded churn qualification on push/manual
+  dispatch. The workflow result must be green before this item is marked PASS.
+- **Remaining acceptance:** extend the sustained restart/churn run to the
+  complete supported client matrix once M6.1 automation is in place; retain
+  the machine-readable run report and verify delivery-tag/redelivery behaviour
+  for interrupted in-flight deliveries.
 
 ---
 
@@ -345,10 +364,10 @@ out of scope.
   and qualified within the stated scope (M2.1–M2.3 evidence above).
 - [x] M3 protocol behaviour remains regression-clean within the supported
   protocol contract (M3.1–M3.3 evidence above).
-- [ ] M5 operational limitations and observability gaps are closed or
-  explicitly transferred to a production-path gate with an accepted release
-  disposition.
-- [ ] M6 client feature matrix and reconnect/churn evidence are complete.
+- [ ] M5.2 structured log sinks, rotation and end-to-end correlation are
+  implemented and qualified. M5.1 is explicitly deferred by first-release scope.
+- [ ] M6.1 client feature matrix is automated and complete.
+- [ ] M6.2 restart/reconnect churn workflow passes and reports are retained.
 - [x] Runtime volatile-only enforcement and product-qualification filtering
   passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/runs/53119336407).
 - [ ] Every completed item links reproducible evidence; remaining work is
