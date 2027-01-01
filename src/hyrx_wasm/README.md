@@ -304,3 +304,22 @@ The package exposes two transport-independent modules in addition to the low-lev
 - `hyrx-wasm/amqp/field-codec` — AMQP 0-9-1 field-table and field-array byte encoding/decoding.
 
 These modules do not open sockets and are suitable for an in-process browser application. They are not yet a complete AMQP connection/channel implementation, and the field codec is not yet connected to the current WASM message ABI. The embedded engine currently stores only its existing payload/metadata representation. Do not infer publisher confirms, mandatory returns, transactions, full AMQP property preservation, or RFC 7395 transport support from these modules.
+
+
+### Embedded AMQP API
+
+The embedded facade is exported as `hyrx-wasm/amqp/embedded`:
+
+```js
+import { AMQPEmbeddedConnection } from 'hyrx-wasm/amqp/embedded';
+
+const connection = await AMQPEmbeddedConnection.create();
+const channel = connection.createChannel();
+channel.declareQueue('jobs');
+const { consumerTag } = channel.consume('jobs');
+const delivery = channel.nextDelivery(consumerTag);
+if (delivery) delivery.acknowledge();
+connection.close();
+```
+
+This is an offline, in-process API. It implements a deliberately bounded subset over the current WASM engine. Unsupported protocol flags and operations fail with AMQP reply errors; consult PI-HW-AMQP-001 for the precise profile and remaining conformance work. In particular, this facade does not claim full AMQP 0-9-1 conformance or remote WebSocket transport.
