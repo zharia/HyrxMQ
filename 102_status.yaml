@@ -108,22 +108,19 @@ verification:
     evidence_report: program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md
   latest_client_matrix:
     workflow: .github/workflows/hyrx-client-interop.yml
-    workflow_run: 53140405339
-    workflow_run_number: 15
+    workflow_run: 53141021246
+    workflow_run_number: 24
     workflow_conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53140405339
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53141021246
     previous_successful_baseline_run: 53131732794
     previous_successful_baseline_run_number: 10
-    pika_lifecycle_run: 53140220248
-    pika_lifecycle_run_number: 11
-    pika_lifecycle_conclusion: success
-    pika_lifecycle_assertions: 18
-    pika_nack_redelivery_and_fresh_reconnect: pass
+    previous_nack_run: 53140405339
+    previous_nack_run_number: 15
+    pika_lifecycle_run: 53141021246
+    pika_lifecycle_assertions: 20
     all_four_clients_basic_nack_requeue: pass
-    next_feature_workflow: 53141021246
-    next_feature_workflow_number: 24
-    next_feature_workflow_status_at_update: in_progress
-    next_feature_scope: "Node/Java/Go QoS prefetch enforcement and basic.reject requeue; Pika lifecycle includes matching probes."
+    all_four_clients_basic_reject_requeue: pass
+    all_four_clients_qos_prefetch_enforcement: pass
     clients: [pika, amqplib, rabbitmq-java-client, amqp091-go]
     qualification_status: expanded_baseline_pass
     initial_run: 53130494036
@@ -134,7 +131,7 @@ verification:
     all_clients_basic_get: pass
     all_clients_qos_method_acceptance: pass
     pika_async_push: pass
-    followup_note: "Node, Java, Go and Pika baseline suites passed in run #10. Pika lifecycle run #11 passed nack/requeue, redelivery flag and fresh reconnect (18/18). Run #15 passed basic.nack(requeue=true) for all four clients. Run #23 adds prefetch-enforcement and basic.reject probes; TLS, transactions, per-client heartbeat and cross-client churn remain open."
+    followup_note: "Run #24 passed QoS prefetch enforcement, basic.nack requeue and basic.reject requeue across Pika, Node, Java and Go. Pika lifecycle passed 20/20 assertions. TLS, Pika confirms/mandatory returns, transactions, multiple consumers, per-client heartbeat, automatic recovery and cross-client churn remain open."
     evidence_report: program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md
     machine_readable_matrix: program-increments/v0.0.5/reports/interop_client_feature_matrix.json
 
