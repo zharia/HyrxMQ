@@ -157,6 +157,31 @@ async function main() {
       }
     }
 
+    // ---- basic.reject(requeue=true) and redelivery flag ----
+    const REJECT_QUEUE = 'node-reject-q';
+    const REJECT_BODY = 'node-reject-redelivery';
+    await withTimeout(ch.assertQueue(REJECT_QUEUE, { durable: false, exclusive: true }), 10000, 'reject queue.declare');
+    await withTimeout(
+      new Promise((res, rej) => ch.sendToQueue(REJECT_QUEUE, Buffer.from(REJECT_BODY), {}, (err) => err ? rej(err) : res())),
+      10000, 'reject publish'
+    );
+    await withTimeout(ch.waitForConfirms(), 10000, 'reject publish confirm');
+    const firstReject = await withTimeout(ch.get(REJECT_QUEUE, { noAck: false }), 10000, 'reject basic.get');
+    if (firstReject === false) {
+      fail('reject basic.get returned empty after publish');
+    } else {
+      ch.reject(firstReject, true);
+      const redelivery = await withTimeout(ch.get(REJECT_QUEUE, { noAck: false }), 10000, 'reject redelivery get');
+      if (redelivery === false) {
+        fail('basic.reject(requeue=true) did not requeue message');
+      } else {
+        if (redelivery.content.toString('utf8') !== REJECT_BODY) fail('reject redelivery body mismatch');
+        if (!redelivery.fields.redelivered) fail('reject redelivery flag was not set');
+        ch.ack(redelivery);
+        note('basic.reject(requeue=true) redelivered the same body with redelivered=true');
+      }
+    }
+
     // ---- basic.return for a mandatory unroutable publish ----
     let returned = null;
     ch.on('return', (msg) => { returned = msg; });
