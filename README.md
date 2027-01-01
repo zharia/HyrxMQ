@@ -155,8 +155,7 @@ The figures above are **measured historical baselines**, not release guarantees.
   and [multi-client run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
 - **TCP TLS/mTLS:** TLS 1.3 and AMQP over TLS are qualified. OpenSSL-backed
   verification rejects missing and untrusted client certificates. Explicit
-  expired client/server certificate vectors are included; corrected
-  end-to-end expiry-probe qualification is pending [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523). HyrxMQ
+  expired client/server certificate rejection passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523). HyrxMQ
   contains no custom certificate verifier. TLS connections use the serial TCP
   serving path; plaintext TCP remains event-driven.
 - **TLS performance:** paired plaintext/TLS measurements report throughput
