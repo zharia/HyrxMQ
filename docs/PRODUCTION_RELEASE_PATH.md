@@ -109,9 +109,11 @@ security posture.
   field-table, stateful method-sequence and AMQP service fuzz regressions in
   [fast CI #642](https://github.com/zharia/HyrxMQ/actions/runs/53176148212).
 - [x] Qualify bounded live queue/consumer failure behaviour: queue-capacity
-  rejection, 8-consumer cancellation, exact message accounting, slow-consumer
-  drain, 100 reconnects and 50 malformed-frame connections passed in [stress
-  run #15](https://github.com/zharia/HyrxMQ/actions/runs/53178285256).
+  rejection, 8-consumer cancellation with exact ownership/requeue semantics,
+  exact message accounting, slow-consumer drain, 100 reconnects and 50
+  malformed-frame connections passed in [stress run #21](https://github.com/zharia/HyrxMQ/actions/runs/53180640445).
+  The Router regression explicitly proves cancelling one consumer leaves
+  sibling in-flight deliveries acknowledgeable (fast CI #652).
 - [x] Run dependency/source and image vulnerability scans, generate CycloneDX
   SBOMs and enforce no HIGH/CRITICAL findings in Kubernetes [run #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566).
 - [ ] Triage residual Medium/Low findings and record remediation or risk-owned
@@ -139,9 +141,10 @@ configuration and stop the broker predictably.
 - [x] Container-runtime/journald collection and rotation are the supported
   first-release log-retention model; HyrxMQ does not open or rotate broker
   log files.
-- [x] Extend correlation to protocol method-dispatch records: DEBUG events
-  include the accepted connection ID and AMQP class/method coordinates; runtime
-  probe passed in interop [run #118](https://github.com/zharia/HyrxMQ/actions/runs/53176155148). A follow-up probe now checks two concurrent sessions; run #120 is the retained qualification attempt.
+- [x] Extend correlation to protocol method-dispatch and selected broker
+  operation records. Lifecycle events, method dispatch, queue declaration,
+  publish routed/rejected and ack-request records carry the same connection
+  ID. The two-concurrent-session probe passed in [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475).
 - [x] Basic Prometheus and JSON status formatters expose broker health,
   queue/consumer counts, message counters, listener connection/error counters,
   buffer-pool statistics and publish/consume fixed-bucket histograms. The
