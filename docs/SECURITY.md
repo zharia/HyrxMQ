@@ -36,7 +36,7 @@ The 1 January 2027 scan report is retained in
 51 package-level occurrences across 18 unique CVEs (15 Medium, 3 Low); no
 High/Critical findings crossed the enforced threshold. The source/dependency
 and manifest scan recorded no vulnerability or misconfiguration findings.
-The counts are from the exact test image scanned in Kubernetes run #56, not a
+The counts are from the exact test image scanned in Kubernetes run #76, not a
 published release image.
 
 The CVE report distinguishes package presence from execution-path
