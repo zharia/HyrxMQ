@@ -61,7 +61,7 @@
 | 38 | `hyrx_delivery_content_properties_size` | Valid/empty delivery; invalid consumer/tag; uninitialised | Byte length or UINT32_MAX; INVALID_DELIVERY/NOT_INITIALIZED | **Implemented:** exact size and invalid-delivery/lifecycle assertions added to actual-WASM smoke | Await ABI-13 full CI; empty-property and all lifecycle combinations |
 | 39 | `hyrx_read_delivery_content_properties` | NULL output; empty/nonempty properties; short/exact/oversized capacity; invalid delivery | Bytes written or 0; INVALID_ARGUMENT, BUFFER_TOO_SMALL, INVALID_DELIVERY | **Implemented:** byte-exact content-property readback added to actual-WASM smoke and C tests | Await ABI-13 full CI; short/exact/oversized no-partial-write partitions |
 
-| 40 | `hyrx_purge_queue` | Existing queue name; ready and in-flight messages; missing queue; uninitialised engine | Number of ready messages purged or UINT32_MAX; NOT_FOUND/NOT_INITIALIZED | **Implemented:** purge destroys ready inbox/outbox messages but leaves in-flight deliveries intact; native queue/engine tests and actual-WASM smoke cover counts and invalid lifecycle | Await full CI; test purge with a live in-flight delivery and mixed inbox/outbox |
+| 40 | `hyrx_purge_queue` | Existing queue name; ready and in-flight messages; missing queue; uninitialised engine | Number of ready messages purged or UINT32_MAX; NOT_FOUND/NOT_INITIALIZED | **Implemented:** purge destroys ready inbox/outbox messages but leaves in-flight deliveries intact; native queue/engine tests and actual-WASM smoke cover counts, invalid lifecycle and in-flight preservation | Await full CI; mixed inbox/outbox partition coverage remains |
 
 ## Qualification method
 
