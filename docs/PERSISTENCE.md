@@ -1,8 +1,10 @@
-# Persistence
+> **HISTORICAL / NON-NORMATIVE — NOT A HYRXMQ PRODUCT SPECIFICATION.** HyrxMQ is an in-memory broker. Persistence is explicitly outside product scope and is not an optional mode, supported capability, roadmap item or release gate. This document records legacy persistence implementation and research only. It is subordinate to [Project Mandate](PROJECT_MANDATE.md); none of the implementation details or open items below create product obligations.
 
-## Principle
+# Historical persistence implementation notes
 
-Persistence is an optional, explicit cost centre.
+## Historical principle
+
+The following describes an earlier engineering direction, not the current HyrxMQ product contract.
 
 Durable messaging must provide crash-consistent semantics without forcing all in-process ephemeral messages through disk.
 
@@ -33,7 +35,7 @@ rejected. Set `HYRXMQ_STORAGE_MODE=rust-wal` to opt in; the
 journal records (zero disables periodic checkpoints, not the final
 graceful-shutdown checkpoint).
 
-## Durability contract — release requirement
+## Historical durability notes — not a release requirement
 
 The names below are conceptual categories, not a claim that four selectable
 modes are implemented. The production contract must specify the exact
@@ -64,7 +66,7 @@ No deployed legacy WALs require migration. Production migration, backend
 selection sidecars and rollback machinery are therefore out of scope. The
 migration verifier remains an isolated parser/import regression fixture.
 
-## Recovery qualification status
+## Historical recovery qualification record
 
 The current v0.0.5 implementation and evidence are tracked in
 [the production release path](PRODUCTION_RELEASE_PATH.md) and the
@@ -101,9 +103,9 @@ SIGKILL tests establish process-crash behaviour only. Do not claim protection
 against host power loss, controller-cache loss or physical-device failure
 without a test and storage-stack contract that actually covers those events.
 
-## Performance
+## Historical performance notes
 
-Measure separately:
+These measurements are not required for HyrxMQ release qualification. Measure separately:
 
 - no persistence
 - buffered persistence
