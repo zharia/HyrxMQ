@@ -157,7 +157,7 @@ The figures above are **measured historical baselines**, not release guarantees.
   verification rejects missing and untrusted client certificates. Explicit
   expired client/server certificate vectors are included; corrected
   end-to-end expiry-probe qualification is pending [multi-client run
-  #160](https://github.com/zharia/HyrxMQ/actions/runs/53191478518). HyrxMQ
+  #160](https://github.com/zharia/HyrxMQ/actions/runs/53191692991). HyrxMQ
   contains no custom certificate verifier. TLS connections use the serial TCP
   serving path; plaintext TCP remains event-driven.
 - **TLS performance:** paired plaintext/TLS measurements report throughput
@@ -170,7 +170,7 @@ The figures above are **measured historical baselines**, not release guarantees.
 - **Configuration:** versioned `config_version = 1` files, deterministic
   environment overrides and a no-bind `hyrxmq-listen config validate`
   command are implemented. The end-to-end validation probe is wired into
-  [fast CI #698](https://github.com/zharia/HyrxMQ/actions/runs/53191478518);
+  [fast CI #699](https://github.com/zharia/HyrxMQ/actions/runs/53191692991);
   its result is pending.
 - **Product state model:** messages and broker topology are volatile and exist only for the running process. Persistence, WAL/journal storage, checkpointing and restart recovery are explicitly outside product scope; legacy persistence experiments are not supported product features.
 - **Performance:** see the benchmark dashboard above for separate Hyrx Core and HyrxMQ results, methodology and limitations.
