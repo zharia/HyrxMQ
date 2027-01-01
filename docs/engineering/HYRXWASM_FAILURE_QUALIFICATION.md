@@ -242,3 +242,10 @@ Commit `a6f203186a03b762dae493b70016c206563852f8` strengthens the direct metadat
 The first run for the live-delivery FSM-04 change, [CI #470](https://github.com/zharia/HyrxMQ/actions/runs/53100445314), failed in the native allocation test at the publication-counter assertion. The assertion's expected value was then changed to snapshot the committed baseline publication counter directly after each baseline publish, so the injected operation is compared against observed pre-failure state rather than a locally derived value. This correction is commit `3b67fd5bf216d64cade54f8f2333385f10d184bf`; CI #471 is running. Run #470 was cancelled during the subsequent workflow replacement and is not a qualification pass.
 
 A further raw actual-WASM smoke assertion now repeats `hyrx_clear_error` while the register is already clear and verifies that the register remains `NONE`. This is commit `9bc56ceb61a45b03fb51339fcf46c2056bb1ca89`; the corresponding full CI run #472 is queued. The ABI matrix rows for ABI version, raw error-code observation and error-clear idempotence have been reconciled with the existing executable assertions.
+
+
+## FSM-04 test-harness correction — 1 January 2027
+
+CI run [53100560522](https://github.com/zharia/HyrxMQ/actions/runs/53100560522) exposed a test-harness defect in the new live-delivery sequence: the test called the raw `hyrx_stats` export with selected NULL output pointers and then interpreted the untouched local variables as counter snapshots. The ABI contract intentionally rejects the call when any output pointer is NULL; it does not provide partial-output semantics. This was a test defect, not evidence that acknowledgement accounting in the engine was broken.
+
+The test now supplies all six non-NULL output pointers for every counter snapshot, preserving the documented raw ABI contract. Correction commit: `3db1d0bf67dfee56b2966c15a4cd66bbd13ddce5`. CI validation of this correction is pending; run 53100560522's native job failed at the invalid partial-stats assertion and must not be counted as a pass. The other jobs in that run are not sufficient to qualify the source change.
