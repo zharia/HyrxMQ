@@ -283,7 +283,7 @@ The following is a starting-point matrix, not a universal prescription. It delib
 | Independent local processes | Unix-domain socket path | Process isolation without remote networking |
 | Services across hosts | Qualified Hyrx network transport | Explicit network boundary |
 | Existing AMQP 0-9-1 clients | HyrxMQ | Established client ecosystem |
-| Durable broker workload | HyrxMQ with an explicitly selected persistence mode | Broker-level operational lifecycle |
+| Durable business workflow | Application-owned durable ledger plus HyrxMQ volatile messaging | Keep business state outside the broker |
 | Agent or simulation internals | Embedded Core first | Keep domain logic outside the messaging substrate |
 | Deadline-critical control loop | Dedicated real-time mechanism | Messaging is not a hard real-time guarantee |
 
@@ -294,8 +294,8 @@ The following is a starting-point matrix, not a universal prescription. It delib
 3. **Choose the failure boundary.** Must a component survive another component's crash? Does it need a separate privilege or resource budget?
 4. **Choose the transport.** Direct calls for one process; local IPC for local isolation; network transport for remote components; AMQP through HyrxMQ for external AMQP clients.
 5. **Set resource limits.** Bound queue depth, message size, consumer concurrency and memory. Specify what the producer observes when capacity is exhausted.
-6. **Qualify durability.** Decide which messages must survive which failures. Do not equate queueing with persistence.
-7. **Measure the actual path.** Include payload size, fan-out, concurrency, consumer speed, acknowledgement mode, transport and persistence configuration.
+6. **Define state ownership.** HyrxMQ broker state is volatile; decide which business records must survive failures and store them in an application-owned durable system. Do not equate queueing with persistence.
+7. **Measure the actual path.** Include payload size, fan-out, concurrency, consumer speed, acknowledgement mode and transport.
 
 ## What Hyrx does not make disappear
 
@@ -311,7 +311,7 @@ Messaging can reduce coupling. It does not abolish distributed-systems problems 
 | Service discovery and orchestration | Deployment platform |
 | Hard real-time scheduling | Real-time runtime / operating system |
 | Agent reasoning and tool policy | Agent application |
-| Broker persistence, authentication and operations | HyrxMQ product boundary |
+| Broker authentication, volatile delivery and operations | HyrxMQ product boundary |
 
 A queue is not a database, an acknowledgement is not a business transaction, and a successful publish is not proof that a downstream business process has completed.
 
@@ -319,7 +319,7 @@ A queue is not a database, an acknowledgement is not a business transaction, and
 
 These use-cases describe architectural patterns that can be built with the platform; they do not assert that Hyrx ships a turnkey workflow engine, robotics framework, agent runtime or distributed orchestration system.
 
-The current engineering record distinguishes specified behaviour, implementation, tests and demonstrated qualification. The HyrxMQ v0.0.4 sign-off records a single-instance production baseline, including AMQP interoperability, persistence/recovery testing, TLS, resource controls and operational checks, alongside explicit remaining gaps. Core and transport capabilities must be assessed separately from broker-product qualification.
+The current engineering record distinguishes specified behaviour, implementation, tests and demonstrated qualification. The HyrxMQ v0.0.4 sign-off is a historical engineering record. Persistence/recovery experiments in that record are not supported product capabilities or release evidence; the current product contract is volatile in-memory messaging, with security, interoperability, capacity and operational gaps tracked separately. Core and transport capabilities must be assessed separately from broker-product qualification.
 
 For implementation decisions, consult:
 - <a href="{{ '/hyrx-core/' | relative_url }}">Hyrx Core</a> — core responsibility and API boundary.
