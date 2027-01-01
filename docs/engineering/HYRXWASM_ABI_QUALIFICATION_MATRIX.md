@@ -1,8 +1,8 @@
 # HyrxWASM Raw ABI Qualification Matrix
 
-**ABI:** 1.3 (`HYRX_WASM_ABI_VERSION = 0x00010003`)  
+**ABI:** 1.4 (`HYRX_WASM_ABI_VERSION = 0x00010004`)  
 **Source of truth:** `src/hyrx_wasm/src/hyrx_wasm.h` and `src/hyrx_wasm/src/hyrx_wasm.c`  
-**Inventory:** 39 public function declarations. `hyrx_alloc` is included despite its pointer return type.  
+**Inventory:** 40 public function declarations. `hyrx_alloc` is included despite its pointer return type.  
 **Status:** inventory complete; execution coverage is targeted/partial by row. ABI-12 zero-size allocation failure/recovery at full bounded-memory exhaustion passed full CI [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/53113366185), following ABI-11 raw allocator, output-buffer, empty-topology and deletion qualification. The final documentation reconciliation was verified by CI [53113890729](https://github.com/zharia/HyrxMQ/actions/runs/53113890729), all four jobs passed. A row marked *targeted* means the listed path has evidence, not that the function's complete argument/error matrix has passed.
 
 ## Return and error conventions
@@ -60,6 +60,8 @@
 | 37 | `hyrx_publish_to_queue_with_envelope` | Direct queue publish arguments plus opaque AMQP content-property bytes and length; NULL/length, 1 MiB limit | 1 or 0; same direct-publish errors plus INVALID_ARGUMENT/LIMIT_EXCEEDED | **Implemented:** byte-exact content-property envelope stored and read back through actual WASM; C tests cover message clone preservation | Await ABI-13 full CI; full malformed pointer/limit/allocation-failure matrix |
 | 38 | `hyrx_delivery_content_properties_size` | Valid/empty delivery; invalid consumer/tag; uninitialised | Byte length or UINT32_MAX; INVALID_DELIVERY/NOT_INITIALIZED | **Implemented:** exact size and invalid-delivery/lifecycle assertions added to actual-WASM smoke | Await ABI-13 full CI; empty-property and all lifecycle combinations |
 | 39 | `hyrx_read_delivery_content_properties` | NULL output; empty/nonempty properties; short/exact/oversized capacity; invalid delivery | Bytes written or 0; INVALID_ARGUMENT, BUFFER_TOO_SMALL, INVALID_DELIVERY | **Implemented:** byte-exact content-property readback added to actual-WASM smoke and C tests | Await ABI-13 full CI; short/exact/oversized no-partial-write partitions |
+
+| 40 | `hyrx_purge_queue` | Existing queue name; ready and in-flight messages; missing queue; uninitialised engine | Number of ready messages purged or UINT32_MAX; NOT_FOUND/NOT_INITIALIZED | **Implemented:** purge destroys ready inbox/outbox messages but leaves in-flight deliveries intact; native queue/engine tests and actual-WASM smoke cover counts and invalid lifecycle | Await full CI; test purge with a live in-flight delivery and mixed inbox/outbox |
 
 ## Qualification method
 
@@ -226,3 +228,8 @@ The 16 MiB bounded exhaustion case is now qualified. The 32-bit linear-memory ad
 ABI 1.3 adds four exports without removing the 1.2 metadata APIs. The new publish variants accept an opaque AMQP Basic content-header byte block, capped at 1 MiB. The message object owns a copy; message cloning copies it; delivery exposes a size/read pair. The JavaScript facade passes the Basic content-header codec output through the new ABI and reconstructs properties from the delivered bytes.
 
 The 39-export inventory assertion now derives its count from `hyrx_wasm.h`. Actual-WASM smoke and native C tests cover round-trip, body-size/property decoding, clone ownership, invalid delivery and pointer/length rejection. Full CI evidence is pending; rows 36–39 remain **implemented, not yet CI-qualified**.
+
+
+## ABI-14 — ready-message queue purge
+
+ABI 1.4 adds `hyrx_purge_queue`. It removes ready messages from both queue-ready stores and reports the number removed; in-flight deliveries are not purged. The embedded facade exposes this as `purgeQueue` / AMQP `queue.purge`. The export inventory is now 40 functions. Native queue/engine tests and actual-WASM smoke cover basic purge counts, empty depth and missing/uninitialised error paths. A live in-flight preservation partition remains to be added; CI qualification is pending.
