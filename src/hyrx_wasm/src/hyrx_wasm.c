@@ -349,6 +349,67 @@ uint32_t hyrx_publish_to_queue_with_envelope(
     return result;
 }
 
+/// Atomically publish one message to an explicit set of queue destinations.
+uint32_t hyrx_publish_to_queues_with_envelope(
+    const char *routing_key, const uint8_t *payload, uint32_t payload_len,
+    const char *const *queue_names, uint32_t queue_count, uint64_t message_id,
+    const uint8_t *headers_blob, uint32_t headers_blob_len,
+    const uint8_t *content_properties_blob, uint32_t content_properties_blob_len
+) {
+    if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0; }
+    if (!routing_key || !queue_names || queue_count == 0 ||
+        (payload_len && !payload) || (headers_blob_len && !headers_blob) ||
+        (content_properties_blob_len && !content_properties_blob)) {
+        hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT);
+        return 0;
+    }
+    if (queue_count > HYRX_ENGINE_MAX_QUEUES || payload_len > HYRX_MAX_PAYLOAD_BYTES ||
+        headers_blob_len > HYRX_WASM_MAX_HEADER_BLOB_BYTES ||
+        content_properties_blob_len > HYRX_WASM_MAX_CONTENT_PROPERTIES_BYTES) {
+        hyrx_set_error(HYRX_WASM_ERROR_LIMIT_EXCEEDED);
+        return 0;
+    }
+    if (strlen(routing_key) >= HYRX_MAX_ROUTING_KEY) {
+        hyrx_set_error(HYRX_WASM_ERROR_LIMIT_EXCEEDED);
+        return 0;
+    }
+    for (uint32_t i = 0; i < queue_count; i++) {
+        if (!queue_names[i] || queue_names[i][0] == '\0') {
+            hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT);
+            return 0;
+        }
+        if (strlen(queue_names[i]) >= HYRX_MAX_QUEUE_NAME) {
+            hyrx_set_error(HYRX_WASM_ERROR_LIMIT_EXCEEDED);
+            return 0;
+        }
+        int q_idx = hyrx_engine_find_queue(g_engine, queue_names[i]);
+        if (q_idx < 0) {
+            hyrx_set_error(HYRX_WASM_ERROR_NOT_FOUND);
+            return 0;
+        }
+        if (hyrx_queue_total(g_engine->queues[q_idx]) >= g_engine->queues[q_idx]->capacity) {
+            hyrx_set_error(HYRX_WASM_ERROR_CAPACITY_EXCEEDED);
+            return 0;
+        }
+    }
+    hyrx_message_t *msg = hyrx_message_create(routing_key, payload, payload_len);
+    if (!msg) { hyrx_set_error(HYRX_WASM_ERROR_ALLOCATION_FAILED); return 0; }
+    if (!hyrx_wasm_apply_metadata(msg, message_id, headers_blob, headers_blob_len)) {
+        hyrx_message_destroy(msg);
+        hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT);
+        return 0;
+    }
+    if (hyrx_message_set_content_properties(msg, content_properties_blob, content_properties_blob_len) != 0) {
+        hyrx_message_destroy(msg);
+        hyrx_set_error(HYRX_WASM_ERROR_ALLOCATION_FAILED);
+        return 0;
+    }
+    uint32_t result = hyrx_engine_publish_to_queues(g_engine, msg, queue_names, queue_count);
+    hyrx_message_destroy(msg);
+    hyrx_set_error(result ? HYRX_WASM_ERROR_NONE : HYRX_WASM_ERROR_ALLOCATION_FAILED);
+    return result;
+}
+
 /// Backward-compatible metadata publish; no content-property bytes.
 uint32_t hyrx_publish_to_queue_with_metadata(
     const char *routing_key, const uint8_t *payload, uint32_t payload_len,
