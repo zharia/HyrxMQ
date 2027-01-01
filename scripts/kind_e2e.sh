@@ -13,7 +13,7 @@ set -uo pipefail
 
 CLUSTER="${CLUSTER:-hyrxmq-e2e}"
 CTX="kind-${CLUSTER}"
-IMAGE="${IMAGE:-hyrxmq:latest}"
+IMAGE="${IMAGE:-hyrxmq:kind-e2e}"
 NS=hyrxmq
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GRACE="${GRACE:-45}"   # seconds to wait for graceful pod deletion
@@ -79,7 +79,19 @@ fi
 echo "== 4. apply manifests =="
 APPLY_OK=1
 for f in namespace configmap secret deployment service; do
-  if kubectl --context "${CTX}" apply -f "${ROOT}/k8s/${f}.yaml" >/dev/null 2>&1; then
+  if [ "${f}" = "deployment" ]; then
+    # Substitute the exact CI/local image that was built and loaded into kind.
+    # The checked-in manifest remains a release template; no floating :latest
+    # image is used by this qualification run.
+    TEMP_DEPLOYMENT="$(mktemp)"
+    sed "s|image: hyrxmq:latest|image: ${IMAGE}|" "${ROOT}/k8s/deployment.yaml" > "${TEMP_DEPLOYMENT}"
+    if kubectl --context "${CTX}" apply -f "${TEMP_DEPLOYMENT}" >/dev/null 2>&1; then
+      info "applied k8s/deployment.yaml with image ${IMAGE}"
+    else
+      fail "apply k8s/deployment.yaml"; APPLY_OK=0
+    fi
+    rm -f "${TEMP_DEPLOYMENT}"
+  elif kubectl --context "${CTX}" apply -f "${ROOT}/k8s/${f}.yaml" >/dev/null 2>&1; then
     info "applied k8s/${f}.yaml"
   else
     fail "apply k8s/${f}.yaml"; APPLY_OK=0
@@ -179,7 +191,8 @@ esac
 echo "== result =="
 if [ "${FAILURES}" -eq 0 ]; then
   echo "KIND_E2E=PASS"
+  exit 0
 else
   echo "KIND_E2E=FAIL (${FAILURES} check(s) failed)"
+  exit 1
 fi
-exit 0
