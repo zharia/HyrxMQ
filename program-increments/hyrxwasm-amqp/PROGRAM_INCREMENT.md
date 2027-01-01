@@ -1,0 +1,323 @@
+# HyrxWASM AMQP Semantics and WebSocket Integration
+
+**Programme ID:** PI-HW-AMQP-001  
+**Status:** Draft — approved scope definition pending implementation  
+**Owner:** Hyrx / HyrxMQ engineering  
+**Target component:** `src/hyrx_wasm` and its shared semantic implementation  
+**Normative protocol target:** AMQP 0-9-1, with explicitly selected and documented extensions  
+**Delivery model:** embedded/in-process first; optional AMQP-over-WebSocket transport thereafter  
+**Baseline:** current `main` at programme commencement; record the exact implementation commit when M0 begins
+
+---
+
+## 1. Executive intent
+
+Deliver HyrxWASM as an **embedded AMQP-semantic messaging facility for web applications**. A web application must be able to declare and use AMQP-compatible exchanges, queues, bindings, messages, consumers, delivery, flow control and settlement entirely in-process through the JavaScript/WASM API. This embedded mode MUST NOT require TCP, a broker process, a WebSocket connection, or network availability.
+
+The same semantic implementation must subsequently be reachable through an AMQP 0-9-1-over-WebSocket transport. WebSocket is a transport boundary, not a second messaging engine. Embedded calls and remote protocol sessions MUST share the same canonical state transitions and observable messaging semantics.
+
+This programme corrects the earlier HyrxWASM conformance assessment, which treated the absence of a network protocol client as proof that AMQP semantics were out of scope. That was an incorrect statement of product intent. Absence of TCP in embedded mode is deliberate; absence of AMQP semantics is not.
+
+**Target architecture:**
+
+```text
+                         Web application
+                               |
+                     JavaScript public API
+                         /           \
+              Embedded API         AMQP/WSS client
+                    |                    |
+                    +---------+----------+
+                              |
+                  Shared AMQP semantic layer
+                              |
+                 Canonical Hyrx message engine
+                              |
+                Queues / exchanges / consumers
+```
+
+The WSS path may terminate at the HyrxMQ broker or another compatible AMQP 0-9-1 endpoint. The programme must establish the exact supported topology and protocol profile before implementation; it must not imply that a browser-local in-memory engine is automatically shared with a remote broker.
+
+## 2. Product and architectural constraints
+
+1. **Embedded-first:** the primary deliverable is a usable in-process AMQP-semantic API. No socket or network dependency may be introduced into the embedded execution path.
+2. **One semantic authority:** routing, message representation, queue state, consumer ownership, delivery, flow control, settlement and lifecycle are implemented once. The embedded facade and WSS protocol adapter must not maintain divergent rules.
+3. **AMQP is an adapter/profile, not the canonical Hyrx data model:** preserve the Project Mandate's separation. Define explicit, lossless mappings between AMQP fields and Hyrx's internal message model.
+4. **Compatibility is explicit:** distinguish normative AMQP 0-9-1 requirements, selected RabbitMQ-compatible extensions, implementation-defined behaviour, and deliberately unsupported features. Do not advertise blanket compliance while any required semantic is absent.
+5. **Volatile operation:** HyrxMQ is an in-memory product. Persistence, durable recovery and disk-backed queues are excluded. AMQP flags such as `durable` may be accepted for API/protocol compatibility only with a documented volatile-state interpretation; they MUST NOT imply persistence or survive process/instance destruction.
+6. **Existing ABI stability:** inventory the current raw C/WASM ABI and JavaScript facade before changing them. Prefer additive, versioned exports and facade methods. No silent ABI break.
+7. **Browser execution:** the embedded path must work in supported browser runtimes and Web Workers where feasible. Threading/shared-memory requirements must be stated separately; do not infer concurrency support from browser compatibility.
+8. **No application-specific policy:** no Chronos Aquarium, simulation, biological, or other consumer-specific concepts belong in HyrxWASM.
+9. **No speculative wire binding:** AMQP 0-9-1 over WebSocket requires a defined and tested framing/subprotocol profile. Do not assume that an arbitrary WebSocket binary message boundary is an AMQP frame boundary or that an undocumented `amqp` subprotocol is universally interoperable.
+10. **No feature laundering:** AMQP extensions (including `basic.nack` and publisher confirms) must be labelled as extensions, not core 0-9-1 methods.
+
+## 3. Baseline and known implementation
+
+The current HyrxWASM engine is a C/WASM in-memory messaging engine with a JavaScript facade and raw ABI 1.2. Existing code and qualification already cover substantial primitives:
+
+- direct, fanout and topic exchanges; queue declaration, bindings and topology lifecycle;
+- FIFO queues, multiple consumers, per-consumer prefetch, delivery ownership;
+- acknowledgement, reject/requeue, cancellation and outstanding-delivery requeue;
+- payload and bounded UTF-8 string-header access;
+- atomic bounded fanout, topic wildcard matching, accounting and statistics;
+- bounded allocation, allocation failure handling, ABI guards and actual WASM/JavaScript execution;
+- native regression and sanitiser tests, six seeded fuzz/reference-model campaigns, bounded state exploration, WASM smoke/soak, and pinned Chromium/Firefox/WebKit smoke.
+
+These are **engine-level capabilities**, not yet proof that their observable behaviour matches AMQP 0-9-1. The existing independent reference models validate the current engine contract; this programme must derive new oracles from the normative AMQP requirements and verify the mappings.
+
+Known semantic gaps at programme drafting include:
+
+- headers exchange and full `x-match` routing;
+- AMQP field-table types, nested tables and arrays;
+- complete AMQP content properties and header semantics;
+- exact exchange/queue declaration, binding and lifecycle equivalence;
+- mandatory publish/return semantics at the embedded API boundary;
+- complete QoS semantics (prefetch size/count, channel/consumer scope and global flag);
+- `basic.get`, no-ack, exclusive consumers, no-local, auto-delete and other method options where not already implemented;
+- complete delivery-tag/channel scope, multi-ack and settlement semantics;
+- `basic.recover` and selected negative-acknowledgement semantics;
+- publisher confirms and transactional publish/ack behaviour;
+- AMQP-compatible error classification, precondition failures and channel/connection closure semantics;
+- a complete AMQP semantic conformance matrix and spec-derived test oracles;
+- an AMQP-over-WebSocket client/transport integration and end-to-end browser interoperability qualification.
+
+M0 MUST revalidate each item against current source and tests. This list is a starting audit, not a presumption that every item remains absent.
+
+## 4. Programme outcomes
+
+At completion:
+
+- A web application can use a documented HyrxWASM API to perform the agreed AMQP 0-9-1 semantic profile entirely in-process.
+- The semantic API represents AMQP messages without lossy conversion of content properties, typed headers, delivery metadata or routing information.
+- Exchanges, queues, bindings, consumers, delivery, QoS, acknowledgements, rejection, recovery, returns, confirms and transactions behave according to the selected compatibility profile.
+- AMQP method preconditions and failure outcomes are deterministic and testable in embedded mode, including logical channel/connection scoping where those concepts affect semantics.
+- A conformance matrix links every in-scope normative requirement to implementation, test oracle and evidence.
+- A future WSS path carries AMQP 0-9-1 protocol sessions to the same semantic implementation (or to the HyrxMQ broker where that is the selected topology), with explicit framing, lifecycle, security and interoperability tests.
+- Public documentation accurately distinguishes embedded semantics, remote protocol transport, extensions, volatile-state semantics and unsupported features.
+
+## 5. Scope and feature profile
+
+### 5.1 Required embedded semantic surface
+
+The following is the minimum required surface. M0 may refine exact AMQP method-to-API mapping, but may not silently remove a listed capability.
+
+| Area | Required semantic behaviour |
+|---|---|
+| Logical connection and channels | In-process connection/context and channel-scoped state sufficient to preserve AMQP channel-local delivery tags, QoS, confirms, transactions and protocol error scope. No wire handshake is required in embedded mode. |
+| Exchanges | Direct, fanout, topic and headers exchanges; default exchange behaviour; declaration equivalence, passive checks, type/durability/auto-delete/internal/arguments validation; delete and binding lifecycle. |
+| Queues | Declare/passive declare, generated names, equivalence/precondition checks, bind/unbind, purge, delete, exclusive ownership, auto-delete and consumer-count/message-count results where exposed. |
+| Message envelope | Body plus all AMQP 0-9-1 content properties: content type/encoding, headers, delivery mode, priority, correlation/reply IDs, expiration, message ID, timestamp, type, user ID, app ID and cluster ID. Preserve absent versus empty values and protocol-width/type distinctions. |
+| Field values | AMQP field-table scalar types, byte arrays, decimal, timestamps, nested tables and arrays, including validation, limits and round-trip fidelity. |
+| Publish and routing | Exchange/routing-key selection, mandatory returns, unroutable handling, atomic routing outcomes, routing-key and header matching. Treat the deprecated/unsupported `immediate` flag according to the chosen compatibility profile and document it. |
+| Consumers | Consume/cancel, generated and caller tags, no-ack, exclusive, no-local behaviour, consumer lifecycle, fair dispatch policy if promised, and cancellation/close cleanup. |
+| Delivery and get | Push delivery and synchronous get, redelivery indication, non-zero delivery tags scoped to the logical channel, and preservation of complete message metadata. |
+| QoS/backpressure | Prefetch count and size, channel and consumer scopes, global semantics, zero/unlimited handling, outstanding-delivery accounting and no-ack interaction. |
+| Settlement | Ack, reject, multi-ack, requeue/discard, delivery ownership, unknown/wrong-channel tag failures, cancellation/close requeue rules and recovery behaviour. RabbitMQ `basic.nack` is an explicit extension. |
+| Recovery | `basic.recover` and requeue behaviour, with the selected 0-9-1 semantics. Requeue order and redelivery flags must be specified and tested. |
+| Publisher confirms | Confirm selection, sequence numbering, ack/nack outcomes, multiple confirms, mandatory return ordering, and interaction with transactions. Treat confirms as the documented broker/client extension profile. |
+| Transactions | Per-channel select/commit/rollback semantics for publishes and acknowledgements, atomicity boundaries, buffered operations, failure handling and incompatibility with confirm mode. No claim of cross-queue or distributed ACID semantics beyond the protocol/profile. |
+| Errors and lifecycle | Resource-not-found, precondition-failed, access-refused/unsupported outcomes as applicable; deterministic state preservation; channel versus connection failure scope; close/cancel cleanup. Embedded mode returns structured errors rather than wire close frames. |
+
+### 5.2 WebSocket transport surface
+
+The remote transport tranche must provide:
+
+- a browser-compatible WebSocket Secure connection path;
+- binary, ordered, full-duplex carriage of AMQP 0-9-1 protocol bytes;
+- an explicit subprotocol/framing decision, documented in an ADR and tested against actual clients;
+- AMQP protocol header, frame codec, content-frame fragmentation/reassembly, negotiated frame/channel limits, heartbeat/liveness and connection/channel state handling;
+- authentication and authorization consistent with the HyrxMQ endpoint; origin policy and browser CSP guidance;
+- bounded input/output buffers, backpressure, cancellation, close/error mapping and resource cleanup;
+- reconnect behaviour documented as a client/application responsibility unless automatic recovery is deliberately implemented and qualified;
+- end-to-end tests from a real browser runtime to the HyrxMQ WSS endpoint, plus independent AMQP client interoperability where the selected profile permits.
+
+The WSS path is a separate transport adapter over the same semantic contract. It MUST NOT introduce a JSON-over-WebSocket substitute for AMQP. A WebSocket message may contain a partial or multiple AMQP frames depending on the chosen byte-stream adapter; the codec must handle stream semantics rather than assuming one frame per WebSocket message.
+
+### 5.3 Explicit exclusions
+
+- Persistent queues, durable storage, WAL/journals, checkpointing, crash recovery and disk-backed message state.
+- Distributed clustering, consensus and cross-instance shared state.
+- AMQP 1.0, MQTT, STOMP or other protocols.
+- Simulation/application-specific schemas and policy.
+- Claiming that the embedded API is a network client.
+- Claiming that passing broker-side AMQP tests proves embedded semantic conformance.
+
+## 6. Work packages and dependency-ordered milestones
+
+### M0 — Source inventory, normative baseline and architecture decision
+
+**Purpose:** establish an accurate baseline and remove ambiguity before implementation.
+
+Tasks:
+1. Inventory every HyrxWASM C export, JS method, message field, exchange/queue operation and current test.
+2. Inspect the canonical Hyrx message model and AMQP adapter in the repository; identify reusable semantics and gaps without importing broker-only dependencies into WASM.
+3. Retrieve and pin the licensed AMQP 0-9-1 specification sources and relevant errata; record exact editions, URLs, hashes/licence notices and selected RabbitMQ extension documents.
+4. Build a requirement-by-requirement matrix for all AMQP classes/methods and relevant normative rules, with status: `IMPLEMENTED_AND_AMQP_TESTED`, `IMPLEMENTED_NOT_AMQP_VERIFIED`, `PARTIAL`, `MISSING`, `PROFILE_DECISION`, or `TRANSPORT_ONLY`.
+5. Define the embedded profile, volatile-state interpretation, supported extensions, unsupported/deprecated methods and compatibility targets.
+6. Decide the semantic-core placement and API/ABI evolution strategy.
+7. Decide WSS topology and framing/subprotocol approach; inspect existing HyrxMQ WSS server and in-repository client implementations before adding new client machinery.
+8. Record architecture decisions and a dependency graph for remaining work.
+
+**Acceptance:** complete source/export inventory; normative matrix has no unclassified in-scope requirements; architecture ADRs approved; no implementation work begins on disputed semantics.
+
+### M1 — Canonical AMQP message and field-value model
+
+Tasks:
+1. Implement a typed AMQP field-value representation including all required scalar/container types.
+2. Implement field-table/array validation, encoding, decoding and bounded resource limits.
+3. Implement complete content-property representation with exact absent/empty and type preservation.
+4. Define conversion between AMQP envelope and canonical Hyrx message without loss; document fields that are protocol metadata rather than routing state.
+5. Preserve message envelope fidelity through direct, fanout, topic and headers routing.
+6. Add versioned C ABI and JS facade operations; retain existing string-header convenience methods as compatibility helpers.
+7. Define safe limits for nesting, table size, key/value lengths, body size and allocation budgets.
+
+**Acceptance:** round-trip property/type tests; malformed and adversarial field-value tests; cross-route envelope fidelity; allocation-failure atomicity; no silent truncation or coercion.
+
+### M2 — Exchange, queue and binding semantics
+
+Tasks:
+1. Implement headers exchange `x-match=all/any` and required matching rules.
+2. Implement default exchange routing and required predeclared exchange profile.
+3. Implement exchange and queue declaration equivalence checks and passive declaration behaviour.
+4. Implement queue/exchange argument validation and deterministic precondition failures.
+5. Implement bind/unbind, duplicate binding semantics, exchange-to-exchange bindings if included in the selected profile, purge/delete and lifecycle semantics.
+6. Implement exclusive queue ownership, auto-delete and generated queue names where supported by the embedded profile.
+7. Ensure queue deletion, redeclaration and binding lifecycle cannot leave stale topology.
+8. Preserve volatile semantics for durability flags and document their meaning precisely.
+
+**Acceptance:** spec-derived routing/topology matrix; differential tests against a compatible broker for overlapping behaviour; independent reference model; state-preservation checks on every rejected operation.
+
+### M3 — Consumer, delivery, QoS and settlement semantics
+
+Tasks:
+1. Add logical connection/channel ownership and per-channel delivery-tag sequence spaces.
+2. Implement `basic.get`, consumer no-ack, exclusive, no-local and consume/cancel options.
+3. Implement prefetch count and size with channel/consumer/global scope and zero semantics.
+4. Implement multi-ack, reject/requeue/discard, RabbitMQ `basic.nack` extension and unknown/wrong-channel tag errors.
+5. Implement `basic.recover` and channel/connection close cleanup/requeue behaviour.
+6. Define redelivery flags, delivery order and consumer scheduling/fairness guarantees.
+7. Ensure all state transitions remain atomic under bounded-capacity and allocation failure.
+
+**Acceptance:** spec-derived state-machine models for single/multiple channels and consumers; all tag-scope, QoS, cancellation, requeue and close cases tested; model-based fuzz and bounded exhaustive traces pass.
+
+### M4 — Publish outcomes, confirms and transactions
+
+Tasks:
+1. Implement mandatory unroutable returns with full message envelope and deterministic return-before-confirm ordering where confirms are enabled.
+2. Define and implement publisher confirm mode, per-channel sequence numbering, ack/nack, multiple flag and exactly-one-terminal-outcome invariant.
+3. Implement transactional publish and acknowledgements with per-channel staging, commit and rollback.
+4. Enforce mutual exclusion between confirm and transaction modes.
+5. Define precise volatile in-memory commit boundary; do not imply durability.
+6. Test failure paths for capacity, allocation, routing, invalid resource and channel closure.
+
+**Acceptance:** independent confirm/transaction reference models; mandatory-return ordering tests; commit/rollback state snapshots; no duplicate or missing publisher outcomes; explicit extension classification.
+
+### M5 — AMQP operation facade and semantic error contract
+
+Tasks:
+1. Expose a coherent JS API for all in-scope embedded AMQP operations using familiar method semantics while retaining ergonomic typed methods.
+2. Define logical connection/channel objects, method preconditions, structured errors and lifecycle.
+3. Ensure error codes and failure scope map consistently to AMQP reply classes/codes where applicable.
+4. Ensure method ordering, passive checks, no-wait operations and resource lifecycle are deterministic.
+5. Document synchronous versus asynchronous operations and event/delivery scheduling.
+6. Add API compatibility tests and examples for publish/consume/get/ack/reject, routing, headers, QoS, confirms and transactions.
+
+**Acceptance:** every in-scope matrix row maps to an exposed operation or an explicitly internal semantic rule; API examples run against built WASM; errors are structured, stable and state-preserving.
+
+### M6 — Normative conformance and differential qualification
+
+Tasks:
+1. Build an AMQP semantic conformance suite independent of implementation code.
+2. Derive test vectors and state-machine oracles from the pinned normative specification and selected extension profile.
+3. Differential-test matching semantics against HyrxMQ's native AMQP adapter and a pinned external broker (RabbitMQ recommended) where semantics overlap.
+4. Classify intentional implementation differences and implementation-defined behaviour; do not treat a broker's undocumented behaviour as normative.
+5. Add fuzzing for field tables, properties, routing, method sequences, lifecycle, QoS, settlement, confirms and transactions.
+6. Expand bounded exhaustive models for multi-channel, multi-consumer, topology and failure transitions.
+7. Run native sanitizers, actual WASM tests, allocator exhaustion/recovery and browser runtime tests.
+8. Produce a requirement-to-source-to-test-to-evidence traceability report.
+
+**Acceptance:** no in-scope requirement remains `MISSING` or `PARTIAL`; every claimed feature has a passing normative test oracle; all deviations are explicitly documented and approved; no critical/high unresolved semantic defect.
+
+### M7 — AMQP 0-9-1 over WebSocket transport
+
+Tasks:
+1. Implement the selected WebSocket client/adapter using the existing transport/client abstractions where suitable.
+2. Define and implement binary framing/subprotocol negotiation and AMQP byte-stream adaptation.
+3. Reuse the existing AMQP codec/session semantics; do not fork message semantics.
+4. Implement WSS handshake, TLS certificate validation, authentication, origin/CSP policy, heartbeat/liveness, frame/channel limits and backpressure.
+5. Implement close/error propagation and deterministic cleanup of consumers, channels and outstanding deliveries.
+6. Add browser tests against the HyrxMQ WSS endpoint and pinned external AMQP/WSS fixtures.
+7. Document topology, endpoint configuration, security, browser compatibility and reconnect responsibilities.
+
+**Acceptance:** a browser application completes connection, authentication, channel open, declare/bind, publish, consume/deliver, ack/reject, QoS and orderly close over WSS; negative tests cover invalid handshake, malformed frames, oversized payloads, timeout, server close and abrupt browser/network loss. The embedded path continues to pass with networking disabled.
+
+### M8 — Documentation, release qualification and handover
+
+Tasks:
+1. Reconcile package README, AMQP conformance assessment, root README, architecture docs and examples.
+2. Publish the final supported feature/extension matrix and unsupported-feature list.
+3. Publish API/ABI versioning and migration notes.
+4. Record performance and memory measurements for embedded and WSS paths separately.
+5. Define deployment budgets and supported browser versions from measured evidence, not assumptions.
+6. Produce final qualification report and release disposition.
+
+**Acceptance:** documentation matches shipped behaviour; CI reproduces all required gates; release notes contain exact tested versions and evidence; no unsupported blanket compliance claim.
+
+## 7. Verification strategy
+
+Verification is layered; success at one layer does not substitute for another.
+
+| Layer | Required evidence |
+|---|---|
+| Canonical semantic model | Independent state-machine/reference models; invariants; bounded exhaustive exploration |
+| Native C engine | Regression suite, ASan/UBSan, allocation-failure injection, boundary tests |
+| Raw WASM ABI | Export inventory, ABI version checks, malformed-input tests, ownership and memory safety |
+| JavaScript facade | API contract tests, BigInt/typed-value fidelity, exception-safe allocation and lifecycle |
+| Browser embedded runtime | Chromium, Firefox, WebKit smoke and longer session/allocator soak; Web Worker coverage if supported |
+| AMQP semantic compatibility | Normative test vectors and requirement traceability; differential broker checks for overlapping behaviour |
+| WSS transport | Real browser-to-endpoint E2E, TLS/auth/origin/heartbeat/backpressure/close and hostile-input tests |
+| Performance/resource bounds | Separate embedded and WSS throughput/latency/memory budgets; no conflation of paths |
+
+Test oracles MUST NOT simply call the implementation under test to calculate expected results. Differential comparison with RabbitMQ is corroborating evidence, not a substitute for normative interpretation. Where broker-specific behaviour differs, the programme must identify whether the specification leaves the behaviour open, the broker adds an extension, or Hyrx is defective.
+
+## 8. Programme-wide definition of done
+
+The programme is complete only when all of the following are true:
+
+- Every in-scope normative requirement is classified and traceable.
+- Every required embedded semantic feature is implemented and tested.
+- No required message property or field value is silently lost, narrowed, stringified or defaulted.
+- Routing, queue lifecycle, consumer ownership, delivery tags, QoS, settlement, confirms and transactions pass independent state models.
+- Error and lifecycle semantics are deterministic and documented.
+- Existing ABI consumers remain compatible or have explicit versioned migration.
+- Embedded mode works with network APIs unavailable and does not initialise a socket.
+- WSS mode uses the same semantic contract and passes browser end-to-end interoperability tests.
+- Volatile-state behaviour is unambiguous; no persistence claim is implied by AMQP durability flags.
+- CI, documentation, release notes and evidence all agree.
+
+## 9. Governance, risks and sequencing
+
+- Implement in dependency order M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8. Parallelise only independent test/documentation work.
+- Do not begin M7 before M0 selects the WSS topology and M5 stabilises the session/API boundary. M6 semantic qualification may proceed incrementally before M7.
+- Do not rewrite the canonical Hyrx engine or duplicate the broker's protocol implementation merely to make WASM resemble the broker. Reuse semantic code where the toolchain and dependency footprint permit; record any necessary port.
+- Treat field-table complexity, channel-local state, transaction semantics, and WSS framing as high-risk areas requiring design review before implementation.
+- Keep resource limits explicit and fail closed. Every new typed structure and transaction buffer needs bounded allocation and failure-atomicity tests.
+- Preserve the existing native/WASM fuzz and soak qualification; extend rather than replace it.
+- No persistence, clustering or application-specific integration may be added under this programme.
+
+## 10. Normative and technical references
+
+- [AMQP 0-9-1 protocol specification and machine-readable specification downloads](https://www.rabbitmq.com/amqp-0-9-1-protocol)
+- [AMQP 0-9-1 specification (PDF)](https://www.rabbitmq.com/resources/specs/amqp0-9-1.pdf)
+- [AMQP 0-9-1 XML-derived method reference](https://www.rabbitmq.com/resources/specs/amqp-xml-doc0-9-1.pdf)
+- [RabbitMQ compatibility and conformance matrix](https://www.rabbitmq.com/docs/specification) — comparative implementation evidence, not the normative authority.
+- [RabbitMQ broker semantics](https://www.rabbitmq.com/docs/semantics) — implementation-specific clarification, especially transactions.
+- [RabbitMQ consumer acknowledgements and publisher confirms](https://www.rabbitmq.com/docs/confirms) — extension and operational semantics.
+
+At M0, pin the exact specification edition and licence notices in the repository. The links above are discovery references and do not replace the pinned source artefacts.
+
+## 11. Initial programme status
+
+All milestones are **NOT STARTED** pending M0 baseline verification. Existing HyrxWASM implementation and test evidence is retained as baseline evidence only; it is not retroactively promoted to AMQP semantic conformance.
+
+The earlier HyrxWASM assessment and package documentation must be reconciled as part of this programme so they no longer state that AMQP semantics are out of scope. The absence of a TCP client in embedded mode remains a deliberate property, not a gap.
