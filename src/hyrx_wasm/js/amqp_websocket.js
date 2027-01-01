@@ -55,14 +55,13 @@ export class AMQPWebSocketTransport {
         if (!settled) { settled = true; reject(new Error('AMQP WebSocket connection failed')); }
       };
       socket.onclose = event => {
-        const wasOpen = this.state === 'open';
         this.state = 'closed';
         const detail = Object.freeze({ code: event.code, reason: event.reason, wasClean: event.wasClean });
         for (const listener of this.closeListeners) listener(detail);
         if (!settled) {
           settled = true;
           reject(new Error(`AMQP WebSocket closed before opening (${event.code || 0})`));
-
+        }
       };
     });
   }
