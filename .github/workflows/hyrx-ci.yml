@@ -78,9 +78,6 @@ jobs:
       - name: Verify production authentication rejects implicit/default credentials
         run: bash scripts/production_auth_guard.sh
 
-      - name: Verify invalid persistence mode fails before listener bind
-        run: bash scripts/storage_mode_fail_closed.sh
-
       - name: Verify credential-file rotation without restart
         run: PYTHONPATH="$(python -c 'import site; print(site.getsitepackages()[0])')" pixi run python scripts/interop/credential_rotation_probe.py
 
@@ -94,47 +91,11 @@ jobs:
       - name: Measure paired plaintext and TLS transport overhead
         run: PYTHONPATH="$(python -c 'import site; print(site.getsitepackages()[0])')" pixi run python scripts/interop/tls_perf.py
 
-      - name: Verify opt-in Rust WAL broker restart recovery
-        run: PYTHON=python bash scripts/rust_wal_broker_harness.sh
-
-      - name: Verify read-only WAL failure containment
-        run: PYTHON=python bash scripts/disk_failure_harness.sh
-
-      - name: Verify M1.2 fsync and interrupted-recovery boundaries
-        run: PYTHON=python bash scripts/m1_2_crash_harness.sh
-
-      - name: Verify mid-run EROFS WAL failure containment
-        run: PYTHON=python bash scripts/erofs_failure_harness.sh
-
       - name: Run AMQP reply-code constants regression
         run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase6/amqp_constants_test.mojo
 
-      - name: Verify checkpoint publication process-crash boundaries
-        run: pixi run checkpoint-process-crash-test
-
-      - name: Verify checkpoint-covered WAL reclamation crash boundaries
-        run: pixi run checkpoint-reclaim-crash-test
-
-      - name: Verify Rust WAL-backed HyrxMQ journal
-        run: pixi run rust-wal-journal-test
-
-      - name: Reject reclaimed Rust WAL without a checkpoint
-        run: pixi run rust-wal-no-checkpoint-test
-
-      - name: Verify checkpoint commit before Rust WAL reclamation
-        run: pixi run checkpoint-wal-lifecycle-test
-
-      - name: Verify Router containment of checkpoint filesystem failure
-        run: pixi run router-checkpoint-filesystem-failure-test
-
-      - name: Verify Rust WAL segment sync failure containment
-        run: pixi run rust-wal-sync-failure-test
-
       - name: Run authenticated AMQP identity binding regression
         run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase10/authenticated_identity_test.mojo
-
-      - name: Run persistence crash and torn-tail regressions
-        run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase10/persistence_crash_test.mojo
 
       - name: Run Router regression tests
         run: pixi run test-router
@@ -148,9 +109,6 @@ jobs:
 
       - name: Run unsolicited SASL secure-ok protocol regression
         run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase7/secure_ok_invalid_state_test.mojo
-
-      - name: Validate storage configuration including rust-wal mode
-        run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase7/config_test.mojo
 
       - name: Validate assertion self-test harness
         run: pixi run bash scripts/test_group.sh tests/_selftest
@@ -201,7 +159,7 @@ jobs:
             node src/hyrx_wasm/tests/browser_smoke.cjs
 
   docker-mvp-image:
-    name: Build persistent broker image
+    name: Build ephemeral broker image
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -239,13 +197,12 @@ jobs:
       - name: Install pika
         run: python -m pip install pika
 
-      - name: Start broker with persistent volume
+      - name: Start broker with volatile in-memory state
         run: |
-          docker volume create hyrxmq-mvp-ci-data
           docker run -d --name hyrxmq-mvp-ci \
             -p 5673:5672 \
             -e HYRXMQ_USERS=admin:ci-test-only-credential,alice:ci-alice-only-credential \
-            -v hyrxmq-mvp-ci-data:/var/lib/hyrxmq hyrxmq:mvp
+            hyrxmq:mvp
           for attempt in $(seq 1 60); do
             state="$(docker inspect --format='{{.State.Health.Status}}' hyrxmq-mvp-ci)"
             [ "$state" = healthy ] && exit 0
@@ -257,56 +214,6 @@ jobs:
 
       - name: Verify authenticated AMQP user_id binding over live TCP
         run: python tests/interop/authenticated_identity_probe.py
-
-      - name: Publish a persistent AMQP message
-        run: |
-          python - <<'PY'
-          import pika
-          c = pika.BlockingConnection(pika.ConnectionParameters(
-              "127.0.0.1", 5673,
-              credentials=pika.PlainCredentials("admin", "ci-test-only-credential"),
-              connection_attempts=10, retry_delay=1, socket_timeout=5))
-          ch = c.channel()
-          ch.queue_declare(queue="mvp-docker-recovery", durable=True)
-          ch.confirm_delivery()
-          # In Pika's BlockingChannel confirm mode, success is signalled
-          # by the absence of NackError; the return value is not a portable
-          # success boolean across supported Pika versions.
-          ch.basic_publish(
-              exchange="", routing_key="mvp-docker-recovery",
-              body=b"hyrxmq-container-restart-survives",
-              properties=pika.BasicProperties(delivery_mode=2))
-          c.close()
-          PY
-
-      - name: Replace broker container and wait for recovery
-        run: |
-          docker restart hyrxmq-mvp-ci
-          for attempt in $(seq 1 60); do
-            state="$(docker inspect --format='{{.State.Health.Status}}' hyrxmq-mvp-ci)"
-            [ "$state" = healthy ] && exit 0
-            [ "$state" = unhealthy ] && docker logs hyrxmq-mvp-ci && exit 1
-            sleep 2
-          done
-          docker logs hyrxmq-mvp-ci
-          exit 1
-
-      - name: Consume the message recovered from the Docker volume
-        run: |
-          python - <<'PY'
-          import pika
-          c = pika.BlockingConnection(pika.ConnectionParameters(
-              "127.0.0.1", 5673,
-              credentials=pika.PlainCredentials("admin", "ci-test-only-credential"),
-              connection_attempts=10, retry_delay=1, socket_timeout=5))
-          ch = c.channel()
-          method, props, body = ch.basic_get("mvp-docker-recovery", auto_ack=False)
-          assert method is not None, "durable message missing after container restart"
-          assert body == b"hyrxmq-container-restart-survives", body
-          ch.basic_ack(method.delivery_tag)
-          c.close()
-          print("DOCKER_AMQP_RESTART_RECOVERY=PASS")
-          PY
 
       - name: Qualify live silent-peer heartbeat expiry
         env:
