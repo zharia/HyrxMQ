@@ -62,6 +62,16 @@ test('AMQP frame stream schedules heartbeat frames at half the negotiated interv
   assert.equal(heartbeat.channel, 0);
   stream.close();
   assert.equal(stream.heartbeatTimer, null);
+
+  const transport2 = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
+  const stream2 = new AMQPWebSocketFrameStream(transport2);
+  const connecting2 = stream2.connect();
+  const socket2 = FakeWebSocket.latest;
+  socket2.open('amqp');
+  await connecting2;
+  stream2.startHeartbeat(1);
+  socket2.close();
+  assert.equal(stream2.heartbeatTimer, null);
 });
 
 test('RFC 7395 transport requires secure URL and AMQP subprotocol', () => {
