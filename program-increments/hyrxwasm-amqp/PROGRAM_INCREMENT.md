@@ -547,3 +547,22 @@ The RFC 7395 frame stream now schedules heartbeat frames at half the negotiated 
 ### M7 mandatory Basic returns
 
 The WebSocket channel now permits mandatory Basic publishes and assembles basic.return method/header/body frames. When publisher confirms are enabled, return frames are demultiplexed while waiting for ack/nack, then exposed through nextReturn(). A mock-broker test verifies the original content/properties and the return-before-confirm ordering. Remaining M7 gaps are unsolicited multi-channel dispatch, additional SASL mechanisms and live broker/browser interoperability.
+
+## Current programme checkpoint — 1 January 2027
+
+**Raw ABI:** 1.4, 40 exports.  
+**Current CI status:** not yet qualified for the accumulated ABI 1.4 / embedded semantics / WebSocket client changes. Do not infer a pass from earlier commits.
+
+| Milestone | Current disposition | Remaining acceptance work |
+|---|---|---|
+| M0 — sources and architecture | PARTIAL | XML/PDF commit, Git blob IDs and SHA-256 are pinned; finish errata crosswalk and method/field obligation disposition |
+| M1 — canonical message/field model | IMPLEMENTED SUBSET | Basic properties and RabbitMQ field-value profile are persisted through WASM; complete normative vectors and broker differential checks |
+| M2 — exchange/queue/binding | IMPLEMENTED SUBSET | Direct/fanout/topic/headers, typed x-match bindings, declaration equivalence subset and queue purge; finish declaration flags, queue/exchange args, full method preconditions |
+| M3 — consumers/delivery/QoS/settlement | IMPLEMENTED SUBSET | Channel tags, basic.get, no-ack/exclusive consumers, count QoS, ack/multi-ack/nack/recover; finish no-local, byte QoS and full requeue/discard semantics |
+| M4 — returns/confirms/transactions | PARTIAL | Embedded mandatory returns and synchronous confirms; WebSocket mandatory returns, confirms and transactions; embedded atomic transactions remain unimplemented |
+| M5 — operation facade/errors | PARTIAL | Structured AMQP errors and channel isolation exist; exhaustive connection/channel error choreography remains |
+| M6 — conformance/differential qualification | NOT COMPLETE | Complete normative method/field assertions, broker differential suite and browser/WSS interoperability |
+| M7 — RFC 7395 WebSocket client | IMPLEMENTED SUBSET | Connection/channel handshake, PLAIN, heartbeat, topology, Basic publish/get/consume, confirms/transactions/returns; unsolicited multi-channel dispatch, other SASL mechanisms and live broker/browser proof |
+| M8 — release/handover | IN PROGRESS | Documentation is current; final qualification, version/release artefacts and handover checklist remain |
+
+The PI is **not complete**. The implementation has advanced materially beyond the M0 documentation-only checkpoint, but normative qualification and the remaining semantic/transport gaps above are release blockers. The next execution batch is CI repair/qualification for the accumulated code, followed by method/field conformance and live broker/browser interoperability.
