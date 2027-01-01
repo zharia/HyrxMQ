@@ -16,7 +16,7 @@ func getenv(name, fallback string) string {
 	return fallback
 }
 
-func dialTracked(url string) (amqp.Connection, net.Conn, error) {
+func dialTracked(url string) (*amqp.Connection, net.Conn, error) {
 	var raw net.Conn
 	cfg := amqp.Config{
 		Heartbeat: 2 * time.Second,
@@ -29,7 +29,7 @@ func dialTracked(url string) (amqp.Connection, net.Conn, error) {
 		},
 	}
 	conn, err := amqp.DialConfig(url, cfg)
-	return *conn, raw, err
+	return conn, raw, err
 }
 
 func main() {
