@@ -304,7 +304,14 @@ export class AMQPEmbeddedChannel {
       if (typeof name !== 'string' || name === '') this._fail(AMQP_REPLY.ACCESS_REFUSED, 'The default exchange is accessible only through basic.publish', 40, 10);
       if (!['direct', 'fanout', 'topic', 'headers'].includes(type)) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, `Unsupported exchange type: ${type}`, 40, 10);
       const args = fieldTable(options.arguments ?? new Map());
-      if (args.size) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Exchange declaration arguments are not yet supported by the embedded profile', 40, 10);
+      if (args.size > 1 || (args.size === 1 && !args.has('alternate-exchange'))) {
+        this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Only the alternate-exchange declaration argument is supported by the embedded profile', 40, 10);
+      }
+      const alternate = alternateExchangeName(args);
+      if (alternate === name) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'An exchange cannot be its own alternate exchange', 40, 10);
+      if (alternate && !this.exchangeTypes.has(alternate) && !this.engine.hasExchange(alternate)) {
+        this._fail(AMQP_REPLY.NOT_FOUND, `Alternate exchange ${alternate} does not exist`, 40, 10);
+      }
       if (options.passive) {
         if (!this.exchangeTypes.has(name) && !this.engine.hasExchange(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${name} does not exist`, 40, 10);
         const existing = this.connection.exchangeMetadata.get(name);
