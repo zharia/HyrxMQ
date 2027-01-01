@@ -1173,8 +1173,10 @@ def test_wss_close_codes() raises:
     upgrade_check(client, slot)
 
     check(server.step(slot) == 1, "the protocol-header dose dispatches")
+    print("WSS_CLOSE_SERVED_BEFORE_DRIVE=" + String(server.served))
     var dispatched = server.drive(slot, WSS_HANDSHAKE_FRAME_COUNT() + 2)
     print("WSS_CLOSE_DISPATCHED=" + String(dispatched))
+    print("WSS_CLOSE_SERVED_AFTER_DRIVE=" + String(server.served))
     print("WSS_CLOSE_HANDSHAKE_COUNT=" + String(WSS_HANDSHAKE_FRAME_COUNT()))
     print("WSS_CLOSE_FRAME_MAX=" + String(WSS_TEST_FRAME_MAX()))
     print("WSS_CLOSE_PAD_BYTES=" + String(WSS_PAD_BYTES()))
