@@ -532,3 +532,8 @@ The WebSocket client now implements connection and channel negotiation plus exch
 ### ABI 1.4 current state
 
 The current ABI is 1.4 with 40 exports. ABI 1.3/39-export entries above are historical milestones. ABI 1.4 adds hyrx_purge_queue; the 40-export matrix is authoritative. Native and actual-WASM tests have been extended for queue purge, but the complete CI run for the accumulated source changes remains pending. No CI pass is claimed.
+
+
+### M7 publisher-confirm and transaction methods
+
+The remote WebSocket channel now implements confirm.select/confirm.select-ok, sequence assignment, individual and cumulative Basic ack/nack confirm processing, waitForConfirm/waitForConfirms, and tx.select/commit/rollback with protocol mutual-exclusion checks. The mock broker test covers successful confirms, wait semantics and transaction methods. Mandatory-return processing, heartbeat scheduling and interleaved multi-channel event dispatch remain outstanding.
