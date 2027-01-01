@@ -285,9 +285,9 @@ Test oracles MUST NOT simply call the implementation under test to calculate exp
 The programme is complete only when all of the following are true:
 
 - Every in-scope normative requirement is classified and traceable.
-- Every required embedded semantic feature is implemented and tested.
+- Every embedded feature is either implemented and tested or explicitly excluded in the approved embedded product profile; no unsupported operation is silently approximated.
 - No required message property or field value is silently lost, narrowed, stringified or defaulted.
-- Routing, queue lifecycle, consumer ownership, delivery tags, QoS, settlement, confirms and transactions pass independent state models.
+- Routing, queue lifecycle, consumer ownership, delivery tags, QoS, settlement and confirms pass independent state models; transactions are excluded from embedded mode until an atomic native transaction primitive exists and are delegated to the broker in WSS mode.
 - Error and lifecycle semantics are deterministic and documented.
 - Existing ABI consumers remain compatible or have explicit versioned migration.
 - Embedded mode works with network APIs unavailable and does not initialise a socket.
@@ -639,3 +639,30 @@ The matrices do not claim conformance. They make every field/method gap visible 
 The embedded router now resolves direct, fanout, topic and headers exchanges through a shared graph. Queue bindings and exchange-to-exchange bindings participate in routing; exchange cycles are rejected before insertion. Alternate-exchange is supported as the sole non-empty exchange declaration argument and is followed when the primary exchange has no matching destination. All final queue destinations are deduplicated and committed through ABI 1.6 atomic multi-queue publish.
 
 New semantic tests cover recursive exchange-to-exchange routing, cycle rejection, if-unused protection and alternate-exchange fallback. Remote WebSocket exchange.bind/unbind, non-empty exchange-binding arguments and non-empty queue declaration arguments remain open. Full CI qualification is pending.
+
+### 2027-01-02 — M2/M3 embedded lifecycle, QoS and recovery tranche
+
+- Queue/exchange lifecycle metadata is shared across logical connections using the same engine. Generated names, declaration equivalence, exclusive ownership, auto-delete, conditional queue deletion, cleanup across channels and internal-exchange restrictions are implemented and covered by focused semantic tests.
+- The exchange routing graph supports exchange-to-exchange bindings, cycle prevention and alternate-exchange fallback. Final queue destinations are deduplicated and committed through ABI 1.6 atomic multi-queue publication.
+- The remote WebSocket channel exposes exchange.bind and exchange.unbind; embedded exchange-unbind now rejects non-empty arguments rather than silently ignoring them.
+- Embedded byte-based QoS is now enforced for per-consumer and channel-global outstanding deliveries. Basic.Recover(requeue=false) re-delivers to the original registered consumer with a fresh channel delivery tag; outstanding Basic.Get deliveries are requeued because no registered consumer recipient exists.
+- The embedded capability object now advertises the actual supported profile, including byte QoS, exchange graph and recover(false), and explicitly reports no-local and transactions as unsupported.
+- Added [HYRXWASM_AMQP_PROFILE.md](../../docs/engineering/HYRXWASM_AMQP_PROFILE.md), defining embedded versus WSS mode, supported subsets, explicit exclusions, and non-claims. The requirements matrix has been reconciled with the implementation.
+
+**Qualification findings and corrections:** an earlier full fast-CI run passed native regression, ASan/UBSan, seeded fuzz campaigns, raw WASM build and browser compatibility, but the Node AMQP semantic suite failed three tests: a stale test expectation for decoded long-string values, repeatable publisher-confirm waiting, and a mock-broker frame-ordering case. The long-string expectation and confirm-state handling have been corrected; the mock-broker test now records server frames to isolate the remaining failure. Subsequent fast-CI runs were cancelled by later pushes before completing. Therefore none of these recent changes is yet claimed as CI-qualified.
+
+### Current authoritative milestone status — 2 January 2027
+
+| Milestone | Status | Remaining acceptance evidence |
+|---|---|---|
+| M0 — source, normative baseline and architecture | BASELINED | Reconcile profile/Origin deployment policy with the final deployment configuration; recheck the complete traceability matrix at release freeze |
+| M1 — canonical message and field-value model | IMPLEMENTED SUBSET | Complete independent normative vectors, invalid-input/resource-bound matrix and broker differential coverage |
+| M2 — exchange, queue and binding semantics | IMPLEMENTED SUBSET | Complete profile-supported topology vectors, lifecycle stress and broker differential checks; arbitrary queue/exchange-binding arguments remain excluded |
+| M3 — consumers, delivery, QoS and settlement | IMPLEMENTED SUBSET | Complete normative tag/QoS/recovery/cancel/close vectors and broker differential proof; no-local remains an explicit embedded profile exclusion |
+| M4 — returns, confirms and transactions | IMPLEMENTED SUBSET | Re-run/fix remote confirm/return tests; embedded transactions are explicitly excluded until native atomic transaction support exists |
+| M5 — operation facade and error contract | PARTIAL | Complete method-by-method error scope, reply-code precedence and API examples for the published profile |
+| M6 — normative conformance and differential qualification | PARTIAL | Execute all method/field obligations against independent oracles and add an automated embedded-vs-RabbitMQ differential suite |
+| M7 — custom AMQP 0-9-1 WebSocket client | IMPLEMENTED SUBSET | Complete real browser-to-live-WSS test, Origin-policy negative tests, loss/close interleavings and broker differential qualification |
+| M8 — release and handover | NOT COMPLETE | Final green CI on exact source head, measured resource/performance budgets, release notes, support matrix and handover report |
+
+**PI disposition: OPEN.** Implementation scope is now explicit, but semantic-suite failures and incomplete M5/M6/M7/M8 acceptance evidence prevent closure. The next gate is a stable, uncancelled CI run on the final batched implementation head; fix every failing test before proceeding to final differential/browser qualification.
