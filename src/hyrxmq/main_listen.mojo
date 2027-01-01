@@ -45,7 +45,10 @@ from hyrx.core.storage import (
 )
 from hyrxmq.config import HyrxMQConfig
 from hyrxmq.listener import AMQPListener, UDSAMQPListener, WSSAMQPListener
-from hyrxmq.shutdown import install_shutdown_signal_handler
+from hyrxmq.shutdown import (
+    install_shutdown_signal_handler,
+    install_shutdown_signal_handler_exit,
+)
 from hyrxmq.logging import emit_log, log_level_rank
 from hyrx.core.storage import FileSystemOps
 
