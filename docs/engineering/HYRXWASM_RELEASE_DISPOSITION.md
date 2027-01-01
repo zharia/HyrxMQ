@@ -109,3 +109,8 @@ The latest source increment adds raw exact-maximum prefetch (65,536), over-limit
 ## ABI-10 release evidence
 
 Full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585) passed all four jobs on source commit `8e77d7dcd0d4b5473620c57eedcb2a2dbde498aa`. The raw actual-WASM smoke passed maximum prefetch 65,536, rejected 65,537, rejected an unknown nonzero consumer paired with a valid tag, round-tripped UINT64_MAX message identity, accepted 16 metadata headers and rejected 17 without partial publication. The 250,000-cycle soak passed in 1,282.8 ms with 1,900,544 bytes stable post-warm-up memory; bounded exhaustion/recovery passed with 14 allocations and 7 reuse operations.
+
+
+## Final repository-head verification
+
+After the ABI-10 source qualification in CI [#531091](https://github.com/zharia/HyrxMQ/actions/runs/53109131585), the qualification documentation and HyrxWASM README were reconciled. Full-repository CI [#531097](https://github.com/zharia/HyrxMQ/actions/runs/53109724875) then passed all four jobs on documentation head `6fc66b1a3e6e3a59bccd86afbd5a2e6eb1f265fc`. No source-code changes followed the ABI-10 source commit. The final release-disposition document update is documentation-only.
