@@ -566,13 +566,13 @@ struct AMQPConnServing[Conn: AMQPConn]:
         return expired^
 
     def check_heartbeats(mut self):
-        """Send one heartbeat frame on each connection idle for >= interval.
+        """Send heartbeats on each connection's negotiated cadence.
 
-        Server-initiated liveness (0026), no timer thread: the event-driven
-        loop calls this after every poll wait. A connection whose last
-        heartbeat send is at least `_heartbeat_interval_ms` old receives a
-        single heartbeat frame (type 8, channel 0, size 0). Per-connection
-        send failures are swallowed; teardown stays with the dose/idle path.
+        The AMQP tune-ok value is per connection: a client may negotiate a
+        shorter interval than the server's advertised ceiling. Use half that
+        negotiated interval so scheduler jitter and poll cadence cannot race
+        the client's two-interval liveness deadline. A negotiated zero disables
+        heartbeats for that connection.
         """
         if self._heartbeat_interval_ms <= 0:
             return
@@ -580,24 +580,27 @@ struct AMQPConnServing[Conn: AMQPConn]:
         for slot in range(len(self._conns)):
             if self._closed[slot]:
                 continue
-            # Read the last-send stamp in its own try: the dict read raises
-            # DictKeyError, which must not mix with send_bytes' Error below.
+            var conn_id: UInt64 = 0
+            var heartbeat_interval_ms = 0
             var last_sent = -1
             try:
                 if not self._conns[slot].__bool__():
                     continue
-                var conn_id = self._conns[slot].value().conn_id()
+                conn_id = self._conns[slot].value().conn_id()
+                var negotiated_secs = self._service.negotiated_heartbeat(conn_id)
+                if negotiated_secs <= 0:
+                    continue
+                heartbeat_interval_ms = negotiated_secs * 500
                 if conn_id not in self._last_heartbeat_sent:
                     continue
                 last_sent = self._last_heartbeat_sent[conn_id]
             except:
                 continue
-            if now - last_sent >= self._heartbeat_interval_ms:
+            if now - last_sent >= heartbeat_interval_ms:
                 try:
                     var hb = AMQPFrameCodec.encode_heartbeat(0)
                     self._conns[slot].value().send_bytes(hb^)
-                    var cid = self._conns[slot].value().conn_id()
-                    self._last_heartbeat_sent[cid] = now
+                    self._last_heartbeat_sent[conn_id] = now
                 except:
                     continue
 
