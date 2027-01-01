@@ -443,4 +443,4 @@ envelope in PR5.
 
 ### Latest WSS fixture correction
 
-The WSS test fixture now uses the AMQP minimum valid `frame_max` of 4096. The prior 512-byte fixture was invalid under the production configuration validator. Requalification is running in [fast CI #717](https://github.com/zharia/HyrxMQ/actions/runs/53198188398).
+The WSS test fixture now uses the AMQP minimum valid `frame_max` of 4096. The prior 512-byte fixture was invalid under the production configuration validator. Requalification is running in [fast CI #718](https://github.com/zharia/HyrxMQ/actions/runs/53198579679).
