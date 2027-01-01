@@ -46,6 +46,11 @@ RUN set -eux; \
 
 FROM ubuntu:26.04@sha256:2431ef40ba297198424288808116592542a461063c4abe97e2bbe048582b8d49 AS runtime
 
+# Ubuntu's minimal Canonical base image currently carries /usr/bin/pebble,
+# unrelated to HyrxMQ. Its bundled Go stdlib has HIGH advisories, so exclude
+# this unneeded service-manager binary from the shipped runtime filesystem.
+RUN rm -f /usr/bin/pebble
+
 RUN apt-get update && apt-get -y upgrade && apt-get install -y --no-install-recommends \
       libgomp1 ca-certificates bash && \
     rm -rf /var/lib/apt/lists/*
