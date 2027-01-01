@@ -27,7 +27,7 @@ run_rejected() {
     echo "FAIL: production auth guard did not reject $label" >&2
     exit 1
   fi
-  if grep -Fq "listening on" "$output_file"; then
+  if grep -Fq '"message":"listener.started"' "$output_file"; then
     cat "$output_file" >&2
     rm -f "$output_file"
     echo "FAIL: listener bound despite rejected $label" >&2
