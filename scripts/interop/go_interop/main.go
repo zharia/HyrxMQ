@@ -293,7 +293,7 @@ func run(ctx context.Context) error {
     if err := firstReject.Reject(true); err != nil {
         return fmt.Errorf("basic.reject(requeue=true): %w", err)
     }
-    redelivery, ok, err := ch.Get(rejectQueue, false)
+    redelivery, ok, err = ch.Get(rejectQueue, false)
     if err != nil || !ok {
         return fmt.Errorf("reject redelivery get: ok=%v err=%v", ok, err)
     }
