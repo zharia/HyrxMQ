@@ -442,6 +442,39 @@ export class AMQPEmbeddedChannel {
     });
   }
 
+
+  negativeAcknowledge(deliveryTag, { multiple = false, requeue = true } = {}) {
+    return this._operation(() => {
+      if (requeue !== true) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Dead-letter semantics are not implemented by the embedded engine', 60, 120);
+      const target = BigInt(deliveryTag);
+      const targets = [...this.pendingDeliveries.entries()]
+        .filter(([tag]) => multiple ? tag <= target : tag === target);
+      if (!targets.length) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Delivery tag is not outstanding on this channel', 60, 120);
+      for (const [tag, item] of targets) {
+        if (!this.engine.reject(item.consumerId, item.engineTag)) {
+          this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Engine rejected a negative acknowledgement', 60, 120);
+        }
+        this.pendingDeliveries.delete(tag);
+        this._finishAutoCancel(item);
+      }
+      return true;
+    });
+  }
+
+  recover(requeue = true) {
+    return this._operation(() => {
+      if (!requeue) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'basic.recover(requeue=false) is outside the embedded profile', 60, 100);
+      for (const [tag, item] of this.pendingDeliveries) {
+        if (!this.engine.reject(item.consumerId, item.engineTag)) {
+          this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Engine could not requeue a recovered delivery', 60, 100);
+        }
+        this.pendingDeliveries.delete(tag);
+        this._finishAutoCancel(item);
+      }
+      return true;
+    });
+  }
+
   cancel(consumerTag) {
     return this._operation(() => {
       const consumer = this.consumers.get(consumerTag);
