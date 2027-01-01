@@ -200,6 +200,7 @@ export class AMQPWebSocketClient {
       const openReader = new Reader(opened.fields);
       this.knownHosts = openReader.shortstr();
       if (openReader.remaining !== 0) throw new TypeError('Trailing bytes in connection.open-ok');
+      this.stream.startHeartbeatMonitoring();
       this.state = 'open';
       return Object.freeze({
         serverProperties: this.serverProperties,
