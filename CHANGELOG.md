@@ -157,3 +157,10 @@ HyrxMQ is the fastest overall (19.5% ahead of RabbitMQ on the geomean, ~5.6×
 ahead of LavinMQ), wins every concurrency band, and is fastest in 50 of 80
 cells (tied 5, behind 25 — all ≤1.31×). Full report:
 `benchmarks/perf/three_broker/REPORT_FINAL2.md`.
+
+### WSS integration qualification
+
+- The WSS fixture now uses the AMQP minimum frame ceiling (4096), valid
+  heartbeat-frame padding for the carrier's full read quota, and a close-dose
+  assertion that distinguishes normal dispatch from terminal EOF.
+- Requalification is running in [fast CI #716](https://github.com/zharia/HyrxMQ/actions/runs/53197603602).
