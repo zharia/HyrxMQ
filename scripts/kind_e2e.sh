@@ -84,7 +84,7 @@ for f in namespace configmap secret deployment service; do
     # The checked-in manifest remains a release template; no floating :latest
     # image is used by this qualification run.
     TEMP_DEPLOYMENT="$(mktemp)"
-    sed "s|image: hyrxmq:latest|image: ${IMAGE}|" "${ROOT}/k8s/deployment.yaml" > "${TEMP_DEPLOYMENT}"
+    sed -E "s|image: .*|image: ${IMAGE}|" "${ROOT}/k8s/deployment.yaml" > "${TEMP_DEPLOYMENT}"
     if kubectl --context "${CTX}" apply -f "${TEMP_DEPLOYMENT}" >/dev/null 2>&1; then
       info "applied k8s/deployment.yaml with image ${IMAGE}"
     else
