@@ -1,7 +1,7 @@
 # HyrxWASM Deployment Envelope
 
 **Status:** technical limits documented; deployment-specific session and memory budgets remain undecided.  
-**Current CI evidence:** full-repository run [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414), all four jobs passed; browser engine results are in [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md).
+**Current CI evidence:** full-repository run [53106438681](https://github.com/zharia/HyrxMQ/actions/runs/53106438681), all four jobs passed; browser engine results are in [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md).
 
 ## Established component contract
 
@@ -62,3 +62,6 @@ The latest full-repository CI run [53041410414](https://github.com/zharia/HyrxMQ
 
 
 The latest run [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414) also passed ABI-05 raw pointer-position tests, including NULL argument positions for bind/unbind and metadata publishing, invalid consumer identities, and NULL output buffers for valid deliveries. The tests verify state preservation and exact error codes.
+
+
+The latest full-repository verification [53106438681](https://github.com/zharia/HyrxMQ/actions/runs/53106438681) passed all four jobs on source commit `6b8dd22431713862f93162e50365ec619d3f7d37`, including the exchange-routed live-delivery allocation-failure sequence. A subsequent raw ABI smoke increment (`62e2383ed03c7dca251a010dea96e01f17b02795`) adds repeated zero-size allocator and invalid-delivery accessor checks; it is awaiting CI and does not alter the established deployment envelope.
