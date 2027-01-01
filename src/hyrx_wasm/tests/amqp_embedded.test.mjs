@@ -253,6 +253,35 @@ test('embedded generated queues, exclusive ownership and connection cleanup', ()
 });
 
 
+
+test('embedded exchange-to-exchange and alternate-exchange routing are recursive and cycle-safe', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareQueue('e2e-q');
+  channel.declareExchange('source', 'direct');
+  channel.declareExchange('destination', 'fanout');
+  channel.bindQueue('e2e-q', 'destination', '');
+  assert.equal(channel.bindExchange('destination', 'source', 'route'), true);
+  assert.equal(channel.publish('source', 'route', 'through-e2e').routed, 1);
+  assert.throws(() => channel.bindExchange('source', 'destination', ''),
+    error => error.replyCode === 406);
+  assert.throws(() => channel.deleteExchange('destination', { ifUnused: true }),
+    error => error.replyCode === 406);
+
+  const fallback = connection.createChannel();
+  fallback.declareQueue('alternate-q');
+  fallback.declareExchange('fallback', 'direct');
+  fallback.bindQueue('alternate-q', 'fallback', 'fallback-key');
+  fallback.declareExchange('primary', 'topic', {
+    arguments: new Map([['alternate-exchange', field('longstr', 'fallback')]])
+  });
+  const routed = fallback.publish('primary', 'unmatched.key', 'via-alternate', { mandatory: true });
+  assert.equal(routed.routed, 1);
+  assert.equal(routed.returned, null);
+  connection.close();
+});
+
 test('exclusive queue access is restricted to its declaring logical connection', () => {
   const engine = fakeEngine();
   const ownerConnection = new AMQPEmbeddedConnection(engine);
