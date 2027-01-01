@@ -151,12 +151,20 @@ kubectl --context "${CTX}" -n "${NS}" logs "${POD}" > /tmp/kind_e2e_logs_before.
 info "log before delete:"; sed 's/^/    /' /tmp/kind_e2e_logs_before.txt
 T0=$(date -u +%s)
 kubectl --context "${CTX}" -n "${NS}" delete pod "${POD}" --wait=false >/dev/null 2>&1
-# Poll to capture the terminal container state before the object disappears.
+# Capture both the terminal container state and its shutdown output WHILE
+# the Pod still exists. Once deletion completes Kubernetes may already have
+# reaped the Pod object, making a later kubectl logs call return nothing.
 LAST_JSON=""
+: > /tmp/kind_e2e_logs_after.txt
 for _ in $(seq 1 $((GRACE * 4))); do
   J="$(kubectl --context "${CTX}" -n "${NS}" get pod "${POD}" -o json 2>/dev/null)"
-  [ -n "${J}" ] && LAST_JSON="${J}"
-  [ -z "${J}" ] && break
+  if [ -n "${J}" ]; then
+    LAST_JSON="${J}"
+    kubectl --context "${CTX}" -n "${NS}" logs "${POD}" >> /tmp/kind_e2e_logs_after.txt 2>&1 || true
+    kubectl --context "${CTX}" -n "${NS}" logs "${POD}" --previous >> /tmp/kind_e2e_logs_after.txt 2>&1 || true
+  else
+    break
+  fi
   sleep 0.25
 done
 T1=$(date -u +%s); ELAPSED=$((T1 - T0))
@@ -168,12 +176,14 @@ try:
 except Exception: print("unknown")' 2>/dev/null)"
 echo "  deletion elapsed=${ELAPSED}s exitCode=${EXIT_CODE:-unknown}"
 # Capture the terminating container's logs (may be empty if already reaped).
-kubectl --context "${CTX}" -n "${NS}" logs "${POD}" --previous > /tmp/kind_e2e_logs_after.txt 2>&1 || true
+kubectl --context "${CTX}" -n "${NS}" logs "${POD}" --previous >> /tmp/kind_e2e_logs_after.txt 2>&1 || true
 kubectl --context "${CTX}" -n "${NS}" logs "${POD}" >> /tmp/kind_e2e_logs_after.txt 2>&1 || true
+info "shutdown logs captured during termination:"
+sed 's/^/    /' /tmp/kind_e2e_logs_after.txt
 
 PRESTOP_FAIL="$(kubectl --context "${CTX}" -n "${NS}" get events --field-selector \
   reason=FailedPreStopHook -o jsonpath='{.items[*].reason}' 2>/dev/null)"
-SHUTDOWN_LOG="$(grep -iE 'shut|drain|terminat|bye|stopping' /tmp/kind_e2e_logs_before.txt /tmp/kind_e2e_logs_after.txt 2>/dev/null || true)"
+SHUTDOWN_LOG="$(grep -iE 'listener.shutdown|shut|drain|terminat|bye|stopping' /tmp/kind_e2e_logs_before.txt /tmp/kind_e2e_logs_after.txt 2>/dev/null || true)"
 
 case "${EXIT_CODE}" in
   0|143) pass "graceful exit code=${EXIT_CODE} (SIGTERM honoured)" ;;
