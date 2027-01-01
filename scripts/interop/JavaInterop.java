@@ -93,6 +93,73 @@ public class JavaInterop {
         return context;
     }
 
+    static void probeInFlightDisconnect(ConnectionFactory factory) {
+        Connection first = null;
+        Connection second = null;
+        try {
+            first = factory.newConnection();
+            Channel firstChannel = first.createChannel();
+            final String queue = "java-inflight-" + java.util.UUID.randomUUID();
+            final byte[] body = "java-inflight-redelivery".getBytes(StandardCharsets.UTF_8);
+            firstChannel.queueDeclare(queue, false, false, false, (Map<String, Object>) null);
+            final BlockingQueue<Boolean> received = new LinkedBlockingQueue<>();
+            final AtomicReference<byte[]> firstBody = new AtomicReference<>();
+            firstChannel.basicConsume(queue, false, new DefaultConsumer(firstChannel) {
+                @Override
+                public void handleDelivery(String consumerTag, Envelope envelope,
+                                           AMQP.BasicProperties properties, byte[] deliveryBody)
+                        throws java.io.IOException {
+                    firstBody.set(deliveryBody.clone());
+                    // Deliberately do not acknowledge. Connection loss must requeue it.
+                    received.add(envelope.isRedeliver());
+                }
+            });
+            firstChannel.basicPublish("", queue, null, body);
+            Boolean alreadyRedelivered = received.poll(10, TimeUnit.SECONDS);
+            if (alreadyRedelivered == null) {
+                throw new IllegalStateException("first unacknowledged delivery timed out");
+            }
+            if (!java.util.Arrays.equals(firstBody.get(), body)) {
+                throw new IllegalStateException("first delivery body mismatch");
+            }
+
+            // Abort the transport without sending basic.ack or connection.close.
+            first.abort();
+            Thread.sleep(150);
+
+            second = factory.newConnection();
+            Channel secondChannel = second.createChannel();
+            GetResponse recovered = null;
+            long deadline = System.currentTimeMillis() + 10000;
+            while (recovered == null && System.currentTimeMillis() < deadline) {
+                recovered = secondChannel.basicGet(queue, false);
+                if (recovered == null) Thread.sleep(100);
+            }
+            if (recovered == null) {
+                throw new IllegalStateException("unacknowledged message was not requeued");
+            }
+            if (!java.util.Arrays.equals(recovered.getBody(), body)) {
+                throw new IllegalStateException("redelivered body mismatch");
+            }
+            if (!recovered.getEnvelope().isRedeliver()) {
+                throw new IllegalStateException("redelivered flag was not set after socket loss");
+            }
+            secondChannel.basicAck(recovered.getEnvelope().getDeliveryTag(), false);
+            secondChannel.queueDelete(queue);
+            secondChannel.close();
+            note("in-flight disconnect PASS (unacked delivery requeued with redelivered=true after socket abort)");
+        } catch (Exception e) {
+            fail("in-flight disconnect: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+        } finally {
+            if (first != null) {
+                try { first.abort(); } catch (Exception ignored) {}
+            }
+            if (second != null) {
+                try { second.close(); } catch (Exception ignored) {}
+            }
+        }
+    }
+
     public static void main(String[] args) {
         ConnectionFactory factory = new ConnectionFactory();
         factory.setHost(HOST);
@@ -365,6 +432,8 @@ public class JavaInterop {
                 }
             }
         }
+
+        probeInFlightDisconnect(factory);
 
         for (String n : notes) {
             System.out.println("  " + n);
