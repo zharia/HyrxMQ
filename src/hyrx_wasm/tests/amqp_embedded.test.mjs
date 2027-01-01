@@ -229,6 +229,10 @@ test('embedded delivery tags are channel-scoped and multiple acknowledgement spa
   channel.nextDelivery(one);
   assert.equal(channel.recover(true), true);
   assert.equal(channel.pendingDeliveries.size, 0);
+  channel.nextDelivery(one);
+  channel.nextDelivery(two);
+  assert.equal(channel.acknowledge(0n, { multiple: true }), true);
+  assert.equal(channel.pendingDeliveries.size, 0);
   connection.close();
 });
 
