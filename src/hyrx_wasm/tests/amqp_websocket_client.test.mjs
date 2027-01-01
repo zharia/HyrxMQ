@@ -27,12 +27,24 @@ function sentMethod(socket, classId, methodId) {
     return view.getUint16(0, false) === classId && view.getUint16(2, false) === methodId;
   });
 }
+function methodNoWait(payload, classId, methodId) {
+  let offset = 4;
+  const skipShort = () => { const length = payload[offset++]; offset += length; };
+  if (classId === 40 && methodId === 10) { offset += 2; skipShort(); skipShort(); return (payload[offset] & 16) !== 0; }
+  if (classId === 40 && methodId === 20) { offset += 2; skipShort(); return (payload[offset] & 2) !== 0; }
+  if (classId === 40 && (methodId === 30 || methodId === 40)) { offset += 2; skipShort(); skipShort(); skipShort(); return (payload[offset] & 1) !== 0; }
+  if (classId === 50 && methodId === 10) { offset += 2; skipShort(); return (payload[offset] & 16) !== 0; }
+  if (classId === 50 && methodId === 20) { offset += 2; skipShort(); skipShort(); skipShort(); return (payload[offset] & 1) !== 0; }
+  if (classId === 50 && methodId === 30) { offset += 2; skipShort(); return (payload[offset] & 1) !== 0; }
+  if (classId === 50 && methodId === 40) { offset += 2; skipShort(); return (payload[offset] & 4) !== 0; }
+  return false;
+}
 
 class BrokerSocket {
   static latest;
-  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false, closeOnQueueDeclare = false, dispatchToChannel2 = false, sendCancelOnConsume = false, malformedStartTable = false } = {}) {
+  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false, closeOnQueueDeclare = false, dispatchToChannel2 = false, sendCancelOnConsume = false, malformedStartTable = false, ignoreNoWait = false } = {}) {
     this.url = url; this.protocols = protocols; this.protocol = '';
-    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.closeOnQueueDeclare = closeOnQueueDeclare; this.dispatchToChannel2 = dispatchToChannel2; this.sendCancelOnConsume = sendCancelOnConsume; this.malformedStartTable = malformedStartTable; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
+    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.closeOnQueueDeclare = closeOnQueueDeclare; this.dispatchToChannel2 = dispatchToChannel2; this.sendCancelOnConsume = sendCancelOnConsume; this.malformedStartTable = malformedStartTable; this.ignoreNoWait = ignoreNoWait; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
     BrokerSocket.latest = this;
   }
   open() { this.protocol = HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL; this.readyState = 1; this.onopen?.(); }
@@ -71,6 +83,7 @@ class BrokerSocket {
     const view = new DataView(frame.payload.buffer, frame.payload.byteOffset, frame.payload.byteLength);
     const classId = view.getUint16(0, false);
     const methodId = view.getUint16(2, false);
+    if (this.ignoreNoWait && methodNoWait(frame.payload, classId, methodId)) return;
     if (classId === 85 && methodId === 10) {
       this.confirmMode = true;
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(85, 11)));
@@ -525,6 +538,35 @@ test('WebSocket client rejects oversized peer field-table length before allocati
   MalformedBroker.latest.open();
   await assert.rejects(connecting, /Truncated AMQP method payload/);
   assert.equal(client.state, 'failed');
+});
+
+
+test('WebSocket channel encodes no-wait flags and does not await synchronous AMQP replies', async () => {
+  const NoWaitBroker = class extends BrokerSocket {
+    constructor(url, protocols) { super(url, protocols, { ignoreNoWait: true }); }
+  };
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: NoWaitBroker });
+  const client = new AMQPWebSocketClient(transport, { username: 'guest', password: 'guest' });
+  const connecting = client.connect();
+  const socket = NoWaitBroker.latest;
+  socket.open();
+  await connecting;
+  const channel = await client.openChannel(1);
+  assert.deepEqual(await channel.declareExchange('nw-ex', 'direct', { noWait: true }), { exchange: 'nw-ex' });
+  assert.deepEqual(await channel.declareQueue('nw-q', { noWait: true }), { queue: 'nw-q' });
+  assert.equal(await channel.bindQueue('nw-q', 'nw-ex', 'key', { noWait: true }), true);
+  assert.equal(await channel.purgeQueue('nw-q', { noWait: true }), true);
+  assert.equal(await channel.deleteQueue('nw-q', { noWait: true }), true);
+  assert.equal(await channel.deleteExchange('nw-ex', { noWait: true }), true);
+  assert.equal(await channel.bindExchange('archive', 'nw-ex', 'key', { noWait: true }), true);
+  assert.equal(await channel.unbindExchange('archive', 'nw-ex', 'key', { noWait: true }), true);
+  for (const [classId, methodId] of [[40,10],[50,10],[50,20],[50,30],[50,40],[40,20],[40,30],[40,40]]) {
+    const frame = sentMethod(socket, classId, methodId);
+    assert.ok(frame, `method ${classId}.${methodId} was sent`);
+    assert.equal(methodNoWait(frame.payload, classId, methodId), true);
+  }
+  await channel.close();
+  await client.close();
 });
 
 test('WebSocket client refuses a server without SASL PLAIN', async () => {
