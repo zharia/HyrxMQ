@@ -130,6 +130,7 @@ export function decodeFieldTable(input) {
   const entries = new Map();
   while (body.remaining) {
     const key = body.shortstr();
+    if (body.remaining === 0) throw new RangeError('Truncated AMQP field table: missing value type');
     if (entries.has(key)) throw new TypeError(`Duplicate AMQP field-table key: ${key}`);
     const code = String.fromCharCode(body.u8());
     entries.set(key, decodeValue(body, code));
