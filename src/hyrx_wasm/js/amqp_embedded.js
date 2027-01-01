@@ -36,6 +36,43 @@ function hasUnsupportedArguments(value) {
   return Object.keys(value).length > 0;
 }
 
+let nextEmbeddedConnectionId = 1;
+const ENGINE_STATES = new WeakMap();
+
+function stateForEngine(engine) {
+  let state = ENGINE_STATES.get(engine);
+  if (state) return state;
+  const exchangeTypes = new Map([
+    ['', 'direct'], ['amq.direct', 'direct'], ['amq.fanout', 'fanout'],
+    ['amq.topic', 'topic'], ['amq.headers', 'headers']
+  ]);
+  const exchangeMetadata = new Map([...exchangeTypes].map(([name, type]) => [name, {
+    type, durable: true, autoDelete: false, internal: false,
+    arguments: new Map(), predeclared: true, hadBinding: false
+  }]));
+  state = {
+    exchangeTypes,
+    exchangeMetadata,
+    headersBindings: new Map([['amq.headers', []]]),
+    exchangeBindings: new Map(),
+    queueMetadata: new Map(),
+    queueConsumers: new Map(),
+    exclusiveConsumers: new Map(),
+    channels: new Set(),
+    nextGeneratedQueue: 1
+  };
+  ENGINE_STATES.set(engine, state);
+  return state;
+}
+
+function fieldTablesEqual(left, right) {
+  const a = fieldTable(left ?? new Map());
+  const b = fieldTable(right ?? new Map());
+  if (a.size !== b.size) return false;
+  for (const [key, value] of a) if (!fieldValueEqual(value, b.get(key))) return false;
+  return true;
+}
+
 /**
  * Embedded, offline AMQP operation facade over HyrxEngine.
  *
@@ -48,11 +85,16 @@ export class AMQPEmbeddedConnection {
     if (!engine || engine.ready !== true) throw new TypeError('An initialized HyrxEngine is required');
     this.engine = engine;
     this.ownsEngine = ownsEngine;
+    this.shared = stateForEngine(engine);
+    this.connectionId = nextEmbeddedConnectionId++;
     this.channels = new Map();
-    this.exchangeTypes = new Map([['', 'direct'], ['amq.direct', 'direct'], ['amq.fanout', 'fanout'], ['amq.topic', 'topic'], ['amq.headers', 'headers']]);
-    this.headersBindings = new Map([['amq.headers', []]]);
-    this.queueConsumers = new Map();
-    this.exclusiveConsumers = new Map();
+    this.exchangeTypes = this.shared.exchangeTypes;
+    this.exchangeMetadata = this.shared.exchangeMetadata;
+    this.headersBindings = this.shared.headersBindings;
+    this.exchangeBindings = this.shared.exchangeBindings;
+    this.queueMetadata = this.shared.queueMetadata;
+    this.queueConsumers = this.shared.queueConsumers;
+    this.exclusiveConsumers = this.shared.exclusiveConsumers;
     this.nextChannelId = 1;
     this.closed = false;
     this.capabilities = new AMQPCapabilities({
@@ -92,15 +134,61 @@ export class AMQPEmbeddedConnection {
     const id = this.nextChannelId++;
     const channel = new AMQPEmbeddedChannel(this, id);
     this.channels.set(id, channel);
+    this.shared.channels.add(channel);
     return channel;
   }
 
   close() {
     if (this.closed) return;
-    for (const channel of this.channels.values()) channel.close();
+    for (const channel of [...this.channels.values()]) channel.close();
     this.channels.clear();
+    for (const [name, metadata] of [...this.queueMetadata]) {
+      if (metadata.exclusive && metadata.owner === this) this._deleteQueueInternal(name);
+    }
     this.closed = true;
     if (this.ownsEngine) this.engine.shutdown();
+  }
+
+  _deleteQueueInternal(name) {
+    if (!this.engine.hasQueue(name)) return false;
+    this.engine.deleteQueue(name);
+    for (const channel of this.shared.channels) {
+      for (const [tag, consumer] of [...channel.consumers]) {
+        if (consumer.queue !== name) continue;
+        channel.consumers.delete(tag);
+        const active = this.queueConsumers.get(name);
+        active?.delete(consumer.owner);
+        if (this.exclusiveConsumers.get(name) === consumer.owner) this.exclusiveConsumers.delete(name);
+      }
+      for (const [tag, item] of [...channel.pendingDeliveries]) {
+        if (item.queue !== name) continue;
+        channel.pendingDeliveries.delete(tag);
+        if (item.autoCancel) channel.temporaryConsumers.delete(item.consumerId);
+      }
+    }
+    this.queueConsumers.delete(name);
+    this.exclusiveConsumers.delete(name);
+    this.queueMetadata.delete(name);
+    for (const bindings of this.exchangeBindings.values()) {
+      for (let i = bindings.length - 1; i >= 0; i--) if (bindings[i].queue === name) bindings.splice(i, 1);
+    }
+    for (const bindings of this.headersBindings.values()) {
+      for (let i = bindings.length - 1; i >= 0; i--) if (bindings[i].queue === name) bindings.splice(i, 1);
+    }
+    return true;
+  }
+
+  _maybeAutoDeleteQueue(name) {
+    const metadata = this.queueMetadata.get(name);
+    if (!metadata?.autoDelete || !metadata.hadConsumer) return;
+    if ((this.queueConsumers.get(name)?.size ?? 0) === 0) this._deleteQueueInternal(name);
+  }
+
+  _assertQueueAccess(name, classId, methodId) {
+    const metadata = this.queueMetadata.get(name);
+    if (metadata?.exclusive && metadata.owner !== this) {
+      throw new AMQPError(AMQP_REPLY.RESOURCE_LOCKED, `Queue ${name} is exclusive to another logical connection`, classId, methodId, 'channel');
+    }
   }
 
   _assertOpen() {
