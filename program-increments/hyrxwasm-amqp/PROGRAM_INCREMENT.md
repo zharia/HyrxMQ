@@ -487,3 +487,21 @@ These codecs are standalone JavaScript modules. The Basic content-header codec i
 Computed and recorded SHA-256 checksums for the exact XML and PDF artefact bytes at the pinned upstream commit. Both artefacts now have immutable Git blob identities, SHA-256 values, byte lengths and retained source links in `HYRXWASM_AMQP_SPEC_BASELINE.md`. The original licence notice is preserved in the XML source and documented for any vendored copy.
 
 M0 remains IN PROGRESS only for the complete method/field implementation disposition, final errata-by-requirement crosswalk and deployed WSS endpoint/origin/authentication verification; the source artefact pin itself is complete.
+
+### M1 ABI 1.3 — Basic content-property preservation
+
+The WASM message object now owns an opaque Basic content-header byte block. Queue and fanout clones preserve it; new ABI 1.3 publish exports accept it; delivery size/read exports return it; the JavaScript facade encodes/decodes Basic properties and typed field-table headers. The content-header codec covers all 14 Basic properties and validates class ID, weight, flags, body size, strings and nested headers. The 1 MiB bound is enforced before message creation.
+
+Native tests now verify message-property clone ownership, byte-exact delivery, NULL/undersized output-buffer no-write behaviour, and allocation-failure rollback for direct and exchange-routed publish with property buffers. The actual-WASM smoke verifies Basic-property decode, invalid-delivery sentinels, the size cap and atomic rejection. ABI 1.3 has 39 exports; the export matrix has been extended accordingly.
+
+The field-table decoder also preserves binary long-string values and accepts valid short-string keys such as x-death and connection.blocked; it enforces the protocol's 255-octet short-string limit and rejects NUL rather than imposing a narrower invented identifier grammar.
+
+### M7 connection bootstrap — RFC 7395 over WebSocket
+
+Added `src/hyrx_wasm/js/amqp_websocket_client.js` and exported it as `hyrx-wasm/amqp/websocket-client`. The client now performs the AMQP 0-9-1 connection bootstrap over the RFC 7395 binary WebSocket frame stream: protocol header, connection.start/start-ok with SASL PLAIN, connection.tune/tune-ok negotiation, connection.open/open-ok and channel.open/open-ok. It validates AMQP version, offered mechanisms, locale, frame-max and channel-max, and maps server connection.close into structured AMQP errors.
+
+Mock-broker tests exercise the handshake, channel opening, close sequence and rejection when PLAIN is not offered. The transport still has no live broker/browser interoperability qualification. Message/topology method coverage, consumer delivery dispatch, heartbeat scheduling, channel close/error handling, broker authentication variants and a deployed WSS endpoint remain outstanding; M7 is PARTIAL, not complete.
+
+### Current ABI and CI qualification checkpoint
+
+The public C ABI is now version 1.3 with 39 exports. Rows 36–39 in `HYRXWASM_ABI_QUALIFICATION_MATRIX.md` cover content-property publish/read. The latest implementation changes are wired into the HyrxWASM CI job; the run must pass before these rows are marked CI-qualified. No CI pass is claimed in this checkpoint.
