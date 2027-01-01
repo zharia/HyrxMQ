@@ -1103,7 +1103,14 @@ def test_wss_origin_rows() raises:
     # Row: a LISTED origin upgrades.
     var good = WsClient(listener.port())
     good.send_upgrade("/ws", "http://listed.local", "hyrx-amqp091")
-    good.send_ws_bin(amqp_protocol_header())
+    var split_header = amqp_protocol_header()
+    var header_part_one = List[UInt8]()
+    var header_part_two = List[UInt8]()
+    for i in range(4):
+        header_part_one.append(split_header[i])
+        header_part_two.append(split_header[i + 4])
+    good.send_ws_bin(header_part_one)
+    good.send_ws_bin(header_part_two)
     var slot = listener.accept_connection()
     check(slot.__bool__(), "origin: the LISTED origin upgrades")
     var good_slot = serving.register(slot^)
