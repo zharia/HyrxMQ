@@ -710,6 +710,7 @@ static void test_wasm_abi_allocation_failure(void) {
 
     const uint8_t payload[] = {0x41, 0x42, 0x43};
     const uint8_t headers[] = {'k', 0, 'v', 0};
+    const uint8_t content_properties[] = {0x00, 0x3c, 0x00, 0x00, 0x00, 0x00};
     ASSERT(hyrx_declare_exchange("abi-alloc-direct", HYRX_EXCHANGE_DIRECT) == 1);
     ASSERT(hyrx_bind_queue("abi-alloc-queue", "abi-alloc-direct", "alloc.route") == 1);
     uint64_t published_before = 0, delivered = 0, acknowledged = 0, rejected = 0;
@@ -722,12 +723,12 @@ static void test_wasm_abi_allocation_failure(void) {
     uint64_t live_consumer = hyrx_consume_with_prefetch("abi-alloc-queue", 1);
     ASSERT(live_consumer != 0);
 
-    // Message construction and queue cloning each allocate a message, buffer
-    // record and payload region. Fail each of the six raw-ABI allocation sites.
-    for (long fail_after = 0; fail_after < 6; fail_after++) {
-        ASSERT(hyrx_publish_to_queue_with_metadata(
+    // Message construction, property-buffer ownership and queue cloning allocate
+    // eight objects in total. Fail every raw-ABI allocation position.
+    for (long fail_after = 0; fail_after < 8; fail_after++) {
+        ASSERT(hyrx_publish_to_queue_with_envelope(
             "baseline", payload, sizeof(payload), "abi-alloc-queue",
-            0x1111111111111111ULL, headers, sizeof(headers)
+            0x1111111111111111ULL, headers, sizeof(headers), content_properties, sizeof(content_properties)
         ) == 1);
         // Read the committed baseline counter rather than deriving it; the
         // assertion below is specifically about mutation by the failed call.
@@ -743,9 +744,9 @@ static void test_wasm_abi_allocation_failure(void) {
         uint64_t delivered_before = 0, acknowledged_before = 0;
         hyrx_stats(&published_before, &delivered_before, &acknowledged_before, &rejected, &queues, &consumers);
         hyrx_test_allocator_fail_after(fail_after);
-        uint32_t result = hyrx_publish_to_queue_with_metadata(
+        uint32_t result = hyrx_publish_to_queue_with_envelope(
             "alloc.route", payload, sizeof(payload), "abi-alloc-queue",
-            0x123456789abcdef0ULL, headers, sizeof(headers)
+            0x123456789abcdef0ULL, headers, sizeof(headers), content_properties, sizeof(content_properties)
         );
         hyrx_test_allocator_reset();
         ASSERT(result == 0);
@@ -772,14 +773,13 @@ static void test_wasm_abi_allocation_failure(void) {
     ASSERT(hyrx_unregister_consumer(live_consumer) == 1);
 
     // Repeat through exchange routing with a live in-flight delivery.
-    // Each routed-publication allocation failure must preserve the existing
-    // delivery, its ownership and all counters, just as the direct path does.
+    // The content-property copy and every routed clone allocation must roll back.
     live_consumer = hyrx_consume_with_prefetch("abi-alloc-queue", 1);
     ASSERT(live_consumer != 0);
-    for (long fail_after = 0; fail_after < 6; fail_after++) {
-        ASSERT(hyrx_publish_with_metadata(
+    for (long fail_after = 0; fail_after < 8; fail_after++) {
+        ASSERT(hyrx_publish_with_envelope(
             "alloc.route", payload, sizeof(payload), "abi-alloc-direct",
-            0x2222222222222222ULL, headers, sizeof(headers)
+            0x2222222222222222ULL, headers, sizeof(headers), content_properties, sizeof(content_properties)
         ) == 1);
         hyrx_stats(&published_before, &delivered, &acknowledged, &rejected, &queues, &consumers);
         uint64_t baseline_tag = hyrx_next_message(live_consumer);
@@ -792,9 +792,9 @@ static void test_wasm_abi_allocation_failure(void) {
         uint64_t delivered_before = 0, acknowledged_before = 0;
         hyrx_stats(&published_before, &delivered_before, &acknowledged_before, &rejected, &queues, &consumers);
         hyrx_test_allocator_fail_after(fail_after);
-        uint32_t result = hyrx_publish_with_metadata(
+        uint32_t result = hyrx_publish_with_envelope(
             "alloc.route", payload, sizeof(payload), "abi-alloc-direct",
-            0x123456789abcdef0ULL, headers, sizeof(headers)
+            0x123456789abcdef0ULL, headers, sizeof(headers), content_properties, sizeof(content_properties)
         );
         hyrx_test_allocator_reset();
         ASSERT(result == 0);
