@@ -51,6 +51,17 @@ test('embedded connection exposes offline channels and core topology operations'
   assert.equal(connection.closed, true);
 });
 
+test('embedded queue.purge removes ready messages and reports the purged count', () => {
+  const engine = fakeEngine();
+  engine.purgeQueue = () => 3;
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  assert.deepEqual(channel.purgeQueue('jobs'), { messageCount: 3 });
+  engine.purgeQueue = () => -1;
+  assert.throws(() => channel.purgeQueue('missing'), error => error.replyCode === 404);
+  connection.close();
+});
+
 test('embedded headers exchanges match typed field-table binding arguments', () => {
   const engine = fakeEngine();
   const routed = [];
