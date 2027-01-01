@@ -485,6 +485,17 @@ struct AMQPConnServing[Conn: AMQPConn]:
             return
         self._close_slot(slot)
 
+    def close_all(mut self):
+        """Close every live connection after the serving loop has stopped.
+
+        The event loop no longer owns poll registrations once this runs, so
+        closing the remaining sockets here cannot race a subsequent readiness
+        event. Service teardown is idempotent with peer-initiated close.
+        """
+        for slot in range(len(self._closed)):
+            if not self._closed[slot]:
+                self._close_slot(slot)
+
     def _refresh_last_active(mut self, slot: Int):
         """Update the idle timestamp for a connection slot on read/write."""
         if slot < 0 or slot >= len(self._conns):
@@ -1568,6 +1579,11 @@ struct UDSAMQPListener:
             # v0.0.4: fold any OS SIGTERM/SIGINT into the running flag.
             self.poll_os_signal()
 
+
+        # No further poller iteration will run. Close all remaining peers
+        # and release their AMQP session/consumer state before returning to
+        # main(), which then stops the listener socket.
+        self._srv.close_all()
 
     def _accept_drain(
         mut self,
