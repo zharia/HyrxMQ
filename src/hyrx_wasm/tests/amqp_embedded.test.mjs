@@ -190,6 +190,42 @@ test('embedded durable flags are accepted as volatile metadata, not persistence 
 });
 
 
+
+test('embedded exchange equivalence, if-unused deletion and auto-delete lifecycle', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareQueue('exchange-q');
+  channel.declareExchange('volatile-auto', 'direct', { durable: true, autoDelete: true });
+  assert.equal(channel.declareExchange('volatile-auto', 'direct', { durable: true, autoDelete: true }).exchange, 'volatile-auto');
+  assert.throws(() => channel.declareExchange('volatile-auto', 'direct', { durable: false, autoDelete: true }),
+    error => error.replyCode === 406);
+  assert.equal(channel.closed, true);
+
+  const active = connection.createChannel();
+  active.declareQueue('exchange-q');
+  active.declareExchange('used-exchange', 'direct');
+  active.bindQueue('exchange-q', 'used-exchange', 'key');
+  assert.throws(() => active.deleteExchange('used-exchange', { ifUnused: true }),
+    error => error.replyCode === 406);
+  assert.equal(active.closed, true);
+
+  const lifecycle = connection.createChannel();
+  lifecycle.declareQueue('auto-exchange-q');
+  lifecycle.declareExchange('auto-exchange', 'topic', { autoDelete: true, internal: true });
+  lifecycle.bindQueue('auto-exchange-q', 'auto-exchange', 'key.*');
+  assert.throws(() => lifecycle.publish('auto-exchange', 'key.one', 'blocked'),
+    error => error.replyCode === 403);
+  assert.equal(lifecycle.closed, true);
+
+  const finalChannel = connection.createChannel();
+  finalChannel.declareQueue('auto-exchange-q');
+  finalChannel.declareExchange('auto-exchange', 'topic', { autoDelete: true, internal: true });
+  finalChannel.unbindQueue('auto-exchange-q', 'auto-exchange', 'key.*');
+  assert.equal(engine.hasExchange('auto-exchange'), false);
+  connection.close();
+});
+
 test('embedded generated queues, exclusive ownership and connection cleanup', () => {
   const engine = fakeEngine();
   const ownerConnection = new AMQPEmbeddedConnection(engine);
