@@ -49,6 +49,7 @@ from hyrxmq.amqp_service import AMQPService
 from hyrxmq.config import HyrxMQConfig, UserRecord
 from hyrx.core.storage import FileSystemOps, MessageJournal
 from hyrxmq.status import BrokerStatus
+from hyrxmq.logging import emit_log
 from hyrxmq.shutdown import (
     os_shutdown_requested,
     os_credentials_reload_requested,
@@ -425,6 +426,13 @@ struct AMQPConnServing[Conn: AMQPConn]:
             raise "AMQPConnServing.register: accept returned no connection"
         if self._active >= self._max_connections:
             self._refused += 1
+            var refused_id = conn.value().conn_id()
+            emit_log(
+                "WARN", "listener", "connection.refused",
+                "\"reason\":\"max_connections\",\"active_connections\":"
+                + String(self._active),
+                String(refused_id),
+            )
             self._drop(conn^)
             return -1
         var slot = len(self._conns)
@@ -438,6 +446,11 @@ struct AMQPConnServing[Conn: AMQPConn]:
         self._last_active[conn_id] = Int(monotonic() // 1_000_000)
         self._last_heartbeat_sent[conn_id] = Int(monotonic() // 1_000_000)
         self._conn_id_to_slot[conn_id] = slot
+        emit_log(
+            "INFO", "listener", "connection.accepted",
+            "\"active_connections\":" + String(self._active),
+            String(conn_id),
+        )
         return slot
 
     def _drop(mut self, var conn: Optional[Self.Conn]):
@@ -456,6 +469,11 @@ struct AMQPConnServing[Conn: AMQPConn]:
             # Every server-side teardown path releases AMQP service state too.
             # This is idempotent with the client's explicit connection.close.
             self._service.connection_closed(conn_id)
+            emit_log(
+                "INFO", "listener", "connection.closed",
+                "\"active_connections\":" + String(self._active),
+                String(conn_id),
+            )
             self._conns[slot].value().close()
 
     def close_slot(mut self, slot: Int):
