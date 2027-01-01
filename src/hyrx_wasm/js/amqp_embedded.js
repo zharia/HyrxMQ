@@ -217,6 +217,21 @@ export class AMQPEmbeddedChannel {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Conditional and no-wait queue deletion are outside the embedded profile', 50, 40);
       }
       if (this.engine.deleteQueue(name) < 0) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${name} does not exist`, 50, 40);
+      for (const [tag, consumer] of this.consumers) {
+        if (consumer.queue === name) {
+          this.engine.unregisterConsumer(consumer.id);
+          this._releaseConsumer(tag, consumer);
+        }
+      }
+      for (const [tag, item] of this.pendingDeliveries) {
+        if (item.queue === name) {
+          if (item.autoCancel) this.engine.unregisterConsumer(item.consumerId);
+          this.pendingDeliveries.delete(tag);
+          this.temporaryConsumers.delete(item.consumerId);
+        }
+      }
+      this.connection.queueConsumers.delete(name);
+      this.connection.exclusiveConsumers.delete(name);
       for (const bindings of this.headersBindings.values()) {
         for (let i = bindings.length - 1; i >= 0; i--) if (bindings[i].queue === name) bindings.splice(i, 1);
       }
@@ -328,7 +343,7 @@ export class AMQPEmbeddedChannel {
         }
       } else {
         this.pendingDeliveries.set(deliveryTag, {
-          consumerId: consumer.id, engineTag, consumerTag, autoCancel: false
+          consumerId: consumer.id, engineTag, consumerTag, queue: consumer.queue, autoCancel: false
         });
       }
       return Object.freeze({
@@ -373,7 +388,7 @@ export class AMQPEmbeddedChannel {
         this.temporaryConsumers.delete(consumerId);
       } else {
         this.pendingDeliveries.set(deliveryTag, {
-          consumerId, engineTag, consumerTag: null, autoCancel: true
+          consumerId, engineTag, consumerTag: null, queue, autoCancel: true
         });
       }
       return Object.freeze({
