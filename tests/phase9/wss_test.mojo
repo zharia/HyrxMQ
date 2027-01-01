@@ -315,17 +315,12 @@ def client_ws_close(code: Int) -> List[UInt8]:
     return out^
 
 
-# The (e) row's read-release padding (see client_ws_pad). The row's real
-# post-header payload is exactly 100 octets (start-ok + tune-ok + open +
-# connection.close, measured). The server's next read wants at most
-# WSS_TEST_FRAME_MAX+8 bytes. Pad to that quota with whole, valid AMQP
-# heartbeat frames; the padding follows connection.close and is discarded
-# when that close tears the slot down. The 100-byte session measurement must
-# stay in sync with write_close_code_session().
+# The (e) row's read-release padding (see client_ws_pad). Supply a full
+# read quota of valid AMQP heartbeat frames, independently of the exact
+# pre-written handshake length. The padding follows connection.close and is
+# discarded when that close tears the slot down.
 def WSS_PAD_BYTES() -> Int:
-    # 4096-byte frame ceiling + 8-byte frame overhead - 100 session bytes,
-    # rounded up to a whole 8-byte heartbeat frame.
-    return WSS_TEST_FRAME_MAX() - 88
+    return WSS_TEST_FRAME_MAX() + 8
 
 
 def client_ws_pad(n: Int) -> List[UInt8]:
@@ -598,16 +593,14 @@ struct WsServer:
     composes: a WSSListener + the shared AMQPConnServing[WSSConnection]).
     Driven by STEPS from the test: no thread, no subprocess.
 
-    frame_max is pinned SMALL (WSS_TEST_FRAME_MAX) because the serving
-    state machine reads `recv_bytes(min(65536, frame_max+8-buffered))` and
-    WSSConnection.recv_bytes blocks until it has EXACTLY that many decoded
+    frame_max is pinned to the minimum valid AMQP value (4096) because the
+    serving state machine reads `recv_bytes(min(65536, frame_max+8-buffered))`
+    and WSSConnection.recv_bytes blocks until it has EXACTLY that many decoded
     bytes OR the peer CLOSE / carrier EOF releases it (wss.mojo — the WS
-    carrier has NO short-read). With the default 131072 every frame-step
-    wants 65536 bytes and the ping-pong deadlocks on the first small reply
-    (the original hang); a 512 ceiling both exceeds the largest single
-    client frame here and lets one bounded batch of pre-written frames
-    satisfy a read. The 0017 close-tests use the same in-proc bounded-dose
-    shape over the short-read tiers; this is its WS-carrier equivalent."""
+    carrier has NO short-read). The default 131072 makes each frame-step want
+    65536 bytes and the ping-pong deadlocks on a small reply. The 4096 ceiling
+    keeps the quota at 4104 bytes; the close-code row prewrites a full quota of
+    valid heartbeat frames behind connection.close."""
 
     var listener: WSSListener[SystemFileSystemOps]
     var serving: AMQPConnServing[WSSConnection]
