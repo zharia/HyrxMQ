@@ -437,6 +437,7 @@ export class AMQPWebSocketChannel {
     this.nackedSequences = new Set();
     this.transactionMode = false;
     this.returnedMessages = [];
+    this.consumerTags = new Set();
   }
 
   async declareExchange(name, type = 'direct', options = {}) {
@@ -660,6 +661,25 @@ export class AMQPWebSocketChannel {
       offset += frame.payload.length;
     }
     return Object.freeze({ replyCode, replyText, exchange, routingKey, body, properties: header.properties });
+  }
+
+
+  async nextCancel() {
+    this._assertOpen();
+    const frame = await this.client._nextEventFrame(this.id, candidate => {
+      const method = methodTuple(candidate);
+      return method?.[0] === 60 && method[1] === 30;
+    });
+    const reader = new Reader(frame.payload);
+    const classId = reader.u16();
+    const methodId = reader.u16();
+    if (classId !== 60 || methodId !== 30) throw new AMQPError(AMQP_REPLY.COMMAND_INVALID, 'Expected basic.cancel', classId, methodId, 'channel');
+    const consumerTag = reader.shortstr();
+    const noWait = (reader.u8() & 1) !== 0;
+    if (reader.remaining !== 0) throw new TypeError('Trailing bytes in broker basic.cancel');
+    this.consumerTags.delete(consumerTag);
+    if (!noWait) this.client._sendMethod(this.id, 60, 31, writer => writer.shortstr(consumerTag));
+    return consumerTag;
   }
 
   async get(queue, { noAck = false } = {}) {
