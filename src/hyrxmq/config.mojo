@@ -613,7 +613,7 @@ struct HyrxMQConfig:
         remain in HYRXMQ_USERS or HYRXMQ_USERS_FILE.
         """
         var contents = open(path, "r").read()
-        var source_lines = contents.split("\\n")
+        var source_lines = contents.split("\n")
         var lines = List[String]()
         for i in range(len(source_lines)):
             lines.append(String(source_lines[i]))
