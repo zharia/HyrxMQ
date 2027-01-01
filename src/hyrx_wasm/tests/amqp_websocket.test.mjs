@@ -11,10 +11,12 @@ class FakeWebSocket {
     this.protocol = '';
     this.readyState = 0;
     this.sent = [];
+    this.closeCode = null;
     FakeWebSocket.latest = this;
   }
   send(bytes) { this.sent.push(bytes); }
   close(code = 1000, reason = '') {
+    this.closeCode = code;
     this.readyState = 3;
     this.onclose?.({ code, reason, wasClean: true });
   }
@@ -142,6 +144,17 @@ test('transport sends and receives binary AMQP payloads without JSON wrapping', 
   assert.throws(() => transport.send('{"method":"publish"}'), /binary frames only/);
   transport.close();
   assert.equal(transport.state, 'closed');
+});
+
+
+test('transport maps reserved protocol close codes into the WebSocket application range', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
+  const connecting = transport.connect();
+  const socket = FakeWebSocket.latest;
+  socket.open(HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL);
+  await connecting;
+  transport.close(1002, 'invalid AMQP frame stream');
+  assert.equal(socket.closeCode, 4002);
 });
 
 test('transport rejects a server that does not negotiate hyrx-amqp091', async () => {
