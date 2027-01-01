@@ -1,6 +1,7 @@
 import { AMQPWebSocketFrameStream } from './amqp_websocket.js';
 import { AMQP_FRAME, encodeFrame } from './amqp_frame_codec.js';
 import { encodeFieldTable, decodeFieldTable } from './amqp_field_codec.js';
+import { encodeBasicContentHeader } from './amqp_content_header.js';
 import { field, fieldTable, AMQPError, AMQP_REPLY } from './amqp_semantics.js';
 
 const encoder = new TextEncoder();
@@ -12,6 +13,7 @@ class Writer {
   u8(v) { this.push(Uint8Array.of(v)); }
   u16(v) { this.push(Uint8Array.of(v >>> 8, v)); }
   u32(v) { this.push(Uint8Array.of(v >>> 24, v >>> 16, v >>> 8, v)); }
+  u64(v) { const value = BigInt(v); for (let i = 7; i >= 0; i--) this.u8(Number(value >> BigInt(i * 8) & 255n)); }
   shortstr(value) {
     if (value.includes('\0')) throw new TypeError('AMQP short strings cannot contain NUL');
     const bytes = encoder.encode(value);
@@ -208,7 +210,7 @@ export class AMQPWebSocketClient {
     const outOfBand = reader.longstr();
     if (outOfBand.length !== 0 || reader.remaining !== 0) throw new TypeError('Malformed channel.open-ok payload');
     this.channels.add(channelId);
-    return channelId;
+    return new AMQPWebSocketChannel(this, channelId);
   }
 
   async close() {
@@ -269,5 +271,154 @@ export class AMQPWebSocketClient {
         `Expected AMQP method ${classId}.${methodId}, received ${receivedClass}.${receivedMethod}`,
         receivedClass, receivedMethod, channel === 0 ? 'connection' : 'channel');
     }
+  }
+}
+
+
+/** AMQP 0-9-1 channel methods supported by the current WebSocket client. */
+export class AMQPWebSocketChannel {
+  constructor(client, id) {
+    this.client = client;
+    this.id = id;
+    this.state = 'open';
+  }
+
+  async declareExchange(name, type = 'direct', options = {}) {
+    this._assertOpen();
+    if (typeof name !== 'string' || typeof type !== 'string') throw new TypeError('Exchange name and type must be strings');
+    const flags = (options.passive ? 1 : 0) | (options.durable ? 2 : 0) |
+      (options.autoDelete ? 4 : 0) | (options.internal ? 8 : 0);
+    this.client._sendMethod(this.id, 40, 10, writer => {
+      writer.shortstr(''); writer.shortstr(name); writer.shortstr(type);
+      writer.u8(flags); writer.push(encodeFieldTable(options.arguments ?? new Map()));
+    });
+    await this.client._expectMethod(40, 11, this.id);
+    return { exchange: name };
+  }
+
+  async deleteExchange(name, { ifUnused = false } = {}) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 40, 20, writer => {
+      writer.shortstr(''); writer.shortstr(name); writer.u8(ifUnused ? 1 : 0);
+    });
+    await this.client._expectMethod(40, 21, this.id);
+    return true;
+  }
+
+  async declareQueue(name = '', options = {}) {
+    this._assertOpen();
+    if (typeof name !== 'string') throw new TypeError('Queue name must be a string');
+    const flags = (options.passive ? 1 : 0) | (options.durable ? 2 : 0) |
+      (options.exclusive ? 4 : 0) | (options.autoDelete ? 8 : 0);
+    this.client._sendMethod(this.id, 50, 10, writer => {
+      writer.shortstr(''); writer.shortstr(name); writer.u8(flags);
+      writer.push(encodeFieldTable(options.arguments ?? new Map()));
+    });
+    const result = await this.client._expectMethod(50, 11, this.id);
+    const reader = new Reader(result.fields);
+    const queue = reader.shortstr();
+    const messageCount = reader.u32();
+    const consumerCount = reader.u32();
+    if (reader.remaining !== 0) throw new TypeError('Trailing bytes in queue.declare-ok');
+    return { queue, messageCount, consumerCount };
+  }
+
+  async deleteQueue(name, { ifUnused = false, ifEmpty = false } = {}) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 50, 40, writer => {
+      writer.shortstr(name); writer.u8((ifUnused ? 1 : 0) | (ifEmpty ? 2 : 0));
+    });
+    const result = await this.client._expectMethod(50, 41, this.id);
+    const reader = new Reader(result.fields);
+    const messageCount = reader.u32();
+    if (reader.remaining !== 0) throw new TypeError('Trailing bytes in queue.delete-ok');
+    return { messageCount };
+  }
+
+  async purgeQueue(name) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 50, 30, writer => {
+      writer.shortstr(name); writer.u8(0);
+    });
+    const result = await this.client._expectMethod(50, 31, this.id);
+    const reader = new Reader(result.fields);
+    const messageCount = reader.u32();
+    if (reader.remaining !== 0) throw new TypeError('Trailing bytes in queue.purge-ok');
+    return { messageCount };
+  }
+
+  async bindQueue(queue, exchange, routingKey = '', argumentsTable = new Map()) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 50, 20, writer => {
+      writer.shortstr(''); writer.shortstr(queue); writer.shortstr(exchange);
+      writer.shortstr(routingKey); writer.u8(0); writer.push(encodeFieldTable(argumentsTable));
+    });
+    await this.client._expectMethod(50, 21, this.id);
+    return true;
+  }
+
+  publish(exchange, routingKey, body, { properties = {}, mandatory = false, immediate = false } = {}) {
+    this._assertOpen();
+    if (mandatory || immediate) {
+      throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED,
+        'mandatory returns and immediate delivery are not implemented by this WebSocket client', 60, 40, 'channel');
+    }
+    const payload = typeof body === 'string' ? encoder.encode(body) :
+      body instanceof Uint8Array ? body.slice() :
+      body instanceof ArrayBuffer ? new Uint8Array(body.slice(0)) : null;
+    if (!payload) throw new TypeError('AMQP message body must be a string or binary value');
+    this.client._sendMethod(this.id, 60, 40, writer => {
+      writer.u16(0); writer.shortstr(exchange); writer.shortstr(routingKey); writer.u8(0);
+    });
+    this.client.stream.sendFrame(AMQP_FRAME.HEADER, this.id,
+      encodeBasicContentHeader(properties, BigInt(payload.byteLength)));
+    const maximum = this.client.frameMax === 0 ? 65536 : this.client.frameMax - 8;
+    for (let offset = 0; offset < payload.length; offset += maximum) {
+      this.client.stream.sendFrame(AMQP_FRAME.BODY, this.id, payload.subarray(offset, Math.min(offset + maximum, payload.length)));
+    }
+    return Object.freeze({ sent: true, bytes: payload.byteLength });
+  }
+
+  acknowledge(deliveryTag, multiple = false) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 60, 80, writer => {
+      writer.u64(deliveryTag); writer.u8(multiple ? 1 : 0);
+    });
+  }
+
+  reject(deliveryTag, requeue = true) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 60, 90, writer => {
+      writer.u64(deliveryTag); writer.u8(requeue ? 1 : 0);
+    });
+  }
+
+  async cancel(consumerTag, noWait = false) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 60, 30, writer => {
+      writer.shortstr(consumerTag); writer.u8(noWait ? 1 : 0);
+    });
+    if (!noWait) {
+      const result = await this.client._expectMethod(60, 31, this.id);
+      const reader = new Reader(result.fields);
+      const tag = reader.shortstr();
+      if (reader.remaining !== 0) throw new TypeError('Trailing bytes in basic.cancel-ok');
+      return tag;
+    }
+    return consumerTag;
+  }
+
+  async close() {
+    if (this.state !== 'open') return;
+    this.client._sendMethod(this.id, 20, 40, writer => {
+      writer.u16(200); writer.shortstr('Goodbye'); writer.u16(0); writer.u16(0);
+    });
+    await this.client._expectMethod(20, 41, this.id);
+    this.state = 'closed';
+    this.client.channels.delete(this.id);
+  }
+
+  _assertOpen() {
+    if (this.state !== 'open' || this.client.state !== 'open') throw new Error('AMQP channel is not open');
   }
 }
