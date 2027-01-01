@@ -685,6 +685,10 @@ export class AMQPWebSocketChannel {
       const method = methodTuple(frame);
       return method?.[0] === 60 && method[1] === 50;
     });
+    return this._readReturnedMessage(response);
+  }
+
+  async _readReturnedMessage(response) {
     if (response.type !== AMQP_FRAME.METHOD || response.channel !== this.id || response.payload.length < 4) {
       throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Unexpected frame while waiting for basic.return', 60, 50, 'channel');
     }
@@ -719,13 +723,13 @@ export class AMQPWebSocketChannel {
       if (frame.type !== AMQP_FRAME.BODY || frame.channel !== this.id) {
         throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected content body after basic.return', 60, 50, 'channel');
       }
+      if (frame.payload.length === 0) throw new TypeError('Empty AMQP body frame cannot advance a non-empty returned message');
       if (offset + frame.payload.length > body.length) throw new TypeError('Returned body exceeds declared body size');
       body.set(frame.payload, offset);
       offset += frame.payload.length;
     }
     return Object.freeze({ replyCode, replyText, exchange, routingKey, body, properties: header.properties });
   }
-
 
   async nextCancel() {
     this._assertOpen();
@@ -840,7 +844,7 @@ export class AMQPWebSocketChannel {
       const methodId = reader.u16();
       if (classId === 60 && methodId === 50) {
         this.client._queueAsyncFrame(this.id, frame, true);
-        this.returnedMessages.push(await this.nextReturn());
+        this.returnedMessages.push(await this._readReturnedMessage(frame));
         continue;
       }
       if (classId !== 85 || (methodId !== 80 && methodId !== 120)) {
