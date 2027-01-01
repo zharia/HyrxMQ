@@ -35,7 +35,7 @@ const browserTypes = [
       assert.equal(result.queues, 1);
       assert.equal(result.consumers, 0);
       assert.deepEqual(pageErrors, [], `${name}: uncaught browser errors`);
-      console.log(`HYRXWASM_BROWSER=PASS browser=${name} version=${browser.version()} abi=1.2`);
+      console.log(`HYRXWASM_BROWSER=PASS browser=${name} version=${browser.version()} abi=1.6`);
     } finally {
       await browser.close();
     }
