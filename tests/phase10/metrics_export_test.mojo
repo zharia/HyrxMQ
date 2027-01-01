@@ -28,7 +28,13 @@ def known_status() -> BrokerStatus:
     s.messages_published = 42
     s.messages_delivered = 42
     s.messages_acked = 42
+    s.messages_rejected = 4
+    s.active_connections = 5
+    s.refused_connections = 6
+    s.content_errors = 7
+    s.memory_rejections = 8
     s.queue_rejections = 2
+    s.auth_failures = 9
     return s^
 
 
@@ -41,9 +47,17 @@ def test_prometheus_lines() raises:
     check(text.find("hyrxmq_messages_unacked 3") >= 0, "unacked message gauge")
     check(text.find("hyrxmq_channels 2") >= 0, "channel gauge")
     check(text.find("hyrxmq_consumers 1") >= 0, "consumers gauge value")
-    check(text.find("hyrxmq_memory_rejections 0") >= 0, "memory rejections counter")
-    check(text.find("hyrxmq_queue_rejections 2") >= 0, "queue capacity rejections counter")
+    check(text.find("hyrxmq_messages_rejected 4") >= 0, "rejected message counter")
+    check(text.find("hyrxmq_active_connections 5") >= 0, "active connection gauge")
+    check(text.find("hyrxmq_refused_connections 6") >= 0, "refused connection counter")
+    check(text.find("hyrxmq_content_errors 7") >= 0, "content error counter")
+    check(text.find("hyrxmq_memory_rejections 8") >= 0, "memory admission rejection counter")
+    check(text.find("hyrxmq_queue_rejections 2") >= 0, "queue capacity rejection counter")
+    check(text.find("hyrxmq_auth_failures 9") >= 0, "authentication failure counter")
     check(text.find("# TYPE hyrxmq_queue_rejections counter") >= 0, "queue rejection counter type")
+    check(text.find("# TYPE hyrxmq_auth_failures counter") >= 0, "auth failure counter type")
+    check(text.find("# TYPE hyrxmq_memory_rejections counter") >= 0, "memory rejection counter type")
+    check(text.find("# TYPE hyrxmq_refused_connections counter") >= 0, "refused connection counter type")
     check(
         text.find("hyrxmq_messages_published 42") >= 0,
         "published counter value",
@@ -124,10 +138,10 @@ def test_json_fields() raises:
     want += "\"queues\":2,\"consumers\":1,\"messages_ready\":7,"
     want += "\"messages_unacked\":3,\"channels\":2,\"messages_published\":42,"
     want += "\"messages_delivered\":42,\"messages_acked\":42,"
-    want += "\"messages_rejected\":0,\"active_connections\":0,"
-    want += "\"refused_connections\":0,\"content_errors\":0,"
-    want += "\"memory_rejections\":0,\"queue_rejections\":2,"
-    want += "\"auth_failures\":0,"
+    want += "\"messages_rejected\":4,\"active_connections\":5,"
+    want += "\"refused_connections\":6,\"content_errors\":7,"
+    want += "\"memory_rejections\":8,\"queue_rejections\":2,"
+    want += "\"auth_failures\":9,"
     want += "\"pool_stats\":{\"allocations\":0,"
     want += "\"reuses\":0,\"capacity\":0,\"in_use\":0},"
     want += "\"publish_latency\":{\"le_100us\":0,\"le_500us\":0,\"le_1ms\":0,"
