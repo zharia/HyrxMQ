@@ -56,6 +56,96 @@ run is recorded in [fast CI #689](https://github.com/zharia/HyrxMQ/actions/runs/
 retain the production-release checklist as NOT PROVEN until that run completes
 successfully.
 
+## Version 1 file schema and environment overrides
+
+A configuration file is UTF-8 text with one `key = value` entry per line.
+Blank lines and lines beginning with `#` are ignored. Exactly one
+`config_version = 1` marker is required. Unknown keys, empty values and
+invalid types are rejected. Repeated ordinary keys are applied in source
+order (last value wins); the version marker itself may occur only once.
+
+The following table lists the supported scalar and listener keys. Values in
+the file are defaults for that process; a non-empty environment variable in
+the third column takes precedence.
+
+| Version 1 key | Default | Environment override | Notes |
+|---|---:|---|---|
+| `listen_host` | `0.0.0.0` | `HYRXMQ_HOST` | Listener bind address |
+| `port` | `5672` | `HYRXMQ_PORT` | TCP port; standalone development fallback is 5673 |
+| `node_name` | `hyrxmq@localhost` | `HYRXMQ_NODE_NAME` | Broker node identity |
+| `vhost` | `/` | `HYRXMQ_VHOST` | Default virtual host |
+| `max_connections` | `1024` | `HYRXMQ_MAX_CONNECTIONS` | Must be positive |
+| `frame_max` | `131072` | `HYRXMQ_FRAME_MAX` | Must be at least the AMQP minimum, 4096 bytes |
+| `heartbeat_secs` | `60` | `HYRXMQ_HEARTBEAT_SECS` | Non-negative; zero disables negotiation |
+| `default_queue_capacity` | `1024` | `HYRXMQ_DEFAULT_QUEUE_CAPACITY` | Must be positive |
+| `max_message_size` | `134217728` | `HYRXMQ_MAX_MESSAGE_SIZE` | Must be positive |
+| `max_queues` | `65535` | `HYRXMQ_MAX_QUEUES` | Must be positive |
+| `max_exchanges` | `65535` | `HYRXMQ_MAX_EXCHANGES` | Must be positive |
+| `max_channels_per_connection` | `65535` | `HYRXMQ_MAX_CHANNELS_PER_CONNECTION` | Must be positive |
+| `idle_timeout_secs` | `300` | `HYRXMQ_IDLE_TIMEOUT_SECS` | Non-negative |
+| `max_memory_bytes` | `536870912` | `HYRXMQ_MAX_MEMORY_BYTES` | Must be positive; leave cgroup headroom |
+| `max_unacked` | `1000` | `HYRXMQ_MAX_UNACKED` | Must be positive |
+| `max_auth_failures_per_minute` | `60` | `HYRXMQ_MAX_AUTH_FAILURES_PER_MINUTE` | Must be positive |
+| `tls_enabled` | `false` | `HYRXMQ_TLS_ENABLED` | `true/false` or `1/0` |
+| `tls_cert_path` | empty | `HYRXMQ_TLS_CERT` | Required when TCP TLS is enabled |
+| `tls_key_path` | empty | `HYRXMQ_TLS_KEY` | Required when TCP TLS is enabled |
+| `tls_verify_peer` | `true` | `HYRXMQ_TLS_VERIFY_PEER` | True requires client certificates (mTLS) |
+| `tls_allow_self_signed` | `false` | `HYRXMQ_TLS_ALLOW_SELF_SIGNED` | Adds the configured server certificate as a trust anchor |
+| `tls_ca_path` | empty | `HYRXMQ_TLS_CA_PATH` | Client-certificate trust bundle |
+| `wss_listen` | `0` | `HYRXMQ_WSS_LISTEN` | Zero disables the WSS tier |
+| `wss_tls_mode` | `none` | `HYRXMQ_WSS_TLS_MODE` | `none`, `injected` or `path` |
+| `wss_tls_path` | empty | `HYRXMQ_WSS_TLS_PATH` | Certificate-chain PEM path for path mode |
+| `wss_tls_key_path` | empty | `HYRXMQ_WSS_TLS_KEY` | Private-key path for path mode |
+| `wss_tls_cert_pem` | empty | `HYRXMQ_WSS_TLS_CERT_PEM` | In-memory PEM for injected mode |
+| `wss_tls_key_pem` | empty | `HYRXMQ_WSS_TLS_KEY_PEM` | In-memory PEM for injected mode |
+| `wss_origin_allowlist` | empty | `HYRXMQ_WSS_ORIGIN` | Comma-separated origin allowlist; empty means allow-all |
+| `admin_http_port` | `0` | `HYRXMQ_ADMIN_HTTP` | Non-zero is rejected by the single-tier serving binary |
+
+Credentials are deliberately excluded from the versioned file. Supply them
+through `HYRXMQ_USERS` or `HYRXMQ_USERS_FILE`. `HYRXMQ_LOG_LEVEL` and
+`HYRXMQ_REQUIRE_EXPLICIT_AUTH` are environment-only controls.
+
+The historical keys `storage_mode`, `storage_path` and
+`storage_checkpoint_records` are parsed only to reject unsupported settings:
+only `storage_mode = disabled`, an empty path and zero checkpoint records
+are valid. The legacy storage environment knobs are likewise rejected. They
+do not activate persistence; HyrxMQ is volatile in-memory only.
+
+All configuration values are read at process startup. A changed config file
+or environment value requires a broker restart/redeploy. The sole supported
+in-process configuration reload is SIGHUP for `HYRXMQ_USERS_FILE`; it does
+not revoke existing sessions or reload TLS certificates.
+
+## Example
+
+```ini
+# HyrxMQ configuration schema
+config_version = 1
+listen_host = 0.0.0.0
+port = 5672
+node_name = hyrxmq@broker01
+max_connections = 256
+frame_max = 131072
+heartbeat_secs = 30
+default_queue_capacity = 1024
+max_message_size = 16777216
+max_queues = 4096
+max_exchanges = 1024
+max_channels_per_connection = 256
+idle_timeout_secs = 300
+max_memory_bytes = 402653184
+max_unacked = 1000
+max_auth_failures_per_minute = 60
+tls_enabled = true
+tls_cert_path = /run/secrets/tls/server-chain.pem
+tls_key_path = /run/secrets/tls/server-key.pem
+tls_verify_peer = false
+```
+
+Keep credentials in a separately permissioned secret file or secret manager.
+The example's memory ceiling is illustrative only; production limits must be
+derived from measured workload and cgroup headroom, not copied unchanged.
+
 ## Hot reload
 
 Only support hot reload for settings whose semantics can be changed safely.
