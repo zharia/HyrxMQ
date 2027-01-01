@@ -25,7 +25,7 @@ class BrokerSocket {
   static latest;
   constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false } = {}) {
     this.url = url; this.protocols = protocols; this.protocol = '';
-    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.pendingConfirm = false;
+    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
     BrokerSocket.latest = this;
   }
   open() { this.protocol = 'amqp'; this.readyState = 1; this.onopen?.(); }
@@ -42,9 +42,20 @@ class BrokerSocket {
       return;
     }
     const frame = decodeFrame(bytes);
-    if (frame.type === AMQP_FRAME.BODY && this.pendingConfirm) {
-      this.pendingConfirm = false;
-      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 80, w => { w.u64(1n); w.u8(0); })));
+    if (frame.type === AMQP_FRAME.HEADER) { this.pendingHeader = frame.payload.slice(); return; }
+    if (frame.type === AMQP_FRAME.BODY) {
+      if (this.pendingReturn) {
+        const returned = this.pendingReturn; this.pendingReturn = null;
+        this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 50, w => {
+          w.u16(312); w.shortstr('NO_ROUTE'); w.shortstr(returned.exchange); w.shortstr(returned.routingKey);
+        })));
+        this.serverSend(encodeFrame(AMQP_FRAME.HEADER, frame.channel, this.pendingHeader));
+        this.serverSend(encodeFrame(AMQP_FRAME.BODY, frame.channel, frame.payload));
+      }
+      if (this.pendingConfirm) {
+        this.pendingConfirm = false;
+        this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 80, w => { w.u64(1n); w.u8(0); })));
+      }
       return;
     }
     if (frame.type !== AMQP_FRAME.METHOD) return;
@@ -52,6 +63,7 @@ class BrokerSocket {
     const classId = view.getUint16(0, false);
     const methodId = view.getUint16(2, false);
     if (classId === 85 && methodId === 10) {
+      this.confirmMode = true;
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(85, 11)));
     } else if (classId === 90 && methodId === 10) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(90, 11)));
@@ -60,7 +72,16 @@ class BrokerSocket {
     } else if (classId === 90 && methodId === 30) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(90, 31)));
     } else if (classId === 60 && methodId === 40) {
-      this.pendingConfirm = true;
+      const payload = frame.payload;
+      let offset = 6;
+      const exchangeLength = payload[offset++];
+      const exchange = new TextDecoder().decode(payload.subarray(offset, offset + exchangeLength));
+      offset += exchangeLength;
+      const routingLength = payload[offset++];
+      const routingKey = new TextDecoder().decode(payload.subarray(offset, offset + routingLength));
+      const flags = payload[offset];
+      if (flags & 1) this.pendingReturn = { exchange, routingKey };
+      this.pendingConfirm = this.confirmMode;
     if (classId === 10 && methodId === 11) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, 0, method(10, 30, w => {
         w.u16(16); w.u32(131072); w.u16(30);
@@ -284,6 +305,29 @@ test('WebSocket channel supports publisher confirms and AMQP transactions', asyn
   await txChannel.txRollback();
   await txChannel.close();
   await txClient.close();
+});
+
+
+test('WebSocket channel returns mandatory unroutable publishes with original content', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: BrokerSocket });
+  const client = new AMQPWebSocketClient(transport, { username: 'guest', password: 'guest' });
+  const connecting = client.connect();
+  const socket = BrokerSocket.latest;
+  socket.open();
+  await connecting;
+  const channel = await client.openChannel(1);
+  channel.publish('events', 'missing.route', 'hello', {
+    mandatory: true, properties: { contentType: 'text/plain' }
+  });
+  const returned = await channel.nextReturn();
+  assert.equal(returned.replyCode, 312);
+  assert.equal(returned.replyText, 'NO_ROUTE');
+  assert.equal(returned.exchange, 'events');
+  assert.equal(returned.routingKey, 'missing.route');
+  assert.equal(new TextDecoder().decode(returned.body), 'hello');
+  assert.equal(returned.properties.contentType, 'text/plain');
+  await channel.close();
+  await client.close();
 });
 
 test('WebSocket client refuses a server without SASL PLAIN', async () => {
