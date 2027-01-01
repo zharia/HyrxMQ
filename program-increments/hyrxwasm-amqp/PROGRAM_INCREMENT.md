@@ -434,3 +434,23 @@ Source: [RabbitMQ AMQP 0-9-1 errata](https://www.rabbitmq.com/amqp-0-9-1-errata)
 Added `src/hyrx_wasm/js/amqp_websocket.js`, a browser-native RFC 7395 binary WebSocket transport substrate. It requires `wss://` by default, offers and verifies the `amqp` subprotocol, sends only binary AMQP bytes (no JSON framing), receives ArrayBuffer/typed-array/Blob binary messages, and rejects text messages. An explicit localhost-only insecure mode exists for tests.
 
 Added `src/hyrx_wasm/tests/amqp_websocket.test.mjs` covering secure URL policy, subprotocol negotiation, binary-only transport, text-frame rejection and connection state. The module has not yet been exported or wired into CI; it is only the transport substrate, not a complete AMQP protocol client or RFC 7395 interoperability qualification.
+
+### M7 transport integration update
+
+The RFC 7395 byte transport is now exported as `hyrx-wasm/amqp/websocket` and its browser-independent mock tests are included in the HyrxWASM CI semantic test command. The transport is not a complete protocol client: it does not yet send the AMQP protocol header, encode/decode AMQP frames or methods, negotiate connection.start/tune/open, implement heartbeats, or qualify against the deployed HyrxMQ WSS endpoint and a browser AMQP client.
+
+### Consolidated milestone status at this checkpoint
+
+| Milestone | Current status | Outstanding acceptance work |
+|---|---|---|
+| M0 — Source inventory, normative baseline and architecture | IN PROGRESS | Immutable PDF/XML pins and checksums; complete errata disposition; exhaustive method/field traceability; deployed WSS endpoint/origin/authentication verification |
+| M1 — Canonical message and field-value model | IN PROGRESS | Connect typed model/codec to WASM message storage and delivery ABI; preserve all content properties and typed headers end-to-end; normative and differential vectors |
+| M2 — Exchange, queue and binding semantics | PARTIAL | Headers exchange and binding arguments; full queue/exchange flags and equivalence checks; purge and generated names; default-exchange semantics; native/WASM parity |
+| M3 — Consumer, delivery, QoS and settlement | PARTIAL | Channel-scoped delivery tags; basic.get; channel/global QoS; no-ack/exclusive/no-local; multi-ack, recover and complete requeue/dead-letter semantics |
+| M4 — Publish outcomes, confirms and transactions | NOT STARTED | Mandatory returns, publisher confirms, transaction semantics and atomicity/error tests |
+| M5 — AMQP operation facade and semantic error contract | PARTIAL | Complete method surface, exact AMQP error scope/closure semantics, unsupported-method registry and stable API contract |
+| M6 — Normative conformance and differential qualification | NOT STARTED | Full method/field test matrix, independent vectors, RabbitMQ differential suite and coverage report |
+| M7 — AMQP 0-9-1 over WebSocket | PARTIAL | Protocol header, frame/method codec, connection/session state machine, heartbeats, live WSS endpoint and browser interoperability |
+| M8 — Documentation, release qualification and handover | IN PROGRESS | Final conformance report, package release, migration/usage guide and acceptance sign-off |
+
+The CI run for the current implementation head is queued/pending; no new semantic-suite pass is claimed yet. This PI remains OPEN.
