@@ -550,8 +550,8 @@ The WebSocket channel now permits mandatory Basic publishes and assembles basic.
 
 ## Current programme checkpoint — 1 January 2027
 
-**Raw ABI:** 1.4, 40 exports.  
-**Current CI status:** not yet qualified for the accumulated ABI 1.4 / embedded semantics / WebSocket client changes. Do not infer a pass from earlier commits.
+**Raw ABI:** 1.5, 41 exports.  
+**Current CI status:** not yet qualified for the accumulated ABI 1.5 / embedded semantics / WebSocket client changes. Do not infer a pass from earlier commits.
 
 | Milestone | Current disposition | Remaining acceptance work |
 |---|---|---|
@@ -576,3 +576,8 @@ The WebSocket client now maintains separate per-channel queues and predicates fo
 ### M3 reject/discard semantics
 
 Embedded basic.reject and basic.nack now implement both requeue=true and discard/requeue=false, including multiple negative acknowledgement and delivery-tag-zero semantics. Native engine discard is used for the non-requeue path. Dead-letter exchange routing remains outside the implemented profile.
+
+
+### M3 ABI 1.5 — discard settlement
+
+ABI 1.5 adds hyrx_discard as the raw native/WASM settlement primitive for basic.reject and basic.nack with requeue=false. It removes the in-flight message and releases the consumer's outstanding/prefetch accounting without re-enqueueing. The actual-WASM smoke covers discard, ready-depth removal and repeated-settlement rejection. The public export inventory is now 41; the 41-export matrix is authoritative.
