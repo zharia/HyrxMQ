@@ -314,16 +314,17 @@ fast-CI and multi-client qualification runs.
   broker failed at runtime before binding. Fixed in commit
   `aa0f9995e640ac58679965a2e0e6e71f32b262f8`. Corrected run #3 passed all
   three Node/Java/Go suites and Pika's nine content assertions:
-  [workflow run #3](https://github.com/zharia/HyrxMQ/actions/runs/53130865452).
-  The Java suite's final count message was wrong despite validating all ten
-  bodies; the reporting defect is fixed in `041d887`. A further workflow run
-  includes the corrected counter and Pika asynchronous-push probe.
+  [workflow run #3](https://github.com/zharia/HyrxMQ/actions/runs/53130865452)
+  and follow-up [workflow run #6](https://github.com/zharia/HyrxMQ/actions/runs/53131121997).
+  Run #6 passed all suites with the corrected Java consumed-message counter
+  and the additional Pika asynchronous-push probe enabled.
 - **Acceptance:** each advertised client × feature cell has a named test,
   machine-readable result and explicit PASS / FAIL / NOT PROVEN disposition.
   Extend the matrix to confirms, QoS, mandatory/return, heartbeat, TLS,
   multiple consumers, nack/requeue, transactions where supported and reconnect.
 - **Evidence:** [M6.1 client interop baseline report](reports/M6.1_CLIENT_INTEROP_BASELINE.md)
-  and [passing workflow run #3](https://github.com/zharia/HyrxMQ/actions/runs/53130865452).
+  [passing workflow run #3](https://github.com/zharia/HyrxMQ/actions/runs/53130865452)
+  and [follow-up workflow run #6](https://github.com/zharia/HyrxMQ/actions/runs/53131121997).
 - **Remaining acceptance:** per-client report and machine-readable results
   for each advertised feature; do not infer untested feature cells from a
   basic publish/consume pass.
