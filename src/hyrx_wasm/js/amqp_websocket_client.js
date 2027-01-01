@@ -347,7 +347,7 @@ export class AMQPWebSocketChannel {
   async unbindQueue(queue, exchange, routingKey = '', options = {}) {
     this._assertOpen();
     if (options.noWait) throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED, 'queue.unbind no-wait is not implemented', 50, 50, 'channel');
-    const argumentsTable = options.arguments ?? new Map();
+    const argumentsTable = options instanceof Map ? options : options.arguments ?? new Map();
     this.client._sendMethod(this.id, 50, 50, writer => {
       writer.shortstr(''); writer.shortstr(queue); writer.shortstr(exchange);
       writer.shortstr(routingKey); writer.push(encodeFieldTable(argumentsTable));
