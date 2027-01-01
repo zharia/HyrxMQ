@@ -1,9 +1,10 @@
 import { AMQP_FRAME, AMQPFrameParser, encodeFrame, encodeProtocolHeader } from './amqp_frame_codec.js';
 
-export const HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL = 'amqp';
+export const HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL = 'hyrx-amqp091';
 
 /**
- * RFC 7395 AMQP 0-9-1 WebSocket byte transport.
+ * Hyrx's AMQP 0-9-1 WebSocket binding. This is deliberately distinct from
+ * the OASIS AMQP 1.0 WebSocket binding, whose registered subprotocol is 'amqp'.
  *
  * This is deliberately only a byte transport: AMQP protocol header, frame
  * codec, connection negotiation, channels and method sequencing belong to the
@@ -24,7 +25,7 @@ export class AMQPWebSocketTransport {
     }
     if (typeof WebSocketImpl !== 'function') throw new TypeError('A WebSocket implementation is required');
     if (!Array.isArray(protocols) || !protocols.includes(HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL)) {
-      throw new TypeError(`RFC 7395 AMQP WebSocket binding requires the '${HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL}' subprotocol`);
+      throw new TypeError(`Hyrx AMQP 0-9-1 WebSocket binding requires the '${HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL}' subprotocol`);
     }
     this.url = parsed.href;
     this.WebSocketImpl = WebSocketImpl;
@@ -45,7 +46,7 @@ export class AMQPWebSocketTransport {
       socket.binaryType = 'arraybuffer';
       socket.onopen = () => {
         if (socket.protocol !== HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL) {
-          const error = new Error(`Server did not negotiate RFC 7395 AMQP subprotocol (selected: ${socket.protocol || 'none'})`);
+          const error = new Error(`Server did not negotiate Hyrx AMQP 0-9-1 subprotocol (selected: ${socket.protocol || 'none'})`);
           this.state = 'closed';
           try { socket.close(1002, 'AMQP subprotocol required'); } catch {}
           if (!settled) { settled = true; reject(error); }
