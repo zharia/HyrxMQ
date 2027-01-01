@@ -50,7 +50,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libgomp1 ca-certificates bash && \
     rm -rf /var/lib/apt/lists/*
 
-RUN groupadd -r hyrx && useradd -r -g hyrx -d /app -s /sbin/nologin hyrx && \
+RUN groupadd -r hyrx && useradd -r -g hyrx -d /app -s /sbin/nologin hyrx
 
 WORKDIR /app
 COPY --from=build /app/build/hyrxmq-listen /app/build/hyrxmq-listen
