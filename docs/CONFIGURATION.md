@@ -66,7 +66,9 @@ order (last value wins); the version marker itself may occur only once.
 
 The following table lists the supported scalar and listener keys. Values in
 the file are defaults for that process; a non-empty environment variable in
-the third column takes precedence.
+the third column takes precedence. The Kubernetes ConfigMap overrides the
+built-in 512 MiB default with 256 MiB for in-flight publish reassembly, leaving
+some cgroup headroom; this is not a measured production memory envelope.
 
 | Version 1 key | Default | Environment override | Notes |
 |---|---:|---|---|
@@ -83,7 +85,7 @@ the third column takes precedence.
 | `max_exchanges` | `65535` | `HYRXMQ_MAX_EXCHANGES` | Must be positive |
 | `max_channels_per_connection` | `65535` | `HYRXMQ_MAX_CHANNELS_PER_CONNECTION` | Must be positive |
 | `idle_timeout_secs` | `300` | `HYRXMQ_IDLE_TIMEOUT_SECS` | Non-negative |
-| `max_memory_bytes` | `536870912` | `HYRXMQ_MAX_MEMORY_BYTES` | Must be positive; leave cgroup headroom |
+| `max_memory_bytes` | `536870912` | `HYRXMQ_MAX_MEMORY_BYTES` | Aggregate in-flight publish-reassembly admission budget; not total RSS or queued-message memory |
 | `max_unacked` | `1000` | `HYRXMQ_MAX_UNACKED` | Must be positive |
 | `max_auth_failures_per_minute` | `60` | `HYRXMQ_MAX_AUTH_FAILURES_PER_MINUTE` | Must be positive |
 | `tls_enabled` | `false` | `HYRXMQ_TLS_ENABLED` | `true/false` or `1/0` |
@@ -143,8 +145,11 @@ tls_verify_peer = false
 ```
 
 Keep credentials in a separately permissioned secret file or secret manager.
-The example's memory ceiling is illustrative only; production limits must be
-derived from measured workload and cgroup headroom, not copied unchanged.
+The `max_memory_bytes` value limits the sum of declared body sizes in active
+inbound publish reassembly. It does not measure or cap queued messages, all
+broker allocations, the Mojo runtime, allocator metadata, TLS buffers, stacks
+or process RSS. Production limits must be derived from measured workload and
+cgroup headroom, not copied unchanged.
 
 ## Hot reload
 
