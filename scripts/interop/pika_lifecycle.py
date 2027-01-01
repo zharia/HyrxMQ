@@ -223,7 +223,36 @@ def main():
             record("basic.reject(requeue=True) redelivery", False,
                    "%s: %s" % (type(e).__name__, e))
 
-        # 15 channel close
+        # 15 basic.qos prefetch=1: one outstanding delivery until ack.
+        try:
+            ch.basic_qos(prefetch_count=1)
+            for body in (b"body-D1", b"body-D2", b"body-D3"):
+                ch.basic_publish(exchange=EXCH, routing_key=RK, body=body)
+            first = next(gen)
+            assert first is not None and first[0] is not None, "no first QoS delivery"
+            first_method, _first_props, first_body = first
+            assert first_body == b"body-D1", "first QoS body mismatch"
+            blocked = next(gen)
+            if blocked is not None and blocked[0] is not None:
+                ch.basic_ack(blocked[0].delivery_tag)
+                raise AssertionError("prefetch=1 allowed second unacked delivery")
+            ch.basic_ack(first_method.delivery_tag)
+            second = next(gen)
+            assert second is not None and second[0] is not None, "second delivery not released after ack"
+            assert second[2] == b"body-D2", "second QoS body mismatch"
+            ch.basic_ack(second[0].delivery_tag)
+            third = next(gen)
+            assert third is not None and third[0] is not None, "third delivery not released after ack"
+            assert third[2] == b"body-D3", "third QoS body mismatch"
+            ch.basic_ack(third[0].delivery_tag)
+            conn.process_data_events(time_limit=0.5)
+            record("basic.qos prefetch=1 enforcement", True,
+                   "one unacked delivery at a time; each ack released the next")
+        except Exception as e:
+            record("basic.qos prefetch=1 enforcement", False,
+                   "%s: %s" % (type(e).__name__, e))
+
+        # 16 channel close
         try:
             if ch.is_open:
                 ch.close()
