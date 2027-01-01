@@ -78,7 +78,8 @@ export class AMQPWebSocketClient {
     channelMax = 0,
     frameMax = 131072,
     heartbeat = 60,
-    timeoutMs = 10000
+    timeoutMs = 10000,
+    maxMessageBytes = 64 * 1024 * 1024
   } = {}) {
     if (typeof username !== 'string' || typeof password !== 'string') {
       throw new TypeError('AMQP username and password are required');
@@ -89,6 +90,7 @@ export class AMQPWebSocketClient {
     if (!Number.isInteger(frameMax) || frameMax < 0 || (frameMax !== 0 && frameMax < 4096)) throw new RangeError('frameMax must be zero or at least 4096');
     if (!Number.isInteger(heartbeat) || heartbeat < 0 || heartbeat > 0xffff) throw new RangeError('heartbeat must be uint16');
     if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) throw new RangeError('timeoutMs must be positive');
+    if (!Number.isSafeInteger(maxMessageBytes) || maxMessageBytes < 0) throw new RangeError('maxMessageBytes must be a nonnegative safe integer');
     this.stream = transport instanceof AMQPWebSocketFrameStream ? transport : new AMQPWebSocketFrameStream(transport);
     this.credentials = { username, password };
     this.virtualHost = virtualHost;
@@ -105,6 +107,7 @@ export class AMQPWebSocketClient {
     });
     this.requested = { channelMax, frameMax, heartbeat };
     this.timeoutMs = timeoutMs;
+    this.maxMessageBytes = maxMessageBytes;
     this.state = 'idle';
     this.serverProperties = new Map();
     this.channels = new Set();
@@ -394,6 +397,9 @@ export class AMQPWebSocketChannel {
       }
     } while (headerFrame.type === AMQP_FRAME.HEARTBEAT);
     const header = decodeBasicContentHeader(headerFrame.payload);
+    if (header.bodySize > BigInt(this.client.maxMessageBytes)) {
+      throw new AMQPError(AMQP_REPLY.RESOURCE_ERROR, 'AMQP message body exceeds the configured client limit', 60, 71, 'channel');
+    }
     const body = new Uint8Array(Number(header.bodySize));
     let offset = 0;
     while (offset < body.length) {
