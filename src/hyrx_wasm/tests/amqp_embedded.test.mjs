@@ -34,6 +34,7 @@ function fakeEngine() {
     acknowledge: (id, tag) => consumers.has(id) && deliveries.delete(tag),
     reject: (id, tag) => consumers.has(id) && deliveries.delete(tag),
     discard: (id, tag) => consumers.has(id) && deliveries.delete(tag),
+    discard: (id, tag) => consumers.has(id) && deliveries.delete(tag),
     unregisterConsumer: id => consumers.delete(id),
     shutdown() {}
   };
@@ -234,6 +235,25 @@ test('embedded delivery tags are channel-scoped and multiple acknowledgement spa
   channel.nextDelivery(two);
   assert.equal(channel.acknowledge(0n, { multiple: true }), true);
   assert.equal(channel.pendingDeliveries.size, 0);
+  connection.close();
+});
+
+test('embedded reject and basic.nack support discard without requeue', () => {
+  const engine = fakeEngine();
+  let discarded = 0;
+  engine.discard = () => { discarded++; return true; };
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareQueue('discard-q');
+  const consumerTag = channel.consume('discard-q').consumerTag;
+  const first = channel.nextDelivery(consumerTag);
+  assert.equal(channel.reject(consumerTag, first.deliveryTag, false), true);
+  assert.equal(channel.pendingDeliveries.size, 0);
+  channel.nextDelivery(consumerTag);
+  channel.nextDelivery(consumerTag);
+  assert.equal(channel.negativeAcknowledge(0n, { multiple: true, requeue: false }), true);
+  assert.equal(channel.pendingDeliveries.size, 0);
+  assert.equal(discarded, 3);
   connection.close();
 });
 
