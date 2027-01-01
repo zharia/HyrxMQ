@@ -38,7 +38,7 @@ jobs:
             paths: "tests/phase3 tests/phase4 tests/phase5"
           - name: Phase 6–8 AMQP and broker behaviour
             paths: "tests/phase6 tests/phase7 tests/phase8"
-          - name: Phase 9–10 persistence and lifecycle
+          - name: Phase 9–10 protocol, security and lifecycle
             paths: "tests/phase9 tests/phase10"
           - name: Integration, fuzz, performance and unit suites
             paths: "tests/integration tests/fuzz tests/performance tests/unit tests/_selftest"
@@ -56,8 +56,10 @@ jobs:
           locked: true
           cache-write: ${{ github.event_name != 'schedule' }}
 
-      - name: Run isolated test group
+      - name: Run isolated in-scope product test group
         shell: bash
+        env:
+          HYRX_PRODUCT_QUALIFICATION: "1"
         run: pixi run bash scripts/test_group.sh ${{ matrix.paths }}
 
   hyrxwasm-extended-soak:
