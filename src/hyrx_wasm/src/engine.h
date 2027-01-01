@@ -293,6 +293,61 @@ static inline uint32_t hyrx_engine_publish_to_queue(
     return 1;
 }
 
+/// Atomically publish one message to an explicit set of queue destinations.
+static inline uint32_t hyrx_engine_publish_to_queues(
+    hyrx_engine_t *e, const hyrx_message_t *msg,
+    const char *const *queue_names, uint32_t queue_count
+) {
+    if (!e || !msg || !queue_names || queue_count == 0 || queue_count > HYRX_ENGINE_MAX_QUEUES) return 0;
+    hyrx_queue_t *destinations[HYRX_ENGINE_MAX_QUEUES];
+    hyrx_message_t *copies[HYRX_ENGINE_MAX_QUEUES];
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < queue_count; i++) {
+        if (!queue_names[i] || queue_names[i][0] == '\0') goto rollback;
+        int duplicate = 0;
+        for (uint32_t j = 0; j < count; j++) {
+            if (strcmp(destinations[j]->name, queue_names[i]) == 0) { duplicate = 1; break; }
+        }
+        if (duplicate) continue;
+        int q_idx = hyrx_engine_find_queue(e, queue_names[i]);
+        if (q_idx < 0) goto rollback;
+        hyrx_queue_t *queue = e->queues[q_idx];
+        if (hyrx_queue_total(queue) >= queue->capacity) goto rollback;
+        destinations[count] = queue;
+        copies[count] = hyrx_message_clone(msg);
+        if (!copies[count]) goto rollback;
+        count++;
+    }
+    if (count == 0) goto rollback;
+    // All destinations and message clones are prepared before the first queue
+    // mutation. With the engine's single-threaded operation contract, these
+    // preflighted enqueue operations cannot subsequently fail.
+    for (uint32_t i = 0; i < count; i++) {
+        if (!hyrx_queue_enqueue(destinations[i], copies[i])) {
+            // Defensive rollback for an invariant violation: remove the most
+            // recently appended ready message from each already-mutated queue.
+            for (uint32_t j = 0; j < i; j++) {
+                hyrx_queue_t *queue = destinations[j];
+                if (queue->inbox_count > 0 && queue->inbox[queue->inbox_count - 1] == copies[j]) {
+                    queue->inbox[--queue->inbox_count] = NULL;
+                } else if (queue->outbox_count > 0 && queue->outbox[queue->outbox_count - 1] == copies[j]) {
+                    queue->outbox[--queue->outbox_count] = NULL;
+                }
+                hyrx_message_destroy(copies[j]);
+            }
+            for (uint32_t j = i; j < count; j++) if (copies[j]) hyrx_message_destroy(copies[j]);
+            return 0;
+        }
+        copies[i] = NULL;
+    }
+    if (e->messages_published != ~(uint64_t)0) e->messages_published++;
+    return count;
+
+rollback:
+    for (uint32_t i = 0; i < count; i++) if (copies[i]) hyrx_message_destroy(copies[i]);
+    return 0;
+}
+
 static inline uint64_t hyrx_engine_consume(hyrx_engine_t *e, const char *queue_name) {
     if (!e || e->consumer_count >= HYRX_ENGINE_MAX_CONSUMERS || e->next_consumer_id == 0) return 0;
     if (hyrx_engine_find_queue(e, queue_name) < 0) return 0;
