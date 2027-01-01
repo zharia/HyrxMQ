@@ -235,7 +235,7 @@ def test_bulk_ack_nack_release_full_prefetch_window() raises:
     var cid = router.register_consumer("q", 2)
 
     for i in range(4):
-        check(router.publish(_make_msg("", i + 1)^, "ex") == 1, "ack publish")
+        check(router.publish(_make_msg("", UInt8(i + 1))^, "ex") == 1, "ack publish")
     var d1 = router.consume(cid)
     var d2 = router.consume(cid)
     check(d1.__bool__() and d2.__bool__(), "two prefetch slots initially fill")
@@ -251,7 +251,7 @@ def test_bulk_ack_nack_release_full_prefetch_window() raises:
     check(router.acknowledge(cid, d4.value().delivery_tag()), "ack fourth delivery")
 
     for i in range(4):
-        check(router.publish(_make_msg("", i + 5)^, "ex") == 1, "nack publish")
+        check(router.publish(_make_msg("", UInt8(i + 5))^, "ex") == 1, "nack publish")
     var n1 = router.consume(cid)
     var n2 = router.consume(cid)
     check(n1.__bool__() and n2.__bool__(), "two deliveries fill prefetch before nack")
