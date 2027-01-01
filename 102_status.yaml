@@ -65,11 +65,13 @@ verification:
     commit: 16bde2f85637c5fe8ed778f92dc24a6162641887
     fast_ci_run: 53119336407
     fast_ci_run_number: 513
+    fast_ci_conclusion: success
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53119336407
     broker_build_and_regressions: passed
     docker_image_and_authentication: passed
     volatile_restart_state_reset: passed
     product_qualification_filter_syntax: passed
-    hyrxwasm_extended_soak: in_progress_at_recording
+    hyrxwasm_extended_soak: passed
 
 evidence:
   tests:
