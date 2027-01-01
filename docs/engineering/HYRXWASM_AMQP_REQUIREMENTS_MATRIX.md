@@ -106,3 +106,8 @@ Outstanding embedded scope includes durable/exclusive queue lifecycle, generated
 ## ABI 1.5 — discard settlement integration
 
 The WASM engine now distinguishes requeue from discard for an in-flight delivery. The additive `hyrx_discard` export destroys the message, releases consumer prefetch accounting and increments rejected statistics without returning the message to the ready queue. The embedded Basic.Reject and RabbitMQ Basic.Nack operations select requeue or discard from their `requeue` flag. This closes the prior reject-without-requeue gap for the no-dead-letter profile. Basic.Recover(requeue=false), dead-letter routing and byte-based QoS remain open.
+
+
+## ABI 1.5 settlement qualification
+
+The raw ABI now includes hyrx_discard, enabling the embedded facade to implement basic.reject and basic.nack with requeue=false. The engine removes the in-flight message and releases outstanding/prefetch accounting. Actual-WASM smoke verifies discard and repeated settlement. Export inventory: 41.
