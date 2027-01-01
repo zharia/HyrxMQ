@@ -382,6 +382,8 @@ test('WebSocket channel supports publisher confirms and AMQP transactions', asyn
   const published = channel.publish('events', 'events.confirmed', 'hello');
   assert.equal(published.sequence, 1n);
   assert.equal(await channel.waitForConfirm(published.sequence), true);
+  assert.equal(await channel.waitForConfirm(published.sequence), true,
+    'a consumed confirmation remains queryable');
   assert.equal(await channel.waitForConfirms(), true);
   await assert.rejects(channel.txSelect(), /mutually exclusive/);
   await channel.close();
