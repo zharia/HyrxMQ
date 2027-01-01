@@ -23,9 +23,9 @@ function method(classId, methodId, fields) {
 
 class BrokerSocket {
   static latest;
-  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false, closeOnQueueDeclare = false, dispatchToChannel2 = false } = {}) {
+  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false, closeOnQueueDeclare = false, dispatchToChannel2 = false, sendCancelOnConsume = false } = {}) {
     this.url = url; this.protocols = protocols; this.protocol = '';
-    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.closeOnQueueDeclare = closeOnQueueDeclare; this.dispatchToChannel2 = dispatchToChannel2; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
+    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.closeOnQueueDeclare = closeOnQueueDeclare; this.dispatchToChannel2 = dispatchToChannel2; this.sendCancelOnConsume = sendCancelOnConsume; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
     BrokerSocket.latest = this;
   }
   open() { this.protocol = 'amqp'; this.readyState = 1; this.onopen?.(); }
@@ -129,6 +129,11 @@ class BrokerSocket {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 101)));
     } else if (classId === 60 && methodId === 20) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 21, w => w.shortstr('consumer-1'))));
+      if (this.sendCancelOnConsume) {
+        this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 30, w => {
+          w.shortstr('consumer-1'); w.u8(0);
+        })));
+      }
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 60, w => {
         w.shortstr('consumer-1'); w.u64(9n); w.u8(1); w.shortstr('events'); w.shortstr('events.created');
       })));
@@ -431,6 +436,26 @@ test('WebSocket asynchronous method dispatch is channel-scoped and handles broke
     new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(0, false) === 60 &&
     new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(2, false) === 31);
   assert.equal(cancelOk.length, 2);
+  await client.close();
+});
+
+
+test('WebSocket channel surfaces broker-initiated basic.cancel independently', async () => {
+  const CancelBroker = class extends BrokerSocket {
+    constructor(url, protocols) { super(url, protocols, { sendCancelOnConsume: true }); }
+  };
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: CancelBroker });
+  const client = new AMQPWebSocketClient(transport, { username: 'guest', password: 'guest' });
+  const connecting = client.connect();
+  const socket = CancelBroker.latest;
+  socket.open();
+  await connecting;
+  const channel = await client.openChannel(1);
+  assert.equal(await channel.consume('jobs'), 'consumer-1');
+  const cancellation = await channel.nextCancel();
+  assert.deepEqual(cancellation, { consumerTag: 'consumer-1', noWait: false });
+  assert.equal(channel.consumerTags.has('consumer-1'), false);
+  await channel.close();
   await client.close();
 });
 
