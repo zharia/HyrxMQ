@@ -21,7 +21,7 @@ Observability must not become a hidden hot-path tax.
 | Runtime stdout sink | IMPLEMENTED | `emit_log()` emits one redacted JSON line per enabled event |
 | Log severity filtering | IMPLEMENTED | `HYRXMQ_LOG_LEVEL=DEBUG|INFO|WARN|ERROR`; startup rejects unknown values |
 | Secret-field redaction | IMPLEMENTED, conservative | `redact_fields_json()` / `log_json_redacted()` |
-| Connection correlation | PARTIAL | Accepted, refused and closed lifecycle records carry the stable connection ID; protocol/broker operation records are not yet emitted with that ID |
+| Connection correlation | IMPLEMENTED for the qualified event set | Lifecycle, AMQP method-dispatch, queue declaration, publish routed/rejected and acknowledgement-request records carry the per-connection `correlation_id`; two simultaneous client sessions are checked in [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475) |
 | Log rotation/retention | HOST RESPONSIBILITY | Use container-runtime log rotation or systemd journal retention; broker intentionally does not open or rotate a log file |
 | Graceful shutdown | QUALIFIED for event-driven plaintext TCP | SIGTERM stops the loop, closes active peer sockets and releases per-connection state; runtime probe passes within 3 seconds |
 | TLS blocked-read shutdown | NOT PROVEN | TLS uses the serial blocking transport path; see the release-path risk |
