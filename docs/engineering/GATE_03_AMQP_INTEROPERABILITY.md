@@ -15,10 +15,10 @@ claim.
 
 | Client / behaviour | Current evidence | Qualification |
 |---|---|---|
-| Pika 1.4.4 — content publish, consume, get, ack, empty-get, 9,000-byte multi-frame body | `scripts/interop/pika_content.py` | PASS 9/9 in M6.1 run #3; repeat-restart churn also passed ten cycles in [M6.2 run #1](https://github.com/zharia/HyrxMQ/actions/runs/53130006190). |
-| Node `amqplib` — publish/consume/ack, confirms, mandatory return | `scripts/interop/node_interop.js` | PASS in [run #3](https://github.com/zharia/HyrxMQ/actions/runs/53130865452). |
-| RabbitMQ Java client — publish/consume/ack, confirms, mandatory return | `scripts/interop/JavaInterop.java` | PASS in run #3; summary counter corrected in `041d887`. |
-| Go `amqp091-go` — publish/consume/ack, confirms, mandatory return, QoS/prefetch | `scripts/interop/go_interop/main.go` | PASS in run #3. |
+| Pika 1.4.4 — QoS method, content publish, consume, get, ack, empty-get, 9,000-byte multi-frame body and async consumer push | `scripts/interop/pika_content.py`, `pika_push.py` | PASS in [M6.1 run #10](https://github.com/zharia/HyrxMQ/actions/runs/53131732794); repeat-restart churn also passed ten cycles in [M6.2 run #1](https://github.com/zharia/HyrxMQ/actions/runs/53130006190). |
+| Node `amqplib` — QoS method, publish/consume/ack, basic.get/get-empty, confirms, mandatory return | `scripts/interop/node_interop.js` | PASS in [run #10](https://github.com/zharia/HyrxMQ/actions/runs/53131732794). |
+| RabbitMQ Java client — QoS method, publish/consume/ack, basic.get/get-empty, confirms, mandatory return | `scripts/interop/JavaInterop.java` | PASS in run #10; summary counter corrected in `041d887`. |
+| Go `amqp091-go` — QoS method, publish/consume/ack, basic.get/get-empty, confirms, mandatory return | `scripts/interop/go_interop/main.go` | PASS in run #10. |
 | Silent-peer heartbeat expiry | `scripts/heartbeat_silent_peer.py` | Live Docker qualification passed in fast CI #513/#514. |
 | Restart / reconnect | `scripts/interop/restart_reconnect_churn.py` | Pika 1.4.4: ten broker restarts, volatile topology reset and reconnect all PASS; other clients not yet covered. |
 
@@ -77,7 +77,7 @@ Steps verified:
 | basic.nack/reject | PASS | Rejection requeues |
 | Content properties | PASS | Byte-faithful content props preserved |
 | Multi-frame body | PASS | 9000-byte body reassembled correctly |
-| QoS/prefetch | PARTIAL | Go `amqp091-go` suite; not yet run uniformly for every client |
+| QoS/prefetch method | PASS (method acceptance) | All four clients accept prefetch=10; enforcement with multiple unacknowledged deliveries remains NOT TESTED |
 | Publisher confirms | SUPPORTED; PARTIAL CLIENT COVERAGE | Node, Java and Go suites; Pika not yet covered in the external-client matrix |
 | Mandatory publish / basic.return | SUPPORTED; PARTIAL CLIENT COVERAGE | Node, Java and Go suites; Pika not yet covered in the external-client matrix |
 | TTL | IMPLEMENTED (engine) | Not tested via pika |
