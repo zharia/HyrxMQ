@@ -78,6 +78,14 @@ def test_out_of_range_values() raises:
     except:
         r2 = True
     check(r2, "frame_max 0 must fail validate")
+    var c2b = HyrxMQConfig()
+    c2b.frame_max = 4095
+    var r2b = False
+    try:
+        c2b.validate()
+    except:
+        r2b = True
+    check(r2b, "frame_max below the AMQP minimum must fail validate")
 
     var c3 = HyrxMQConfig()
     c3.max_connections = -5
