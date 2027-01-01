@@ -542,3 +542,8 @@ The remote WebSocket channel now implements confirm.select/confirm.select-ok, se
 ### M7 negotiated heartbeat support
 
 The RFC 7395 frame stream now schedules heartbeat frames at half the negotiated interval and closes the stream if no inbound AMQP frame arrives within two heartbeat intervals. The heartbeat timer is cleared on normal close and protocol failure. A timed mock-transport test verifies heartbeat emission. Mandatory returns, unsolicited multi-channel dispatch, broker authentication variants and live broker/browser interoperability remain outstanding.
+
+
+### M7 mandatory Basic returns
+
+The WebSocket channel now permits mandatory Basic publishes and assembles basic.return method/header/body frames. When publisher confirms are enabled, return frames are demultiplexed while waiting for ack/nack, then exposed through nextReturn(). A mock-broker test verifies the original content/properties and the return-before-confirm ordering. Remaining M7 gaps are unsolicited multi-channel dispatch, additional SASL mechanisms and live broker/browser interoperability.
