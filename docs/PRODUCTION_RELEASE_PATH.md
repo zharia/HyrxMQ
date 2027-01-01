@@ -433,6 +433,8 @@ The first production release may be signed off when:
 Production means **fit for the declared operating envelope**, not feature
 parity with every broker, universal high availability or victory in every
 benchmark.
-### WSS close-ordering qualification — OPEN
+### WSS close-ordering qualification — REQUALIFICATION PENDING
 
-[Fast CI #719](https://github.com/zharia/HyrxMQ/actions/runs/53199432720) fails in the WSS close-code integration row: the expected AMQP `connection.close-ok` binary WebSocket message is not observed before the WebSocket CLOSE frame. The normative close ordering is therefore NOT PROVEN. Keep PR4 open; do not sign off WSS close semantics until the defect is fixed and the full WSS/TLS integration job passes.
+The failure in [fast CI #719](https://github.com/zharia/HyrxMQ/actions/runs/53199432720) was caused by an incomplete test request: the fixture omitted the two-byte AMQP `connection.close` failing-method identifier. The broker correctly rejected the malformed request and closed the transport; this did not establish a production close-ordering defect.
+
+The fixture now supplies the complete AMQP method arguments, and the test checks the actual serving lifecycle: `connection.close-ok` is written before the slot teardown, followed by WebSocket CLOSE code 1000. [Fast CI #720](https://github.com/zharia/HyrxMQ/actions/runs/53199939475) is the requalification run. Keep this evidence item NOT PROVEN until the full WSS/TLS integration job passes.
