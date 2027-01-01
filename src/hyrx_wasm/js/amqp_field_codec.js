@@ -35,7 +35,7 @@ class Reader {
   i64() { return this.number(8, 'getBigInt64'); }
   f32() { return this.number(4, 'getFloat32'); }
   f64() { return this.number(8, 'getFloat64'); }
-  shortstr() { const value = decoder.decode(this.take(this.u8())); if (value.includes('\0')) throw new TypeError('AMQP short strings must not contain NUL octets'); return value; }
+  shortstr() { return decoder.decode(this.take(this.u8())); }
   longstr() { return this.take(this.u32()).slice(); }
   subreader(n) { return new Reader(this.take(n)); }
   get remaining() { return this.bytes.length - this.offset; }
