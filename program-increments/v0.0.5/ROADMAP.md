@@ -3,7 +3,7 @@
 # HyrxMQ v0.0.5 Roadmap
 
 **Baseline:** v0.0.4 — commit `f4d646e`
-**Status:** In progress
+**Status:** Engineering exit complete (1 January 2027); production release remains governed by [the production release path](../../docs/PRODUCTION_RELEASE_PATH.md).
 **Purpose:** Close the remaining expensive gaps left open by v0.0.4. The
 v0.0.4 increment is shipped and signed off (`V0.0.4_SIGNOFF.md`); this roadmap
 covers only what remains.
