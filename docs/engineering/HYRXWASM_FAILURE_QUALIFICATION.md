@@ -329,7 +329,7 @@ The public raw ABI has advanced from 1.2/35 exports to 1.3/39 exports. Four addi
 
 Actual-WASM smoke now covers byte-exact content-property delivery, Basic property decoding, NULL and undersized output buffers with no partial write, invalid delivery sentinels, the 1 MiB property limit and rejection atomicity. Native C tests cover message clone preservation and direct/routed publish allocation-failure rollback with content-property buffers.
 
-Full CI is pending for this source head. ABI rows 36–39 in the [41-export matrix](HYRXWASM_ABI_QUALIFICATION_MATRIX.md) are implemented but not yet promoted to CI-qualified. Remaining semantic gaps include full AMQP method equivalence, declaration flags/arguments, no-local and byte-based QoS, embedded transactions, full error choreography, and live RFC 7395 broker/browser interoperability.
+Full CI is pending for this source head. ABI rows 36–41 in the [41-export matrix](HYRXWASM_ABI_QUALIFICATION_MATRIX.md) are implemented but not yet promoted to CI-qualified. Remaining semantic gaps include full AMQP method equivalence, declaration flags/arguments, no-local and byte-based QoS, embedded transactions, full error choreography, and live RFC 7395 broker/browser interoperability.
 
 
 ## ABI 1.4 queue purge tranche — 1 January 2027
