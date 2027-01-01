@@ -1,3 +1,5 @@
+> **HISTORICAL / NON-NORMATIVE.** This record belongs to an earlier persistence/storage engineering effort. HyrxMQ is now explicitly defined as an in-memory broker; persistence, durability, WALs, disk-backed state, restart recovery and backup/restore are outside product scope and are not current requirements or release gates. This record is retained for engineering provenance only and is subordinate to `docs/PROJECT_MANDATE.md`.
+
 # Milestone M4 — Persistence Crash Validation
 
 **Priority:** 4
