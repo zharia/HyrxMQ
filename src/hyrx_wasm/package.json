@@ -22,7 +22,7 @@
     "test": "cd ../.. && make -C src/hyrx_wasm test",
     "serve": "cd dist && python3 -m http.server 8080",
     "test:wasm": "cd ../.. && make -C src/hyrx_wasm test-wasm",
-    "test:semantics": "node --test tests/amqp_semantics.test.mjs tests/amqp_field_codec.test.mjs"
+    "test:semantics": "node --test tests/amqp_semantics.test.mjs tests/amqp_field_codec.test.mjs tests/amqp_embedded.test.mjs"
   },
   "keywords": [
     "wasm",
