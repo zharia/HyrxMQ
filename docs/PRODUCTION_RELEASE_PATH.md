@@ -130,9 +130,14 @@ configuration and stop the broker predictably.
 - [ ] Define liveness versus readiness. Readiness must fail when the broker
   cannot safely accept work; liveness must not trigger restart loops for
   recoverable dependency or capacity conditions.
-- [ ] Define graceful shutdown: stop admission, handle in-flight work,
-  enforce a bounded drain deadline for in-flight work, then exit with
-  an observable result. Broker state is discarded.
+- [x] SIGTERM/SIGINT handler wiring and the listener shutdown seam are
+  implemented; this does not yet prove bounded draining.
+- [x] Credential-file SIGHUP reload passed the live credential-rotation probe
+  in [fast CI #536](https://github.com/zharia/HyrxMQ/actions/runs/53141815376).
+  TLS certificate hot reload is not provided.
+- [ ] Define and qualify graceful shutdown: stop admission, handle in-flight
+  work, enforce a bounded drain deadline, then exit with an observable result.
+  Broker state is discarded.
 - [ ] Establish resource requests/limits and capacity guidance from measured
   workloads. Test behaviour at and beyond configured limits.
 - [ ] Provide a validated, versioned configuration path. Invalid or
