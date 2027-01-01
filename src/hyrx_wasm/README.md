@@ -325,7 +325,7 @@ connection.close();
 This is an offline, in-process API. It implements a deliberately bounded subset over the current WASM engine. Unsupported protocol flags and operations fail with AMQP reply errors; consult PI-HW-AMQP-001 for the precise profile and remaining conformance work. In particular, this facade does not claim full AMQP 0-9-1 conformance or remote WebSocket transport.
 
 
-### RFC 7395 WebSocket transport
+### custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket transport
 
 The transport substrate is exported as `hyrx-wasm/amqp/websocket`:
 
@@ -340,7 +340,7 @@ transport.onFrame(bytes => {
 transport.send(new Uint8Array([/* encoded AMQP frame bytes */]));
 ```
 
-The transport negotiates the `amqp` WebSocket subprotocol and carries binary messages only. It is not itself the AMQP connection protocol: the AMQP protocol header, frame/method codec, session state machine, heartbeats and broker interoperability qualification remain separate work.
+The transport negotiates the `hyrx-amqp091` WebSocket subprotocol and carries binary messages only. It is not itself the AMQP connection protocol: the AMQP protocol header, frame/method codec, session state machine, heartbeats and broker interoperability qualification remain separate work.
 
 
 ### ABI 1.5 and AMQP integration status
@@ -353,7 +353,7 @@ The package exports:
 - hyrx-wasm/amqp/embedded — offline in-process AMQP operation facade over HyrxEngine.
 - hyrx-wasm/amqp/content-header — Basic class content-header codec for all 14 Basic properties.
 - hyrx-wasm/amqp/frame-codec — AMQP 0-9-1 protocol header, frame codec and incremental parser.
-- hyrx-wasm/amqp/websocket — RFC 7395 binary WebSocket transport and heartbeat-capable frame stream.
+- hyrx-wasm/amqp/websocket — custom Hyrx AMQP 0-9-1 WebSocket binding binary WebSocket transport and heartbeat-capable frame stream.
 - hyrx-wasm/amqp/websocket-client — AMQP 0-9-1 connection/channel client over the frame stream.
 
 #### Embedded semantic profile
@@ -368,9 +368,9 @@ This is a volatile in-process profile, not a durable broker. Durable flags are m
 
 Unsupported flags fail explicitly rather than being silently ignored. Durable flags must never be interpreted as a persistence guarantee.
 
-#### RFC 7395 WebSocket client profile
+#### custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket client profile
 
-The remote client carries binary AMQP 0-9-1 frames over RFC 7395 WebSocket and negotiates the amqp subprotocol. It implements protocol header, connection.start/start-ok with SASL PLAIN, tune/tune-ok, connection.open/open-ok, channel open/close, negotiated frame/channel/heartbeat limits, heartbeat transmission and monitoring, exchange/queue declarations and bindings, Basic publish/get/consume, content-frame assembly, acknowledgements/rejections/nacks/recover, mandatory returns, publisher confirms, transactions and per-channel asynchronous event dispatch.
+The remote client carries binary AMQP 0-9-1 frames over custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket and negotiates the amqp subprotocol. It implements protocol header, connection.start/start-ok with SASL PLAIN, tune/tune-ok, connection.open/open-ok, channel open/close, negotiated frame/channel/heartbeat limits, heartbeat transmission and monitoring, exchange/queue declarations and bindings, Basic publish/get/consume, content-frame assembly, acknowledgements/rejections/nacks/recover, mandatory returns, publisher confirms, transactions and per-channel asynchronous event dispatch.
 
 The current remote client is a subset, not a complete general-purpose AMQP client. Additional SASL mechanisms, exhaustive method/field conformance, a deployed WSS endpoint, and live browser-to-RabbitMQ interoperability remain unqualified. Mock-broker tests establish protocol encoding/state-machine behaviour only; they do not substitute for a real broker/browser test.
 
