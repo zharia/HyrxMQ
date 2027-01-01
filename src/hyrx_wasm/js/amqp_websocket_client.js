@@ -39,7 +39,7 @@ class Writer {
 class Reader {
   constructor(bytes) { this.bytes = bytes; this.offset = 0; }
   take(n) {
-    if (this.offset + n > this.bytes.length) throw new RangeError('Truncated AMQP method payload');
+    if (!Number.isSafeInteger(n) || n < 0 || this.offset + n > this.bytes.length) throw new RangeError('Truncated AMQP method payload');
     const value = this.bytes.subarray(this.offset, this.offset + n);
     this.offset += n; return value;
   }
@@ -51,9 +51,12 @@ class Reader {
   longstr() { return this.take(this.u32()).slice(); }
   table() {
     const length = this.u32();
+    // Validate the peer-controlled length against the already received frame
+    // before allocating a second copy of the field table.
+    const body = this.take(length);
     const bytes = new Uint8Array(length + 4);
     new DataView(bytes.buffer).setUint32(0, length, false);
-    bytes.set(this.take(length), 4);
+    bytes.set(body, 4);
     return decodeFieldTable(bytes);
   }
   get remaining() { return this.bytes.length - this.offset; }
