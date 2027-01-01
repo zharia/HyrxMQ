@@ -186,7 +186,7 @@ attractive benchmark headlines.
 toolchain signature, workload definitions, raw results, variance and an
 approved capacity envelope.
 
-### PR6 — Deployment, recovery and release engineering
+### PR6 — Deployment and release engineering
 
 **Outcome:** a new operator can deploy, upgrade, diagnose, recover and roll
 back a release using versioned artefacts and documented procedures.
@@ -200,9 +200,7 @@ back a release using versioned artefacts and documented procedures.
 - [ ] Document container filesystem requirements only for executable/configuration/logging concerns; no broker-state volume or fsync contract exists.
 - [ ] Qualify fresh install, restart and pod reschedule, confirming that broker state starts empty after process replacement.
 - [x] Broker-state backup/restore is excluded by product scope.
-- [ ] Define upgrade and downgrade policy, including explicit data-format
-  compatibility. If downgrade is unsafe, say so and provide a forward-recovery
-  procedure.
+- [ ] Define upgrade and downgrade policy for binaries, configuration and protocol compatibility. No broker-state data-format migration or recovery procedure is in scope.
 - [ ] Publish operator runbooks for deployment, health diagnosis,
   credential rotation, TLS renewal, graceful shutdown and incident recovery.
 - [ ] Run a release-candidate qualification from a clean checkout using only
@@ -219,7 +217,7 @@ manifest. No undocumented manual intervention may be required.
 PR0 — Freeze release contract and deployment profile
   |
   v
-PR1 — retired: persistence/durability are outside product scope
+PR1 — retired: excluded from product scope (no gate)
   |
   v
 PR2 — Security and isolation qualification
@@ -234,7 +232,7 @@ PR4 — Protocol interoperability and resilience
 PR5 — Capacity and performance qualification
   |
   v
-PR6 — Reproducible deployment, recovery and release candidate
+PR6 — Reproducible deployment and release candidate
   |
   v
 Production release sign-off
