@@ -140,6 +140,7 @@ test('WebSocket channel encodes topology, Basic publish and settlement methods',
   assert.deepEqual(await channel.deleteQueue('generated-q'), { messageCount: 0 });
   assert.equal(await channel.deleteExchange('events'), true);
   assert.equal(await channel.cancel('consumer-1'), 'consumer-1');
+  assert.throws(() => channel.acknowledge(-1n), RangeError);
   channel.acknowledge(1n);
   channel.reject(2n, false);
   assert.deepEqual(channel.publish('events', 'events.created', 'hello', {
