@@ -41,7 +41,7 @@ Not every useful system has a data centre, a stable network or the resources to 
 
 ### Less infrastructure for developers to operate
 
-A broker is valuable when it provides isolation, independent scaling, persistence and shared access. It is needless overhead when an application merely needs structured communication between components in one process. By allowing the same core to be embedded or brokered, Hyrx gives architects a more graduated choice: start in-process, cross a local boundary when isolation is needed, and use a network broker when distribution is justified.
+A broker is valuable when it provides isolation, independent scaling, shared access and operational separation. Persistence is a distinct application-level concern and is deliberately outside HyrxMQ's product contract. A broker is needless overhead when an application merely needs structured communication between components in one process. By allowing the same core to be embedded or brokered, Hyrx gives architects a more graduated choice: start in-process, cross a local boundary when isolation is needed, and use a network broker when distribution is justified.
 
 This can reduce deployment complexity, resource consumption and failure surfaces in systems where a separate broker would otherwise be introduced by default. Those benefits are architectural opportunities, not a guarantee that every workload should avoid a broker.
 
