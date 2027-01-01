@@ -300,8 +300,11 @@ finished successfully. The legacy persistence FFI workflow is manual-only.
 - **Automation:** added `.github/workflows/hyrx-client-interop.yml`. It builds
   the listener, runs the Node `amqplib`, RabbitMQ Java and Go
   `amqp091-go` suites, then runs Pika's content-frame, get/ack and large-body
-  suite. The first workflow result is authoritative; a workflow start alone
-  is not a PASS.
+  suite. First run #1 exposed a real local-build defect: the Pixi listener
+  task did not stage `vendor/libflare_tls.so` beside the executable, so the
+  broker failed at runtime before binding. Fixed in commit
+  `aa0f9995e640ac58679965a2e0e6e71f32b262f8`; run #2 is the corrected
+  qualification. A workflow start alone is not a PASS.
 - **Acceptance:** each advertised client × feature cell has a named test,
   machine-readable result and explicit PASS / FAIL / NOT PROVEN disposition.
   Extend the matrix to confirms, QoS, mandatory/return, heartbeat, TLS,
