@@ -487,6 +487,32 @@ export class AMQPWebSocketChannel {
     return true;
   }
 
+  async bindExchange(destination, source, routingKey = '', {
+    arguments: argumentsTable = new Map(), noWait = false
+  } = {}) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 40, 30, writer => {
+      writer.u16(0); writer.shortstr(destination); writer.shortstr(source);
+      writer.shortstr(routingKey); writer.u8(noWait ? 1 : 0);
+      writer.push(encodeFieldTable(argumentsTable));
+    });
+    if (!noWait) await this.client._expectMethod(40, 31, this.id);
+    return true;
+  }
+
+  async unbindExchange(destination, source, routingKey = '', {
+    arguments: argumentsTable = new Map(), noWait = false
+  } = {}) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 40, 40, writer => {
+      writer.u16(0); writer.shortstr(destination); writer.shortstr(source);
+      writer.shortstr(routingKey); writer.u8(noWait ? 1 : 0);
+      writer.push(encodeFieldTable(argumentsTable));
+    });
+    if (!noWait) await this.client._expectMethod(40, 51, this.id);
+    return true;
+  }
+
   async declareQueue(name = '', options = {}) {
     this._assertOpen();
     if (options.noWait) throw new AMQPError(AMQP_REPLY.NOT_IMPLEMENTED, 'queue.declare no-wait is not implemented', 50, 10, 'channel');
