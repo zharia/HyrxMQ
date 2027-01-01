@@ -172,11 +172,10 @@ envelope report.
 AMQP contract, including failure and reconnect.
 
 - [ ] Complete the feature matrix for Pika, amqplib, RabbitMQ Java client
-  and amqp091-go. Run #41 passed transactions and multiple-consumer probes
-  for all four clients, plus Pika mandatory return; the Pika confirm probe's
-  assertion was corrected because Pika's ACK path returns None and raises only
-  on NACK/unroutable outcomes. TLS/mTLS and per-client heartbeat remain NOT
-  PROVEN; the corrected confirm test is rerunning.
+  and amqp091-go. Transactions and multiple consumers are now PASS for all
+  four clients; Pika confirms and mandatory returns are also PASS in run #42.
+  TLS/mTLS, per-client heartbeat and automatic recovery remain NOT PROVEN.
+  The per-client heartbeat probes are now in the next interop workflow run.
 - [x] Baseline automation passes for Pika, Node, Java and Go: publish/
   consume/ack, basic.get/get-empty, publisher confirms and mandatory return
   for Node/Java/Go; Pika 9,000-byte multi-frame body and asynchronous consumer
@@ -184,6 +183,10 @@ AMQP contract, including failure and reconnect.
 - [x] Four-client QoS prefetch enforcement, `basic.nack(requeue=true)` and
   `basic.reject(requeue=true)`, including redelivery flag and body checks
   ([run #24](https://github.com/zharia/HyrxMQ/actions/runs/53141021246)).
+- [x] Multiple consumers on one connection and transaction commit/rollback
+  qualified for Node, Java, Go and Pika; Pika publisher confirms and mandatory
+  return also pass ([run #42](https://github.com/zharia/HyrxMQ/actions/runs/53147456628)).
+- [x] Pika lifecycle expanded to 24/24 assertions in run #42.
 - [x] Retain a machine-readable client × feature disposition with explicit
   `pass` / `not_proven` values:
   [interop_client_feature_matrix.json](../program-increments/v0.0.5/reports/interop_client_feature_matrix.json).
