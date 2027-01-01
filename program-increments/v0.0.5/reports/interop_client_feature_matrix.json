@@ -14,7 +14,8 @@
     "runtime_logging_and_shutdown_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53147456628",
     "multi_client_heartbeat_and_cross_client_churn": "https://github.com/zharia/HyrxMQ/actions/runs/53148907270",
     "runtime_logging_shutdown_heartbeat_and_client_churn_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53149984731",
-    "pika_lifecycle_heartbeat_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53149984731"
+    "pika_lifecycle_heartbeat_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53149984731",
+    "four_client_mtls_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53152524580"
   },
   "clients": {
     "pika_1_4_4": {
@@ -32,7 +33,7 @@
       "nack_reject_requeue": "pass",
       "multiple_consumers": "pass",
       "transactions": "pass",
-      "tls_mtls": "not_proven",
+      "tls_mtls": "pass_live_amqps_mutual_tls",
       "heartbeat_liveness": "pass_2s_negotiated_5_5s_idle",
       "broker_restart_reconnect": "pass_pika_ten_cycles",
       "automatic_client_recovery": "not_proven",
@@ -52,7 +53,7 @@
       "nack_reject_requeue": "pass",
       "multiple_consumers": "pass",
       "transactions": "pass",
-      "tls_mtls": "not_proven",
+      "tls_mtls": "pass_live_amqps_mutual_tls",
       "heartbeat_liveness": "pass_2s_negotiated_5_5s_idle",
       "broker_restart_reconnect": "pass_three_cycles",
       "automatic_client_recovery": "not_proven",
@@ -72,7 +73,7 @@
       "nack_reject_requeue": "pass",
       "multiple_consumers": "pass",
       "transactions": "pass",
-      "tls_mtls": "not_proven",
+      "tls_mtls": "pass_live_amqps_mutual_tls",
       "heartbeat_liveness": "pass_2s_negotiated_5_5s_idle",
       "broker_restart_reconnect": "pass_three_cycles",
       "automatic_client_recovery": "not_proven",
@@ -92,7 +93,7 @@
       "nack_reject_requeue": "pass",
       "multiple_consumers": "pass",
       "transactions": "pass",
-      "tls_mtls": "not_proven",
+      "tls_mtls": "pass_live_amqps_mutual_tls",
       "heartbeat_liveness": "pass_2s_negotiated_5_5s_idle",
       "broker_restart_reconnect": "pass_three_cycles",
       "automatic_client_recovery": "not_proven",
@@ -109,6 +110,6 @@
       "cross_node_replication",
       "distributed_failover"
     ],
-    "latest_expanded_run": "PASS: all four clients passed 2s negotiated heartbeat with 5.5s idle and a subsequent AMQP operation; all four passed transactions and multiple consumers; Pika publisher confirms and mandatory basic.return passed; Node/Java/Go each passed three broker replacement cycles with volatile topology reset and full post-reconnect interop suite; Pika lifecycle 25/25; runtime logging/redaction and bounded plaintext TCP shutdown probes passed."
+    "latest_expanded_run": "PASS: all four clients (Pika, Node amqplib, RabbitMQ Java 5.21.0, Go amqp091-go) passed live AMQPS mutual-TLS with required client certificate; all four passed 2s negotiated heartbeat/5.5s idle, transaction commit/rollback and multiple consumers; Pika confirms/mandatory return and lifecycle 25/25; Node/Java/Go each passed three broker replacement cycles with volatile topology reset; runtime structured logging and bounded plaintext TCP shutdown passed."
   }
 }
