@@ -362,7 +362,7 @@ struct Queue:
             return self._unacked[delivery_tag].delivery_count() > 1
         return False
 
-    def _untrack_unacked(mut self, delivery_tag: UInt64):
+    def _untrack_unacked(mut self, delivery_tag: UInt64) raises:
         """Remove a tag and its consumer owner from unacked bookkeeping."""
         if delivery_tag in self._unacked_consumers:
             _ = self._unacked_consumers.pop(delivery_tag)
