@@ -102,7 +102,7 @@ security posture.
   and required-client-certificate checks ([interop #169](https://github.com/zharia/HyrxMQ/actions/runs/53193330767), [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600)).
 - [x] Qualify expired server and client certificate rejection. Both
   correctly chained expired-client and trusted-CA/hostname-matched expired-
-  server probes passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523).
+  server probes passed in [fast CI #711](https://github.com/zharia/HyrxMQ/actions/runs/53194959655).
 - [ ] Define the production trust-store, not-yet-valid, revocation, renewal
   and rotation policy. TLS certificates are restart/redeploy-required;
   SIGHUP currently reloads credentials only.
@@ -205,7 +205,7 @@ configuration and stop the broker predictably.
 - [x] Qualify the implemented versioned configuration path. The v1 file
   schema, deterministic environment overrides, validation-only command and
   complete key/default/restart reference are present. The acceptance probe
-  passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523),
+  passed in [fast CI #711](https://github.com/zharia/HyrxMQ/actions/runs/53194959655),
   including resource overrides, malformed values and the AMQP frame minimum.
   The live-listener port-precedence regression passed in
   [fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430).
