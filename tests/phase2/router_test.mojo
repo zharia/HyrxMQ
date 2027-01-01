@@ -226,6 +226,53 @@ def test_bulk_ack_and_nack_are_consumer_scoped() raises:
     )
 
 
+def test_bulk_ack_nack_release_full_prefetch_window() raises:
+    """Bulk resolution releases every prefetch slot for the owning consumer."""
+    var router = Router()
+    router.declare_exchange("ex", ExchangeType.fanout())
+    router.declare_queue("q", 100)
+    router.bind_queue("q", "ex", "", HeaderArgs())
+    var cid = router.register_consumer("q", 2)
+
+    for i in range(4):
+        check(router.publish(_make_msg("", i + 1)^, "ex") == 1, "ack publish")
+    var d1 = router.consume(cid)
+    var d2 = router.consume(cid)
+    check(d1.__bool__() and d2.__bool__(), "two prefetch slots initially fill")
+    check(not router.consume(cid).__bool__(), "prefetch two blocks a third delivery")
+    check(router.bulk_ack(cid, 0) == 2, "multiple ack resolves both deliveries")
+    var d3 = router.consume(cid)
+    var d4 = router.consume(cid)
+    check(
+        d3.__bool__() and d4.__bool__(),
+        "bulk ack releases both slots, not just one",
+    )
+    check(router.acknowledge(cid, d3.value().delivery_tag()), "ack third delivery")
+    check(router.acknowledge(cid, d4.value().delivery_tag()), "ack fourth delivery")
+
+    for i in range(4):
+        check(router.publish(_make_msg("", i + 5)^, "ex") == 1, "nack publish")
+    var n1 = router.consume(cid)
+    var n2 = router.consume(cid)
+    check(n1.__bool__() and n2.__bool__(), "two deliveries fill prefetch before nack")
+    check(
+        router.nack_through(cid, 0, True) == 2,
+        "multiple nack requeues both outstanding deliveries",
+    )
+    var n3 = router.consume(cid)
+    var n4 = router.consume(cid)
+    check(
+        n3.__bool__() and n4.__bool__(),
+        "bulk nack releases both prefetch slots",
+    )
+    check(router.acknowledge(cid, n3.value().delivery_tag()), "ack first redelivery")
+    check(router.acknowledge(cid, n4.value().delivery_tag()), "ack second redelivery")
+    check(
+        not router.consume(cid).__bool__(),
+        "bulk resolution and redelivery do not leave phantom active deliveries",
+    )
+
+
 def test_consume_after_queue_delete() raises:
     """A stale consumer whose queue was deleted yields no delivery."""
     var router = Router()
@@ -390,6 +437,7 @@ def main() raises:
     test_consumer_unregister()
     test_unregister_requeues_only_own_deliveries()
     test_bulk_ack_and_nack_are_consumer_scoped()
+    test_bulk_ack_nack_release_full_prefetch_window()
     test_consume_after_queue_delete()
     test_backpressure()
     test_fanout_routing()
