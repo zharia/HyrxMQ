@@ -17,8 +17,11 @@ function timeout(promise, ms, label) {
   ]);
 }
 async function connect() {
+  // Heartbeat liveness is tested by the normal four-client suite. Disable it
+  // for this deliberate raw-socket abort so the client's timer cannot race
+  // the expected loss of the first transport.
   return amqp.connect(
-    `amqp://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@${host}:${port}/?heartbeat=2`
+    `amqp://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@${host}:${port}/?heartbeat=0`
   );
 }
 
@@ -27,7 +30,10 @@ async function connect() {
   let second;
   try {
     first = await connect();
+    first.on("error", () => { /* expected after raw socket destruction */ });
+    first.connection.on("error", () => { /* expected transport abort */ });
     const ch1 = await first.createChannel();
+    ch1.on("error", () => { /* expected after raw socket destruction */ });
     await ch1.assertQueue(queue, { durable: false, exclusive: false, autoDelete: false });
     let receivedResolve;
     const received = new Promise(resolve => { receivedResolve = resolve; });
