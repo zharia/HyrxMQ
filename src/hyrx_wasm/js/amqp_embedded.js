@@ -245,20 +245,48 @@ export class AMQPEmbeddedChannel {
     });
   }
 
-  declareQueue(name, options = {}) {
+  declareQueue(name = '', options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['passive', 'durable', 'exclusive', 'autoDelete', 'noWait', 'arguments']);
+      if (typeof name !== 'string') this._fail(AMQP_REPLY.SYNTAX_ERROR, 'Queue name must be a string', 50, 10);
+      const args = fieldTable(options.arguments ?? new Map());
+      if (args.size) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Queue declaration arguments are not yet supported by the embedded profile', 50, 10);
+
       if (options.passive) {
-        if (!this.engine.hasQueue(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${name} does not exist`, 50, 10);
+        if (!name || !this.engine.hasQueue(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${name} does not exist`, 50, 10);
+        this._assertQueueAccess(name, 50, 10);
         return { queue: name, messageCount: this.engine.getQueueDepth(name), consumerCount: this.connection.queueConsumers.get(name)?.size ?? 0 };
       }
-      if (!name) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Server-generated queue names are not supported by the embedded profile', 50, 10);
-      if (options.durable || options.exclusive || options.autoDelete || options.noWait ||
-          hasUnsupportedArguments(options.arguments)) {
-        this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Durable, exclusive, auto-delete, no-wait and argument-bearing queues are outside the volatile embedded profile', 50, 10);
+
+      if (!name) {
+        do {
+          name = `hyrx.gen-${this.connection.connectionId}-${this.connection.shared.nextGeneratedQueue++}`;
+        } while (this.engine.hasQueue(name));
       }
-      if (!this.engine.hasQueue(name) && !this.engine.declareQueue(name)) {
-        this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Queue declaration failed', 50, 10);
+      this._assertQueueAccess(name, 50, 10);
+      const existing = this.engine.hasQueue(name);
+      const requested = {
+        durable: options.durable === true,
+        exclusive: options.exclusive === true,
+        autoDelete: options.autoDelete === true,
+        arguments: args
+      };
+      if (requested.durable && requested.exclusive) requested.durable = false; // RabbitMQ treats this as exclusive transient.
+      const previous = this.connection.queueMetadata.get(name) ?? {
+        durable: false, exclusive: false, autoDelete: false, arguments: new Map(), owner: null, hadConsumer: false
+      };
+      if (existing) {
+        if (previous.durable !== requested.durable ||
+            previous.exclusive !== requested.exclusive ||
+            previous.autoDelete !== requested.autoDelete ||
+            !fieldTablesEqual(previous.arguments, requested.arguments)) {
+          this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Queue redeclared with inequivalent durable, exclusive, auto-delete or arguments fields', 50, 10);
+        }
+      } else {
+        if (!this.engine.declareQueue(name)) this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Queue declaration failed', 50, 10);
+        this.connection.queueMetadata.set(name, {
+          ...requested, owner: requested.exclusive ? this.connection : null, hadConsumer: false
+        });
       }
       return { queue: name, messageCount: this.engine.getQueueDepth(name), consumerCount: this.connection.queueConsumers.get(name)?.size ?? 0 };
     });
