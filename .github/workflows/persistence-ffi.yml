@@ -1,40 +1,9 @@
-name: Persistence FFI
+name: Legacy persistence research (out of product scope)
 
+# Historical research workflow only. It is deliberately manual and is not a
+# Hyrx/HyrxMQ product, correctness, release, or production qualification gate.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-      - development
-    paths:
-      - "rust/hyrxmq-persistence-ffi/**"
-      - "src/hyrx/core/persistence_ffi.mojo"
-      - "src/hyrx/core/persistence_migration.mojo"
-      - "src/hyrx/core/storage.mojo"
-      - "src/hyrx/core/checkpoint.mojo"
-      - "tests/phase10/checkpoint_codec_test.mojo"
-      - "tests/phase10/router_checkpoint_filesystem_failure_test.mojo"
-      - "scripts/checkpoint_filesystem_failure_inject.c"
-      - "scripts/router_checkpoint_filesystem_failure_harness.sh"
-      - "benchmarks/persistence_ffi_benchmark.mojo"
-      - "pixi.toml"
-      - "pixi.lock"
-      - ".github/workflows/persistence-ffi.yml"
-  pull_request:
-    branches:
-      - main
-      - development
-    paths:
-      - "rust/hyrxmq-persistence-ffi/**"
-      - "src/hyrx/core/persistence_ffi.mojo"
-      - "src/hyrx/core/persistence_migration.mojo"
-      - "src/hyrx/core/storage.mojo"
-      - "src/hyrx/core/checkpoint.mojo"
-      - "tests/phase10/checkpoint_codec_test.mojo"
-      - "benchmarks/persistence_ffi_benchmark.mojo"
-      - "pixi.toml"
-      - "pixi.lock"
-      - ".github/workflows/persistence-ffi.yml"
 
 permissions:
   contents: read
@@ -45,7 +14,7 @@ concurrency:
 
 jobs:
   test:
-    name: Rust adapter tests
+    name: Historical Rust adapter research
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
