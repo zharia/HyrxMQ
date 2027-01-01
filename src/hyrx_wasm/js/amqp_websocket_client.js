@@ -434,6 +434,7 @@ export class AMQPWebSocketChannel {
     arguments: argumentsTable = new Map()
   } = {}) {
     this._assertOpen();
+    if (noWait && !consumerTag) throw new TypeError('basic.consume no-wait requires a caller-supplied consumerTag');
     this.client._sendMethod(this.id, 60, 20, writer => {
       writer.shortstr(''); writer.shortstr(queue); writer.shortstr(consumerTag);
       writer.u8((noLocal ? 1 : 0) | (noAck ? 2 : 0) | (exclusive ? 4 : 0) | (noWait ? 8 : 0));
