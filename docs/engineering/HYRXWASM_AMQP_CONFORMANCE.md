@@ -75,3 +75,8 @@ The source audit and initial requirement classification are recorded in [HYRXWAS
 - A Go benchmark client implements a TCP/WebSocket transport seam with RFC 7395 `amqp` subprotocol and `/ws` path. It is not a browser client and does not qualify the WSS milestone.
 
 ABI 1.3 now preserves AMQP Basic content-header bytes end-to-end through the WASM message envelope; the embedded facade and codecs are present but the protocol method surface and broker-level conformance remain incomplete. The requirements matrix now classifies the major semantic domains. M0 has immutable XML/PDF pins, SHA-256 checksums and a 6-class/53-method/122-field inventory; method/field implementation disposition, final errata crosswalk and deployed WSS verification remain open.
+
+
+## ABI 1.3 message-envelope evidence
+
+The canonical field-value and Basic content-header codecs are now connected to the raw WASM message lifecycle. The additive 1.3 ABI carries opaque Basic content-header bytes, enforces a 1 MiB cap, preserves the bytes across queue/fanout cloning and exposes delivery size/read. The JS facade reconstructs Basic properties and typed headers. The new native/actual-WASM tests cover round-trip, clone ownership, invalid delivery, short-buffer no-write and allocation rollback. CI qualification is pending; see the 39-export ABI matrix.
