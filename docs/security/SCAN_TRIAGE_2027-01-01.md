@@ -84,23 +84,26 @@ a fixed package.
 
 | CVE | Reported packages | Trigger described by the advisory | HyrxMQ reachability assessment |
 |---|---|---|---|
-| [CVE-2026-114690](https://ubuntu.com/security/CVE-2026-114690) | `gcc-16-base`, `libgcc-s1`, `libgomp1`, `libstdc++6` | libstdc++ parallel search implementation receives crafted search data. | No use of the parallel STL search facility was identified in the product source. Runtime-library presence alone does not prove the affected function is reachable; confirm with symbol/call-path review. |
-| [CVE-2026-114691](https://ubuntu.com/security/CVE-2026-114691) | Same GCC packages | An excessively large element count to `std::vector<bool>` causes integer wrap and later out-of-bounds access. | No direct `std::vector<bool>` use was identified in product source. Compiled/runtime dependencies still require symbol-level review. |
-| [CVE-2026-115455](https://ubuntu.com/security/CVE-2026-115455) | Same GCC packages | Extracting data into a bitset from a wide-character stream can overflow stack storage. | No such stream/bitset path was identified in product source. Treat as conditional, not as closed. |
-| [CVE-2026-115456](https://ubuntu.com/security/CVE-2026-115456) | Same GCC packages | `std::from_chars()` reads beyond a non-null-terminated string. | No direct call was identified in product source. Verify the compiled runtime's call paths before classifying as not reachable. |
-| [CVE-2026-125709](https://ubuntu.com/security/CVE-2026-125709) | Same GCC packages | Failed byte-at-a-time writes leave a stream buffer in an inconsistent state and can overflow. | No product use of the affected C++ stream write path was identified. The runtime package is present, so retain until build/link and runtime symbol review is complete. |
+| [CVE-2026-114690](https://ubuntu.com/security/CVE-2026-114690) | `gcc-16-base`, `libgcc-s1`, `libgomp1`, `libstdc++6` | libstdc++ parallel search implementation receives crafted search data. | No parallel STL search use was found in HyrxMQ or the pinned Flare C++ FFI source. The FFI uses `std::string`, but does not invoke the affected search overload; compiled Mojo/runtime-library call paths remain outside this source-only check. |
+| [CVE-2026-114691](https://ubuntu.com/security/CVE-2026-114691) | Same GCC packages | An excessively large element count to `std::vector<bool>` causes integer wrap and later out-of-bounds access. | No `std::vector<bool>` use was found in HyrxMQ or the pinned Flare C++ FFI source. The compiled runtime package remains present; this source-level absence is not a complete binary call-graph proof. |
+| [CVE-2026-115455](https://ubuntu.com/security/CVE-2026-115455) | Same GCC packages | Extracting data into a bitset from a wide-character stream can overflow stack storage. | No wide-character stream extraction or `std::bitset` path was found in HyrxMQ or the pinned Flare C++ FFI source. Treat as condition-specific, with compiled-runtime reachability still pending. |
+| [CVE-2026-115456](https://ubuntu.com/security/CVE-2026-115456) | Same GCC packages | `std::from_chars()` reads beyond a non-null-terminated string. | No `std::from_chars()` call was found in HyrxMQ or the pinned Flare C++ FFI source. The compiled runtime's internal call paths remain unproven. |
+| [CVE-2026-125709](https://ubuntu.com/security/CVE-2026-125709) | Same GCC packages | Failed byte-at-a-time writes leave a stream buffer in an inconsistent state and can overflow. | No affected byte-at-a-time C++ stream write path was found in HyrxMQ or the pinned Flare C++ FFI source. The runtime package remains present; retain the package finding pending binary/runtime call-path evidence and owner disposition. |
 
-**GCC/libstdc++ disposition:** no affected C++ API use was found in the reviewed
-HyrxMQ source, but this is not a formal proof that compiler/runtime libraries
-cannot reach those functions. Record this group as *reachability review
-pending*, not as an accepted exception.
+**GCC/libstdc++ disposition:** source review of HyrxMQ and the pinned Flare
+C++ FFI found none of the five advisory-specific constructs. The Flare wrapper
+uses `std::string` but not parallel search, `vector<bool>`, wide-character
+bitset extraction, `from_chars` or the affected stream-write path. This
+narrows product-owned call paths but does not prove that the compiled Mojo
+runtime or every dependency cannot reach the functions. Keep the group as
+*binary/runtime reachability review pending*, not as an accepted exception.
 
 ### glibc
 
 | CVE | Reported packages | Trigger described by the advisory | HyrxMQ reachability assessment |
 |---|---|---|---|
-| [CVE-2026-121757](https://ubuntu.com/security/CVE-2026-121757) | `libc-bin`, `libc-gconv-modules-extra`, `libc6` | Attacker-controlled CP949 input passed through `iconv` with `//IGNORE` can cause an out-of-bounds read. | No CP949 conversion or direct `iconv` call was identified in the product source. Confirm no runtime dependency exposes such a conversion to untrusted AMQP data. |
-| [CVE-2026-145112](https://ubuntu.com/security/CVE-2026-145112) | Same glibc packages | Allocation failure during `regcomp`/`regexec` can lead to use-after-free/double-free behaviour. | No direct use of the vulnerable POSIX regex API was identified in the product source. Runtime/libc reachability still needs review; do not treat the source search alone as closure. |
+| [CVE-2026-121757](https://ubuntu.com/security/CVE-2026-121757) | `libc-bin`, `libc-gconv-modules-extra`, `libc6` | Attacker-controlled CP949 input passed through `iconv` with `//IGNORE` can cause an out-of-bounds read. | No CP949 conversion or direct `iconv` call was found in HyrxMQ or the pinned Flare FFI. No product-owned untrusted AMQP-to-CP949 conversion path was identified; compiled runtime/library call paths remain to be checked. |
+| [CVE-2026-145112](https://ubuntu.com/security/CVE-2026-145112) | Same glibc packages | Allocation failure during `regcomp`/`regexec` can lead to use-after-free/double-free behaviour. | No `regcomp`/`regexec` call was found in HyrxMQ or the pinned Flare FFI. The source-level call path is absent, but compiled runtime/libc reachability remains open. |
 
 ### Base-image utilities and local host components
 
