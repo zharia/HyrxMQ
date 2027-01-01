@@ -32,6 +32,9 @@ claim.
 
 **Four-client heartbeat and reconnect receipt — 1 January 2027:** [run #54](https://github.com/zharia/HyrxMQ/actions/runs/53149984731) passed 2-second heartbeat negotiation with a 5.5-second idle interval and a subsequent passive AMQP operation for Node, Java, Go and Pika. In the same workflow, Node, Java and Go each passed three broker replacements; each cycle proved volatile topology loss (404) and reran the full client's AMQP suite against the replacement process. Pika lifecycle passed 25/25 assertions. Automatic library-managed recovery is deliberately not inferred from these fresh-connection tests.
 
+
+**Mutual TLS client matrix — 1 January 2027:** [run #73](https://github.com/zharia/HyrxMQ/actions/runs/53152524580) passed real client-library AMQPS for Node `amqplib`, RabbitMQ Java, Go `amqp091-go` and Pika. All four validated the broker certificate and presented a trusted client certificate. Node, Java and Go completed their full interop suite over mTLS; Pika completed mTLS publish/confirm/get/ack. Pika lifecycle passed 25/25. The CI identity is ephemeral and does not define production CA or certificate-rotation policy.
+
 The first multi-client workflow run exposed a build-runtime packaging defect:
 the Pixi listener task did not copy `vendor/libflare_tls.so` into `build/`.
 The listener task was corrected in commit
@@ -43,10 +46,12 @@ messages); each body was still compared individually. The counter defect was
 fixed in commit `041d887`, and a subsequent run includes that fix plus Pika's
 asynchronous-push probe.
 
-Feature cells not listed as PASS remain NOT PROVEN for that client. Current
-gaps include per-client TLS/mTLS qualification (in run #66), automatic client
-recovery, unacknowledged in-flight delivery at the exact disconnect instant,
-and delivery ordering under concurrent publishers.
+Feature cells not listed as PASS remain NOT PROVEN for that client. The
+actual client-library TLS/mTLS matrix is PASS for all four clients in
+[run #73](https://github.com/zharia/HyrxMQ/actions/runs/53152524580), including
+server validation and a required client certificate. Remaining gaps include
+automatic client-library recovery, unacknowledged in-flight delivery across
+connection-only loss, and delivery ordering under concurrent publishers.
 
 ---
 
