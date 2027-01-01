@@ -151,11 +151,11 @@ verification:
     vulnerability_disposition: "No HIGH/CRITICAL findings under CI threshold; residual Medium/Low findings require triage or risk-owned exception."
   latest_client_matrix:
     workflow: .github/workflows/hyrx-client-interop.yml
-    workflow_run: 53180640475
-    workflow_run_number: 127
+    workflow_run: 53200557279
+    workflow_run_number: 170
     workflow_conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53180640475
-    source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53200557279
+    source_commit: 71d2a0a8b63a8ef18b567c1b0dfae88cf9e3e4fa
     clients: [pika, amqplib, rabbitmq-java-client, amqp091-go]
     advertised_subset_status: pass
     all_four_clients_tls_mtls: pass
@@ -173,6 +173,8 @@ verification:
     runtime_structured_logging: pass
     concurrent_connection_method_and_broker_operation_correlation: pass
     bounded_active_plaintext_tcp_shutdown: pass
+    bounded_idle_tls_peer_shutdown: pass
+    all_four_clients_inflight_redelivery: pass
     automatic_client_recovery: not_proven
     evidence_report: program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md
     machine_readable_matrix: program-increments/v0.0.5/reports/interop_client_feature_matrix.json
