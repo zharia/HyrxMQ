@@ -14,6 +14,7 @@
  */
 
 const amqp = require('amqplib');
+const defs = require('amqplib/lib/defs');
 
 const HOST = process.env.HYRX_HOST || '127.0.0.1';
 const PORT = process.env.HYRX_PORT || '5672';
@@ -250,11 +251,11 @@ async function main() {
     const txCh = await withTimeout(conn.createChannel(), 10000, 'transaction channel');
     const TX_QUEUE = 'node-transactions-q';
     await withTimeout(txCh.assertQueue(TX_QUEUE, { durable: false, exclusive: true }), 10000, 'transaction queue');
-    await withTimeout(txCh.txSelect(), 10000, 'tx.select');
+    await withTimeout(txCh.rpc(defs.TxSelect, { nowait: false }, defs.TxSelectOk), 10000, 'tx.select');
     txCh.sendToQueue(TX_QUEUE, Buffer.from('node-tx-commit'));
     const staged = await withTimeout(txCh.get(TX_QUEUE, { noAck: false }), 10000, 'staged transaction get');
     if (staged !== false) fail('transaction publish became visible before tx.commit');
-    await withTimeout(txCh.txCommit(), 10000, 'tx.commit');
+    await withTimeout(txCh.rpc(defs.TxCommit, {}, defs.TxCommitOk), 10000, 'tx.commit');
     const committed = await withTimeout(txCh.get(TX_QUEUE, { noAck: false }), 10000, 'committed transaction get');
     if (committed === false || committed.content.toString('utf8') !== 'node-tx-commit') {
       fail('tx.commit did not make the staged publish visible');
@@ -262,7 +263,7 @@ async function main() {
       txCh.ack(committed);
     }
     txCh.sendToQueue(TX_QUEUE, Buffer.from('node-tx-rollback'));
-    await withTimeout(txCh.txRollback(), 10000, 'tx.rollback');
+    await withTimeout(txCh.rpc(defs.TxRollback, {}, defs.TxRollbackOk), 10000, 'tx.rollback');
     const rolledBack = await withTimeout(txCh.get(TX_QUEUE, { noAck: false }), 10000, 'rolled-back transaction get');
     if (rolledBack !== false) fail('tx.rollback left the staged publish visible');
     else note('transactions PASS (staging hidden, commit visible, rollback discarded)');
