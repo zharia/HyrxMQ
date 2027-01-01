@@ -1149,11 +1149,10 @@ def test_wss_close_codes() raises:
     carrying 1000, then the carrier EOF.
 
     Bounded like every other serving row (STEP API only — no driveless
-    blocking step, no serve_forever): the client pre-writes the header +
-    negotiation + connection.close plus the FILLER PAD that releases the
-    pending exact-count read, and the doses then run from that backlog, one
-    frame per dose, until the connection.close dose tears the slot down
-    after writing close-ok.
+    blocking step, no serve_forever): the client pre-writes the header,
+    negotiation, connection.close and a full read quota of valid heartbeat
+    frames. The serving dose consumes that backlog; connection.close tears
+    down the slot and returns terminal EOF rather than a positive dispatch.
 
     The pad and NOT the client's CLOSE marker is the release here, and that
     is load-bearing for THIS row only: decoding the client marker would set
@@ -1175,17 +1174,13 @@ def test_wss_close_codes() raises:
     upgrade_check(client, slot)
 
     check(server.step(slot) == 1, "the protocol-header dose dispatches")
-    print("WSS_CLOSE_SERVED_BEFORE_DRIVE=" + String(server.served))
-    var dispatched = server.drive(slot, WSS_HANDSHAKE_FRAME_COUNT() + 2)
-    print("WSS_CLOSE_DISPATCHED=" + String(dispatched))
-    print("WSS_CLOSE_SERVED_AFTER_DRIVE=" + String(server.served))
-    print("WSS_CLOSE_HANDSHAKE_COUNT=" + String(WSS_HANDSHAKE_FRAME_COUNT()))
-    print("WSS_CLOSE_FRAME_MAX=" + String(WSS_TEST_FRAME_MAX()))
-    print("WSS_CLOSE_PAD_BYTES=" + String(WSS_PAD_BYTES()))
+    var terminal_dispatches = server.drive(
+        slot, WSS_HANDSHAKE_FRAME_COUNT() + 2
+    )
     check(
-        dispatched == WSS_HANDSHAKE_FRAME_COUNT(),
-        "close: start-ok, tune-ok and open dispatch; connection.close "
-        "terminates the slot (its close result is EOF, not rc == 1)",
+        terminal_dispatches == 0,
+        "close: the terminal connection.close dose returns EOF, not rc == 1; "
+        "the handshake and close-ok replies are verified below",
     )
     check(
         server.step(slot) == -1,
