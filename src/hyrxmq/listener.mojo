@@ -1303,6 +1303,10 @@ struct AMQPListener:
         # No further poller iteration will run. Close all remaining TCP peers
         # and release their AMQP session/consumer state before returning.
         self._srv.close_all()
+        emit_log(
+            "INFO", "listener", "shutdown.completed",
+            "\"active_connections\":0", "process",
+        )
 
     def _accept_drain(
         mut self,
