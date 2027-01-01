@@ -152,6 +152,17 @@ test('transport rejects a server that does not negotiate hyrx-amqp091', async ()
   assert.equal(transport.state, 'closed');
 });
 
+test('AMQP 1.0 amqp subprotocol is not accepted for the 0-9-1 binding', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
+  const connected = transport.connect();
+  FakeWebSocket.latest.open('amqp');
+  await assert.rejects(connected);
+  assert.equal(transport.state, 'closed');
+  assert.throws(() => new AMQPWebSocketTransport('wss://broker.example/ws', {
+    WebSocketImpl: FakeWebSocket, protocols: ['amqp']
+  }), /hyrx-amqp091/);
+});
+
 test('text WebSocket messages are rejected as non-AMQP frames', async () => {
   const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
   const connected = transport.connect();
