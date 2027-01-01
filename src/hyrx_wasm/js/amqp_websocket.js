@@ -192,7 +192,7 @@ export class AMQPWebSocketFrameStream {
     this.heartbeatTimer = null;
     this.heartbeatSeconds = seconds;
     if (seconds === 0) return;
-    const intervalMs = seconds * 500;
+    const intervalMs = Math.min(seconds * 250, 1000);
     this.heartbeatTimer = setInterval(() => {
       if (this.state !== 'open') return;
       const now = Date.now();
