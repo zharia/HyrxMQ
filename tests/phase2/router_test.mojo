@@ -119,7 +119,7 @@ def test_consume_after_queue_delete() raises:
 
 
 def test_backpressure() raises:
-    """Queue rejects when full, router returns 0."""
+    """Queue rejects when full with the explicit capacity sentinel -1."""
     var router = Router()
     router.declare_exchange("ex", ExchangeType.direct())
     router.declare_queue("q", 2)  # Capacity 2
@@ -128,7 +128,7 @@ def test_backpressure() raises:
     router.publish(_make_msg("key", 1)^, "ex")
     router.publish(_make_msg("key", 2)^, "ex")
     var result = router.publish(_make_msg("key", 3)^, "ex")
-    check(result == 0, "L118 expect: result == 0")  # Rejected due to backpressure
+    check(result == -1, "L118 expect: full destination returns capacity rejection")
 
     check(router.messages_routed() == 2, "L120 expect: router.messages_routed() == 2")
 
