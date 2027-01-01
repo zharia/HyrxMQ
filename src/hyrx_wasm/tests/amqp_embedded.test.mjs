@@ -80,9 +80,12 @@ test('exchange redeclaration rejects inequivalent or unknown topology', () => {
   const channel = connection.createChannel();
   channel.declareExchange('events', 'topic');
   assert.equal(channel.declareExchange('events', 'topic').exchange, 'events');
-  assert.throws(() => channel.declareExchange('events', 'fanout'),
+  const second = connection.createChannel();
+  assert.equal(second.declareExchange('events', 'topic').exchange, 'events');
+  assert.throws(() => second.declareExchange('events', 'fanout'),
     error => error.replyCode === 406);
-  assert.equal(channel.closed, true);
+  assert.equal(second.closed, true);
+  assert.equal(channel.closed, false);
   connection.close();
 });
 
