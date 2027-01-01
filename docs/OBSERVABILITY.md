@@ -18,11 +18,13 @@ Observability must not become a hidden hot-path tax.
 | Publish/consume latency histograms | IMPLEMENTED, fixed buckets | `LatencyHistogram`; Prometheus exposition uses cumulative buckets |
 | Percentile estimates (p50/p95/p99/p99.9) | NOT IMPLEMENTED | Fixed buckets are exported; no quantile calculation is exposed |
 | Structured JSON record formatting | IMPLEMENTED | `log_json()` in `src/hyrxmq/logging.mojo` |
-| Log severity filtering | IMPLEMENTED | `log_level_rank()` / `should_log()` |
+| Runtime stdout sink | IMPLEMENTED | `emit_log()` emits one redacted JSON line per enabled event |
+| Log severity filtering | IMPLEMENTED | `HYRXMQ_LOG_LEVEL=DEBUG|INFO|WARN|ERROR`; startup rejects unknown values |
 | Secret-field redaction | IMPLEMENTED, conservative | `redact_fields_json()` / `log_json_redacted()` |
-| Log sink / rotation | NOT IMPLEMENTED | Caller currently owns destination; no built-in stdout/file sink or rotation |
-| End-to-end connection correlation | NOT IMPLEMENTED | Formatter accepts a correlation field; no connection ID propagation through protocol/broker paths |
-| Graceful shutdown signal path | IMPLEMENTED | SIGTERM/SIGINT through `shutdown_shim.c`; bounded in-flight drain semantics remain unproven |
+| Connection correlation | PARTIAL | Accepted, refused and closed lifecycle records carry the stable connection ID; protocol/broker operation records are not yet emitted with that ID |
+| Log rotation/retention | HOST RESPONSIBILITY | Use container-runtime log rotation or systemd journal retention; broker intentionally does not open or rotate a log file |
+| Graceful shutdown | QUALIFIED for event-driven plaintext TCP | SIGTERM stops the loop, closes active peer sockets and releases per-connection state; runtime probe passes within 3 seconds |
+| TLS blocked-read shutdown | NOT PROVEN | TLS uses the serial blocking transport path; see the release-path risk |
 | Credential reload | IMPLEMENTED | SIGHUP requests credential-file reload; not general config or TLS certificate reload |
 | HTTP `/metrics` endpoint | NOT IMPLEMENTED | Formatter exists; first-release profile excludes in-process admin HTTP |
 | Tracing | NOT IMPLEMENTED | No trace context or sampling implementation |
@@ -52,10 +54,35 @@ may estimate quantiles from bucket data, subject to bucket resolution.
 
 ## Structured logging
 
-The current logging module provides one-line JSON formatting, severity
-filtering, escaping and conservative sensitive-field redaction. It is a
-formatter only. No built-in output sink, file rotation, retention, shipping,
-or connection-ID propagation is implemented.
+The runtime emits one-line redacted JSON records to standard output.
+`HYRXMQ_LOG_LEVEL` sets the minimum severity and is validated before the
+broker starts. The first lifecycle events include `connection.accepted`,
+`connection.refused` and `connection.closed`; accepted/closed records use
+the same connection ID as `correlation_id`.
+
+For containers, log collection, rotation and retention belong to the node's
+container runtime/logging agent. For systemd services, stdout/stderr are
+captured by journald and retention is configured by the operator. HyrxMQ does
+not create broker log files or implement a second file-rotation lifecycle.
+Do not claim full connection tracing: protocol and broker-operation records
+are not yet emitted with the connection ID.
+
+The runtime probe in `scripts/interop/logging_probe.py` checks JSON validity,
+correlation continuity, severity filtering and absence of the configured
+probe secret.
+
+## Graceful shutdown
+
+For event-driven plaintext TCP, SIGTERM/SIGINT is observed on the poll loop.
+After the current bounded serving dose, the loop stops and closes every live
+connection, unregistering its consumers and releasing connection-owned state.
+A built-process probe keeps an AMQP peer active and verifies peer EOF and
+process exit within three seconds.
+
+This is bounded connection teardown, not a promise to drain queued messages or
+preserve unacknowledged deliveries. Broker state is volatile and is discarded
+on process exit. TLS currently uses a serial blocking read path; shutdown
+during a stalled TLS read remains unqualified.
 
 ## Tracing
 
