@@ -252,6 +252,99 @@ def main():
             record("basic.qos prefetch=1 enforcement", False,
                    "%s: %s" % (type(e).__name__, e))
 
+        # 16 publisher confirms and mandatory basic.return (separate channel:
+        # AMQP confirm mode and transactions are mutually exclusive).
+        try:
+            confirm_ch = conn.channel()
+            confirm_ch.confirm_delivery()
+            confirm_queue = "hyrx.pika.confirm.q"
+            confirm_ch.queue_declare(queue=confirm_queue, exclusive=True, auto_delete=True)
+            confirmed = confirm_ch.basic_publish(
+                exchange="", routing_key=confirm_queue, body=b"pika-confirmed",
+                mandatory=True,
+            )
+            got_confirmed = confirm_ch.basic_get(confirm_queue, auto_ack=False)
+            ok = (
+                confirmed is True
+                and got_confirmed[0] is not None
+                and got_confirmed[2] == b"pika-confirmed"
+            )
+            if got_confirmed[0] is not None:
+                confirm_ch.basic_ack(got_confirmed[0].delivery_tag)
+            record("publisher confirms", ok, "routed publish acknowledged and body retrievable")
+            try:
+                confirm_ch.basic_publish(
+                    exchange=EXCH, routing_key="hyrx.pika.unroutable",
+                    body=b"pika-unroutable", mandatory=True,
+                )
+                record("mandatory basic.return", False, "unroutable mandatory publish was not returned")
+            except pika.exceptions.UnroutableError as e:
+                returned = getattr(e, "messages", [])
+                reply_code = returned[0].method.reply_code if returned else None
+                record("mandatory basic.return", reply_code == 312,
+                       "basic.return replyCode=%s" % reply_code)
+            confirm_ch.close()
+        except Exception as e:
+            record("publisher confirms / mandatory return", False,
+                   "%s: %s" % (type(e).__name__, e))
+
+        # 17 two independent consumers on one channel/connection.
+        try:
+            mc_ch = conn.channel()
+            mc_queue = "hyrx.pika.multiple-consumers"
+            mc_ch.queue_declare(queue=mc_queue, exclusive=True, auto_delete=True)
+            seen = {"a": 0, "b": 0}
+            consumer_tags = []
+
+            def on_mc_delivery(channel, method, properties, body):
+                key = "a" if method.consumer_tag == consumer_tags[0] else "b"
+                seen[key] += 1
+                channel.basic_ack(method.delivery_tag)
+                if seen["a"] + seen["b"] == 6:
+                    channel.stop_consuming()
+
+            consumer_tags.append(mc_ch.basic_consume(
+                queue=mc_queue, on_message_callback=on_mc_delivery, auto_ack=False
+            ))
+            consumer_tags.append(mc_ch.basic_consume(
+                queue=mc_queue, on_message_callback=on_mc_delivery, auto_ack=False
+            ))
+            for i in range(6):
+                mc_ch.basic_publish("", mc_queue, ("pika-mc-%d" % i).encode("ascii"))
+            mc_ch.start_consuming()
+            ok = seen["a"] > 0 and seen["b"] > 0 and seen["a"] + seen["b"] == 6
+            record("multiple consumers per connection", ok,
+                   "one channel, two tags, deliveries=%s" % seen)
+            mc_ch.close()
+        except Exception as e:
+            record("multiple consumers per connection", False,
+                   "%s: %s" % (type(e).__name__, e))
+
+        # 18 channel transactions: staging, commit visibility and rollback.
+        try:
+            tx_ch = conn.channel()
+            tx_ch.tx_select()
+            tx_queue = "hyrx.pika.transactions"
+            tx_ch.queue_declare(queue=tx_queue, exclusive=True, auto_delete=True)
+            tx_ch.basic_publish("", tx_queue, b"pika-tx-commit")
+            staged = tx_ch.basic_get(tx_queue, auto_ack=False)
+            staged_hidden = staged[0] is None
+            tx_ch.tx_commit()
+            committed = tx_ch.basic_get(tx_queue, auto_ack=False)
+            commit_ok = committed[0] is not None and committed[2] == b"pika-tx-commit"
+            if committed[0] is not None:
+                tx_ch.basic_ack(committed[0].delivery_tag)
+            tx_ch.basic_publish("", tx_queue, b"pika-tx-rollback")
+            tx_ch.tx_rollback()
+            rolled_back = tx_ch.basic_get(tx_queue, auto_ack=False)
+            rollback_ok = rolled_back[0] is None
+            record("transactions", staged_hidden and commit_ok and rollback_ok,
+                   "uncommitted hidden; commit visible; rollback discarded")
+            tx_ch.close()
+        except Exception as e:
+            record("transactions", False, "%s: %s" % (type(e).__name__, e))
+
+        # 19 channel close
         # 16 channel close
         try:
             if ch.is_open:
