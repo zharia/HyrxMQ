@@ -46,7 +46,7 @@ The principal current receipts are:
   with an explicit certificate-expired TLS alert; an expired server leaf
   signed by the trusted CA and matching the requested hostname was rejected
   with X.509 verification code 10.
-- [Kubernetes lifecycle #74](https://github.com/zharia/HyrxMQ/actions/runs/53192232604):
+- [Kubernetes lifecycle #76](https://github.com/zharia/HyrxMQ/actions/runs/53192893386):
   Kubernetes 1.36.8, 1.37.0 and 1.38.0 matrices passed, including image
   scanning, SBOM generation, manifest digest enforcement and lifecycle tests.
   Current manifest requalification is tracked separately in
