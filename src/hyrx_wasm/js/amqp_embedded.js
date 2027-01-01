@@ -130,6 +130,7 @@ export class AMQPEmbeddedChannel {
   declareExchange(name, type = 'direct', options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['passive', 'durable', 'autoDelete', 'internal', 'noWait']);
+      if (name === '') this._fail(AMQP_REPLY.ACCESS_REFUSED, 'The default exchange is accessible only through basic.publish', 40, 10);
       if (!['direct', 'fanout', 'topic', 'headers'].includes(type)) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, `Unsupported exchange type: ${type}`, 40, 10);
       if (options.passive) {
         if (!this.exchangeTypes.has(name) && !this.engine.hasExchange(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${name} does not exist`, 40, 10);
@@ -178,6 +179,7 @@ export class AMQPEmbeddedChannel {
   bindQueue(queue, exchange, routingKey = '', options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['noWait', 'arguments']);
+      if (exchange === '') this._fail(AMQP_REPLY.ACCESS_REFUSED, 'The default exchange cannot be bound explicitly', 50, 20);
       if (options.noWait) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'No-wait binding is outside the embedded profile', 50, 20);
       if (this.exchangeTypes.get(exchange) === 'headers') {
         if (!this.engine.hasQueue(queue)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${queue} does not exist`, 50, 20);
@@ -204,6 +206,7 @@ export class AMQPEmbeddedChannel {
   unbindQueue(queue, exchange, routingKey = '', options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['arguments']);
+      if (exchange === '') this._fail(AMQP_REPLY.ACCESS_REFUSED, 'The default exchange cannot be unbound explicitly', 50, 50);
       if (this.exchangeTypes.get(exchange) === 'headers') {
         const args = fieldTable(options.arguments ?? new Map());
         const bindings = this.headersBindings.get(exchange) ?? [];
