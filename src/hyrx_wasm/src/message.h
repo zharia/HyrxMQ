@@ -67,7 +67,8 @@ static inline hyrx_message_t *hyrx_message_clone(const hyrx_message_t *source) {
             hyrx_buffer_fill(copy->content_properties, source->content_properties->data,
                 source->content_properties->size) != source->content_properties->size) {
             if (copy->content_properties) hyrx_buffer_destroy(copy->content_properties);
-            hyrx_message_destroy(copy);
+            if (copy->payload) hyrx_buffer_destroy(copy->payload);
+            free(copy);
             return NULL;
         }
     }
