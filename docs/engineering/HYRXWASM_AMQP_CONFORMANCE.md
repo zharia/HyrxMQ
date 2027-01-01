@@ -111,3 +111,18 @@ The embedded headers exchange no longer performs sequential publishToQueue calls
 ## ABI 1.6 current semantic status
 
 ABI 1.6 adds atomic explicit-destination publish. The embedded headers exchange now computes all matching destination queues and commits the message to all of them atomically; a missing/full destination or clone-allocation failure cannot leave a partial fanout. The raw ABI contains 42 exports. Queue-exclusive lifecycle and discard settlement are also present in the current embedded subset. These are implementation facts, not yet a complete normative conformance declaration.
+
+## Current profile and implementation reconciliation — 2 January 2027
+
+The current supported/excluded surface is defined by [HYRXWASM_AMQP_PROFILE.md](HYRXWASM_AMQP_PROFILE.md). In particular:
+
+- Embedded queue/exchange lifecycle now includes generated names, declaration equivalence, exclusive ownership, auto-delete, conditional queue deletion and stale-binding cleanup.
+- Embedded routing includes exchange-to-exchange bindings with cycle prevention and alternate-exchange fallback; atomic multi-queue publication remains backed by ABI 1.6.
+- Embedded QoS now enforces byte and count budgets per consumer and channel-global scope.
+- Embedded Basic.Recover(false) redelivers outstanding consumer deliveries to their original consumer with new channel tags; Basic.Get deliveries are requeued because no consumer recipient exists.
+- No-local and transactions are explicit embedded profile exclusions, not silently ignored flags. WSS mode delegates transaction semantics to the AMQP broker.
+- Remote exchange.bind/unbind methods are implemented. Unsupported non-empty exchange-binding arguments and queue declaration arguments fail closed in embedded mode.
+
+The recent semantic CI run exposed a stale typed-longstr assertion, non-idempotent publisher-confirm wait behaviour and a mock-broker frame-ordering failure. The first two have been corrected; the third now has explicit mock-server frame capture for diagnosis. The later runs were cancelled by subsequent pushes before completion. No green semantic-suite result is claimed for the current source head.
+
+Current qualification still requires a stable green CI run on the exact final commit, executable normative obligations for all in-scope methods/fields, an automated RabbitMQ differential suite, and a real browser-to-live-WSS workflow. See the PI status table in [PROGRAM_INCREMENT.md](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md).
