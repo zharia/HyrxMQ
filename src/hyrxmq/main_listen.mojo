@@ -427,18 +427,24 @@ def main() raises:
             tls_allow_self_signed,
             tls_ca_path,
         )
+        var mtls_json = "false"
+        if tls_verify_peer:
+            mtls_json = "true"
         emit_log(
             "INFO", "listener", "listener.tls.enabled",
             "\"transport\":\"tcp\",\"mutual_tls_required\":"
-            + String(tls_verify_peer),
+            + mtls_json,
             "process",
         )
     if not listener.start():
         raise "main_listen: listener failed to start"
+    var tls_enabled_json = "false"
+    if tls_on:
+        tls_enabled_json = "true"
     emit_log(
         "INFO", "listener", "listener.started",
         "\"transport\":\"tcp\",\"port\":" + String(listener.port())
-        + ",\"tls_enabled\":" + String(tls_on),
+        + ",\"tls_enabled\":" + tls_enabled_json,
         "process",
     )
     listener.serve_forever()
