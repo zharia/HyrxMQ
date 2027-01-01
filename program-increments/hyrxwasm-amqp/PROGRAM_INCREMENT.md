@@ -481,3 +481,9 @@ Commits:
 - `4055886962a61ade3b050d6626d00b328adcf333` — CI test integration
 
 These codecs are standalone JavaScript modules. The Basic content-header codec is not yet connected to WASM message storage/delivery, and the frame codec is not yet connected to an AMQP method/session state machine or the WebSocket transport. M1 and M7 therefore remain IN PROGRESS/PARTIAL.
+
+### M0 artefact pinning complete
+
+Computed and recorded SHA-256 checksums for the exact XML and PDF artefact bytes at the pinned upstream commit. Both artefacts now have immutable Git blob identities, SHA-256 values, byte lengths and retained source links in `HYRXWASM_AMQP_SPEC_BASELINE.md`. The original licence notice is preserved in the XML source and documented for any vendored copy.
+
+M0 remains IN PROGRESS only for the complete method/field implementation disposition, final errata-by-requirement crosswalk and deployed WSS endpoint/origin/authentication verification; the source artefact pin itself is complete.
