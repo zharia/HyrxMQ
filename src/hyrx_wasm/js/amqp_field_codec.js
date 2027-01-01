@@ -44,8 +44,7 @@ class Reader {
 const TYPES = Object.freeze({
   int8: 'b', uint8: 'B', int16: 's', uint16: 'u',
   int32: 'I', uint32: 'i', int64: 'l',
-  float32: 'f', float64: 'd', decimal: 'D', string: 's',
-  longstr: 'S', bytes: 'x', array: 'A', timestamp: 'T',
+  float32: 'f', float64: 'd', decimal: 'D', longstr: 'S', bytes: 'x', array: 'A', timestamp: 'T',
   table: 'F', void: 'V', bool: 't'
 });
 
@@ -65,7 +64,7 @@ function encodeValue(w, item) {
     case 'float32': w.f32(v); break;
     case 'float64': w.f64(v); break;
     case 'bool': w.u8(v ? 1 : 0); break;
-    case 'string': case 'longstr': w.longstr(encoder.encode(v)); break;
+    case 'longstr': w.longstr(encoder.encode(v)); break;
     case 'bytes': w.longstr(v); break;
     case 'decimal': w.u8(v.scale); w.i32(v.value); break;
     case 'void': break;
