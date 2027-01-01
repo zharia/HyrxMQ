@@ -197,6 +197,55 @@ func run(ctx context.Context) error {
 	}
 	fmt.Println("  basic.get body verified, acked, then get-empty verified")
 
+    // ---- basic.qos prefetch enforcement with outstanding deliveries ----
+    qosQueue := "go-qos-enforcement-q"
+    if err := ch.Qos(1, 0, false); err != nil {
+        return fmt.Errorf("basic.qos prefetch=1: %w", err)
+    }
+    if _, err := ch.QueueDeclare(qosQueue, false, true, true, false, nil); err != nil {
+        return fmt.Errorf("qos queue.declare: %w", err)
+    }
+    for i := 1; i <= 3; i++ {
+        if err := ch.PublishWithContext(ctx, "", qosQueue, false, false, amqp.Publishing{
+            Body: []byte(fmt.Sprintf("go-qos-%d", i)),
+        }); err != nil {
+            return fmt.Errorf("qos publish #%d: %w", i, err)
+        }
+    }
+    qosDeliveries, err := ch.Consume(qosQueue, "go-qos-consumer", false, true, false, false, nil)
+    if err != nil {
+        return fmt.Errorf("qos basic.consume: %w", err)
+    }
+    var qosFirst amqp.Delivery
+    select {
+    case d, ok := <-qosDeliveries:
+        if !ok { return fmt.Errorf("qos deliveries closed before first message") }
+        qosFirst = d
+    case <-time.After(5 * time.Second):
+        return fmt.Errorf("prefetch=1 did not deliver first message")
+    }
+    select {
+    case <-qosDeliveries:
+        return fmt.Errorf("prefetch=1 allowed a second unacked delivery")
+    case <-time.After(500 * time.Millisecond):
+    }
+    if err := qosFirst.Ack(false); err != nil {
+        return fmt.Errorf("qos first ack: %w", err)
+    }
+    for i := 2; i <= 3; i++ {
+        select {
+        case d, ok := <-qosDeliveries:
+            if !ok { return fmt.Errorf("qos deliveries closed before message %d", i) }
+            if string(d.Body) != fmt.Sprintf("go-qos-%d", i) {
+                return fmt.Errorf("qos message %d body mismatch: %q", i, string(d.Body))
+            }
+            if err := d.Ack(false); err != nil { return fmt.Errorf("qos ack #%d: %w", i, err) }
+        case <-time.After(5 * time.Second):
+            return fmt.Errorf("prefetch=1 did not release message %d after ack", i)
+        }
+    }
+    fmt.Println("  basic.qos prefetch=1 enforced one outstanding delivery until acknowledgement")
+
     // ---- basic.nack(requeue=true) and redelivery flag ----
     nackQueue := "go-nack-q"
     nackBody := "go-nack-redelivery"
