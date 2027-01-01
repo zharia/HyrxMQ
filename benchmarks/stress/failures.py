@@ -422,7 +422,7 @@ def scenario_malformed_frame(host, port, num_frames, metrics):
     is expected to close the offending connection. After the complete input
     budget, a final valid AMQP header proves that the broker is still serving.
     """
-    amqp_header = b"AMQP\\x00\\x00\\x09\\x01"
+    amqp_header = b"AMQP\x00\x00\x09\x01"
     start = time.monotonic()
     attempted = 0
     sent = 0
@@ -434,14 +434,14 @@ def scenario_malformed_frame(host, port, num_frames, metrics):
         if index % 4 == 0:
             # Invalid frame-type octet, otherwise complete frame envelope.
             body = os.urandom(16)
-            return struct.pack(">BHI", 99, 0, len(body)) + body + b"\\xCE"
+            return struct.pack(">BHI", 99, 0, len(body)) + body + b"\xCE"
         if index % 4 == 1:
             # Legal frame type, impossible channel/payload layout.
-            body = b"\\x00\\x3C"  # too short to hold class + method + args
-            return struct.pack(">BHI", 1, 1, len(body)) + body + b"\\xCE"
+            body = b"\x00\x3C"  # too short to hold class + method + args
+            return struct.pack(">BHI", 1, 1, len(body)) + body + b"\xCE"
         if index % 4 == 2:
             # Complete zero-body heartbeat with invalid frame-end marker.
-            return struct.pack(">BHI", 8, 0, 0) + b"\\x00"
+            return struct.pack(">BHI", 8, 0, 0) + b"\x00"
         # Truncated declared body: declared 64 bytes, send only 7.
         body = os.urandom(7)
         return struct.pack(">BHI", 1, 1, 64) + body
