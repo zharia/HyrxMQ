@@ -51,6 +51,48 @@ test('embedded connection exposes offline channels and core topology operations'
   assert.equal(connection.closed, true);
 });
 
+test('embedded headers exchanges match typed field-table binding arguments', () => {
+  const engine = fakeEngine();
+  const routed = [];
+  engine.publishToQueue = (_routingKey, _body, queue, metadata = {}) => {
+    routed.push(queue);
+    return 1;
+  };
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareQueue('q-all');
+  channel.declareQueue('q-any');
+  channel.declareExchange('headers.events', 'headers');
+  const allArgs = new Map([
+    ['x-match', field('longstr', 'all')],
+    ['format', field('longstr', 'json')],
+    ['priority', field('uint8', 5)]
+  ]);
+  const anyArgs = new Map([
+    ['x-match', field('longstr', 'any')],
+    ['format', field('longstr', 'xml')],
+    ['priority', field('uint8', 5)]
+  ]);
+  assert.equal(channel.bindQueue('q-all', 'headers.events', '', { arguments: allArgs }), true);
+  assert.equal(channel.bindQueue('q-any', 'headers.events', '', { arguments: anyArgs }), true);
+  assert.equal(channel.bindQueue('q-any', 'headers.events', '', { arguments: anyArgs }), true);
+  const matched = channel.publish('headers.events', 'ignored', 'body', {
+    properties: { headers: { format: field('longstr', 'json'), priority: field('uint8', 5) } }
+  });
+  assert.equal(matched.routed, 2);
+  assert.deepEqual(routed, ['q-all', 'q-any']);
+  routed.length = 0;
+  const returned = channel.publish('headers.events', 'ignored', 'body', {
+    mandatory: true,
+    properties: { headers: { format: field('longstr', 'json'), priority: field('uint8', 3) } }
+  });
+  assert.equal(returned.routed, 0);
+  assert.equal(returned.returned.replyCode, 312);
+  assert.deepEqual(routed, []);
+  assert.equal(channel.unbindQueue('q-any', 'headers.events', '', { arguments: anyArgs }), true);
+  connection.close();
+});
+
 test('embedded mandatory publish returns unroutable messages and publisher confirms ack synchronously', () => {
   const engine = fakeEngine();
   engine.publish = () => 0;
