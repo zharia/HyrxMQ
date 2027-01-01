@@ -1786,6 +1786,8 @@ struct AMQPService:
                 continue
 
         s.auth_failures = self._auth_failures
+        s.inflight_publish_bytes = self._pending_bytes
+        s.inflight_publish_bytes_limit = self._max_memory_bytes
         s.memory_rejections = self._memory_rejections
         s.queue_rejections = self._queue_rejections
         return s^
