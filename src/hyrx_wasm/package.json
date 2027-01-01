@@ -9,7 +9,9 @@
     "./amqp": "./js/amqp_semantics.js",
     "./amqp/field-codec": "./js/amqp_field_codec.js",
     "./amqp/embedded": "./js/amqp_embedded.js",
-    "./amqp/websocket": "./js/amqp_websocket.js"
+    "./amqp/websocket": "./js/amqp_websocket.js",
+    "./amqp/content-header": "./js/amqp_content_header.js",
+    "./amqp/frame-codec": "./js/amqp_frame_codec.js"
   },
   "files": [
     "js/",
@@ -23,7 +25,7 @@
     "test": "cd ../.. && make -C src/hyrx_wasm test",
     "serve": "cd dist && python3 -m http.server 8080",
     "test:wasm": "cd ../.. && make -C src/hyrx_wasm test-wasm",
-    "test:semantics": "node --test tests/amqp_semantics.test.mjs tests/amqp_field_codec.test.mjs tests/amqp_embedded.test.mjs tests/amqp_websocket.test.mjs"
+    "test:semantics": "node --test tests/amqp_semantics.test.mjs tests/amqp_field_codec.test.mjs tests/amqp_embedded.test.mjs tests/amqp_websocket.test.mjs tests/amqp_content_header.test.mjs tests/amqp_frame_codec.test.mjs"
   },
   "keywords": [
     "wasm",
