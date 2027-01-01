@@ -64,7 +64,7 @@ function encodeValue(w, item) {
     case 'float32': w.f32(v); break;
     case 'float64': w.f64(v); break;
     case 'bool': w.u8(v ? 1 : 0); break;
-    case 'longstr': w.longstr(encoder.encode(v)); break;
+    case 'longstr': w.longstr(typeof v === 'string' ? encoder.encode(v) : v); break;
     case 'bytes': w.longstr(v); break;
     case 'decimal': w.u8(v.scale); w.i32(v.value); break;
     case 'void': break;
@@ -90,7 +90,11 @@ function decodeValue(r, code) {
     case 'f': return field('float32', r.f32());
     case 'd': return field('float64', r.f64());
     case 't': { const v = r.u8(); if (v > 1) throw new TypeError('Invalid AMQP boolean'); return field('bool', v === 1); }
-    case 'S': return field('longstr', decoder.decode(r.longstr()));
+    case 'S': {
+      const bytes = r.longstr();
+      try { return field('longstr', decoder.decode(bytes)); }
+      catch { return field('longstr', bytes); }
+    }
     case 'x': return field('bytes', r.longstr());
     case 'D': return field('decimal', { scale: r.u8(), value: r.i32() });
     case 'T': return field('timestamp', r.u64());
