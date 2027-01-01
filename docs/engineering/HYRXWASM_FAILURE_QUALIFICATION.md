@@ -276,7 +276,7 @@ Commit `62e2383ed03c7dca251a010dea96e01f17b02795` adds repeated zero-size alloca
 
 ## Remaining qualification work
 
-- Continue residual per-export argument, lifecycle-precedence, allocation-failure and output-buffer partitions in the 35-export matrix; ABI-08 is targeted coverage, not closure of the matrix.
+- ABI-11 closes the practical allocator invalid-free no-op, exact/oversized payload and header output, empty-topology listing, and destructive queue/exchange deletion partitions. Continue only the residual per-export argument, lifecycle-precedence and allocation-failure cells listed in the 35-export matrix; do not infer full ABI closure.
 - All allocation-bearing public operations identified in the HyrxWASM source now have targeted allocation-site coverage. Decide whether an additional bounded multi-operation FSM-04 model adds material evidence; do not describe the existing deterministic sweeps as exhaustive interleaving proof.
 - Expand topology only where the finite state space and trace bound can be stated and exhaustively enumerated.
 - Select deployment browser versions, device targets, session duration, per-instance memory budget, concurrency and worker/tab lifecycle before asserting a production deployment envelope.
@@ -305,3 +305,12 @@ The latest raw actual-WASM smoke tranche adds maximum prefetch acceptance/reject
 ## ABI-10 full-repository verification
 
 Full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585) passed all four jobs. ABI-10 maximum prefetch, invalid nonzero consumer, UINT64_MAX message ID and 16/17-header boundary assertions passed in the actual-WASM smoke. The 250,000-cycle soak passed in 1,282.8 ms with 1,900,544 bytes stable post-warm-up memory; bounded exhaustion/recovery passed with 14 allocations and 7 reuse operations. This closes the new ABI-10 gate; the residual matrix cells remain explicit.
+
+
+## ABI-11 — raw allocator, output-buffer and deletion semantics — 1 January 2027
+
+The actual-WASM smoke adds guarded invalid-free no-op checks, exact and oversized payload/header read buffers, empty payload/header NULL-buffer success, empty queue and built-in exchange listing contracts, and explicit destructive queue deletion semantics. Queue deletion returns the number of ready plus in-flight messages discarded, removes its consumers and bindings, and invalidates outstanding tags; recreation does not resurrect bindings. Exchange deletion removes the exchange while leaving its queue intact.
+
+Full-repository CI [53111176136](https://github.com/zharia/HyrxMQ/actions/runs/53111176136) passed the buffer/allocator tranche across all four jobs. The deletion-semantics extension then passed full-repository CI [53111679232](https://github.com/zharia/HyrxMQ/actions/runs/53111679232), all four jobs. Native and ASan/UBSan suites each passed 15 tests; six seeded fuzz campaigns passed; browser compatibility passed Chromium, Firefox and WebKit; persistent broker image and Build/Router regression passed. The 250,000-cycle soak completed in 1,672.3 ms with 1,900,544 bytes stable post-warm-up linear memory; bounded 16 MiB exhaustion/recovery passed with 14 allocations, seven reuse allocations and 15,990,784 bytes final linear memory.
+
+Residual ABI work remains explicit: zero-size allocation under forced exhaustion; identifier exhaustion and counter saturation; remaining per-export allocation-failure and error-precedence combinations; and arbitrary invalid non-NULL host pointers outside the trusted-host contract.

@@ -71,3 +71,8 @@ Full-repository CI [53108101320](https://github.com/zharia/HyrxMQ/actions/runs/5
 
 
 Full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585) passed all four jobs including the ABI-10 raw ABI boundary tranche. The 250,000-cycle soak passed in 1,282.8 ms with 1,900,544 bytes stable post-warm-up memory; bounded exhaustion/recovery passed with 14 allocations and 7 reuse operations at 15,990,784 bytes. These are CI workload measurements, not deployment memory/session budgets.
+
+
+## Latest ABI-11 qualification evidence — 1 January 2027
+
+Full-repository CI [53111679232](https://github.com/zharia/HyrxMQ/actions/runs/53111679232) passed all four jobs on source commit b529a1a26827b9dd211248c5fc03e406fe40c129. The actual-WASM smoke now covers guarded invalid frees, exact/oversized payload and header buffers, empty reads, empty-topology listings and destructive queue-deletion semantics. The 250,000-cycle soak completed in 1,672.3 ms with stable post-warm-up linear memory of 1,900,544 bytes; bounded 16 MiB exhaustion/recovery passed with 14 allocations and seven reuse operations at 15,990,784 bytes. These are CI workload measurements, not deployment memory/session budgets.

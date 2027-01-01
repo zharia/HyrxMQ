@@ -114,3 +114,12 @@ Full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/5
 ## Final repository-head verification
 
 After the ABI-10 source qualification in CI [#531091](https://github.com/zharia/HyrxMQ/actions/runs/53109131585), the qualification documentation and HyrxWASM README were reconciled. Full-repository CI [#531097](https://github.com/zharia/HyrxMQ/actions/runs/53109724875) then passed all four jobs on documentation head `6fc66b1a3e6e3a59bccd86afbd5a2e6eb1f265fc`. No source-code changes followed the ABI-10 source commit. The final release-disposition document update is documentation-only.
+
+
+## ABI-11 — additional raw ABI boundary evidence
+
+Full-repository CI [53111679232](https://github.com/zharia/HyrxMQ/actions/runs/53111679232) passed all four jobs on source commit b529a1a26827b9dd211248c5fc03e406fe40c129. The increment qualifies allocator invalid-free no-op behaviour, exact/oversized payload and header output buffers, empty payload/header reads, empty-topology listing contracts and destructive queue/exchange deletion semantics.
+
+The native and ASan/UBSan suites each passed 15 tests. Six seeded fuzz campaigns passed. The 50,000-cycle actual-WASM smoke completed in 334.3 ms; the 250,000-cycle soak completed in 1,672.3 ms with stable post-warm-up linear memory of 1,900,544 bytes. Bounded 16 MiB exhaustion/recovery passed with 14 allocations, seven reuse allocations and 15,990,784 bytes final linear memory. Chromium, Firefox and WebKit browser compatibility, persistent broker image and Build/Router regression all passed.
+
+The component disposition remains unchanged: these results strengthen the tested ABI contract but do not close all 35-export argument/error partitions or establish a production deployment envelope. Remaining practical gaps include zero-size allocation under forced exhaustion, identifier exhaustion, counter saturation, selected allocation-failure/error-precedence combinations and deployment-owner decisions for browser versions, session duration, per-instance memory, concurrency and worker/tab lifecycle.

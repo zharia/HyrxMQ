@@ -8,11 +8,11 @@ HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembl
 
 HyrxWASM has passed the current stabilisation qualification tranche, including deterministic regression, native sanitizers, six seeded coverage-guided fuzz campaigns, actual-WASM lifecycle tests, allocator churn, bounded-memory exhaustion/recovery and an extended runtime soak. This is strong test evidence for the defined in-memory operating envelope; it is not a claim of formal verification, universal correctness, crash-free operation or financial-sector certification.
 
-**Latest full-repository qualification CI:** [run #531091 / 53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585), main head `ae6ebe99c341822fa40d933dd459144f43607b27`. All four jobs passed: HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, production broker image and Build/Router regression. This run qualifies ABI-10 exact maximum prefetch, unknown nonzero consumer ownership, UINT64_MAX message identity and 16/17-header boundary tests, in addition to the earlier ABI-08/09 checks and direct/routed live-delivery allocation-failure sweeps.
+**Latest full-repository qualification CI:** [run #531116 / 53111679232](https://github.com/zharia/HyrxMQ/actions/runs/53111679232), source commit `b529a1a26827b9dd211248c5fc03e406fe40c129`. All four jobs passed: HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, production broker image and Build/Router regression. This run qualifies ABI-11 allocator invalid-free guards, exact/oversized payload and header buffers, empty-topology listing and destructive queue/exchange deletion semantics, in addition to ABI-10 maximum prefetch, UINT64_MAX identity, 16/17-header boundaries and direct/routed live-delivery allocation-failure sweeps.
 
 ### Qualification evidence
 
-- **Native and sanitizers:** 14 native regression tests and 14 AddressSanitizer/UndefinedBehaviorSanitizer tests passed.
+- **Native and sanitizers:** 15 native regression tests and 15 AddressSanitizer/UndefinedBehaviorSanitizer tests passed.
 - **Topic matcher fuzz:** 50,000 seeded cases; 76 coverage counters, 358 feature edges.
 - **Engine-state fuzz:** 50,000 seeded cases; 1,038 coverage counters, 4,968 feature edges. Generated topology, routing, ownership, prefetch, delivery, settlement, cancellation and queue/exchange deletion/recreation transitions; structural invariants were checked after each operation.
 - **Independent FIFO/reference-model fuzz:** 50,000 seeded cases; 731 coverage counters, 3,256 feature edges. The independent single-queue model predicts FIFO message identity/order, per-consumer prefetch/outstanding counts, delivery ownership, ACK/reject/requeue, cancellation and aggregate accounting after every operation.
@@ -20,7 +20,7 @@ HyrxWASM has passed the current stabilisation qualification tranche, including d
 - **Raw ABI metadata fuzz:** 50,000 seeded cases; 655 coverage counters, 1,057 feature edges in the latest complete CI run. Exercises truncated NUL-pair encodings, malformed UTF-8, duplicate/empty/oversized keys and values, header-count and blob limits, message-ID preservation, exact accepted-input round trips and clean recovery after rejected input.
 - **Independent dynamic topology/routing model fuzz:** 50,000 seeded cases; 659 coverage counters, 3,438 feature edges and 341 corpus entries / 10,822 bytes. Models four queues, direct/topic/fanout routing, independent topic matching, mutable bindings, queue/exchange delete/recreate, deduplicated destinations and atomic capacity failure.
 - **Retained corpora:** all six fuzz corpora were uploaded in [CI artifact 18355640740](https://github.com/zharia/HyrxMQ/actions/runs/53026183944/artifacts/18355640740) (30-day retention; six corpora).
-- **Actual-WASM smoke and soak:** 50,000-cycle smoke passed in 227.9 ms; the 250,000-cycle soak passed in 1,059.2 ms. The soak verified exact 250,000-operation deltas for publish, delivery and acknowledgement, with no change to rejection, queue or consumer counts. Linear memory remained stable at 1,638,400 bytes after allocator warm-up.
+- **Actual-WASM smoke and soak:** 50,000-cycle smoke passed in 334.3 ms; the 250,000-cycle soak passed in 1,672.3 ms. The soak verified exact 250,000-operation deltas for publish, delivery and acknowledgement, with no change to rejection, queue or consumer counts. Linear memory remained stable at 1,900,544 bytes after allocator warm-up.
 - **Allocator qualification:** in addition to invalid/double/interior/out-of-range free checks, fragmentation, coalescing and reuse, each smoke execution performs four fixed-seed campaigns of 8,192 mixed-size allocate/free operations each (32,768 operations per smoke). Live allocation guards and overlap checks remained intact. The 16 MiB bounded module passed exhaustion and recovery (14 one-MiB allocations, seven reuse allocations; final linear memory 15,990,784 bytes).
 - **Lifecycle:** failed HTTP fetch, malformed module bytes and injected host-side `WebAssembly.instantiate` failure leave the existing engine intact; a first-time facade remains recoverable. Repeated shutdown/reinitialisation and failed replacement are covered.
 - **Reproducibility:** CI records Clang 21.1.8, LLD 21.1.8 and Node.js 22.24.0, alongside the exact source commit, fixed fuzz seeds and artifact identifiers.
@@ -46,11 +46,12 @@ The evidence is scenario-specific and finite. It supports the tested behaviour a
 - The JavaScript facade accepts safe integer Numbers or BigInts for 64-bit identifiers and preserves BigInt results above the safe Number range. Unsafe Number inputs are rejected.
 - Payloads are limited to 16 MiB; queue capacity is limited to 65,536 messages; the engine supports up to 256 queues, 256 exchanges and 1,024 consumers. Fan-out matching is bounded to 64 destination queues.
 - Consumer prefetch defaults to 256 and is configurable from 1 to 65,536. Delivery attempt counts saturate at the unsigned 32-bit maximum rather than wrapping.
+- Queue deletion is destructive: ready and in-flight messages are discarded and counted; attached consumers and exchange bindings are removed; outstanding delivery tags become invalid. Recreating the queue does not restore its former bindings.
 - The allocator is single-threaded, reclaims freed blocks and grows linear memory as required within the configured module maximum. Long-lived production browser sessions remain subject to the remaining soak and sign-off gates.
 
 ## Failure qualification status
 
-The raw ABI boundary tranche now includes state-preservation tests for invalid reinitialisation, malformed metadata, null non-empty payloads, undersized read buffers, repeated settlement, duplicate consumer removal, invalid statistics pointers and output-buffer sizing. These execute in the actual WASM/JavaScript smoke test. The qualification matrix, evidence and remaining gaps are maintained in [the HyrxWASM failure qualification record](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md).
+The raw ABI boundary tranche now includes state-preservation tests for invalid reinitialisation, malformed metadata, null non-empty payloads, undersized/exact/oversized read buffers, empty reads, invalid/double/interior/out-of-range frees, repeated settlement, duplicate consumer removal, invalid statistics pointers, empty-topology listing and destructive queue deletion. These execute in the actual WASM/JavaScript smoke test. The qualification matrix, evidence and remaining gaps are maintained in [the HyrxWASM failure qualification record](../../docs/engineering/HYRXWASM_FAILURE_QUALIFICATION.md).
 
 Historical baseline qualification: [run 53029285010](https://github.com/zharia/HyrxMQ/actions/runs/53029285010), source commit `b562aa9bec9288c1d5404728fcf17eafbd75a66a`. All three jobs passed, including the then-current actual-WASM smoke, 250,000-cycle soak and bounded-memory exhaustion/recovery. Superseded by the later four-job qualification runs documented above.
 
@@ -274,3 +275,10 @@ ABI-05 passed in full CI [53041410414](https://github.com/zharia/HyrxMQ/actions/
 
 
 **Latest ABI-10 qualification metrics:** full CI #531091 passed all four jobs. The 250,000-cycle actual-WASM soak completed in 1,282.8 ms with 1,900,544 bytes stable post-warm-up memory; bounded 16 MiB exhaustion/recovery passed with 14 allocations and 7 reuse operations.
+
+
+### ABI-11 qualification — 1 January 2027
+
+Full-repository CI [53111679232](https://github.com/zharia/HyrxMQ/actions/runs/53111679232) passed all four jobs. The actual-WASM smoke now verifies invalid frees do not corrupt live allocations, exact and oversized payload/header reads do not write beyond the reported length, empty payload/header reads succeed without output buffers, empty queue listing is a single NUL byte, oversized list buffers preserve trailing sentinels, and queue deletion destroys and counts ready/in-flight messages while removing consumers and bindings. The 250,000-cycle soak completed in 1,672.3 ms with 1,900,544 bytes stable post-warm-up memory; bounded exhaustion/recovery passed with 14 allocations, seven reuse operations and 15,990,784 bytes final linear memory.
+
+Residual ABI cells and deployment decisions remain in the qualification matrix and deployment envelope. In particular, the CI memory figure is workload-specific and is not a per-instance production budget.
