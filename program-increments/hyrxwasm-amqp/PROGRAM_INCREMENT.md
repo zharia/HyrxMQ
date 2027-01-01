@@ -368,3 +368,25 @@ The earlier HyrxWASM assessment and package documentation must be reconciled as 
 | M8 — Documentation, release qualification and handover | NOT STARTED | Documentation is being corrected incrementally |
 
 The PI is not complete. Work must continue in dependency order; no milestone may be closed without its acceptance evidence.
+
+## Implementation continuation — 2027-01-01
+
+### M1 implementation batch: canonical semantic value model
+
+Added `src/hyrx_wasm/js/amqp_semantics.js` as the first implementation increment. It establishes an explicitly typed AMQP field-value representation (signed/unsigned integer widths, 64-bit BigInt values, booleans, strings, decimals, timestamps, void, arrays and nested tables), validates the AMQP basic content-property domains, defines a defensive-copy canonical message envelope, and introduces transport-independent AMQP error and capability contracts.
+
+Added `src/hyrx_wasm/tests/amqp_semantics.test.mjs` with focused boundary and rejection tests for numeric widths, nested values, property validation, body ownership, error metadata and embedded capability defaults. Exposed the module as the package subpath `hyrx-wasm/amqp` and wired the tests into the existing HyrxWASM CI job.
+
+Commits:
+- `8070972c2a1ac24a54f1d953f11bf8d1f6b1cb86` — semantic model
+- `2acfc777f24300805b1a4cc422420cc6d4e66e79` — semantic model tests
+- `9cc65984350a2adbb8661927dd3dbfea14a22898` — package export
+- `415e87731633d8ca9876a54b1c5f681617ff07a9` — CI test integration
+
+### Remaining M1 acceptance work
+
+This is a canonical JavaScript semantic model, not yet a complete AMQP wire field-table codec and not yet connected to the WASM engine's storage/routing path. M1 remains IN PROGRESS until the field-value codec has normative byte-level vectors, message properties survive publish/delivery, and the public API consumes the same canonical model.
+
+### Execution evidence
+
+The CI workflow definition now invokes the new Node test file. No GitHub Actions run was returned for the workflow-update commit at the time this checkpoint was written; therefore the new tests are **not reported as executed or passing**. The implementation is committed to `main`, but M1–M8 remain open and the PI is not complete.
