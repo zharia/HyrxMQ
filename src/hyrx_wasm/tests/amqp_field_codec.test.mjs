@@ -58,7 +58,7 @@ test('RabbitMQ field tags use signed short s, signed long l, and long-string S',
   assert.throws(() => encodeFieldTable(new Map([['bad-key', field('bool', true)]])), TypeError);
 });
 
-test('field-table keys use AMQP short-string length and NUL constraints', () => {
+test('field-table keys use AMQP short-string length and preserve NUL octets', () => {
   assert.throws(() => encodeFieldTable(new Map([['x'.repeat(256), field('bool', true)]])), RangeError);
   assert.equal(decodeFieldTable(encodeFieldTable(new Map([[String.fromCharCode(0) + 'key', field('bool', true)]]))).get(String.fromCharCode(0) + 'key').value, true);
 });
