@@ -316,9 +316,11 @@ test('WebSocket channel returns mandatory unroutable publishes with original con
   socket.open();
   await connecting;
   const channel = await client.openChannel(1);
-  channel.publish('events', 'missing.route', 'hello', {
+  await channel.confirmSelect();
+  const published = channel.publish('events', 'missing.route', 'hello', {
     mandatory: true, properties: { contentType: 'text/plain' }
   });
+  assert.equal(await channel.waitForConfirm(published.sequence), true);
   const returned = await channel.nextReturn();
   assert.equal(returned.replyCode, 312);
   assert.equal(returned.replyText, 'NO_ROUTE');
