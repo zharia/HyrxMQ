@@ -187,6 +187,14 @@ verification:
     cross_client_status: pass_manual_reconnect_for_node_java_go_in_interop_127
     evidence_report: program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md
 
+engineering_exit_review:
+  report: program-increments/v0.0.5/reports/V0.0.5_ENGINEERING_EXIT_REVIEW.md
+  disposition: implemented_and_qualified_within_recorded_scope
+  production_release_approval: not_approved
+  open_release_programme: docs/PRODUCTION_RELEASE_PATH.md
+  owner_approval_and_target_host_capacity: outstanding
+  wss_close_ordering: requalification_pending_fast_ci_720
+
 evidence:
   tests:
     command: pixi run test
