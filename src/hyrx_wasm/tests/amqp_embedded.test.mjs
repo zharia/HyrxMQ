@@ -77,9 +77,12 @@ test('embedded default exchange is publish-only', () => {
   assert.deepEqual(channel.publish('', 'default-route', 'body'), {
     routed: 1, returned: null, confirm: null
   });
-  assert.throws(() => channel.declareExchange('', 'direct'), error => error.replyCode === 403);
-  assert.throws(() => channel.bindQueue('default-route', '', 'default-route'), error => error.replyCode === 403);
-  assert.throws(() => channel.unbindQueue('default-route', '', 'default-route'), error => error.replyCode === 403);
+  const declareError = connection.createChannel();
+  assert.throws(() => declareError.declareExchange('', 'direct'), error => error.replyCode === 403);
+  const bindError = connection.createChannel();
+  assert.throws(() => bindError.bindQueue('default-route', '', 'default-route'), error => error.replyCode === 403);
+  const unbindError = connection.createChannel();
+  assert.throws(() => unbindError.unbindQueue('default-route', '', 'default-route'), error => error.replyCode === 403);
   connection.close();
 });
 
@@ -117,7 +120,7 @@ test('embedded headers exchanges match typed field-table binding arguments', () 
   routed.length = 0;
   const returned = channel.publish('headers.events', 'ignored', 'body', {
     mandatory: true,
-    properties: { headers: { format: field('longstr', 'json'), priority: field('uint8', 3) } }
+    properties: { headers: { format: field('longstr', 'yaml'), priority: field('uint8', 3) } }
   });
   assert.equal(returned.routed, 0);
   assert.equal(returned.returned.replyCode, 312);
@@ -164,6 +167,7 @@ test('AMQP Basic content properties and typed headers survive embedded publish a
   channel.declareQueue('property-q');
   const { consumerTag } = channel.consume('property-q');
   channel.declareExchange('events', 'direct');
+  channel.bindQueue('property-q', 'events', 'property.created');
   channel.publish('events', 'property.created', 'payload', {
     properties: {
       contentType: 'application/json',
@@ -389,7 +393,11 @@ test('embedded no-ack deliveries settle automatically and exclusive consumers ar
 
 test('embedded delivery tags are channel-scoped and multiple acknowledgement spans consumers', () => {
   const engine = fakeEngine();
-  engine.nextMessage = (() => { let tag = 100n; return () => { const value = tag++; return value; }; })();
+  engine.nextMessage = (() => { let tag = 100n; return consumerId => {
+    const value = tag++;
+    engine.deliveries.set(value, true);
+    return value;
+  }; })();
   const connection = new AMQPEmbeddedConnection(engine);
   const channel = connection.createChannel();
   channel.declareQueue('one');
