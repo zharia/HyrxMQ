@@ -222,6 +222,51 @@ async function main() {
     } catch (e) {
       fail(`basic.return not received: ${e.message}`);
     }
+    // ---- multiple consumers on one connection ----
+    const mcCh = await withTimeout(conn.createChannel(), 10000, 'multiple-consumer channel');
+    const MC_QUEUE = 'node-multiple-consumers-q';
+    await withTimeout(mcCh.assertQueue(MC_QUEUE, { durable: false, exclusive: true }), 10000, 'multiple-consumer queue');
+    const mcCounts = new Map();
+    const mcConsumers = [];
+    for (const name of ['a', 'b']) {
+      const consumer = await withTimeout(mcCh.consume(MC_QUEUE, (msg) => {
+        if (msg === null) return;
+        mcCounts.set(name, (mcCounts.get(name) || 0) + 1);
+        mcCh.ack(msg);
+      }, { noAck: false }), 10000, `multiple-consumer ${name}`);
+      mcConsumers.push(consumer.consumerTag);
+    }
+    for (let i = 0; i < 6; i++) mcCh.sendToQueue(MC_QUEUE, Buffer.from(`node-mc-${i}`));
+    await withTimeout(waitFor(() => [...mcCounts.values()].reduce((a, b) => a + b, 0) === 6, 10000, 'multiple-consumer deliveries'), 11000, 'multiple-consumer deliveries');
+    if ((mcCounts.get('a') || 0) > 0 && (mcCounts.get('b') || 0) > 0) {
+      note(`multiple consumers per connection PASS (same connection/channel; counts=${JSON.stringify(Object.fromEntries(mcCounts))})`);
+    } else {
+      fail(`multiple consumers did not both receive work: ${JSON.stringify(Object.fromEntries(mcCounts))}`);
+    }
+    for (const tag of mcConsumers) await withTimeout(mcCh.cancel(tag), 10000, 'multiple-consumer cancel');
+    await withTimeout(mcCh.close(), 10000, 'multiple-consumer channel close');
+
+    // ---- channel transactions: staged publish, commit and rollback ----
+    const txCh = await withTimeout(conn.createChannel(), 10000, 'transaction channel');
+    const TX_QUEUE = 'node-transactions-q';
+    await withTimeout(txCh.assertQueue(TX_QUEUE, { durable: false, exclusive: true }), 10000, 'transaction queue');
+    await withTimeout(txCh.txSelect(), 10000, 'tx.select');
+    txCh.sendToQueue(TX_QUEUE, Buffer.from('node-tx-commit'));
+    const staged = await withTimeout(txCh.get(TX_QUEUE, { noAck: false }), 10000, 'staged transaction get');
+    if (staged !== false) fail('transaction publish became visible before tx.commit');
+    await withTimeout(txCh.txCommit(), 10000, 'tx.commit');
+    const committed = await withTimeout(txCh.get(TX_QUEUE, { noAck: false }), 10000, 'committed transaction get');
+    if (committed === false || committed.content.toString('utf8') !== 'node-tx-commit') {
+      fail('tx.commit did not make the staged publish visible');
+    } else {
+      txCh.ack(committed);
+    }
+    txCh.sendToQueue(TX_QUEUE, Buffer.from('node-tx-rollback'));
+    await withTimeout(txCh.txRollback(), 10000, 'tx.rollback');
+    const rolledBack = await withTimeout(txCh.get(TX_QUEUE, { noAck: false }), 10000, 'rolled-back transaction get');
+    if (rolledBack !== false) fail('tx.rollback left the staged publish visible');
+    else note('transactions PASS (staging hidden, commit visible, rollback discarded)');
+    await withTimeout(txCh.close(), 10000, 'transaction channel close');
   } catch (e) {
     fail(`fatal: ${e && e.message ? e.message : e}`);
   } finally {
