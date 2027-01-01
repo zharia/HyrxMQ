@@ -18,10 +18,11 @@
 ### Fixed
 - Enforced the AMQP minimum frame size for both file and environment
   configuration sources.
-- Corrected the expired-client-certificate acceptance fixture: it now writes
-  real PEM extension-file line breaks and compares actual AMQP header octets.
-  The probe requires an explicit certificate-expired TLS alert; unrelated
-  transport failures no longer count as a successful rejection.
+- Corrected expired client/server certificate acceptance fixtures to use
+  explicitly dated CA-signed leaves supported by OpenSSL 3.6. The client probe
+  writes valid PEM extension-file line breaks and compares actual AMQP header
+  octets; both probes require certificate-expiry evidence rather than treating
+  unrelated transport failures as successful rejection.
 
 ### Documentation
 - Published the v1 configuration schema, supported keys, defaults,
