@@ -454,3 +454,9 @@ The RFC 7395 byte transport is now exported as `hyrx-wasm/amqp/websocket` and it
 | M8 — Documentation, release qualification and handover | IN PROGRESS | Final conformance report, package release, migration/usage guide and acceptance sign-off |
 
 The CI run for the current implementation head is queued/pending; no new semantic-suite pass is claimed yet. This PI remains OPEN.
+
+### M0 source pin and exhaustive method inventory
+
+Pinned the RabbitMQ AMQP 0-9-1 XML to immutable repository commit `b8e975a762b8677263ebbbba1e70654b5263af81` and Git blob `a5dcf5fca283231309a7263c472bd8afe160ce73`. Added `docs/engineering/HYRXWASM_AMQP_METHOD_TRACEABILITY.md`, extracting all 6 classes, 53 methods and 122 declared fields from that exact XML revision, including method IDs, synchronous markers, response methods and chassis obligations.
+
+This closes the moving-source-reference and method-inventory portions of M0. M0 remains IN PROGRESS because SHA-256 checksums for the XML/PDF artefacts, PDF pin/licence record, complete errata disposition and method/field implementation qualification statuses remain outstanding.
