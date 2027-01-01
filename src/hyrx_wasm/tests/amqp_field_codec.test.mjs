@@ -40,6 +40,14 @@ test('field arrays round-trip and reject unknown or malformed types', () => {
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 4, 1, 0x78, 0, 0])), /Truncated/);
 });
 
+test('RabbitMQ field tags use signed short s, signed long l, and long-string S', () => {
+  const vector = encodeFieldTable(new Map([['a', field('int16', -1)]]));
+  assert.deepEqual([...vector], [0, 0, 0, 5, 1, 97, 115, 255, 255]);
+  const stringVector = encodeFieldTable(new Map([['b', field('string', 'x')]]));
+  assert.deepEqual([...stringVector], [0, 0, 0, 8, 1, 98, 83, 0, 0, 0, 1, 120]);
+  assert.throws(() => encodeFieldTable(new Map([['bad-key', field('bool', true)]])), TypeError);
+});
+
 test('field-table encoder rejects overlong short-string keys', () => {
   const table = new Map([['bad-key', field('bool', true)]]);
   assert.throws(() => encodeFieldTable(table), TypeError);
