@@ -43,7 +43,7 @@ Status vocabulary:
 | Message | Message ID/correlation/reply metadata | EXISTS_NOT_AMQP_VERIFIED | Basic content header carries message-id, correlation-id, reply-to and other Basic properties; opaque legacy ID remains separate |
 | Message | Expiration/priority/delivery mode/timestamp | MISSING | Not represented in WASM message model |
 | Publish | Exchange/routing key | EXISTS_NOT_AMQP_VERIFIED | Existing publish path |
-| Publish | Mandatory unroutable return | EXISTS_NOT_AMQP_VERIFIED | Embedded mandatory publish returns NO_ROUTE with original body/properties; WebSocket mandatory return remains unsupported |
+| Publish | Mandatory unroutable return | EXISTS_NOT_AMQP_VERIFIED | Embedded and WebSocket mandatory publishes return NO_ROUTE with original body/properties; WebSocket return-before-confirm ordering is tested |
 | Publish | Immediate flag | PROFILE_DECISION | Deprecated/unsupported behaviour to be explicitly specified |
 | Publish | Atomic bounded routing | EXISTS_NOT_AMQP_VERIFIED | Existing fanout atomicity tests; extend to AMQP semantics |
 | Consumer | Consume/cancel | EXISTS_NOT_AMQP_VERIFIED | Generated tags, cancel, no-ack and exclusive-consumer checks; no-local/arguments remain unsupported |
