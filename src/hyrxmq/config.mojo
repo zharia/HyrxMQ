@@ -691,6 +691,8 @@ struct HyrxMQConfig:
         # 0023: wss + admin-HTTP invariants (OFF-by-default tiers).
         if self.wss_listen < 0 or self.wss_listen > 65535:
             raise "config: wss_listen out of range"
+        if self.wss_listen != 0 and self.wss_tls_mode == "none":
+            raise "config: wss_listen requires wss_tls_mode='path' or 'injected'"
         if self.admin_http_port < 0 or self.admin_http_port > 65535:
             raise "config: admin_http_port out of range"
         if self.max_message_size <= 0:
