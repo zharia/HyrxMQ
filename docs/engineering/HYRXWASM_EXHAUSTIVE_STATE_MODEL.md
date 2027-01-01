@@ -144,7 +144,7 @@ Commit `62e2383ed03c7dca251a010dea96e01f17b02795` adds repeated zero-size alloca
 
 ## Lifecycle-precedence correction — CI qualified
 
-Source review found and corrected one inconsistency in `hyrx_consume_with_prefetch`: it checked prefetch validity before checking engine initialisation. It now follows lifecycle-first precedence. The raw smoke checks uninitialised calls with prefetch 0, 1 and 65,537. Implementation commit `6add07343791ebc116db470ba44fcb8852c4e46a`; test commit `1aa534af07c718ac6564b44c42ce92cef72b09f3`. Full-repository CI [53108101320](https://github.com/zharia/HyrxMQ/actions/runs/53108101320) passed all four jobs.
+Source review found and corrected one inconsistency in `hyrx_consume_with_prefetch`: it checked prefetch validity before checking engine initialisation. It now follows lifecycle-first precedence. The raw smoke checks uninitialised calls with prefetch 0, 1 and 65,537. Implementation commit `6add07343791ebc116db470ba44fcb8852c4e46a`; test commit `1aa534af07c718ac6564b44c42ce92cef72b09f3`. Full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585) passed all four jobs.
 
 
 ## Latest full-repository verification — CI #531081
@@ -152,3 +152,8 @@ Source review found and corrected one inconsistency in `hyrx_consume_with_prefet
 Full-repository CI [53108101320](https://github.com/zharia/HyrxMQ/actions/runs/53108101320) passed all four jobs. The actual-WASM smoke passed with ABI-08 repeated zero-size allocation and invalid-delivery sentinel assertions, and ABI-09 lifecycle-first prefetch precedence assertions. The 250,000-cycle soak completed in 1,885.0 ms with 1,900,544 bytes stable post-warm-up linear memory; bounded exhaustion/recovery passed at 15,990,784 bytes after 14 allocations and 7 reuse operations. Browser smoke passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2.
 
 The current FSM-04 allocation-site coverage includes every allocation-bearing public operation found in the HyrxWASM implementation: engine replacement/construction, queue creation, exchange creation, raw allocator calls, and metadata direct/routed publication. The six-position direct and exchange-routed live-delivery sweeps both have full CI evidence. A bounded exhaustive interleaving model across all these operations is still not claimed; the remaining work is to decide whether a meaningful finite operation-sequence model adds evidence beyond these targeted site sweeps and existing fuzz/state models.
+
+
+## ABI-10 boundary tranche — full CI passed
+
+Full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585) passed the raw actual-WASM maximum prefetch, unknown nonzero consumer, UINT64_MAX message ID and 16/17-header boundary assertions. The 250,000-cycle soak completed in 1,282.8 ms with stable post-warm-up memory of 1,900,544 bytes; bounded exhaustion/recovery passed with 14 allocations and 7 reuse operations.
