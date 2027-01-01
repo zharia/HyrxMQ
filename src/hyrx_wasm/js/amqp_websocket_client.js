@@ -76,7 +76,7 @@ function minNonZero(left, right) {
 }
 
 /**
- * Minimal AMQP 0-9-1 connection/session bootstrap over RFC 7395 WebSocket.
+ * Minimal AMQP 0-9-1 connection/session bootstrap over the custom Hyrx WebSocket binding.
  * Implements connection.start/start-ok, tune/tune-ok, open/open-ok and
  * channel.open/open-ok. Message methods are intentionally layered separately.
  */
