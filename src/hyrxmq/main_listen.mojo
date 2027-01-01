@@ -267,6 +267,49 @@ def _resolve_admin_http(mut cfg: HyrxMQConfig) raises:
         cfg.admin_http_port = Int(admin)
 
 
+def _int_env_override(key: String, default_value: Int) raises -> Int:
+    var value = getenv(key, "")
+    if len(value.bytes()) == 0:
+        return default_value
+    try:
+        return Int(value)
+    except:
+        raise "main_listen: invalid " + key
+
+
+def _apply_environment_config(mut cfg: HyrxMQConfig) raises:
+    """Apply typed scalar environment overrides over the versioned file."""
+    var node_name = getenv("HYRXMQ_NODE_NAME", "")
+    if len(node_name.bytes()) > 0:
+        cfg.node_name = node_name
+    var vhost = getenv("HYRXMQ_VHOST", "")
+    if len(vhost.bytes()) > 0:
+        cfg.vhost = vhost
+
+    cfg.max_connections = _int_env_override("HYRXMQ_MAX_CONNECTIONS", cfg.max_connections)
+    cfg.frame_max = _int_env_override("HYRXMQ_FRAME_MAX", cfg.frame_max)
+    cfg.heartbeat_secs = _int_env_override("HYRXMQ_HEARTBEAT_SECS", cfg.heartbeat_secs)
+    cfg.default_queue_capacity = _int_env_override(
+        "HYRXMQ_DEFAULT_QUEUE_CAPACITY", cfg.default_queue_capacity
+    )
+    cfg.max_message_size = _int_env_override("HYRXMQ_MAX_MESSAGE_SIZE", cfg.max_message_size)
+    cfg.max_queues = _int_env_override("HYRXMQ_MAX_QUEUES", cfg.max_queues)
+    cfg.max_exchanges = _int_env_override("HYRXMQ_MAX_EXCHANGES", cfg.max_exchanges)
+    cfg.max_channels_per_connection = _int_env_override(
+        "HYRXMQ_MAX_CHANNELS_PER_CONNECTION", cfg.max_channels_per_connection
+    )
+    cfg.idle_timeout_secs = _int_env_override(
+        "HYRXMQ_IDLE_TIMEOUT_SECS", cfg.idle_timeout_secs
+    )
+    cfg.max_memory_bytes = _int_env_override("HYRXMQ_MAX_MEMORY_BYTES", cfg.max_memory_bytes)
+    cfg.max_unacked = _int_env_override("HYRXMQ_MAX_UNACKED", cfg.max_unacked)
+    cfg.max_auth_failures_per_minute = _int_env_override(
+        "HYRXMQ_MAX_AUTH_FAILURES_PER_MINUTE", cfg.max_auth_failures_per_minute
+    )
+    if cfg.frame_max < 4096:
+        raise "main_listen: HYRXMQ_FRAME_MAX/frame_max below the AMQP frame_min 4096"
+
+
 def _require_config_file(path: String, setting: String) raises:
     """Fail before listener bind when a configured certificate file is unreadable."""
     try:
@@ -318,19 +361,7 @@ def _build_config(ignore_cli_args: Bool = False) raises -> HyrxMQConfig:
     if log_level_rank(log_level) < 0:
         raise "main_listen: invalid HYRXMQ_LOG_LEVEL (DEBUG|INFO|WARN|ERROR)"
 
-    var hb = getenv("HYRXMQ_HEARTBEAT_SECS", "")
-    if len(hb.bytes()) > 0:
-        try:
-            cfg.heartbeat_secs = Int(hb)
-        except:
-            raise "main_listen: invalid HYRXMQ_HEARTBEAT_SECS"
-
-    var fm = getenv("HYRXMQ_FRAME_MAX", "")
-    if len(fm.bytes()) > 0:
-        var frame_max = Int(fm)
-        if frame_max < 4096:
-            raise "main_listen: HYRXMQ_FRAME_MAX below the AMQP frame_min 4096"
-        cfg.frame_max = frame_max
+    _apply_environment_config(cfg)
 
     # Reject legacy storage environment knobs and in-file storage selection.
     _ = _resolve_storage_mode()
