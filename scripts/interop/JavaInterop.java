@@ -129,6 +129,28 @@ public class JavaInterop {
                 }
             }
 
+            // ---- basic.nack(requeue=true) and redelivery flag ----
+            final String nackQueue = "java-nack-q";
+            final String nackBody = "java-nack-redelivery";
+            ch.queueDeclare(nackQueue, false, true, true, (Map<String, Object>) null);
+            ch.basicPublish("", nackQueue, null, nackBody.getBytes(StandardCharsets.UTF_8));
+            GetResponse firstNack = ch.basicGet(nackQueue, false);
+            if (firstNack == null) {
+                fail("nack basic.get returned empty after publish");
+            } else {
+                ch.basicNack(firstNack.getEnvelope().getDeliveryTag(), false, true);
+                GetResponse redelivery = ch.basicGet(nackQueue, false);
+                if (redelivery == null) {
+                    fail("basic.nack(requeue=true) did not requeue message");
+                } else {
+                    String redeliveredBody = new String(redelivery.getBody(), StandardCharsets.UTF_8);
+                    if (!nackBody.equals(redeliveredBody)) fail("nack redelivery body mismatch");
+                    if (!redelivery.getEnvelope().isRedeliver()) fail("nack redelivery flag was not set");
+                    ch.basicAck(redelivery.getEnvelope().getDeliveryTag(), false);
+                    note("basic.nack(requeue=true) redelivered the same body with redelivered=true");
+                }
+            }
+
             // ---- basic.return for a mandatory unroutable publish ----
             final AtomicReference<AMQP.BasicProperties> returnedProps = new AtomicReference<>();
             final AtomicReference<Integer> returnedCode = new AtomicReference<>();
