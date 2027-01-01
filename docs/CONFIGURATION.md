@@ -26,26 +26,35 @@
 
 ## Validation
 
-**Release requirement, not an assertion of current CLI availability:** the
-target operator experience is:
+**Implemented:** the standalone listener binary exposes a validation-only
+command. Run it before deployment with:
 
-```text
-hyrxmq config validate
+```sh
+pixi run config-validate
+# or, against an already-built listener:
+build/hyrxmq-listen config validate
 ```
 
-Do not document this command as implemented until the binary exposes it and
-automated tests prove it. Until then, identify the actual startup validation
-path and ensure invalid configuration prevents the service from becoming
-ready.
+The command reads the optional versioned file named by
+`HYRXMQ_CONFIG_FILE`. The file must contain exactly one
+`config_version = 1` marker; duplicate, missing or unsupported version markers
+are rejected. File values are the baseline and non-empty environment variables
+override them. Credentials remain separately supplied through
+`HYRXMQ_USERS` or `HYRXMQ_USERS_FILE`; they are never printed in the
+validation summary.
 
-The production release gate requires a deterministic, automated configuration
-validation step that can run before deployment and at startup. It must reject
-unknown or invalid values, contradictory listener/security settings,
-unreadable credential and certificate files, unsupported storage-mode settings
-and invalid resource bounds. HyrxMQ supports volatile in-memory broker state only;
-`HYRXMQ_STORAGE_MODE` values other than `disabled` and `HYRXMQ_STORAGE_PATH`
-are rejected before listener startup. Validation errors must identify the setting
-without disclosing secret values.
+Validation completes without installing signal handlers or binding a listener.
+It rejects unknown keys, malformed or out-of-range values, contradictory
+listener/security settings, unreadable certificate files, unsupported storage
+settings and invalid resource bounds. HyrxMQ supports volatile in-memory broker
+state only; non-disabled storage modes, storage paths and checkpoint settings
+are rejected before listener startup. Diagnostics identify the failing setting
+without disclosing credential values.
+
+The end-to-end acceptance probe is wired into fast CI. The current qualification
+run is recorded in [fast CI #687](https://github.com/zharia/HyrxMQ/actions/runs/53190291250);
+retain the production-release checklist as NOT PROVEN until that run completes
+successfully.
 
 ## Hot reload
 
