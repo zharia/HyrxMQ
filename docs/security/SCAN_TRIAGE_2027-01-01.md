@@ -37,9 +37,10 @@ exception.
 | [CVE-2026-88822](https://ubuntu.com/security/CVE-2026-88822) | Same OpenSSL packages | OpenSSL QUIC automated peer detection may use an incompletely initialised address buffer. | The reviewed Flare wrapper has no OpenSSL QUIC peer-detection API calls (`SSL_set_quic_*`/`SSL_QUIC*`), and HyrxMQ has no call sites to its generic QUIC helper exports. The described automated peer-detection path is absent from the product call graph. |
 | [CVE-2026-95690](https://ubuntu.com/security/CVE-2026-95690) | Same OpenSSL packages | DTLS fragment reassembly allocates buffers for out-of-sequence handshake fragments. | Neither the Flare OpenSSL wrapper nor HyrxMQ product source uses DTLS APIs or creates a DTLS context. The broker uses stream TLS only; the described DTLS reassembly path is absent. |
 
-**Pinned Flare FFI review:** the HyrxMQ submodule's
-`flare/tls/ffi/openssl_wrapper.cpp` was inspected alongside the HyrxMQ
-product call sites. It implements ordinary TLS client/server operations,
+**Pinned Flare FFI review:** the exact HyrxMQ submodule revision
+`7041eccbc39d59eb4a56fb42d45013b213466cec` was inspected at
+`flare/tls/ffi/openssl_wrapper.cpp`, alongside the HyrxMQ product call
+sites. It implements ordinary TLS client/server operations,
 certificate verification, session handling and generic QUIC AEAD/header-
 protection primitives. It does not call `SSL_CTX_set_cert_flags()`,
 `EVP_EncodeBlock()`, AES-SIV APIs, DTLS APIs or OpenSSL QUIC transport/
