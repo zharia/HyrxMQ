@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { field, fieldTable } from '../js/amqp_semantics.js';
+import { encodeFieldTable, decodeFieldTable, encodeFieldArray, decodeFieldArray } from '../js/amqp_field_codec.js';
+
+test('field-table wire codec round-trips AMQP scalar and compound types', () => {
+  const source = fieldTable({
+    signed: field('int32', -2147483648),
+    unsigned: field('uint64', 0xffffffffffffffffn),
+    decimal: field('decimal', { scale: 2, value: -12345 }),
+    ratio: field('float64', 3.141592653589793),
+    enabled: field('bool', true),
+    text: field('string', 'héllo'),
+    binary: field('bytes', new Uint8Array([0, 255, 17])),
+    instant: field('timestamp', 1700000000n),
+    absent: field('void', null),
+    list: field('array', [field('uint8', 4), field('string', 'v')]),
+    nested: field('table', fieldTable({ ok: field('bool', true) }))
+  });
+  const decoded = decodeFieldTable(encodeFieldTable(source));
+  assert.equal(decoded.get('signed').value, -2147483648);
+  assert.equal(decoded.get('unsigned').value, 0xffffffffffffffffn);
+  assert.deepEqual(decoded.get('decimal').value, { scale: 2, value: -12345 });
+  assert.equal(decoded.get('ratio').value, 3.141592653589793);
+  assert.equal(decoded.get('enabled').value, true);
+  assert.equal(decoded.get('text').value, 'héllo');
+  assert.deepEqual([...decoded.get('binary').value], [0, 255, 17]);
+  assert.equal(decoded.get('instant').value, 1700000000n);
+  assert.equal(decoded.get('absent').value, null);
+  assert.equal(decoded.get('list').value[1].value, 'v');
+  assert.equal(decoded.get('nested').value.get('ok').value, true);
+});
+
+test('field arrays round-trip and reject unknown or malformed types', () => {
+  const values = [field('int8', -2), field('float32', 1.25), field('longstr', 'payload')];
+  const decoded = decodeFieldArray(encodeFieldArray(values));
+  assert.deepEqual(decoded.map(v => v.value), [-2, 1.25, 'payload']);
+  assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 1, 0])), /Trailing bytes/);
+  assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 2, 1, 0xff])), /Unknown AMQP field type/);
+  assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 4, 1, 0x78, 0, 0])), /Truncated/);
+});
+
+test('field-table encoder rejects overlong short-string keys', () => {
+  const table = new Map([['x'.repeat(256), field('bool', true)]]);
+  assert.throws(() => encodeFieldTable(table), RangeError);
+});
