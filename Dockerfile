@@ -71,6 +71,14 @@ ENV HYRXMQ_PORT=5672
 ENV HYRXMQ_REQUIRE_EXPLICIT_AUTH=true
 ENV LD_LIBRARY_PATH=/usr/local/lib:/app/build
 
+# Prove the shipped Flare TLS FFI resolves to the Pixi OpenSSL libraries copied
+# into /usr/local/lib, rather than silently binding to Ubuntu's system copies.
+RUN set -eu; \
+    deps="$(ldd /app/build/libflare_tls.so)"; \
+    printf '%s\\n' "$deps"; \
+    printf '%s\\n' "$deps" | grep -F "libssl.so.3 => /usr/local/lib/libssl.so.3"; \
+    printf '%s\\n' "$deps" | grep -F "libcrypto.so.3 => /usr/local/lib/libcrypto.so.3"
+
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
   CMD bash -c '</dev/tcp/127.0.0.1/5672' || exit 1
 
