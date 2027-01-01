@@ -183,7 +183,7 @@ sed 's/^/    /' /tmp/kind_e2e_logs_after.txt
 
 PRESTOP_FAIL="$(kubectl --context "${CTX}" -n "${NS}" get events --field-selector \
   reason=FailedPreStopHook -o jsonpath='{.items[*].reason}' 2>/dev/null)"
-SHUTDOWN_LOG="$(grep -iE 'listener.shutdown|shut|drain|terminat|bye|stopping' /tmp/kind_e2e_logs_before.txt /tmp/kind_e2e_logs_after.txt 2>/dev/null || true)"
+SHUTDOWN_LOG="$(grep -F 'shutdown.completed' /tmp/kind_e2e_logs_before.txt /tmp/kind_e2e_logs_after.txt 2>/dev/null || true)"
 
 case "${EXIT_CODE}" in
   0|143) pass "graceful exit code=${EXIT_CODE} (SIGTERM honoured)" ;;
