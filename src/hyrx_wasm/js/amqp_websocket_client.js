@@ -264,6 +264,7 @@ export class AMQPWebSocketClient {
         const reader = new Reader(frame.payload.subarray(4));
         const error = new AMQPError(reader.u16(), reader.shortstr(), reader.u16(), reader.u16(), 'connection');
         this._sendMethod(0, 10, 51);
+        this.connectionError = error;
         this.state = 'closed';
         for (const channel of this.channelObjects.values()) channel.state = 'closed';
         this.channelObjects.clear();
@@ -282,6 +283,7 @@ export class AMQPWebSocketClient {
         const reader = new Reader(frame.payload.subarray(4));
         const error = new AMQPError(reader.u16(), reader.shortstr(), reader.u16(), reader.u16(), 'channel');
         this._sendMethod(frame.channel, 20, 41);
+        this.pendingErrors.set(frame.channel, error);
         const channel = this.channelObjects.get(frame.channel);
         if (channel) channel.state = 'closed';
         this.channelObjects.delete(frame.channel);
@@ -326,6 +328,9 @@ export class AMQPWebSocketClient {
   }
 
   async _nextFrame(channel = 0) {
+    if (this.connectionError) throw this.connectionError;
+    const pendingError = this.pendingErrors.get(channel);
+    if (pendingError) throw pendingError;
     const queue = this.frameQueues.get(channel);
     if (queue?.length) {
       const frame = queue.shift();
@@ -346,6 +351,9 @@ export class AMQPWebSocketClient {
   }
 
   async _nextEventFrame(channel, predicate = () => true) {
+    if (this.connectionError) throw this.connectionError;
+    const pendingError = this.pendingErrors.get(channel);
+    if (pendingError) throw pendingError;
     const queue = this.asyncFrames.get(channel);
     if (queue?.length) {
       const index = queue.findIndex(predicate);
