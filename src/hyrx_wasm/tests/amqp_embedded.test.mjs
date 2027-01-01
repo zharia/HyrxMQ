@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { AMQPEmbeddedConnection } from '../js/amqp_embedded.js';
+
+function fakeEngine() {
+  const queues = new Set();
+  const exchanges = new Set(['', 'amq.direct', 'amq.fanout', 'amq.topic']);
+  const consumers = new Map();
+  let nextConsumer = 1;
+  let nextDelivery = 1;
+  const deliveries = new Map();
+  return {
+    ready: true, queues, exchanges, consumers, deliveries,
+    hasQueue: n => queues.has(n), hasExchange: n => exchanges.has(n),
+    declareQueue: n => (queues.add(n), true),
+    declareExchange: n => (exchanges.add(n), true),
+    bindQueue: () => true, unbindQueue: () => true,
+    deleteQueue: n => queues.delete(n) ? 0 : -1,
+    deleteExchange: n => exchanges.delete(n) ? 0 : -1,
+    getQueueDepth: () => 0,
+    publish: () => 1, publishToQueue: () => 1,
+    consume: q => { const id = nextConsumer++; consumers.set(id, q); return id; },
+    nextMessage: id => {
+      if (!consumers.has(id)) return 0;
+      const tag = nextDelivery++;
+      deliveries.set(tag, true);
+      return tag;
+    },
+    readPayload: () => new Uint8Array([1, 2]),
+    readMetadata: () => ({ messageId: 0n, deliveryCount: 1, headers: new Map() }),
+    acknowledge: (id, tag) => consumers.has(id) && deliveries.delete(tag),
+    reject: (id, tag) => consumers.has(id) && deliveries.delete(tag),
+    unregisterConsumer: id => consumers.delete(id),
+    shutdown() {}
+  };
+}
+
+test('embedded connection exposes offline channels and core topology operations', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  assert.equal(channel.declareExchange('events', 'topic').exchange, 'events');
+  assert.equal(channel.declareQueue('orders').queue, 'orders');
+  assert.equal(channel.bindQueue('orders', 'events', 'orders.*'), true);
+  assert.deepEqual(channel.publish('events', 'orders.created', 'body'), { routed: 1 });
+  channel.close();
+  connection.close();
+  assert.equal(connection.closed, true);
+});
+
+test('embedded profile fails closed for unsupported AMQP flags and closes channel', () => {
+  const connection = new AMQPEmbeddedConnection(fakeEngine());
+  const channel = connection.createChannel();
+  assert.throws(() => channel.declareExchange('headers-x', 'headers'),
+    error => error.replyCode === 540 && error.scope === 'channel');
+  assert.equal(channel.closed, true);
+  const replacement = connection.createChannel();
+  assert.throws(() => replacement.declareQueue('durable-q', { durable: true }),
+    error => error.replyCode === 540);
+  assert.equal(replacement.closed, true);
+  connection.close();
+});
+
+test('consumer delivery settlement is scoped to its registered consumer', () => {
+  const connection = new AMQPEmbeddedConnection(fakeEngine());
+  const channel = connection.createChannel();
+  channel.declareQueue('jobs');
+  const { consumerTag } = channel.consume('jobs');
+  const delivery = channel.nextDelivery(consumerTag);
+  assert.deepEqual([...delivery.body], [1, 2]);
+  assert.equal(delivery.acknowledge(), true);
+  assert.equal(channel.nextDelivery(consumerTag).deliveryTag, 2);
+  assert.equal(channel.cancel(consumerTag), true);
+  assert.throws(() => channel.nextDelivery(consumerTag), error => error.replyCode === 404);
+  connection.close();
+});
+
+test('empty queue deletion and zero-valued exchange deletion are successful', () => {
+  const connection = new AMQPEmbeddedConnection(fakeEngine());
+  const channel = connection.createChannel();
+  channel.declareQueue('empty');
+  channel.declareExchange('temporary');
+  assert.equal(channel.deleteQueue('empty'), true);
+  assert.equal(channel.deleteExchange('temporary'), true);
+  connection.close();
+});
