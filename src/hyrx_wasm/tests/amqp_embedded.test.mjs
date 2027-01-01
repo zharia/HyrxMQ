@@ -439,7 +439,7 @@ test('empty queue deletion and zero-valued exchange deletion are successful', ()
   const channel = connection.createChannel();
   channel.declareQueue('empty');
   channel.declareExchange('temporary');
-  assert.equal(channel.deleteQueue('empty'), true);
+  assert.deepEqual(channel.deleteQueue('empty'), { messageCount: 0 });
   assert.equal(channel.deleteExchange('temporary'), true);
   assert.throws(() => channel.deleteExchange('amq.headers'), error => error.replyCode === 403);
   connection.close();
