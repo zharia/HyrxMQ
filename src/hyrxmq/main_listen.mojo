@@ -75,6 +75,15 @@ def _resolve_storage_mode() raises -> Int:
             + configured
             + "'; HyrxMQ supports volatile in-memory state only"
         )
+    var storage_path = getenv("HYRXMQ_STORAGE_PATH", "")
+    if len(storage_path.bytes()) > 0:
+        raise "main_listen: unsupported HYRXMQ_STORAGE_PATH; broker state is volatile"
+    var checkpoint_records = getenv("HYRXMQ_CHECKPOINT_RECORDS", "")
+    if len(checkpoint_records.bytes()) > 0:
+        raise "main_listen: unsupported HYRXMQ_CHECKPOINT_RECORDS; checkpointing is out of scope"
+    var segment_bytes = getenv("HYRXMQ_WAL_SEGMENT_BYTES", "")
+    if len(segment_bytes.bytes()) > 0:
+        raise "main_listen: unsupported HYRXMQ_WAL_SEGMENT_BYTES; WAL storage is out of scope"
     return STORAGE_MODE_DISABLED()
 
 def _attach_storage_journal(mut listener: AMQPListener, mode: Int) raises:
