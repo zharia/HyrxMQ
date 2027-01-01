@@ -78,6 +78,9 @@ jobs:
       - name: Verify production authentication rejects implicit/default credentials
         run: bash scripts/production_auth_guard.sh
 
+      - name: Verify broker rejects out-of-scope storage modes before binding
+        run: bash scripts/storage_mode_fail_closed.sh
+
       - name: Verify credential-file rotation without restart
         run: PYTHONPATH="$(python -c 'import site; print(site.getsitepackages()[0])')" pixi run python scripts/interop/credential_rotation_probe.py
 
