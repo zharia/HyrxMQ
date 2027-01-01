@@ -228,6 +228,74 @@ public class JavaInterop {
             } else {
                 fail("basic.return not received for mandatory unroutable publish");
             }
+            // ---- two independent consumers on one connection ----
+            Channel mcCh = conn.createChannel();
+            final String mcQueue = "java-multiple-consumers-q";
+            mcCh.queueDeclare(mcQueue, false, true, true, (Map<String, Object>) null);
+            final BlockingQueue<String> mcSeen = new LinkedBlockingQueue<>();
+            String mcA = mcCh.basicConsume(mcQueue, false, new DefaultConsumer(mcCh) {
+                @Override
+                public void handleDelivery(String consumerTag, Envelope envelope,
+                                           AMQP.BasicProperties properties, byte[] body) throws java.io.IOException {
+                    mcSeen.add("a");
+                    mcCh.basicAck(envelope.getDeliveryTag(), false);
+                }
+            });
+            String mcB = mcCh.basicConsume(mcQueue, false, new DefaultConsumer(mcCh) {
+                @Override
+                public void handleDelivery(String consumerTag, Envelope envelope,
+                                           AMQP.BasicProperties properties, byte[] body) throws java.io.IOException {
+                    mcSeen.add("b");
+                    mcCh.basicAck(envelope.getDeliveryTag(), false);
+                }
+            });
+            for (int i = 0; i < 6; i++) {
+                mcCh.basicPublish("", mcQueue, null, ("java-mc-" + i).getBytes(StandardCharsets.UTF_8));
+            }
+            int seenA = 0;
+            int seenB = 0;
+            for (int i = 0; i < 6; i++) {
+                String who = mcSeen.poll(10, TimeUnit.SECONDS);
+                if ("a".equals(who)) seenA++;
+                else if ("b".equals(who)) seenB++;
+                else break;
+            }
+            if (seenA > 0 && seenB > 0 && seenA + seenB == 6) {
+                note("multiple consumers per connection PASS (same connection/channel; a="
+                        + seenA + ", b=" + seenB + ")");
+            } else {
+                fail("multiple consumers did not both receive work (a=" + seenA + ", b=" + seenB + ")");
+            }
+            mcCh.basicCancel(mcA);
+            mcCh.basicCancel(mcB);
+            mcCh.close();
+
+            // ---- channel transactions: staged publish, commit and rollback ----
+            Channel txCh = conn.createChannel();
+            final String txQueue = "java-transactions-q";
+            txCh.queueDeclare(txQueue, false, true, true, (Map<String, Object>) null);
+            txCh.txSelect();
+            txCh.basicPublish("", txQueue, null, "java-tx-commit".getBytes(StandardCharsets.UTF_8));
+            if (txCh.basicGet(txQueue, false) != null) {
+                fail("transaction publish became visible before tx.commit");
+            }
+            txCh.txCommit();
+            GetResponse committed = txCh.basicGet(txQueue, false);
+            if (committed == null || !"java-tx-commit".equals(
+                    new String(committed.getBody(), StandardCharsets.UTF_8))) {
+                fail("tx.commit did not make staged publish visible");
+            } else {
+                txCh.basicAck(committed.getEnvelope().getDeliveryTag(), false);
+            }
+            txCh.basicPublish("", txQueue, null, "java-tx-rollback".getBytes(StandardCharsets.UTF_8));
+            txCh.txRollback();
+            if (txCh.basicGet(txQueue, false) != null) {
+                fail("tx.rollback left staged publish visible");
+            } else {
+                note("transactions PASS (staging hidden, commit visible, rollback discarded)");
+            }
+            txCh.close();
+
         } catch (Exception e) {
             fail("fatal: " + e.getClass().getSimpleName() + ": " + e.getMessage());
         } finally {
