@@ -1,0 +1,64 @@
+name: HyrxMQ restart and reconnect churn
+
+on:
+  push:
+    paths:
+      - "scripts/interop/restart_reconnect_churn.py"
+      - "Dockerfile"
+      - "src/**"
+      - "vendor/**"
+      - ".github/workflows/hyrx-reconnect-churn.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyrx-reconnect-churn-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  restart-reconnect-churn:
+    name: Repeated broker restart and client reconnect
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Build broker image
+        run: docker build --tag hyrxmq:reconnect-churn .
+
+      - name: Set up Python AMQP client
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned Pika client
+        run: python -m pip install "pika==1.4.4"
+
+      - name: Start volatile broker
+        run: |
+          docker run -d --name hyrxmq-reconnect-churn \
+            -p 5673:5672 \
+            -e HYRXMQ_USERS=admin:ci-test-only-credential \
+            hyrxmq:reconnect-churn
+
+      - name: Exercise repeated restart, state-loss and reconnect cycles
+        env:
+          HYRXMQ_AMQP_HOST: 127.0.0.1
+          HYRXMQ_AMQP_PORT: "5673"
+          HYRXMQ_AMQP_USER: admin
+          HYRXMQ_AMQP_PASSWORD: ci-test-only-credential
+          HYRXMQ_CHURN_CYCLES: "10"
+        run: python scripts/interop/restart_reconnect_churn.py hyrxmq-reconnect-churn
+
+      - name: Capture broker diagnostics
+        if: always()
+        run: docker logs hyrxmq-reconnect-churn 2>&1 | tail -n 300 || true
+
+      - name: Remove broker container
+        if: always()
+        run: docker rm --force hyrxmq-reconnect-churn || true
