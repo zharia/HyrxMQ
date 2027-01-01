@@ -94,20 +94,19 @@ verification:
     browser_compatibility_chromium_firefox_webkit: passed
     includes: "Cumulative Prometheus histogram bucket correction and regression test."
   latest_fast_ci:
-    workflow_run: 53180640511
-    workflow_run_number: 652
+    workflow_run: 53201182358
+    workflow_run_number: 723
     conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53180640511
-    source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53201182358
+    source_commit: 285277cd73ceec41fdda35fba065aa3ed27f276e
     broker_build_and_router_regression: passed
-    consumer_scoped_unacked_ownership_regression: passed
+    wss_injected_pem_tls_integration: passed
     ephemeral_broker_image_and_authentication: passed
-    hyrxwasm_native_module_and_browser_compatibility: passed
-    tls_wss_credential_rotation: passed
-    metrics_logging_acl_auth_rate_and_fuzz_regressions: passed
-    includes: "Consumer-owned unacked delivery requeue regression; full build/router/image/WASM/browser qualification."
+    hyrxwasm_native_sanitizer_fuzz_and_250k_soak: passed
+    browser_compatibility_chromium_firefox_webkit: passed
+    includes: "Normal-path WSS close-ordering regression, partial WebSocket frame buffering across 4 KiB carrier reads, and full fast-CI qualification."
   latest_wss_close_ordering:
-    source_commit: 71d2a0a8b63a8ef18b567c1b0dfae88cf9e3e4fa
+    source_commit: 285277cd73ceec41fdda35fba065aa3ed27f276e
     previous_runs:
       - workflow_run: 53199432720
         workflow_run_number: 719
@@ -129,10 +128,13 @@ verification:
     final_normal_path_requalification:
       workflow_run: 53201182358
       workflow_run_number: 723
-      conclusion: queued
+      conclusion: success
       workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53201182358
+      wss_tls_integration: passed
+      diagnostics_removed: true
+      bounded_serving_api: passed
     correction: "Fixture includes both failing-method fields. WSSConnection._drain_frame preflights extended lengths and waits for the complete declared frame while enforcing the payload cap."
-    status: not_proven_pending_ci_723
+    status: pass
   latest_kubernetes_lifecycle:
     workflow: .github/workflows/hyrx-k8s-e2e.yml
     workflow_run: 53200557257
@@ -207,7 +209,7 @@ engineering_exit_review:
   production_release_approval: not_approved
   open_release_programme: docs/PRODUCTION_RELEASE_PATH.md
   owner_approval_and_target_host_capacity: outstanding
-  wss_close_ordering: requalification_pending_fast_ci_723
+  wss_close_ordering: pass_fast_ci_723
 
 evidence:
   tests:
