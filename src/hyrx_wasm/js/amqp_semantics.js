@@ -84,7 +84,6 @@ export function fieldTable(entries = {}) {
   const result = new Map();
   for (const [key, typed] of source) {
     assertText(key, 'field-table key');
-    if (key.includes('\0')) throw new TypeError('field-table key must not contain NUL');
     if (encoder.encode(key).length > 255) throw new RangeError('field-table key exceeds 255 UTF-8 octets');
     if (!typed || typeof typed.type !== 'string' || !Object.hasOwn(typed, 'value')) {
       throw new TypeError(`field-table value for ${key} must be created with field()`);
