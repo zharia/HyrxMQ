@@ -191,3 +191,6 @@ No contradictory status remains in the repository.
 
 
 **Current expanded evidence — run #53:** all four clients pass heartbeat liveness at 2s negotiated / 5.5s idle. Node, Java and Go each pass three manual fresh-reconnect cycles after process replacement; Pika lifecycle passes 25/25. See the M6.1/M6.2 receipts and machine-readable matrix for detailed cell status.
+
+
+**Four-client TLS receipt — run #73:** [workflow #73](https://github.com/zharia/HyrxMQ/actions/runs/53152524580) passed the Node, Java 5.21.0 and Go AMQPS/mTLS suites and Pika required-client-certificate AMQPS (`PIKA_MTLS=PASS`). This closes the positive live mTLS interoperability cells for all four clients. Certificate expiry/revocation policy, rotation/renewal, negative matrix cases and sustained adversarial testing remain PR2 security qualification.
