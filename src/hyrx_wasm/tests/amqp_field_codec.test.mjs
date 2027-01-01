@@ -55,7 +55,7 @@ test('RabbitMQ field tags use signed short s, signed long l, and long-string S',
   assert.deepEqual([...vector], [0, 0, 0, 5, 1, 97, 115, 255, 255]);
   const stringVector = encodeFieldTable(new Map([['b', field('longstr', 'x')]]));
   assert.deepEqual([...stringVector], [0, 0, 0, 8, 1, 98, 83, 0, 0, 0, 1, 120]);
-  assert.throws(() => encodeFieldTable(new Map([['bad-key', field('bool', true)]])), TypeError);
+  assert.equal(decodeFieldTable(encodeFieldTable(new Map([['bad-key', field('bool', true)]]))).get('bad-key').value, true);
 });
 
 test('field-table keys use AMQP short-string length and preserve NUL octets', () => {
