@@ -79,29 +79,6 @@ export class AMQPWebSocketTransport {
   }
 
 
-  startHeartbeat(seconds) {
-    if (!Number.isInteger(seconds) || seconds < 0 || seconds > 0xffff) {
-      throw new RangeError('heartbeat interval must be uint16 seconds');
-    }
-    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
-    this.heartbeatTimer = null;
-    this.heartbeatSeconds = seconds;
-    if (seconds === 0) return;
-    const intervalMs = seconds * 500;
-    this.heartbeatTimer = setInterval(() => {
-      if (this.state !== 'open') return;
-      const now = Date.now();
-      if (now - this.lastReceivedAt >= seconds * 2000) {
-        this._fail(new Error('AMQP heartbeat timeout'));
-        return;
-      }
-      if (now - this.lastSentAt >= intervalMs) {
-        try { this.sendFrame(AMQP_FRAME.HEARTBEAT, 0); }
-        catch (error) { this._fail(error); }
-      }
-    }, intervalMs);
-  }
-
   onFrame(listener) {
     if (typeof listener !== 'function') throw new TypeError('frame listener must be a function');
     this.listeners.add(listener);
@@ -202,6 +179,29 @@ export class AMQPWebSocketFrameStream {
     if (this.state !== 'open') throw new Error('AMQP frame stream is not open');
     this.transport.send(encodeFrame(type, channel, payload, this.parser.frameMax));
     this.lastSentAt = Date.now();
+  }
+
+  startHeartbeat(seconds) {
+    if (!Number.isInteger(seconds) || seconds < 0 || seconds > 0xffff) {
+      throw new RangeError('heartbeat interval must be uint16 seconds');
+    }
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = null;
+    this.heartbeatSeconds = seconds;
+    if (seconds === 0) return;
+    const intervalMs = seconds * 500;
+    this.heartbeatTimer = setInterval(() => {
+      if (this.state !== 'open') return;
+      const now = Date.now();
+      if (now - this.lastReceivedAt >= seconds * 2000) {
+        this._fail(new Error('AMQP heartbeat timeout'));
+        return;
+      }
+      if (now - this.lastSentAt >= intervalMs) {
+        try { this.sendFrame(AMQP_FRAME.HEARTBEAT, 0); }
+        catch (error) { this._fail(error); }
+      }
+    }, intervalMs);
   }
 
   onFrame(listener) {
