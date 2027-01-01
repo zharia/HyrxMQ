@@ -419,12 +419,37 @@ def main():
         expired_client_csr = os.path.join(workdir, "expired-client.csr")
         expired_client_cert = os.path.join(workdir, "expired-client.pem")
         expired_client_key = os.path.join(workdir, "expired-client-key.pem")
-        client_ext = os.path.join(workdir, "expired-client.ext")
-        with open(client_ext, "w") as ext:
-            ext.write(
-                "basicConstraints=critical,CA:FALSE\n"
-                "keyUsage=critical,digitalSignature,keyEncipherment\n"
-                "extendedKeyUsage=clientAuth\n"
+        ca_config = os.path.join(workdir, "expired-client-ca.cnf")
+        ca_index = os.path.join(workdir, "expired-client-ca-index.txt")
+        ca_serial = os.path.join(workdir, "expired-client-ca-serial")
+        ca_newcerts = os.path.join(workdir, "expired-client-ca-newcerts")
+        os.makedirs(ca_newcerts, exist_ok=True)
+        with open(ca_index, "w"):
+            pass
+        with open(ca_serial, "w") as serial_file:
+            serial_file.write("1000\\n")
+        with open(ca_config, "w") as config:
+            config.write(
+                "[ca]\\n"
+                "default_ca = CA_default\\n"
+                "[CA_default]\\n"
+                "dir = " + workdir + "\\n"
+                "database = " + ca_index + "\\n"
+                "new_certs_dir = " + ca_newcerts + "\\n"
+                "certificate = " + cert_path + "\\n"
+                "private_key = " + key_path + "\\n"
+                "serial = " + ca_serial + "\\n"
+                "default_md = sha256\\n"
+                "default_days = 365\\n"
+                "policy = policy_any\\n"
+                "unique_subject = no\\n"
+                "copy_extensions = copy\\n"
+                "[policy_any]\\n"
+                "commonName = supplied\\n"
+                "[client_ext]\\n"
+                "basicConstraints=critical,CA:FALSE\\n"
+                "keyUsage=critical,digitalSignature,keyEncipherment\\n"
+                "extendedKeyUsage=clientAuth\\n"
             )
         try:
             subprocess.run(
@@ -434,10 +459,10 @@ def main():
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
             subprocess.run(
-                ["openssl", "x509", "-req", "-in", expired_client_csr,
-                 "-CA", cert_path, "-CAkey", key_path, "-CAcreateserial",
-                 "-out", expired_client_cert, "-days", "-1", "-sha256",
-                 "-extfile", client_ext],
+                ["openssl", "ca", "-batch", "-notext", "-config", ca_config,
+                 "-in", expired_client_csr, "-out", expired_client_cert,
+                 "-startdate", "20200101000000Z", "-enddate", "20200102000000Z",
+                 "-extensions", "client_ext"],
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
             expired_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
