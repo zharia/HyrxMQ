@@ -115,6 +115,14 @@ static inline int hyrx_engine_unbind_queue(hyrx_engine_t *e, const char *queue_n
     return hyrx_exchange_remove_binding(e->exchanges[ex_idx], queue_name, routing_key);
 }
 
+/// Purge ready messages from a queue; unacknowledged deliveries remain in flight.
+static inline uint32_t hyrx_engine_purge_queue(hyrx_engine_t *e, const char *name) {
+    if (!e || !name) return 0xffffffffu;
+    hyrx_queue_t *queue = hyrx_engine_find_queue(e, name);
+    if (!queue) return 0xffffffffu;
+    return hyrx_queue_purge(queue);
+}
+
 static inline int hyrx_engine_delete_queue(hyrx_engine_t *e, const char *name) {
     if (!e || !name) return -1;
     int idx = hyrx_engine_find_queue(e, name);
