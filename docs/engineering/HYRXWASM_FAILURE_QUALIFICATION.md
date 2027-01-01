@@ -282,3 +282,12 @@ Commit `62e2383ed03c7dca251a010dea96e01f17b02795` adds repeated zero-size alloca
 ## ABI-09 — lifecycle-first prefetch validation correction
 
 A source review identified an error-precedence inconsistency in `hyrx_consume_with_prefetch`: unlike the other engine-bound exports, it validated prefetch before checking engine initialisation. The implementation now returns `NOT_INITIALIZED` first. Raw actual-WASM assertions cover invalid and valid prefetch values against a shut-down engine. Source commits: implementation `6add07343791ebc116db470ba44fcb8852c4e46a`; test `1aa534af07c718ac6564b44c42ce92cef72b09f3`. The corresponding full CI result is pending.
+
+
+## Full-repository verification — CI #531081
+
+Full-repository CI [53108101320](https://github.com/zharia/HyrxMQ/actions/runs/53108101320) passed all four jobs on main head `ae6ebe99c341822fa40d933dd459144f43607b27`. The HyrxWASM job passed 15 native regression tests and 15 ASan/UBSan tests, six seeded fuzz campaigns, the actual-WASM smoke, 250,000-cycle soak and bounded-memory exhaustion/recovery. The new ABI-08 repeated zero-size allocator and invalid-delivery sentinel checks passed; ABI-09 lifecycle-first prefetch error precedence passed. Browser compatibility passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. The persistent broker image and Build/Router regression jobs also passed.
+
+The 250,000-cycle soak completed in 1,885.0 ms with stable post-warm-up linear memory of 1,900,544 bytes. Bounded exhaustion/recovery passed with 14 allocations and 7 reuse operations at 15,990,784 bytes.
+
+The prior queued run [53107975750](https://github.com/zharia/HyrxMQ/actions/runs/53107975750) was superseded and cancelled when a later push triggered CI #531081; it is not a qualification pass. CI #531081 is the authoritative full-repository result for ABI-08/09.
