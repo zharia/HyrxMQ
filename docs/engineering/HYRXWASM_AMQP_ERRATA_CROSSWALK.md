@@ -36,8 +36,8 @@ Disposition vocabulary:
 | 22 | Invalid heartbeat error description is ambiguous | Invalid frame syntax/heartbeat structure is a connection-level framing failure, not a channel method error. | PROFILED — parser failure closes the stream; exact 501 wire-error choreography remains open. |
 | 23 | server-properties.host should not be required | Accept absent host metadata; treat server properties as optional implementation metadata. | ADOPTED — client parses the field table without requiring host. |
 | 24 | Several synchronous commands lack a no-wait flag | No-wait is a method-specific profile feature; do not silently pretend a synchronous response exists. | PROFILED — unsupported no-wait operations fail explicitly; supported remote methods preserve their synchronous reply flow. |
-| 25 | Auto-delete exchange flag was deprecated despite useful semantics | Do not claim auto-delete exchange support until its consumer/binding lifecycle is implemented. | PROFILED — embedded facade rejects auto-delete exchanges; remote declaration is broker-owned only where exposed. |
-| 26 | Internal exchange flag was deprecated despite useful semantics | Internal exchanges require publish-access enforcement, not merely storage of the flag. | PROFILED — embedded facade rejects internal exchanges; no incomplete access-control approximation is advertised. |
+| 25 | Auto-delete exchange flag was deprecated despite useful semantics | Delete an auto-delete exchange after its final binding is removed, once it has had a binding. | ADOPTED — embedded lifecycle tracks queue and exchange bindings and deletes after the final unbind. |
+| 26 | Internal exchange flag was deprecated despite useful semantics | Internal exchanges reject direct client publishing while remaining usable as exchange-to-exchange destinations. | ADOPTED — embedded publish enforces internal access and exchange graph routing remains available. |
 | 27 | Basic content property descriptions incorrectly tie delivery-mode/priority to queues | Treat these as message content properties; persistence and priority effects depend on broker/queue implementation. | ADOPTED — Basic codec represents all 14 content properties; volatile embedded mode does not claim persistence or priority scheduling. |
 | 28 | basic.recover synchronicity is incorrectly omitted from XML | Use synchronous basic.recover method 110 and recover-ok 111; distinguish deprecated recover-async 100. | ADOPTED — WebSocket client now sends 110/111; mock-broker tests assert the identifiers. |
 | 29 | PDF and XML disagree on heartbeat frame type | Follow deployed RabbitMQ wire behaviour and the corrected eight-byte frame with type 8. | ADOPTED — AMQP_FRAME.HEARTBEAT is 8; frame codec tests cover it. |
@@ -59,3 +59,8 @@ The original 0-9-1 PDF and immutable XML pin, including Git blob IDs and SHA-256
 ## Queue/exchange lifecycle update — 2 January 2027
 
 Embedded logical connections sharing an engine now share queue/exchange lifecycle metadata. Generated queue names, declaration equivalence for implemented flags, exclusive queue ownership, auto-delete queues, exclusive-queue connection cleanup, queue if-unused/if-empty deletion preconditions, exchange if-unused deletion, internal publish restrictions and auto-delete exchanges are implemented. Non-empty queue/exchange argument tables and alternate/exchange-to-exchange routing remain open and are not represented as supported.
+
+
+## Exchange graph update — 2 January 2027
+
+The embedded profile now supports recursive exchange-to-exchange routing, cycle prevention, alternate-exchange fallback, internal-exchange publish restrictions and auto-delete exchange lifecycle. Routing is resolved to a deduplicated queue set and committed atomically through ABI 1.6. The remote WebSocket client does not yet expose RabbitMQ exchange.bind/unbind.
