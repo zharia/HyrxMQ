@@ -168,6 +168,14 @@ jobs:
           GO_INTEROP_BIN: /tmp/go_interop
         run: python scripts/interop/restart_reconnect_clients.py
 
+      - name: Qualify Pika in-flight unacknowledged delivery recovery
+        env:
+          RABBIT_HOST: 127.0.0.1
+          RABBIT_PORT: "5702"
+          RABBIT_USER: admin
+          RABBIT_PASS: ci-test-only-credential
+        run: python scripts/interop/pika_inflight_disconnect.py
+
       - name: Stop lifecycle broker
         if: always()
         run: docker rm -f hyrxmq-pika-lifecycle || true
