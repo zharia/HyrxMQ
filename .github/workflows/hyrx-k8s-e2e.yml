@@ -133,7 +133,7 @@ jobs:
       - name: Validate kind lifecycle, AMQP port, resources and shutdown
         env:
           IMAGE: hyrxmq:ci-${{ github.sha }}
-          CLUSTER: hyrxmq-e2e
+          CLUSTER: hyrxmq-${{ matrix.kubernetes_version }}
           GRACE: "45"
         run: bash scripts/kind_e2e.sh
 
