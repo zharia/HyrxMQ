@@ -30,16 +30,33 @@ exception.
 
 | CVE | Reported component(s) | Trigger described by the advisory | HyrxMQ reachability assessment |
 |---|---|---|---|
-| [CVE-2026-35190](https://ubuntu.com/security/CVE-2026-35190) | `openssl`, `libssl3t64`, `openssl-provider-legacy` | TLS 1.3 ClientHello processing when the application explicitly sets the Suite B 128-bit minimum-strength certificate flag through `SSL_CTX_set_cert_flags()`. | The repository search found no call to `SSL_CTX_set_cert_flags()` or the Suite B flag. The broker does use TLS, so the default TLS handshake remains an in-scope surface; confirm the linked FFI configuration and runtime symbols before closing. |
-| [CVE-2026-121481](https://ubuntu.com/security/CVE-2026-121481) | Same OpenSSL packages | Caller invokes `EVP_EncodeBlock()` with an input length close to `INT_MAX`, overflowing output-size arithmetic. | No direct project call to `EVP_EncodeBlock()` was found. The broker's configured message ceiling is below 2 GiB; this is useful mitigation but is not proof about every internal/library call. Retain as condition-specific pending the FFI/symbol review. |
-| [CVE-2026-120666](https://ubuntu.com/security/CVE-2026-120666) | Same OpenSSL packages | Application uses AES-SIV and supplies additional authenticated data after the plaintext/ciphertext update. | No AES-SIV usage was found in the HyrxMQ product source. No affected call sequence is part of the AMQP/TLS product path identified in the review. Retain package finding until the linked crypto-provider use is confirmed. |
-| [CVE-2026-84785](https://ubuntu.com/security/CVE-2026-84785) | Same OpenSSL packages | OpenSSL QUIC receive path buffers excessive out-of-order stream fragments. | The first-release profile exposes AMQP TCP (and separately tested WSS); it does not expose QUIC. No QUIC listener or QUIC API use was identified. Not reachable through the advertised transport surface, subject to confirmation that no embedded dependency enables QUIC. |
-| [CVE-2026-88822](https://ubuntu.com/security/CVE-2026-88822) | Same OpenSSL packages | OpenSSL QUIC automated peer detection may use an incompletely initialised address buffer. | Same QUIC-only boundary as above. No HyrxMQ QUIC transport is advertised or configured. |
-| [CVE-2026-95690](https://ubuntu.com/security/CVE-2026-95690) | Same OpenSSL packages | DTLS fragment reassembly allocates buffers for out-of-sequence handshake fragments. | The broker uses stream TLS, not DTLS. The advisory describes DTLS-only reachability; no DTLS transport or API use was identified. |
+| [CVE-2026-35190](https://ubuntu.com/security/CVE-2026-35190) | `openssl`, `libssl3t64`, `openssl-provider-legacy` | TLS 1.3 ClientHello processing when the application explicitly sets the Suite B 128-bit minimum-strength certificate flag through `SSL_CTX_set_cert_flags()`. | Neither HyrxMQ product source nor the pinned Flare OpenSSL wrapper calls `SSL_CTX_set_cert_flags()` or sets the Suite B flag. The normal TLS handshake remains in-scope, but the advisory's conditional flag path was not found in the reviewed FFI. |
+| [CVE-2026-121481](https://ubuntu.com/security/CVE-2026-121481) | Same OpenSSL packages | Caller invokes `EVP_EncodeBlock()` with an input length close to `INT_MAX`, overflowing output-size arithmetic. | No call to `EVP_EncodeBlock()` was found in HyrxMQ or the pinned Flare OpenSSL wrapper. The broker's configured message ceiling is below 2 GiB, providing an additional bound; retain the package finding for owner disposition, but the described call path is absent from the reviewed code. |
+| [CVE-2026-120666](https://ubuntu.com/security/CVE-2026-120666) | Same OpenSSL packages | Application uses AES-SIV and supplies additional authenticated data after the plaintext/ciphertext update. | No AES-SIV cipher selection or API call was found in HyrxMQ or the pinned Flare OpenSSL wrapper. The reviewed AMQP/TLS path uses ordinary TLS ciphers and no AES-SIV sequence; retain the package finding for owner disposition. |
+| [CVE-2026-84785](https://ubuntu.com/security/CVE-2026-84785) | Same OpenSSL packages | OpenSSL QUIC receive path buffers excessive out-of-order stream fragments. | The Flare FFI exports generic QUIC AEAD/header-protection helpers implemented with EVP, but does not call OpenSSL's QUIC stream transport APIs. HyrxMQ has no call sites to those helpers and exposes AMQP TCP/TLS (plus separately tested WSS), not QUIC. The advisory's QUIC receive/reassembly path is therefore not reached by the reviewed product call graph. |
+| [CVE-2026-88822](https://ubuntu.com/security/CVE-2026-88822) | Same OpenSSL packages | OpenSSL QUIC automated peer detection may use an incompletely initialised address buffer. | The reviewed Flare wrapper has no OpenSSL QUIC peer-detection API calls (`SSL_set_quic_*`/`SSL_QUIC*`), and HyrxMQ has no call sites to its generic QUIC helper exports. The described automated peer-detection path is absent from the product call graph. |
+| [CVE-2026-95690](https://ubuntu.com/security/CVE-2026-95690) | Same OpenSSL packages | DTLS fragment reassembly allocates buffers for out-of-sequence handshake fragments. | Neither the Flare OpenSSL wrapper nor HyrxMQ product source uses DTLS APIs or creates a DTLS context. The broker uses stream TLS only; the described DTLS reassembly path is absent. |
 
-**OpenSSL disposition:** four findings are associated with QUIC, DTLS, AES-SIV
-or a specific application API/flag not identified in the current product
-source. The Suite B issue is conditional on an explicit configuration not
+**Pinned Flare FFI review:** the HyrxMQ submodule's
+`flare/tls/ffi/openssl_wrapper.cpp` was inspected alongside the HyrxMQ
+product call sites. It implements ordinary TLS client/server operations,
+certificate verification, session handling and generic QUIC AEAD/header-
+protection primitives. It does not call `SSL_CTX_set_cert_flags()`,
+`EVP_EncodeBlock()`, AES-SIV APIs, DTLS APIs or OpenSSL QUIC transport/
+peer-detection APIs. HyrxMQ has no product call sites to the Flare
+`flare_quic_aead_seal`, `flare_quic_aead_open` or `flare_quic_hp_mask`
+exports. The QUIC helpers in the dependency are generic EVP crypto routines;
+they are not the OpenSSL QUIC stream receive or peer-detection paths described
+by CVE-2026-84785 and CVE-2026-88822.
+
+This is a source-level call-path assessment, strengthened by the successful
+runtime OpenSSL link assertion in fast CI #706. It narrows the six OpenSSL
+findings to absent or uncalled conditional APIs on the reviewed HyrxMQ path;
+it does not remove the package findings from the SBOM or replace owner
+acceptance of residual Medium/Low vulnerabilities.
+
+**OpenSSL disposition:** the six findings are condition-specific; the reviewed
+HyrxMQ/Flare call graph does not invoke the affected APIs or protocol paths. The Suite B issue is conditional on an explicit configuration not
 identified in source, but the ordinary TLS handshake remains production
 relevant.
 
