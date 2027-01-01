@@ -129,6 +129,16 @@ def test_storage_backends_are_out_of_scope() raises:
         path_rejected = True
     check(path_rejected, "HyrxMQ rejects storage paths")
 
+    var checkpoint_entries = List[KeyValuePair]()
+    checkpoint_entries.append(KeyValuePair("storage_checkpoint_records", "1"))
+    var checkpoint_rejected = False
+    try:
+        var checkpoint_cfg = HyrxMQConfig.from_key_values(checkpoint_entries^)
+        checkpoint_cfg.validate()
+    except:
+        checkpoint_rejected = True
+    check(checkpoint_rejected, "HyrxMQ rejects checkpoint settings")
+
 
 def main() raises:
     test_defaults()
