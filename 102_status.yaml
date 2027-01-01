@@ -84,6 +84,14 @@ verification:
     qualification_status: pass_pika_baseline
     cross_client_status: not_proven
     evidence_report: program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md
+  latest_client_matrix:
+    workflow: .github/workflows/hyrx-client-interop.yml
+    workflow_run: 53130494036
+    workflow_run_number: 1
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53130494036
+    clients: [pika, amqplib, rabbitmq-java-client, amqp091-go]
+    qualification_status: in_progress
+    note: "First automated multi-client baseline; feature-complete matrix still requires per-client feature cells."
 
 evidence:
   tests:
