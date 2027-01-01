@@ -35,13 +35,13 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 | Exchange | Topic routing | EXISTS_NOT_AMQP_VERIFIED | Bounded dynamic-programming matcher | Normative wildcard and boundary vectors |
 | Exchange | Headers routing | EXISTS_NOT_AMQP_VERIFIED | Typed `x-match=all/any` matching over Basic headers; matching destination queues deduplicated and atomically committed through ABI 1.6 | Complete field-type equality vectors and broker differential proof |
 | Exchange | Default exchange | EXISTS_NOT_AMQP_VERIFIED | Empty exchange name routes the routing key to the queue with that name | Full broker-equivalence proof |
-| Exchange | Declare/passive/redeclare equivalence | PARTIAL | Existence, type and selected equivalence checks; passive declaration supported | Complete durable/internal/auto-delete/argument equivalence |
+| Exchange | Declare/passive/redeclare equivalence | EXISTS_NOT_AMQP_VERIFIED | Type, durable, auto-delete, internal and arguments equivalence; alternate-exchange is the only supported non-empty declaration argument | Full normative redeclaration and broker differential vectors |
 | Exchange | Delete predeclared exchanges | EXISTS_NOT_AMQP_VERIFIED | Built-in exchanges are protected from deletion | Normative reply-code/error-precedence vectors |
-| Queue | Declare and passive existence | PARTIAL | Volatile queue declaration and passive existence checks | Generated names and full declaration equivalence |
-| Queue | Exclusive queue ownership | EXISTS_NOT_AMQP_VERIFIED | ABI-backed exclusive ownership/lifecycle is implemented | Multi-connection owner-death and redeclaration qualification |
+| Queue | Declare and passive existence | EXISTS_NOT_AMQP_VERIFIED | Generated names, passive existence and durable/exclusive/auto-delete declaration equivalence; durable remains volatile metadata | Non-empty queue arguments and full broker differential proof |
+| Queue | Exclusive queue ownership | EXISTS_NOT_AMQP_VERIFIED | Logical connection owns exclusive queue; declare/bind/unbind/purge/delete/consume/get/default publish are gated; owner close deletes queue | Multi-connection broker differential and lifecycle stress vectors |
 | Queue | Durable queue/message recovery | EXCLUDED | Embedded profile is intentionally volatile and in-memory | No persistence or recovery is implied |
-| Queue | Auto-delete and full queue arguments | PARTIAL | Core volatile lifecycle exists | Complete auto-delete and arbitrary argument semantics |
-| Queue | Delete with if-unused/if-empty preconditions | PARTIAL | Core delete operation exists; unsupported conditions fail closed | Full conditional deletion and reply-code vectors |
+| Queue | Auto-delete and full queue arguments | PARTIAL | Auto-delete after the last consumer leaves is implemented; non-empty queue argument tables remain unsupported | x-message-ttl, x-max-length, dead-letter and arbitrary argument semantics |
+| Queue | Delete with if-unused/if-empty preconditions | EXISTS_NOT_AMQP_VERIFIED | if-unused and if-empty preconditions include active consumers and in-flight deliveries; queue cleanup spans shared channels | Full normative reply-code and race vectors |
 | Queue | Purge ready messages | EXISTS_NOT_AMQP_VERIFIED | ABI 1.4 `hyrx_purge_queue`; ready inbox/outbox messages removed, in-flight deliveries preserved | Exhaustive mixed-store and concurrent-delivery partitions |
 | Binding | Bind/unbind direct/fanout/topic | EXISTS_NOT_AMQP_VERIFIED | Native binding primitives and embedded facade | Full duplicate and argument equivalence |
 | Binding | Typed headers binding arguments | EXISTS_NOT_AMQP_VERIFIED | Typed field table with `x-match=all/any` | Arbitrary vendor-specific binding arguments |
@@ -93,3 +93,8 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 The embedded semantic API is deliberately volatile and in-memory. Durable queues, persistence, crash recovery and disk-backed message retention are **EXCLUDED** from this PI's product contract. This does not excuse missing volatile AMQP semantics listed above.
 
 **Current assessment:** substantial implementation exists through ABI 1.6 (42 exports), but PI-HW-AMQP-001 is not complete. M0 errata disposition, exhaustive M1–M6 normative qualification, live custom-binding M7 interoperability and M8 release/handover remain open.
+
+
+## M2 exchange graph and alternate routing
+
+The embedded semantic layer now resolves direct, fanout, topic and headers exchanges through a shared binding graph. RabbitMQ-style exchange-to-exchange bindings are supported with cycle prevention; alternate-exchange is supported as the single non-empty exchange declaration argument. All resolved queue destinations are deduplicated and published atomically through ABI 1.6. Remote WebSocket exchange.bind/unbind and non-empty exchange-binding arguments remain open.
