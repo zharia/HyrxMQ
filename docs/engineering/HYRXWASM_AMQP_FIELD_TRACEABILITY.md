@@ -2,7 +2,7 @@
 
 **Programme:** PI-HW-AMQP-001  
 **Normative source:** immutable RabbitMQ AMQP 0-9-1 XML revision and blob recorded in [HYRXWASM_AMQP_METHOD_TRACEABILITY.md](HYRXWASM_AMQP_METHOD_TRACEABILITY.md) and [HYRXWASM_AMQP_SPEC_BASELINE.md](HYRXWASM_AMQP_SPEC_BASELINE.md).  
-**Inventory:** 54 methods, 123 method fields.  
+**Inventory:** 53 methods, 122 method fields.  
 **Purpose:** turn the extracted method inventory into explicit wire-field obligations. The status is a disposition, not a conformance certificate.
 
 Status meanings:
@@ -12,7 +12,6 @@ Status meanings:
 
 | Class | Method | Field | XML type | Disposition | Wire obligation | Current scope/evidence |
 |---|---|---|---|---|---|---|
-| Class (id) | Method (id) | Fields | reserved | IMPLEMENTED_SUBSET | Apply the normative AMQP 0-9-1 field domain and method-specific validation. | Method is represented in the current embedded/remote subset; see requirements matrix for field-level limits and test evidence. |
 | connection | start | version-major | octet | IMPLEMENTED_SUBSET | Unsigned 8-bit integer; enforce 0..255. | Connection/channel handshake, tune, open and close paths have mock-broker tests; flow and SASL challenge paths are separately profiled. |
 | connection | start | version-minor | octet | IMPLEMENTED_SUBSET | Unsigned 8-bit integer; enforce 0..255. | Connection/channel handshake, tune, open and close paths have mock-broker tests; flow and SASL challenge paths are separately profiled. |
 | connection | start | server-properties | peer-properties | IMPLEMENTED_SUBSET | Field table: uint32 byte length and documented RabbitMQ field-tag interoperability profile; preserve nested typed values. | Connection/channel handshake, tune, open and close paths have mock-broker tests; flow and SASL challenge paths are separately profiled. |
