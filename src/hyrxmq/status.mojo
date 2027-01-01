@@ -112,6 +112,9 @@ struct BrokerStatus:
     var listening: Bool
     var queues: Int
     var consumers: Int
+    var messages_ready: Int
+    var messages_unacked: Int
+    var channels: Int
     var messages_published: Int
     var messages_delivered: Int
     var messages_acked: Int
@@ -120,6 +123,7 @@ struct BrokerStatus:
     var active_connections: Int
     var refused_connections: Int
     var content_errors: Int
+    var memory_rejections: Int
     # 0025 M2: SASL auth failure counter.
     var auth_failures: Int
     var pool_stats: PoolStats
@@ -134,6 +138,9 @@ struct BrokerStatus:
         self.listening = False
         self.queues = 0
         self.consumers = 0
+        self.messages_ready = 0
+        self.messages_unacked = 0
+        self.channels = 0
         self.messages_published = 0
         self.messages_delivered = 0
         self.messages_acked = 0
@@ -141,6 +148,7 @@ struct BrokerStatus:
         self.active_connections = 0
         self.refused_connections = 0
         self.content_errors = 0
+        self.memory_rejections = 0
         self.auth_failures = 0
         self.pool_stats = PoolStats(0, 0, 0, 0)
         self.publish_latency = LatencyHistogram()
@@ -154,6 +162,9 @@ struct BrokerStatus:
         self.listening = existing.listening
         self.queues = existing.queues
         self.consumers = existing.consumers
+        self.messages_ready = existing.messages_ready
+        self.messages_unacked = existing.messages_unacked
+        self.channels = existing.channels
         self.messages_published = existing.messages_published
         self.messages_delivered = existing.messages_delivered
         self.messages_acked = existing.messages_acked
@@ -161,6 +172,7 @@ struct BrokerStatus:
         self.active_connections = existing.active_connections
         self.refused_connections = existing.refused_connections
         self.content_errors = existing.content_errors
+        self.memory_rejections = existing.memory_rejections
         self.auth_failures = existing.auth_failures
         self.pool_stats = existing.pool_stats
         self.publish_latency = existing.publish_latency
@@ -204,6 +216,15 @@ struct BrokerStatus:
         parts.append("# HELP hyrxmq_consumers Number of active consumers")
         parts.append("# TYPE hyrxmq_consumers gauge")
         parts.append("hyrxmq_consumers " + String(self.consumers))
+        parts.append("# HELP hyrxmq_messages_ready Ready messages across declared queues")
+        parts.append("# TYPE hyrxmq_messages_ready gauge")
+        parts.append("hyrxmq_messages_ready " + String(self.messages_ready))
+        parts.append("# HELP hyrxmq_messages_unacked Outstanding unacknowledged deliveries")
+        parts.append("# TYPE hyrxmq_messages_unacked gauge")
+        parts.append("hyrxmq_messages_unacked " + String(self.messages_unacked))
+        parts.append("# HELP hyrxmq_channels Open AMQP channels")
+        parts.append("# TYPE hyrxmq_channels gauge")
+        parts.append("hyrxmq_channels " + String(self.channels))
         parts.append("# HELP hyrxmq_messages_published Total messages published")
         parts.append("# TYPE hyrxmq_messages_published counter")
         parts.append("hyrxmq_messages_published " + String(self.messages_published))
@@ -222,6 +243,9 @@ struct BrokerStatus:
         parts.append("# HELP hyrxmq_refused_connections Refused connections")
         parts.append("# TYPE hyrxmq_refused_connections counter")
         parts.append("hyrxmq_refused_connections " + String(self.refused_connections))
+        parts.append("# HELP hyrxmq_memory_rejections Publishes rejected by memory admission limit")
+        parts.append("# TYPE hyrxmq_memory_rejections counter")
+        parts.append("hyrxmq_memory_rejections " + String(self.memory_rejections))
         parts.append("# HELP hyrxmq_content_errors Content errors")
         parts.append("# TYPE hyrxmq_content_errors counter")
         parts.append("hyrxmq_content_errors " + String(self.content_errors))
@@ -297,6 +321,9 @@ struct BrokerStatus:
         parts.append("\"listening\":" + ("true" if self.listening else "false"))
         parts.append("\"queues\":" + String(self.queues))
         parts.append("\"consumers\":" + String(self.consumers))
+        parts.append("\"messages_ready\":" + String(self.messages_ready))
+        parts.append("\"messages_unacked\":" + String(self.messages_unacked))
+        parts.append("\"channels\":" + String(self.channels))
         parts.append("\"messages_published\":" + String(self.messages_published))
         parts.append("\"messages_delivered\":" + String(self.messages_delivered))
         parts.append("\"messages_acked\":" + String(self.messages_acked))
@@ -304,6 +331,7 @@ struct BrokerStatus:
         parts.append("\"active_connections\":" + String(self.active_connections))
         parts.append("\"refused_connections\":" + String(self.refused_connections))
         parts.append("\"content_errors\":" + String(self.content_errors))
+        parts.append("\"memory_rejections\":" + String(self.memory_rejections))
         parts.append("\"auth_failures\":" + String(self.auth_failures))
         parts.append("\"pool_stats\":{\"allocations\":" + String(self.pool_stats.allocations)
         + ",\"reuses\":" + String(self.pool_stats.reuses)
