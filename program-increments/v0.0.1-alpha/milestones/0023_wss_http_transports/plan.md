@@ -18,7 +18,7 @@ Origin policy = **allow-all by default**, extensible via config
 
 - Ports: wss = `5678`, admin HTTP = `25673`; both default **off** (`none`).
 - wss: `TcpListener.accept` → `flare.tls.TlsStream` → WS handshake at
-  `/ws` with `Sec-WebSocket-Protocol: amqp` (RFC 7395 binding; one binary
+  `/ws` with `Sec-WebSocket-Protocol: hyrx-amqp091` (custom Hyrx AMQP 0-9-1 WebSocket binding binding; one binary
   WS message per AMQP frame) → `WSSConnection(AMQPConn)` bridge; the
   existing `AMQPConnServing` + 0017-protocol surface serves unchanged.
 - Certs: `injected` mode = PEM bytes via config callback (zero fs);
