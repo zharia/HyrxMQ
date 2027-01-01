@@ -442,6 +442,9 @@ export class AMQPEmbeddedChannel {
   unbindExchange(destination, source, routingKey = '', options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['arguments']);
+      if (fieldTable(options.arguments ?? new Map()).size) {
+        this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Exchange unbind arguments are not supported by the embedded profile', 40, 40);
+      }
       const bindings = this.connection.exchangeBindings.get(source) ?? [];
       const index = bindings.findIndex(item => item.kind === 'exchange' && item.destination === destination && item.routingKey === routingKey);
       if (index < 0) this._fail(AMQP_REPLY.NOT_FOUND, 'Exchange binding does not exist', 40, 40);
