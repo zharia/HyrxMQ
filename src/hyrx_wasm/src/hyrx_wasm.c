@@ -545,6 +545,14 @@ int hyrx_reject(uint64_t consumer_id, uint64_t delivery_tag) {
     return result;
 }
 
+/// Discard a delivery without requeueing (AMQP reject/requeue=false).
+int hyrx_discard(uint64_t consumer_id, uint64_t delivery_tag) {
+    if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0; }
+    int result = hyrx_engine_discard(g_engine, consumer_id, delivery_tag);
+    hyrx_set_error(result ? HYRX_WASM_ERROR_NONE : HYRX_WASM_ERROR_INVALID_DELIVERY);
+    return result;
+}
+
 /// Unregister consumer.
 int hyrx_unregister_consumer(uint64_t consumer_id) {
     if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0; }
