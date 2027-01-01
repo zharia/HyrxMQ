@@ -1811,11 +1811,9 @@ const headerBinding = new Map([['x-match', field('longstr', 'all')], ['x-tenant'
 embeddedChannel.bindQueue('headers-atomic-a', 'headers-atomic', '', { arguments: headerBinding });
 embeddedChannel.bindQueue('headers-atomic-b', 'headers-atomic', '', { arguments: headerBinding });
 embeddedChannel.publish('', 'headers-atomic-b', 'occupy');
-const atomicFailure = embeddedChannel.publish('headers-atomic', 'route', 'payload', {
+assert.throws(() => embeddedChannel.publish('headers-atomic', 'route', 'payload', {
   mandatory: true, properties: { headers: new Map([['x-tenant', field('longstr', 'a')]]) }
-});
-assert.equal(atomicFailure.routed, 0);
-assert.equal(atomicFailure.returned.replyCode, 312);
+}), error => error.replyCode === 506);
 assert.equal(atomicEngine.getQueueDepth('headers-atomic-a'), 0);
 assert.equal(atomicEngine.getQueueDepth('headers-atomic-b'), 1);
 embedded.close();
