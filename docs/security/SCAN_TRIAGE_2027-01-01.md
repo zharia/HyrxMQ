@@ -48,12 +48,12 @@ production Dockerfile copies the pinned Pixi `libssl.so.3` and
 `libcrypto.so.3` into `/usr/local/lib`, then sets
 `LD_LIBRARY_PATH=/usr/local/lib:/app/build`. This is intended to make the
 broker's Flare TLS FFI resolve to the Pixi OpenSSL libraries rather than the
-Ubuntu `libssl3t64` package reported by Trivy. The Ubuntu OpenSSL packages
-remain in the image. The runtime Dockerfile now contains an `ldd` assertion
-requiring both `libssl.so.3` and `libcrypto.so.3` to resolve from
-`/usr/local/lib`; the assertion remains unqualified until the new image build
-passes. This verifies the broker's intended linkage, not the absence of every
-possible system-library consumer in the container.
+Ubuntu `libssl3t64` package reported by Trivy. The Ubuntu OpenSSL packages remain in the image. The runtime Dockerfile now
+contains an `ldd` assertion requiring both `libssl.so.3` and
+`libcrypto.so.3` to resolve from `/usr/local/lib`. The production image
+build passed this assertion in [fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430).
+This verifies the Flare TLS FFI's actual dynamic linkage; it does not prove
+that no other system utility in the container could load Ubuntu's libraries.
 
 The expired-client and expired-server negative TLS probes passed in
 [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523).
