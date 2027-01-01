@@ -9,7 +9,7 @@ test('Basic content header encodes the AMQP class, weight, body size and propert
   const bytes = encodeBasicContentHeader({ contentType: 'text/plain' }, 0x0102030405060708n);
   assert.equal(bytes[0], 0);
   assert.equal(bytes[1], 60);
-  assert.equal(bytes[10], 0x80);
+  assert.equal(bytes[12], 0x80);
   assert.deepEqual(decodeBasicContentHeader(bytes), {
     bodySize: 0x0102030405060708n,
     properties: { contentType: 'text/plain' }
