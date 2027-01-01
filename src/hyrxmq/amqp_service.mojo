@@ -2598,6 +2598,12 @@ struct AMQPService:
                         break
                 if not found_meta_key:
                     self._queue_meta_keys.append(q_name.copy())
+            emit_log(
+                "DEBUG", "broker", "queue.declared",
+                "\"queue_depth\":0,\"exclusive\":" + String(Int(q_excl))
+                    + ",\"auto_delete\":" + String(Int(q_auto)),
+                String(conn_id),
+            )
             if q_durable:
                 emit_log(
                     "WARN", "amqp", "amqp.queue.durable_requested_ignored",
@@ -2906,6 +2912,12 @@ struct AMQPService:
             var tag = reader.read_long_long()
             var ack_bits = reader.read_octet()
             var multiple = (ack_bits & BASIC_ACK_BIT_MULTIPLE()) != 0
+            emit_log(
+                "DEBUG", "broker", "delivery.ack.requested",
+                "\"delivery_tag\":" + String(tag)
+                    + ",\"multiple\":" + String(Int(multiple)),
+                String(conn_id),
+            )
             if multiple:
                 # 0017 T2: resolve per-channel prefix first (tag order; tag 0
                 # = every outstanding tag in this channel's namespace).
@@ -3939,6 +3951,7 @@ struct AMQPService:
                 _concat(out, err.value().copy())
             return False
         var routed = 0
+        var publish_bytes = len(body)
         # mandatory=1 needs the publisher's own body/header echoed back in a
         # basic.return when the publish is unroutable, but routing CONSUMES
         # body/props. Copy the echo inputs ONLY for mandatory publishes (rare);
@@ -3980,6 +3993,11 @@ struct AMQPService:
                 _concat(out, err.value().copy())
             return False
         if routed < 0:
+            emit_log(
+                "WARN", "broker", "message.publish.rejected",
+                "\"reply_code\":506,\"body_bytes\":" + String(publish_bytes),
+                String(conn_id),
+            )
             # The Router preflights every destination before enqueue. A
             # negative result is an atomic queue-capacity rejection: no
             # destination accepted a partial copy.
@@ -4013,6 +4031,12 @@ struct AMQPService:
             if capacity_error.__bool__():
                 _concat(out, capacity_error.value().copy())
             return False
+        emit_log(
+            "DEBUG", "broker", "message.publish.routed",
+            "\"destination_count\":" + String(routed)
+                + ",\"body_bytes\":" + String(publish_bytes),
+            String(conn_id),
+        )
         if do_echo and routed <= 0:
             # basic.return (60,50) args: reply-code(short)=312 + reply-text
             # (shortstr)="NO_ROUTE" + exchange(shortstr) + routing-key
