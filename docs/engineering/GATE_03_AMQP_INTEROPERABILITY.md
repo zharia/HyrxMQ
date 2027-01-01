@@ -15,14 +15,15 @@ claim.
 
 | Client / behaviour | Current evidence | Qualification |
 |---|---|---|
-| Pika 1.4.4 — QoS method, content publish, consume, get, ack, empty-get, 9,000-byte multi-frame body and async consumer push | `scripts/interop/pika_content.py`, `pika_push.py` | PASS in [M6.1 run #10](https://github.com/zharia/HyrxMQ/actions/runs/53131732794); repeat-restart churn also passed ten cycles in [M6.2 run #1](https://github.com/zharia/HyrxMQ/actions/runs/53130006190). |
-| Node `amqplib` — QoS method, publish/consume/ack, basic.get/get-empty, confirms, mandatory return | `scripts/interop/node_interop.js` | PASS in [run #10](https://github.com/zharia/HyrxMQ/actions/runs/53131732794). |
-| RabbitMQ Java client — QoS method, publish/consume/ack, basic.get/get-empty, confirms, mandatory return | `scripts/interop/JavaInterop.java` | PASS in run #10; summary counter corrected in `041d887`. |
-| Go `amqp091-go` — QoS method, publish/consume/ack, basic.get/get-empty, confirms, mandatory return | `scripts/interop/go_interop/main.go` | PASS in run #10. |
+| Pika 1.4.4 — QoS method and enforcement, publish/consume/get/ack, nack/reject requeue, redelivery flag, 9,000-byte multi-frame body, async consumer push and lifecycle | `scripts/interop/pika_content.py`, `pika_push.py`, `pika_lifecycle.py` | PASS in [extended run #24](https://github.com/zharia/HyrxMQ/actions/runs/53141021246); lifecycle 20/20 assertions. |
+| Node `amqplib` — QoS enforcement, publish/consume/ack, basic.get/get-empty, nack/reject requeue, confirms, mandatory return | `scripts/interop/node_interop.js` | PASS in [run #24](https://github.com/zharia/HyrxMQ/actions/runs/53141021246). |
+| RabbitMQ Java client — QoS enforcement, publish/consume/ack, basic.get/get-empty, nack/reject requeue, confirms, mandatory return | `scripts/interop/JavaInterop.java` | PASS in run #24; summary counter corrected in `041d887`. |
+| Go `amqp091-go` — QoS enforcement, publish/consume/ack, basic.get/get-empty, nack/reject requeue, confirms, mandatory return | `scripts/interop/go_interop/main.go` | PASS in run #24. |
 | Silent-peer heartbeat expiry | `scripts/heartbeat_silent_peer.py` | Live Docker qualification passed in fast CI #513/#514. |
-| Restart / reconnect | `scripts/interop/restart_reconnect_churn.py` | Pika 1.4.4: ten broker restarts, volatile topology reset and reconnect all PASS; other clients not yet covered. |
-| `basic.nack(requeue=true)` and redelivery flag | Node `amqplib`, RabbitMQ Java client, Go `amqp091-go`, and Pika lifecycle | PASS in [multi-client run #15](https://github.com/zharia/HyrxMQ/actions/runs/53140405339); each client re-read the same body with `redelivered=true`. `basic.reject` is being qualified separately. |
-| Pika lifecycle | `scripts/interop/pika_lifecycle.py` | [run #11](https://github.com/zharia/HyrxMQ/actions/runs/53140220248): 18/18 assertions, including negative authentication, nack/requeue, redelivery flag and fresh reconnect. |
+| Restart / reconnect | `scripts/interop/restart_reconnect_churn.py` | Pika 1.4.4: ten broker restarts, volatile topology reset and reconnect PASS in [run #2](https://github.com/zharia/HyrxMQ/actions/runs/53140267137); other clients not yet covered. |
+| QoS prefetch enforcement | Node, Java, Go and Pika | PASS in [extended run #24](https://github.com/zharia/HyrxMQ/actions/runs/53141021246); one unacknowledged delivery at a time, with the next delivery released after ack. |
+| `basic.nack(requeue=true)` and `basic.reject(requeue=true)` | Node, Java, Go and Pika | PASS in run #24; same body redelivered with `redelivered=true` for both methods. |
+| Pika lifecycle | `scripts/interop/pika_lifecycle.py` | [run #24](https://github.com/zharia/HyrxMQ/actions/runs/53141021246): 20/20 assertions, including negative authentication, nack/reject, redelivery flags, QoS enforcement and fresh reconnect. |
 
 The first multi-client workflow run exposed a build-runtime packaging defect:
 the Pixi listener task did not copy `vendor/libflare_tls.so` into `build/`.
@@ -35,10 +36,9 @@ messages); each body was still compared individually. The counter defect was
 fixed in commit `041d887`, and a subsequent run includes that fix plus Pika's
 asynchronous-push probe.
 
-Feature cells not listed as PASS remain NOT PROVEN for that client. In
-particular, the current scripts do not yet provide uniform per-client coverage
-for TLS, transactions, nack/requeue, multiple consumers, QoS, heartbeat and
-automatic recovery policy.
+Feature cells not listed as PASS remain NOT PROVEN for that client. Current
+gaps include TLS/mTLS, transactions, multiple consumers, per-client heartbeat
+liveness, automatic client recovery and cross-client broker-restart churn.
 
 ---
 
@@ -79,7 +79,7 @@ Steps verified:
 | basic.nack/reject | PASS | Rejection requeues |
 | Content properties | PASS | Byte-faithful content props preserved |
 | Multi-frame body | PASS | 9000-byte body reassembled correctly |
-| QoS/prefetch method | PASS (method acceptance) | All four clients accept prefetch=10; enforcement with multiple unacknowledged deliveries remains NOT TESTED |
+| QoS/prefetch enforcement | PASS | All four clients prove prefetch=1 blocks a second unacknowledged delivery and releases it after ack in run #24 |
 | Publisher confirms | SUPPORTED; PARTIAL CLIENT COVERAGE | Node, Java and Go suites; Pika not yet covered in the external-client matrix |
 | Mandatory publish / basic.return | SUPPORTED; PARTIAL CLIENT COVERAGE | Node, Java and Go suites; Pika not yet covered in the external-client matrix |
 | TTL | IMPLEMENTED (engine) | Not tested via pika |
@@ -125,7 +125,7 @@ The benchmark harness (`benchmarks/perf/harness.py`) runs the same pika client a
 | basic.ack | Works | Works | AMQP requirement |
 | basic.nack/reject | Works | Works | AMQP requirement |
 | Connection close | Abrupt (no close-ok) | Graceful | Intentional HyrxMQ difference |
-| Channel close | Not implemented | Graceful | NOT IMPLEMENTED |
+| Channel close | Works in current Pika lifecycle probe | Graceful | PASS for the tested client path |
 | Default exchange auto-bind | Implemented | Implemented | AMQP requirement |
 | Headers exchange matching | x-match=all/any implemented | Correct matching | RESOLVED (D4/D10) |
 | Reject requeue position | Tail | Head | Intentional difference (D9) |
