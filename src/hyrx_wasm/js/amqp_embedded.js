@@ -161,7 +161,7 @@ export class AMQPEmbeddedChannel {
       const count = exchange === ''
         ? this.engine.publishToQueue(routingKey, canonical.body, routingKey)
         : this.engine.publish(routingKey, canonical.body, exchange);
-      if (!count) this._fail(AMQP_REPLY.NO_ROUTE, 'Message was not routed to a queue', 60, 40);
+      // AMQP basic.publish silently discards an unroutable message unless mandatory is set.
       return { routed: count };
     });
   }
