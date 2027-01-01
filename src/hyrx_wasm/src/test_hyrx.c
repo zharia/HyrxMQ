@@ -737,7 +737,7 @@ static void test_wasm_abi_allocation_failure(void) {
     ASSERT(live_consumer != 0);
     for (long fail_after = 0; fail_after < 6; fail_after++) {
         ASSERT(hyrx_publish_with_metadata(
-            "baseline", payload, sizeof(payload), "abi-alloc-direct",
+            "alloc.route", payload, sizeof(payload), "abi-alloc-direct",
             0x2222222222222222ULL, headers, sizeof(headers)
         ) == 1);
         hyrx_stats(&published_before, &delivered, &acknowledged, &rejected, &queues, &consumers);
