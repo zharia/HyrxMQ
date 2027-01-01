@@ -456,6 +456,12 @@ export class AMQPEmbeddedChannel {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'no-local and consumer arguments are outside the embedded profile', 60, 20);
       }
       if (!this.engine.hasQueue(queue)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${queue} does not exist`, 50, 20);
+      this._assertQueueAccess(queue, 60, 20);
+      const queueMetadata = this.connection.queueMetadata.get(queue) ?? {
+        durable: false, exclusive: false, autoDelete: false, arguments: new Map(), owner: null, hadConsumer: false
+      };
+      this.connection.queueMetadata.set(queue, queueMetadata);
+      queueMetadata.hadConsumer = true;
       const active = this.connection.queueConsumers.get(queue) ?? new Set();
       if ((exclusive && active.size > 0) || this.connection.exclusiveConsumers.has(queue)) {
         this._fail(AMQP_REPLY.RESOURCE_LOCKED, `Queue ${queue} already has an incompatible consumer`, 60, 20);
@@ -463,7 +469,7 @@ export class AMQPEmbeddedChannel {
       const id = this.engine.consume(queue, 65536);
       if (!id) this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Consumer registration failed', 60, 20);
       const tag = `hyrx-${this.id}-${this.nextConsumerTag++}`;
-      const owner = `${this.id}:${tag}`;
+      const owner = `${this.connection.connectionId}:${this.id}:${tag}`;
       const consumer = { id, queue, owner, noAck, exclusive, prefetch };
       this.consumers.set(tag, consumer);
       active.add(owner);
@@ -518,6 +524,7 @@ export class AMQPEmbeddedChannel {
   get(queue, { noAck = false } = {}) {
     return this._operation(() => {
       if (!this.engine.hasQueue(queue)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${queue} does not exist`, 50, 70);
+      this._assertQueueAccess(queue, 60, 70);
       const consumerId = this.engine.consume(queue, 1);
       if (!consumerId) this._fail(AMQP_REPLY.RESOURCE_ERROR, 'basic.get consumer allocation failed', 60, 70);
       this.temporaryConsumers.add(consumerId);
@@ -655,6 +662,7 @@ export class AMQPEmbeddedChannel {
     if (this.connection.exclusiveConsumers.get(consumer.queue) === consumer.owner) {
       this.connection.exclusiveConsumers.delete(consumer.queue);
     }
+    this.connection._maybeAutoDeleteQueue(consumer.queue);
   }
 
   _finishAutoCancel(item) {
@@ -674,6 +682,7 @@ export class AMQPEmbeddedChannel {
     this.pendingDeliveries.clear();
     this.closed = true;
     this.connection.channels.delete(this.id);
+    this.connection.shared.channels.delete(this);
   }
 
   _assertQueueAccess(name, classId, methodId) {
