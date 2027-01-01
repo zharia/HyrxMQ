@@ -142,11 +142,39 @@ def run_scenario_suite(url, broker_name, scenarios, body_size, metrics):
                 print(f'unknown scenario {scenario_name}')
                 continue
 
-            s = m.summary()
-            results[scenario_name] = s.get('scenarios', {})
-            errors = s.get('errors', {})
+            summary = m.summary()
+            scenario_data = summary.get('scenarios', {}).get(scenario_name, {})
+            if not scenario_data:
+                raise AssertionError("scenario produced no structured result")
+
+            # Turn the scenario's own safety invariants into a non-zero
+            # acceptance result. Previously the harness printed OK even when
+            # an exception was recorded or messages were lost.
+            if scenario_name == 'consumer_storm':
+                if scenario_data.get('registered') != scenario_data.get('consumers'):
+                    raise AssertionError(f"not all consumers registered: {scenario_data}")
+                if scenario_data.get('cancelled') != scenario_data.get('consumers'):
+                    raise AssertionError(f"not all consumers cancelled: {scenario_data}")
+                if scenario_data.get('messages_accounted') != scenario_data.get('messages_published'):
+                    raise AssertionError(f"consumer storm message accounting failed: {scenario_data}")
+            elif scenario_name == 'queue_exhaustion':
+                if scenario_data.get('consumed') != scenario_data.get('published'):
+                    raise AssertionError(f"slow-consumer drain lost messages: {scenario_data}")
+            elif scenario_name == 'rapid_reconnect':
+                if scenario_data.get('failures', 0) != 0 or scenario_data.get('successes') != scenario_data.get('cycles'):
+                    raise AssertionError(f"rapid reconnect failures: {scenario_data}")
+            elif scenario_name == 'connection_drop':
+                if not scenario_data.get('reconnected') or scenario_data.get('total_published') != scenario_data.get('target'):
+                    raise AssertionError(f"publisher did not recover: {scenario_data}")
+            elif scenario_name == 'malformed_frame':
+                if scenario_data.get('frames_sent') != scenario_data.get('target'):
+                    raise AssertionError(f"malformed frame probe stopped early: {scenario_data}")
+
+            results[scenario_name] = scenario_data
+            errors = summary.get('errors', {})
             if errors:
                 results[scenario_name]['errors'] = errors
+                raise AssertionError(f"stress collector recorded errors: {errors}")
 
             print('OK')
 
@@ -231,6 +259,7 @@ def main():
         brokers_to_test.append('hyrx')
 
     all_results = {}
+    suite_failures = []
 
     for broker in brokers_to_test:
         print(f'\n{"="*60}')
@@ -267,6 +296,9 @@ def main():
             if not args.skip_scenarios:
                 scenario_results = run_scenario_suite(
                     url, broker, scenarios, 1024, MetricsCollector())
+                for scenario_name, scenario_data in scenario_results.items():
+                    if 'error' in scenario_data or scenario_data.get('errors'):
+                        suite_failures.append(f"{broker}/{scenario_name}: {scenario_data}")
 
             if args.soak > 0:
                 soak_results = run_soak_test(
@@ -316,6 +348,12 @@ def main():
                   f'hyrx={"OK" if h_ok else "FAIL"}')
 
     print('\ndone.')
+    if suite_failures:
+        for failure in suite_failures:
+            print(f"FAIL: {failure}", file=sys.stderr)
+        print(f"STRESS_ACCEPTANCE=FAIL scenarios={len(suite_failures)}")
+        return 1
+    print("STRESS_ACCEPTANCE=PASS")
     return 0
 
 
