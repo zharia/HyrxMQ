@@ -47,6 +47,7 @@ jobs:
           wait: 120s
 
       - name: Build commit-addressed test image
+        id: build
         env:
           IMAGE: hyrxmq:ci-${{ github.sha }}
         run: docker build --pull --tag "${IMAGE}" .
@@ -83,9 +84,6 @@ jobs:
             --format cyclonedx --output /repo/security-reports/image-sbom.cdx.json \
             "${IMAGE}"
 
-      - name: Enforce release security scan threshold (no HIGH or CRITICAL findings)
-        run: python scripts/interop/scan_policy.py security-reports/trivy-source.json security-reports/trivy-image.json
-
       - name: Retain security scan and SBOM reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -110,3 +108,7 @@ jobs:
           CLUSTER: hyrxmq-e2e
           GRACE: "45"
         run: bash scripts/kind_e2e.sh
+
+      - name: Enforce release security scan threshold (no HIGH or CRITICAL findings)
+        if: always() && steps.build.outcome == 'success'
+        run: python scripts/interop/scan_policy.py security-reports/trivy-source.json security-reports/trivy-image.json
