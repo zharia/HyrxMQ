@@ -117,13 +117,22 @@ verification:
         workflow_run_number: 720
         conclusion: failure
         diagnosis: "The 4,104-byte WebSocket fixture frame crossed the 4 KiB socket-read boundary; _drain_frame attempted to decode an incomplete frame."
-    requalification:
+    transport_fix_qualification:
       workflow_run: 53200557270
       workflow_run_number: 722
-      conclusion: in_progress
+      conclusion: success
       workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53200557270
-    correction: "Fixture now includes both failing-method fields. WSSConnection._drain_frame preflights extended lengths and waits for the complete declared frame while enforcing the payload cap."
-    status: not_proven_pending_ci_722
+      wss_tls_integration: passed
+      close_dispatches: 4
+      terminal_dose: eof
+      full_fast_ci: passed
+    final_normal_path_requalification:
+      workflow_run: 53201182358
+      workflow_run_number: 723
+      conclusion: queued
+      workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53201182358
+    correction: "Fixture includes both failing-method fields. WSSConnection._drain_frame preflights extended lengths and waits for the complete declared frame while enforcing the payload cap."
+    status: not_proven_pending_ci_723
   latest_kubernetes_lifecycle:
     workflow: .github/workflows/hyrx-k8s-e2e.yml
     workflow_run: 53180640527
