@@ -75,10 +75,15 @@ verification:
   latest_reconnect_churn:
     harness: scripts/interop/restart_reconnect_churn.py
     workflow: .github/workflows/hyrx-reconnect-churn.yml
+    workflow_run: 53130006190
+    workflow_run_number: 1
+    workflow_conclusion: success
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53130006190
     cycles: 10
     client: pika 1.4.4
-    qualification_status: pending
-    note: "Harness and workflow committed; do not report PASS until the GitHub Actions run succeeds."
+    qualification_status: pass_pika_baseline
+    cross_client_status: not_proven
+    evidence_report: program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md
 
 evidence:
   tests:
