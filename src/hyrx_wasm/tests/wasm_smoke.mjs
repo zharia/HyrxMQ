@@ -464,17 +464,17 @@ assert.equal(wasmExports.hyrx_last_error(), 8);
 
 // A valid tag paired with an unknown consumer is also an invalid delivery;
 // neither payload nor metadata inspection may leak the owned message.
-assert.equal(wasmExports.hyrx_payload_size(0n, BigInt(abiTag)), -1);
+assert.equal(wasmExports.hyrx_payload_size(0xffffffffffffffffn, BigInt(abiTag)), -1);
 assert.equal(wasmExports.hyrx_last_error(), 8);
-assert.equal(wasmExports.hyrx_read_payload(0n, BigInt(abiTag), 0, 0), 0);
+assert.equal(wasmExports.hyrx_read_payload(0xffffffffffffffffn, BigInt(abiTag), 0, 0), 0);
 assert.equal(wasmExports.hyrx_last_error(), 8);
-assert.equal(wasmExports.hyrx_delivery_message_id(0n, BigInt(abiTag)), 0n);
+assert.equal(wasmExports.hyrx_delivery_message_id(0xffffffffffffffffn, BigInt(abiTag)), 0n);
 assert.equal(wasmExports.hyrx_last_error(), 8);
-assert.equal(wasmExports.hyrx_delivery_count(0n, BigInt(abiTag)), 0);
+assert.equal(wasmExports.hyrx_delivery_count(0xffffffffffffffffn, BigInt(abiTag)), 0);
 assert.equal(wasmExports.hyrx_last_error(), 8);
-assert.equal(wasmExports.hyrx_delivery_headers_size(0n, BigInt(abiTag)), -1);
+assert.equal(wasmExports.hyrx_delivery_headers_size(0xffffffffffffffffn, BigInt(abiTag)), -1);
 assert.equal(wasmExports.hyrx_last_error(), 8);
-assert.equal(wasmExports.hyrx_read_delivery_headers(0n, BigInt(abiTag), 0, 0), -1);
+assert.equal(wasmExports.hyrx_read_delivery_headers(0xffffffffffffffffn, BigInt(abiTag), 0, 0), -1);
 assert.equal(wasmExports.hyrx_last_error(), 8);
 const tooSmallPayload = wasmExports.hyrx_alloc(1);
 assert.ok(tooSmallPayload > 0);
