@@ -425,7 +425,7 @@ Commits:
 
 ### Normative correction: RabbitMQ field-value tag mapping
 
-A source/errata cross-check caught a material ambiguity in the first codec draft. The deployed RabbitMQ AMQP 0-9-1 field-tag mapping differs from the final-spec tag mapping for signed 16-bit and signed 64-bit values, and uses the `x` byte-array extension. Corrected the codec to use RabbitMQ's `s` signed-16, `l` signed-64, `S` long-string, and `x` byte-array tags; removed the unsupported unsigned-64 field-value encoding; and enforced the AMQP field-name grammar. Added explicit byte vectors for signed-short and string encoding, plus short-string NUL rejection. The choice is documented as an interoperability profile in `HYRXWASM_AMQP_SPEC_BASELINE.md`.
+A source/errata cross-check caught a material ambiguity in the first codec draft. The deployed RabbitMQ AMQP 0-9-1 field-tag mapping differs from the final-spec tag mapping for signed 16-bit and signed 64-bit values, and uses the `x` byte-array extension. Corrected the codec to use RabbitMQ's `s` signed-16, `l` signed-64, `S` long-string, and `x` byte-array tags; removed the unsupported unsigned-64 field-value encoding; and corrected field-table keys to AMQP short-string semantics: a 255-octet length limit, no narrower identifier grammar, and embedded NUL preservation. Added explicit byte vectors for signed-short, string and short-string encoding. The choice is documented as an interoperability profile in `HYRXWASM_AMQP_SPEC_BASELINE.md`.
 
 Source: [RabbitMQ AMQP 0-9-1 errata](https://www.rabbitmq.com/amqp-0-9-1-errata), field-types section. The original specification and errata remain separately identified.
 
@@ -494,7 +494,7 @@ The WASM message object now owns an opaque Basic content-header byte block. Queu
 
 Native tests now verify message-property clone ownership, byte-exact delivery, NULL/undersized output-buffer no-write behaviour, and allocation-failure rollback for direct and exchange-routed publish with property buffers. The actual-WASM smoke verifies Basic-property decode, invalid-delivery sentinels, the size cap and atomic rejection. ABI 1.3 has 39 exports; the export matrix has been extended accordingly.
 
-The field-table decoder also preserves binary long-string values and accepts valid short-string keys such as x-death and connection.blocked; it enforces the protocol's 255-octet short-string limit and rejects NUL rather than imposing a narrower invented identifier grammar.
+The field-table decoder also preserves binary long-string values and accepts valid short-string keys such as x-death and connection.blocked; it enforces the protocol's 255-octet short-string limit and preserves embedded NUL rather than imposing a narrower invented identifier grammar.
 
 ### M7 connection bootstrap — RFC 7395 over WebSocket
 
@@ -521,7 +521,7 @@ The native queue and engine now expose a ready-message purge operation. It remov
 
 ### M2/M3/M4 implementation tranche — embedded semantics
 
-The embedded facade now includes headers-exchange routing with typed x-match=all|any binding arguments; AMQP field-table keys follow short-string semantics (255 UTF-8 octets, NUL rejected) rather than an invented identifier grammar. Queue purge is implemented in the native queue/engine and exposed through ABI 1.4. It removes ready inbox/outbox messages and leaves in-flight deliveries intact.
+The embedded facade now includes headers-exchange routing with typed x-match=all|any binding arguments; AMQP field-table keys follow short-string semantics (255 UTF-8 octets, embedded NUL preserved) rather than an invented identifier grammar. Queue purge is implemented in the native queue/engine and exposed through ABI 1.4. It removes ready inbox/outbox messages and leaves in-flight deliveries intact.
 
 The embedded channel now assigns channel-scoped delivery tags and maps them to engine consumer deliveries. It supports basic.get, no-ack delivery settlement, exclusive consumers, per-consumer and channel-global prefetch-count limits, multi-ack, basic.nack/requeue and basic.recover(requeue=true). Publisher confirms are synchronous in-process acknowledgements; mandatory unroutable publishes return the original message and properties with NO_ROUTE. Transactions, requeue=false/dead-letter handling, no-local, byte-based QoS, full declaration argument equivalence and durable recovery remain incomplete.
 
