@@ -325,7 +325,7 @@ For implementation decisions, consult:
 - <a href="{{ '/hyrx-core/' | relative_url }}">Hyrx Core</a> — core responsibility and API boundary.
 - <a href="{{ '/routing-delivery/' | relative_url }}">Messaging and routing semantics</a> — exchanges, bindings, queues and delivery.
 - <a href="{{ '/transports/' | relative_url }}">Transports</a> — deployment boundary and transport status.
-- <a href="{{ '/reliability/' | relative_url }}">Reliability and persistence</a> — failure and recovery questions.
+- <a href="{{ '/reliability/' | relative_url }}">Reliability and volatile delivery</a> — failure and recovery questions.
 - <a href="{{ '/security/' | relative_url }}">Security</a> and <a href="{{ '/operations/' | relative_url }}">Operations</a> — broker concerns.
 - <a href="{{ '/status/' | relative_url }}">Project status</a> — evidence and qualification boundary.
 - <a href="https://github.com/zharia/HyrxMQ/blob/main/docs/CORE_ENGINE.md">Core engine contract</a> and <a href="https://github.com/zharia/HyrxMQ/blob/main/docs/SEMANTIC_INVARIANTS.md">semantic invariant register</a> — engineering source of truth.
