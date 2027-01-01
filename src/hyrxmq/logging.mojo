@@ -5,6 +5,7 @@
 # decide where a rendered record goes; this module only renders/filters.
 
 from std.collections import List
+from std.os import getenv
 
 from std.time import monotonic
 
@@ -155,3 +156,24 @@ def should_log(min_level: String, level: String) -> Bool:
     if rank < 0:
         return False
     return rank >= log_level_rank(min_level)
+
+
+
+def emit_log(
+    level: String,
+    component: String,
+    message: String,
+    fields_json: String,
+    correlation_id: String,
+):
+    """Emit one redacted JSON record to stdout when its level is enabled.
+
+    Container and service managers own collection, retention and rotation:
+    this process writes to the standard output stream and never opens a log
+    file or creates a second mutable storage lifecycle.
+    """
+    var minimum = getenv("HYRXMQ_LOG_LEVEL", "INFO")
+    if should_log(minimum, level):
+        print(log_json_redacted(
+            level, component, message, fields_json^, correlation_id
+        ))
