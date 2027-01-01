@@ -931,7 +931,7 @@ struct Router:
         while len(bufs) > 0:
             var buf = bufs.pop()
             self._pool.release(buf^)
-        self._consumers[consumer_id].record_ack()
+        self._consumers[consumer_id].record_ack_count(n)
         return n
 
     def nack(
@@ -1005,7 +1005,7 @@ struct Router:
             while len(msgs) > 0:
                 var m = msgs.pop()
                 self._dead_letter_one(qname.copy(), m^)
-        self._consumers[consumer_id].record_ack()
+        self._consumers[consumer_id].record_ack_count(n)
         return n
 
     def publish(
