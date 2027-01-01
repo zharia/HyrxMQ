@@ -10,7 +10,7 @@ This repository is the canonical home for both the Hyrx technology and the HyrxM
 
 Develop Hyrx as reusable messaging infrastructure that applications can embed or access through local and network transports, independently of any broker, protocol, simulation, or application framework.
 
-Develop HyrxMQ as the operational broker assembly that exposes Hyrx through AMQP 0-9-1 and provides the persistence, security, management, observability, deployment, and lifecycle facilities expected of a standalone broker.
+Develop HyrxMQ as the in-memory broker assembly that exposes Hyrx through AMQP 0-9-1 and provides security, management, observability, deployment, and lifecycle facilities within the explicitly bounded volatile-messaging product contract.
 
 ## Product boundaries
 
@@ -18,9 +18,19 @@ Develop HyrxMQ as the operational broker assembly that exposes Hyrx through AMQP
 - **Hyrx Embedded:** direct in-process API; must not require a broker or network.
 - **Hyrx Transport:** local and network transport implementations, including Unix-domain sockets and TCP.
 - **Hyrx AMQP:** protocol adapter translating AMQP operations to canonical Hyrx operations.
-- **HyrxMQ:** standalone broker product and operational assembly.
+- **HyrxMQ:** standalone in-memory broker product and operational assembly; persistence and durable recovery are explicitly excluded.
 - **HyrxMQ Web:** management interface.
 - **Hyrx WASM:** browser/WebAssembly implementation and bindings, subject to semantic conformance with the canonical Hyrx contract.
+
+## Normative product scope
+
+HyrxMQ is an **in-memory message broker**. Persistence is explicitly outside product scope: it is not a feature, optional tier, roadmap item, acceptance criterion, technical debt item, or release/production blocker. Broker messages and topology reside in volatile memory for the lifetime of the running process; process termination loses that state.
+
+The product does not provide or promise durable queues/messages, WALs or journals, checkpoints, compaction, disk-backed storage, fsync guarantees, restart recovery, backup/restore, data migration, persistent-volume operation, or durability-specific failure qualification. Applications requiring durable business state must implement that responsibility outside HyrxMQ.
+
+This scope declaration is normative for all requirements, milestones, tests, deployment profiles, release gates and documentation in this repository. Existing persistence code, tests, workflows, benchmarks, ADRs and programme records are retained historical/legacy engineering artefacts only. Their existence does not make persistence a supported product capability or create outstanding work. Historical documents are subordinate to this mandate. Persistence may enter scope only through a separately authorised, explicit product-scope change recorded by the project owner.
+
+Qualification and release work is confined to the in-memory contract: message/routing/delivery correctness, lifecycle and ownership, settlement semantics within volatile operation, ordering, backpressure, resource bounds, failure containment, protocol/security behaviour, supported transports, interoperability, performance and operational behaviour.
 
 ## Architectural invariants
 
