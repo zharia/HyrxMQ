@@ -31,17 +31,19 @@ The first production release is one independent HyrxMQ broker process:
 | Operating system | Linux | Pixi platform is `linux-64`; Linux is the only declared build platform |
 | CPU architecture | x86_64 / amd64 | `linux-64` is declared; no arm64 production claim |
 | Container runtime | OCI-compatible container | Dockerfile and kind qualification exist |
-| Build/runtime base | Ubuntu 24.04 LTS | Both Dockerfile stages use Ubuntu 24.04; CI upgrades packages and scans the resulting image |
+| Build/runtime base | Ubuntu 26.04 LTS | Both Dockerfile stages pin the official multi-platform manifest digest `sha256:2431ef40ba297198424288808116592542a461063c4abe97e2bbe048582b8d49`; CI upgrades packages and scans the resulting image |
 | Application language | Mojo 1.x | Pixi constraint is `mojo >=1.0.0,<2`; exact release toolchain must be pinned |
 | Rust toolchain | Rust 1.85.0 for image build | Dockerfile pins 1.85.0; adapter MSRV is 1.85 |
 | Deployment orchestrator | Kubernetes | kind lifecycle passes on the default qualification cluster; CI now matrices the three actively maintained upstream minors: 1.36.8, 1.37.4 and 1.38.0 |
 | Replica count | Exactly one | Deployment uses one replica and `Recreate` |
 | Broker state | Volatile process memory | State is lost on process termination; no PVC or storage backend is required |
 
-The production build must pin the exact source revision, compiler/toolchain
-versions, base-image digests and dependency lock state. The release renderer
-requires immutable application image digests; base-image digest pinning remains
-part of reproducible release certification. Tags such as
+The production build pins the Ubuntu 26.04 multi-platform base-image digest
+and must pin the exact source revision, compiler/toolchain versions and
+dependency lock state. The base image is within Mojo's documented Linux
+requirement (glibc 2.34 or later; Modular tests Ubuntu 22.04 LTS or later). The release renderer
+requires immutable application image digests; the base image is now digest-pinned; the remaining reproducible release
+certification must bind the full build and output image provenance. Tags such as
 `:latest` are not release identities. The supported Kubernetes version
 range must be selected and qualified before PR0 closes. No storage-driver/filesystem matrix is required.
 
