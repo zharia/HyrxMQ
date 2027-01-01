@@ -286,6 +286,10 @@ struct AMQPConnServing[Conn: AMQPConn]:
     var _max_connections: Int
     var _active: Int
     var _refused: Int
+    # AMQP application octets at the transport contract boundary (TLS/WSS
+    # framing overhead is intentionally excluded).
+    var _bytes_in: Int
+    var _bytes_out: Int
     # 0015 dose-wedge fix: transient per-serve flag read by serve_slot_dose
     # after each dose iteration — True when the last serve frame step issued
     # a socket READ (a frame served purely from the codec backlog leaves it
@@ -335,6 +339,8 @@ struct AMQPConnServing[Conn: AMQPConn]:
         self._hdrbuf = List[List[UInt8]]()
         self._active = 0
         self._refused = 0
+        self._bytes_in = 0
+        self._bytes_out = 0
         self._last_serve_read = False
         self._last_active = Dict[UInt64, Int]()
         self._conn_id_to_slot = Dict[UInt64, Int]()
@@ -375,6 +381,8 @@ struct AMQPConnServing[Conn: AMQPConn]:
         var s = self._service.status()
         # Wire Tier 1 connection + error counters into the status snapshot.
         s.active_connections = self._active
+        s.bytes_received = self._bytes_in
+        s.bytes_sent = self._bytes_out
         s.refused_connections = self._refused
         s.content_errors = self._service.content_errors()
         return s^
@@ -599,7 +607,7 @@ struct AMQPConnServing[Conn: AMQPConn]:
             if now - last_sent >= heartbeat_interval_ms:
                 try:
                     var hb = AMQPFrameCodec.encode_heartbeat(0)
-                    self._conns[slot].value().send_bytes(hb^)
+                    self._bytes_out += self._conns[slot].value().send_bytes(hb^)
                     self._last_heartbeat_sent[conn_id] = now
                 except:
                     continue
@@ -625,7 +633,7 @@ struct AMQPConnServing[Conn: AMQPConn]:
             var n = len(pushes)
             if n == 0:
                 return 0
-            self._conns[slot].value().send_bytes(pushes^)
+            self._bytes_out += self._conns[slot].value().send_bytes(pushes^)
             self._refresh_last_active(slot)
             return n
         except:
@@ -817,12 +825,14 @@ struct AMQPConnServing[Conn: AMQPConn]:
                     self._close_slot(slot)
                     return SERVE_CLOSED()
                 self._codecs[slot].stream_commit(tail, got)
+                self._bytes_in += got
                 self._last_serve_read = True
                 self._refresh_last_active(slot)
                 chunk = List[UInt8]()
             else:
                 # LEGACY tier: the blocking read, byte-identical to before.
                 chunk = self._conns[slot].value().recv_bytes(want)
+                self._bytes_in += len(chunk)
                 self._last_serve_read = True
                 self._refresh_last_active(slot)
                 if len(chunk) == 0:
@@ -846,7 +856,7 @@ struct AMQPConnServing[Conn: AMQPConn]:
         # not host. Heartbeat frames never reach the broker dispatch.
         if frame.value().frame_type == FRAME_HEARTBEAT():
             var echo = AMQPFrameCodec.encode_heartbeat(frame.value().channel)
-            self._conns[slot].value().send_bytes(echo^)
+            self._bytes_out += self._conns[slot].value().send_bytes(echo^)
             self._refresh_last_active(slot)
             return SERVE_DISPATCHED()
 
@@ -916,7 +926,7 @@ struct AMQPConnServing[Conn: AMQPConn]:
             # raise between send and close is impossible (handle_frame
             # produced the bytes already). resp is MOVED into the socket write
             # (send_bytes takes ownership) — no whole-response copy.
-            self._conns[slot].value().send_bytes(resp.take())
+            self._bytes_out += self._conns[slot].value().send_bytes(resp.take())
             self._last_active[conn_id] = Int(monotonic() // 1_000_000)
             # Handshake completion is detected from the reply bytes only (no new
             # service coupling): an open-ok reply ends negotiation.
@@ -977,9 +987,11 @@ struct AMQPConnServing[Conn: AMQPConn]:
                 self._last_serve_read = True
                 self._refresh_last_active(slot)
                 buf.resize(unsafe_uninit_length=got)
+                self._bytes_in += got
                 chunk = buf^
             else:
                 chunk = self._conns[slot].value().recv_bytes(need)
+                self._bytes_in += len(chunk)
                 self._last_serve_read = True
                 self._refresh_last_active(slot)
                 if len(chunk) == 0:
@@ -998,7 +1010,7 @@ struct AMQPConnServing[Conn: AMQPConn]:
         # Match: send connection.start as the server's FIRST bytes. NO header
         # echo (see docstring) — the echo desynchronizes non-pika clients.
         var start = self._service.connection_start_frame()
-        self._conns[slot].value().send_bytes(start^)
+        self._bytes_out += self._conns[slot].value().send_bytes(start^)
         self._phases[slot] = PHASE_HANDSHAKING()
         return SERVE_DISPATCHED()
 
