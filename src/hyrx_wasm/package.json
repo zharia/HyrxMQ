@@ -5,7 +5,8 @@
   "main": "js/hyrx.js",
   "type": "module",
   "exports": {
-    ".": "./js/hyrx.js"
+    ".": "./js/hyrx.js",
+    "./amqp": "./js/amqp_semantics.js"
   },
   "files": [
     "js/",
@@ -18,7 +19,8 @@
     "build:native": "cd ../.. && make -C src/hyrx_wasm native",
     "test": "cd ../.. && make -C src/hyrx_wasm test",
     "serve": "cd dist && python3 -m http.server 8080",
-    "test:wasm": "cd ../.. && make -C src/hyrx_wasm test-wasm"
+    "test:wasm": "cd ../.. && make -C src/hyrx_wasm test-wasm",
+    "test:semantics": "node --test tests/amqp_semantics.test.mjs"
   },
   "keywords": [
     "wasm",
