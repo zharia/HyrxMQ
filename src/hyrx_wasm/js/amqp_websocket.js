@@ -1,3 +1,5 @@
+import { AMQPFrameParser, encodeFrame, encodeProtocolHeader } from './amqp_frame_codec.js';
+
 /**
  * RFC 7395 WebSocket byte transport for AMQP 0-9-1.
  *
@@ -116,5 +118,86 @@ export class AMQPWebSocketTransport {
     }
     const owned = bytes.slice();
     for (const listener of this.listeners) listener(owned);
+  }
+}
+
+
+/**
+ * Couples the RFC 7395 byte transport to the AMQP frame parser. It sends the
+ * AMQP 0-9-1 protocol header after subprotocol negotiation and exposes
+ * complete frames to the connection/session state machine.
+ */
+export class AMQPWebSocketFrameStream {
+  constructor(transport, { frameMax = 131072 } = {}) {
+    if (!transport || typeof transport.connect !== 'function' ||
+        typeof transport.send !== 'function' || typeof transport.onFrame !== 'function') {
+      throw new TypeError('A compatible AMQPWebSocketTransport is required');
+    }
+    this.transport = transport;
+    this.parser = new AMQPFrameParser({ frameMax });
+    this.listeners = new Set();
+    this.closeListeners = new Set();
+    this.state = 'idle';
+    this.removeRawListener = transport.onFrame((bytes, detail) => {
+      if (!bytes) {
+        if (detail?.error) this._fail(detail.error);
+        return;
+      }
+      try {
+        for (const frame of this.parser.push(bytes)) {
+          for (const listener of this.listeners) listener(frame);
+        }
+      } catch (error) {
+        this._fail(error);
+      }
+    });
+    this.removeCloseListener = transport.onClose(detail => {
+      this.parser.close();
+      this.state = 'closed';
+      for (const listener of this.closeListeners) listener(detail);
+    });
+  }
+
+  async connect() {
+    if (this.state !== 'idle') throw new Error('AMQP frame stream can only be connected once');
+    this.state = 'connecting';
+    await this.transport.connect();
+    this.transport.send(encodeProtocolHeader());
+    this.state = 'open';
+    return this;
+  }
+
+  sendFrame(type, channel, payload = new Uint8Array(0)) {
+    if (this.state !== 'open') throw new Error('AMQP frame stream is not open');
+    this.transport.send(encodeFrame(type, channel, payload, this.parser.frameMax));
+  }
+
+  onFrame(listener) {
+    if (typeof listener !== 'function') throw new TypeError('frame listener must be a function');
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  onClose(listener) {
+    if (typeof listener !== 'function') throw new TypeError('close listener must be a function');
+    this.closeListeners.add(listener);
+    return () => this.closeListeners.delete(listener);
+  }
+
+  close(code = 1000, reason = 'normal closure') {
+    if (this.state === 'closed') return;
+    this.state = 'closing';
+    this.removeRawListener?.();
+    this.removeCloseListener?.();
+    this.parser.close();
+    this.transport.close(code, reason);
+    this.state = 'closed';
+  }
+
+  _fail(error) {
+    this.state = 'closed';
+    this.parser.close();
+    this.transport.close(1002, 'invalid AMQP frame stream');
+    for (const listener of this.closeListeners) listener({ error });
   }
 }
