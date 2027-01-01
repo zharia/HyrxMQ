@@ -1275,6 +1275,7 @@ struct AMQPService:
         self._conns = Dict[UInt64, AMQPConnectionState]()
         self._consumers = Dict[UInt64, UInt64]()
         self._consumer_ids_by_conn = Dict[UInt64, List[UInt64]]()
+        self._consumer_rr_cursor = Dict[UInt64, Int]()
         self._pending = Dict[UInt64, PendingPublish]()
         self._pending_bodies = Dict[UInt64, List[UInt8]]()
         self._pending_prop_bytes = Dict[UInt64, List[UInt8]]()
@@ -2814,7 +2815,9 @@ struct AMQPService:
             # listener can later drain this consumer without a consume request.
             self._consumer_chan[cid] = chan
             self._consumer_noack[cid] = no_ack
-            reply = self._flush_deliveries(conn_id, chan, cid, reply^, no_ack)
+            reply = self._flush_deliveries(
+                conn_id, chan, cid, reply^, no_ack, _CONSUME_FLUSH_MAX()
+            )
             return Optional[List[UInt8]](reply^)
 
         # ---- basic get (60,70): synchronous — answer get-ok or get-empty ----
@@ -3339,6 +3342,8 @@ struct AMQPService:
                 pass
         if conn_id in self._consumers:
             _ = self._consumers.pop(conn_id)
+        if conn_id in self._consumer_rr_cursor:
+            _ = self._consumer_rr_cursor.pop(conn_id)
         if conn_id in self._get_cids:
             var gcid = self._get_cids.pop(conn_id)
             try:
@@ -4196,6 +4201,7 @@ struct AMQPService:
         cid: UInt64,
         var dst: List[UInt8],
         auto_ack: Bool,
+        max_deliveries: Int,
     ) raises -> List[UInt8]:
         """Append full basic.deliver content for messages queued for cid.
 
@@ -4211,7 +4217,7 @@ struct AMQPService:
         if cid in self._ctags:
             ctag = self._ctags[cid]
         var n = 0
-        while n < _CONSUME_FLUSH_MAX():
+        while n < max_deliveries:
             # 0026/0027: backpressure — stop pushing once the connection has
             # its effective unacked ceiling outstanding (min of the engine
             # default _max_unacked and any basic.qos prefetch-count for this
@@ -4293,21 +4299,42 @@ struct AMQPService:
         var out = List[UInt8]()
         if conn_id not in self._consumer_ids_by_conn:
             return out^
-        for i in range(len(self._consumer_ids_by_conn[conn_id])):
-            var cid = self._consumer_ids_by_conn[conn_id][i]
-            if cid not in self._consumer_chan:
-                continue
-            var chan = self._consumer_chan[cid]
-            if self._channel_is_closed(conn_id, chan):
-                continue
-            var auto_ack = False
-            if cid in self._consumer_noack:
-                auto_ack = self._consumer_noack[cid]
-            var deliveries = self._flush_deliveries(
-                conn_id, chan, cid, List[UInt8](), auto_ack
-            )
-            for j in range(len(deliveries)):
-                out.append(deliveries[j])
+        var consumer_count = len(self._consumer_ids_by_conn[conn_id])
+        if consumer_count == 0:
+            return out^
+        var start = 0
+        if conn_id in self._consumer_rr_cursor:
+            start = self._consumer_rr_cursor[conn_id] % consumer_count
+        # Rotate the starting consumer on every serving turn. This matters
+        # when publishers send one message per frame: without a rotating
+        # cursor the first registered consumer always wins each independent
+        # drain turn and starves its siblings.
+        self._consumer_rr_cursor[conn_id] = (start + 1) % consumer_count
+        var delivered = 0
+        var progressed = True
+        while delivered < _CONSUME_FLUSH_MAX() and progressed:
+            progressed = False
+            for offset in range(consumer_count):
+                if delivered >= _CONSUME_FLUSH_MAX():
+                    break
+                var i = (start + offset) % consumer_count
+                var cid = self._consumer_ids_by_conn[conn_id][i]
+                if cid not in self._consumer_chan:
+                    continue
+                var chan = self._consumer_chan[cid]
+                if self._channel_is_closed(conn_id, chan):
+                    continue
+                var auto_ack = False
+                if cid in self._consumer_noack:
+                    auto_ack = self._consumer_noack[cid]
+                var deliveries = self._flush_deliveries(
+                    conn_id, chan, cid, List[UInt8](), auto_ack, 1
+                )
+                if len(deliveries) > 0:
+                    progressed = True
+                    delivered += 1
+                    for j in range(len(deliveries)):
+                        out.append(deliveries[j])
         return out^
 
     def _reply(
