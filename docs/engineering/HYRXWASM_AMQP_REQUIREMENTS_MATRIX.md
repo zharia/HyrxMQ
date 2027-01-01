@@ -62,7 +62,7 @@ Status vocabulary:
 | Settlement | Ack multiple | EXISTS_NOT_AMQP_VERIFIED | Multi-ack iterates all outstanding channel tags up to the requested tag |
 | Settlement | Reject requeue/discard | PARTIAL | Requeue and discard (requeue=false) are supported; dead-letter exchange routing remains absent |
 | Settlement | basic.nack | PARTIAL | RabbitMQ extension implemented for requeue=true/false, including multiple; dead-letter exchange routing absent |
-| Settlement | basic.recover | PARTIAL | Requeues all outstanding channel deliveries with requeue=true; recover(false) unsupported |
+| Settlement | basic.recover | PARTIAL | Requeue=true requeues outstanding channel deliveries; requeue=false original-recipient redelivery remains unsupported and is rejected explicitly |
 | Settlement | Close/cancel outstanding delivery rules | PARTIAL | Cancellation requeue exists; AMQP channel/connection semantics absent |
 | Publisher confirms | Confirm.select/ack/nack/sequence | PARTIAL | Embedded confirms acknowledge synchronous publish; WebSocket client implements confirm.select and individual/cumulative ack/nack sequences |
 | Transactions | Tx.select/commit/rollback | PARTIAL | WebSocket client implements tx.select/commit/rollback; embedded atomic multi-operation transactions remain missing |
@@ -101,3 +101,8 @@ AMQP queue.purge is now available through the embedded facade and ABI 1.4. It re
 The table above is the current disposition, superseding the initial M0 classification. Implemented subsets remain marked EXISTS_NOT_AMQP_VERIFIED or PARTIAL until normative vectors, method/field obligations and broker differential evidence pass. The 40-export ABI matrix records the C surface; this matrix records the semantic facade, including JS-only routing/settlement behaviour.
 
 Outstanding embedded scope includes durable/exclusive queue lifecycle, generated queue names, queue/exchange declaration arguments, no-local consumers, byte-based QoS, reject-without-requeue/dead-lettering, embedded transactions, complete channel/connection error choreography and full method equivalence. Remote WebSocket scope additionally lacks mandatory returns, unsolicited multi-channel dispatch and live browser/broker qualification.
+
+
+## ABI 1.5 — discard settlement integration
+
+The WASM engine now distinguishes requeue from discard for an in-flight delivery. The additive `hyrx_discard` export destroys the message, releases consumer prefetch accounting and increments rejected statistics without returning the message to the ready queue. The embedded Basic.Reject and RabbitMQ Basic.Nack operations select requeue or discard from their `requeue` flag. This closes the prior reject-without-requeue gap for the no-dead-letter profile. Basic.Recover(requeue=false), dead-letter routing and byte-based QoS remain open.
