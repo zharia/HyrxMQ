@@ -12,7 +12,7 @@ HERE=os.path.dirname(os.path.abspath(__file__))
 ROOT=os.path.abspath(os.path.join(HERE,"..",".."))
 BIN=os.environ.get("HYRXMQ_BIN",os.path.join(ROOT,"build","hyrxmq-listen"))
 sys.path.insert(0,HERE)
-from tls_probe import CERT_PEM, KEY_PEM
+from tls_probe import CERT_PEM, KEY_PEM, has_structured_event
 
 PLAIN_PORT=5697
 TLS_PORT=5698
@@ -27,7 +27,9 @@ def wait_port(proc,port,logpath):
             raise RuntimeError("broker exited: "+open(logpath).read())
         # Do not make a bare connect to TLS listener: its serial SSL_accept
         # would block the serving thread. Broker log is the safe readiness cue.
-        if "listening on" in open(logpath).read():
+        with open(logpath, encoding="utf-8", errors="replace") as fh:
+            output = fh.read()
+        if has_structured_event(output, "listener.started", transport="tcp", port=port):
             return
         time.sleep(.1)
     raise RuntimeError("broker did not announce port "+str(port))
