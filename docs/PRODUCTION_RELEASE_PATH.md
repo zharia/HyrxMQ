@@ -149,6 +149,12 @@ AMQP contract, including failure and reconnect.
   multiple consumers, ack/nack/requeue, transactions where supported,
   heartbeat, TLS, authentication and reconnect.
 - [ ] Automate the matrix and retain per-client machine-readable results.
+- [x] Baseline automation passes for Pika, Node, Java and Go (publish/
+  consume/ack; confirms and mandatory return for Node/Java/Go; QoS for Go;
+  Pika content/get/ack and 9,000-byte multi-frame body):
+  [M6.1 run #3](https://github.com/zharia/HyrxMQ/actions/runs/53130865452).
+  This is a baseline, not the complete feature matrix; the item above remains
+  open until all advertised feature cells are covered.
 - [x] Pika baseline: ten Docker broker restart/reconnect cycles passed,
   including volatile-topology loss and post-reconnect publish/get/ack
   (`M6.2_RESTART_RECONNECT_CHURN.md`).
