@@ -365,6 +365,19 @@ static inline int hyrx_engine_reject(hyrx_engine_t *e, uint64_t consumer_id, uin
     return result;
 }
 
+static inline int hyrx_engine_discard(hyrx_engine_t *e, uint64_t consumer_id, uint64_t delivery_tag) {
+    int c_idx = hyrx_engine_find_consumer(e, consumer_id);
+    if (c_idx < 0) return 0;
+    int q_idx = hyrx_engine_find_queue(e, e->consumers[c_idx].queue_name);
+    if (q_idx < 0) return 0;
+    int result = hyrx_queue_discard_for_consumer(e->queues[q_idx], delivery_tag, consumer_id);
+    if (result) {
+        if (e->messages_rejected != ~(uint64_t)0) e->messages_rejected++;
+        if (e->consumers[c_idx].outstanding > 0) e->consumers[c_idx].outstanding--;
+    }
+    return result;
+}
+
 static inline int hyrx_engine_unregister_consumer(hyrx_engine_t *e, uint64_t consumer_id) {
     if (!e) return 0;
     int c_idx = hyrx_engine_find_consumer(e, consumer_id);
