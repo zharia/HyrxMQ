@@ -28,6 +28,7 @@ def known_status() -> BrokerStatus:
     s.messages_published = 42
     s.messages_delivered = 42
     s.messages_acked = 42
+    s.queue_rejections = 2
     return s^
 
 
@@ -41,6 +42,8 @@ def test_prometheus_lines() raises:
     check(text.find("hyrxmq_channels 2") >= 0, "channel gauge")
     check(text.find("hyrxmq_consumers 1") >= 0, "consumers gauge value")
     check(text.find("hyrxmq_memory_rejections 0") >= 0, "memory rejections counter")
+    check(text.find("hyrxmq_queue_rejections 2") >= 0, "queue capacity rejections counter")
+    check(text.find("# TYPE hyrxmq_queue_rejections counter") >= 0, "queue rejection counter type")
     check(
         text.find("hyrxmq_messages_published 42") >= 0,
         "published counter value",
@@ -123,7 +126,7 @@ def test_json_fields() raises:
     want += "\"messages_delivered\":42,\"messages_acked\":42,"
     want += "\"messages_rejected\":0,\"active_connections\":0,"
     want += "\"refused_connections\":0,\"content_errors\":0,"
-    want += "\"memory_rejections\":0,"
+    want += "\"memory_rejections\":0,\"queue_rejections\":2,"
     want += "\"auth_failures\":0,"
     want += "\"pool_stats\":{\"allocations\":0,"
     want += "\"reuses\":0,\"capacity\":0,\"in_use\":0},"
