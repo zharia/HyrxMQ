@@ -437,7 +437,9 @@ public class JavaInterop {
             }
         }
 
-        probeInFlightDisconnect(factory);
+        if (!"1".equals(System.getenv("HYRX_SKIP_INFLIGHT_DISCONNECT"))) {
+            probeInFlightDisconnect(factory);
+        }
 
         for (String n : notes) {
             System.out.println("  " + n);
