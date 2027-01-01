@@ -1805,6 +1805,7 @@ const embedded = new AMQPEmbeddedConnection(atomicEngine);
 const embeddedChannel = embedded.createChannel();
 embeddedChannel.declareQueue('headers-atomic-a');
 embeddedChannel.declareQueue('headers-atomic-b');
+embeddedChannel.declareQueue('stale-metadata', { durable: true });
 embeddedChannel.declareExchange('headers-atomic', 'headers');
 const headerBinding = new Map([['x-match', field('longstr', 'all')], ['x-tenant', field('longstr', 'a')]]);
 embeddedChannel.bindQueue('headers-atomic-a', 'headers-atomic', '', { arguments: headerBinding });
@@ -1818,6 +1819,13 @@ assert.equal(atomicFailure.returned.replyCode, 312);
 assert.equal(atomicEngine.getQueueDepth('headers-atomic-a'), 0);
 assert.equal(atomicEngine.getQueueDepth('headers-atomic-b'), 1);
 embedded.close();
+atomicEngine.shutdown();
+assert.equal(await atomicEngine.init(1, 'hyrx-headers-atomic-reinit-smoke'), true);
+const reinitialisedConnection = new AMQPEmbeddedConnection(atomicEngine);
+const reinitialisedChannel = reinitialisedConnection.createChannel();
+assert.equal(reinitialisedChannel.declareQueue('stale-metadata').queue, 'stale-metadata',
+  'metadata from the previous WASM engine instance must not leak into the new instance');
+reinitialisedConnection.close();
 atomicEngine.shutdown();
 
 const allocationWhileShutdown = wasmExports.hyrx_alloc(16);
