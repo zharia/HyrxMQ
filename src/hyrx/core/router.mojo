@@ -992,7 +992,7 @@ struct Router:
             return 0
         # 0018: journal the REDELIVER bumps BEFORE the requeue moves the
         # unacked set.
-        var seqs = self._queues[qname].ack_seqs_through(upper)
+        var seqs = self._queues[qname].ack_seqs_through(upper, consumer_id)
         var n = 0
         if requeue:
             self._journalize_seqs(qname^, seqs^, self._TOMB_REDELIVER())
