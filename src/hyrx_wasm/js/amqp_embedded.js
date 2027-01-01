@@ -332,7 +332,7 @@ export class AMQPEmbeddedChannel {
       this._assertOptions(options, ['noWait', 'arguments']);
       if (exchange === '') this._fail(AMQP_REPLY.ACCESS_REFUSED, 'The default exchange cannot be bound explicitly', 50, 20);
       this._assertQueueAccess(queue, 50, 20);
-      if (options.noWait) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'No-wait binding is outside the embedded profile', 50, 20);
+      // Embedded operations are immediate; no-wait changes only the wire reply.
       if (!this.engine.hasQueue(queue)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${queue} does not exist`, 50, 20);
       if (!this.exchangeTypes.has(exchange) && !this.engine.hasExchange(exchange)) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${exchange} does not exist`, 50, 20);
       if (this.exchangeTypes.get(exchange) === 'headers') {
@@ -461,13 +461,18 @@ export class AMQPEmbeddedChannel {
     return true; // Embedded publish operations complete synchronously.
   }
 
-  publish(exchange, routingKey, body, { mandatory = false, properties = {} } = {}) {
+  publish(exchange, routingKey, body, { mandatory = false, immediate = false, properties = {} } = {}) {
     return this._operation(() => {
-      if (typeof mandatory !== 'boolean') this._fail(AMQP_REPLY.SYNTAX_ERROR, 'mandatory must be boolean', 60, 40);
+      if (typeof mandatory !== 'boolean' || typeof immediate !== 'boolean') this._fail(AMQP_REPLY.SYNTAX_ERROR, 'mandatory and immediate must be boolean', 60, 40);
+      if (immediate) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'The deprecated immediate publish flag is not supported', 60, 40);
       const canonical = message({ body, properties, routingKey, exchange });
       if (exchange !== '' && !this.exchangeTypes.has(exchange) && !this.engine.hasExchange(exchange)) {
         this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${exchange} does not exist`, 60, 40);
       }
+      if (this.connection.exchangeMetadata.get(exchange)?.internal) {
+        this._fail(AMQP_REPLY.ACCESS_REFUSED, 'Clients cannot publish directly to an internal exchange', 60, 40);
+      }
+      if (exchange === '' && this.engine.hasQueue(routingKey)) this._assertQueueAccess(routingKey, 60, 40);
       const contentProperties = encodeBasicContentHeader(canonical.properties, BigInt(canonical.body.byteLength));
       const metadata = { contentProperties };
       let count = 0;
