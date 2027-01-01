@@ -56,7 +56,7 @@ including file/environment precedence, malformed values, effective resource
 limits and the AMQP frame minimum. Expired client and server certificate
 rejection also passed in that run. A live-listener regression for
 versioned-file versus positional-port precedence is pending
-[fast CI #703](https://github.com/zharia/HyrxMQ/actions/runs/53192387402).
+[fast CI #704](https://github.com/zharia/HyrxMQ/actions/runs/53192604986).
 
 ## Version 1 file schema and environment overrides
 
