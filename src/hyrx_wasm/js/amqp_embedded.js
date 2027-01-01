@@ -14,7 +14,7 @@ export class AMQPEmbeddedConnection {
     this.engine = engine;
     this.ownsEngine = ownsEngine;
     this.channels = new Map();
-    this.exchangeTypes = connection.exchangeTypes;
+    this.exchangeTypes = new Map([['', 'direct'], ['amq.direct', 'direct'], ['amq.fanout', 'fanout'], ['amq.topic', 'topic']]);
     this.nextChannelId = 1;
     this.closed = false;
     this.capabilities = new AMQPCapabilities();
@@ -58,7 +58,7 @@ export class AMQPEmbeddedChannel {
     this.closed = false;
     this.consumers = new Map();
     this.nextConsumerTag = 1;
-    this.exchangeTypes = new Map([['', 'direct'], ['amq.direct', 'direct'], ['amq.fanout', 'fanout'], ['amq.topic', 'topic']]);
+    this.exchangeTypes = connection.exchangeTypes;
   }
 
   declareExchange(name, type = 'direct', options = {}) {
