@@ -169,7 +169,7 @@ except Exception: print("unknown")' 2>/dev/null)"
 echo "  deletion elapsed=${ELAPSED}s exitCode=${EXIT_CODE:-unknown}"
 # Capture the terminating container's logs (may be empty if already reaped).
 kubectl --context "${CTX}" -n "${NS}" logs "${POD}" --previous > /tmp/kind_e2e_logs_after.txt 2>&1 || true
-kubectl --context "${CTX}" -n "${NS}" logs "${POD}" > /tmp/kind_e2e_logs_after.txt 2>&1 || true
+kubectl --context "${CTX}" -n "${NS}" logs "${POD}" >> /tmp/kind_e2e_logs_after.txt 2>&1 || true
 
 PRESTOP_FAIL="$(kubectl --context "${CTX}" -n "${NS}" get events --field-selector \
   reason=FailedPreStopHook -o jsonpath='{.items[*].reason}' 2>/dev/null)"
