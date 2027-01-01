@@ -86,3 +86,8 @@ Reuse must occur through explicit contracts and portable semantic code, not by i
 This audit is a source inspection, not an execution test. No new code tests are claimed by this document. The existing HyrxWASM native, WASM, fuzz, model and browser qualification suites remain useful baseline evidence for the operations they actually exercise. They do not prove the semantic gaps listed above.
 
 The next implementation work must create a normative matrix whose rows cite exact AMQP specification class/method/field requirements, then build independent test oracles. Broker differential tests are corroboration, not the sole normative oracle.
+
+
+## ABI 1.3 implementation delta — 1 January 2027
+
+The source audit above records the earlier ABI 1.2/35-export state. The current raw ABI is 1.3/39 exports. It adds opaque Basic content-header bytes to the message object, preserves them through queue cloning, and exposes delivery size/read accessors. The JavaScript facade now encodes and decodes AMQP Basic properties and typed field-table headers through that ABI. The 39-export qualification matrix is authoritative for current ABI status; the original M0 findings on headers exchanges, binding arguments, channel-scoped delivery tags and full protocol/session semantics remain valid.
