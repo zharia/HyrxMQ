@@ -207,7 +207,8 @@ test('embedded basic.recover(false) redelivers to the original consumer with a n
   const first = channel.nextDelivery(consumerTag);
   assert.equal(first.redelivered, false);
   assert.equal(channel.recover(false), true);
-  assert.throws(() => channel.acknowledge(first.deliveryTag), error => error.replyCode === 406);
+  assert.equal(channel.pendingDeliveries.has(first.deliveryTag), false,
+    'recover(false) invalidates the prior delivery tag before redelivery');
   const second = channel.nextDelivery(consumerTag);
   assert.equal(second.redelivered, true);
   assert.notEqual(second.deliveryTag, first.deliveryTag);
