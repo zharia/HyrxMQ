@@ -107,6 +107,7 @@ export class AMQPEmbeddedChannel {
     this.closed = false;
     this.consumers = new Map();
     this.pendingDeliveries = new Map();
+    this.temporaryConsumers = new Set();
     this.nextConsumerTag = 1;
     this.nextDeliveryTag = 1n;
     this.exchangeTypes = connection.exchangeTypes;
@@ -348,9 +349,11 @@ export class AMQPEmbeddedChannel {
       if (!this.engine.hasQueue(queue)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${queue} does not exist`, 50, 70);
       const consumerId = this.engine.consume(queue, 1);
       if (!consumerId) this._fail(AMQP_REPLY.RESOURCE_ERROR, 'basic.get consumer allocation failed', 60, 70);
+      this.temporaryConsumers.add(consumerId);
       const engineTag = this.engine.nextMessage(consumerId);
       if (!engineTag) {
         this.engine.unregisterConsumer(consumerId);
+        this.temporaryConsumers.delete(consumerId);
         return null;
       }
       const body = this.engine.readPayload(consumerId, engineTag);
@@ -367,6 +370,7 @@ export class AMQPEmbeddedChannel {
           this._fail(AMQP_REPLY.INTERNAL_ERROR, 'Automatic basic.get settlement failed', 60, 80);
         }
         this.engine.unregisterConsumer(consumerId);
+        this.temporaryConsumers.delete(consumerId);
       } else {
         this.pendingDeliveries.set(deliveryTag, {
           consumerId, engineTag, consumerTag: null, autoCancel: true
@@ -449,6 +453,7 @@ export class AMQPEmbeddedChannel {
   _finishAutoCancel(item) {
     if (!item.autoCancel) return;
     this.engine.unregisterConsumer(item.consumerId);
+    this.temporaryConsumers.delete(item.consumerId);
   }
 
   close() {
@@ -457,7 +462,8 @@ export class AMQPEmbeddedChannel {
       this.engine.unregisterConsumer(consumer.id);
       this._releaseConsumer(tag, consumer);
     }
-    for (const item of this.pendingDeliveries.values()) if (item.autoCancel) this.engine.unregisterConsumer(item.consumerId);
+    for (const consumerId of this.temporaryConsumers) this.engine.unregisterConsumer(consumerId);
+    this.temporaryConsumers.clear();
     this.pendingDeliveries.clear();
     this.closed = true;
     this.connection.channels.delete(this.id);
