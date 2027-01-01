@@ -5,7 +5,7 @@
 #ifndef HYRX_WASM_H
 #define HYRX_WASM_H
 #include "freestanding.h"
-#define HYRX_WASM_ABI_VERSION 0x00010003u
+#define HYRX_WASM_ABI_VERSION 0x00010004u
 typedef enum {
     HYRX_WASM_ERROR_NONE = 0,
     HYRX_WASM_ERROR_NOT_INITIALIZED = 1,
@@ -38,6 +38,7 @@ int hyrx_declare_exchange(const char *name, int type);
 int hyrx_declare_queue(const char *name);
 int hyrx_bind_queue(const char *queue_name, const char *exchange_name, const char *routing_key);
 int hyrx_unbind_queue(const char *queue_name, const char *exchange_name, const char *routing_key);
+uint32_t hyrx_purge_queue(const char *name);
 int hyrx_delete_queue(const char *name);
 int hyrx_delete_exchange(const char *name);
 int hyrx_has_queue(const char *name);
