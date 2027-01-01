@@ -56,7 +56,10 @@ kubectl delete -f k8s/
 
 ## 3. Configuration — ConfigMap (`hyrxmq-config`)
 
-All keys below are injected verbatim into the pod environment.
+All keys below are injected verbatim into the pod environment and are applied to
+the same typed, validated broker configuration. A changed ConfigMap requires a
+Pod restart. The versioned file path is optional; the default Deployment uses
+environment settings only.
 
 | Variable | Default in ConfigMap | Meaning |
 |----------|----------------------|---------|
@@ -71,7 +74,7 @@ All keys below are injected verbatim into the pod environment.
 | `HYRXMQ_MAX_QUEUES` | `65535` | Maximum number of queues. |
 | `HYRXMQ_MAX_EXCHANGES` | `65535` | Maximum number of exchanges. |
 | `HYRXMQ_IDLE_TIMEOUT_SECS` | `300` | Idle connection timeout in seconds. |
-| `HYRXMQ_MAX_MEMORY_BYTES` | `536870912` | Broker memory ceiling in bytes (512 MiB); keep at or below the container memory limit. |
+| `HYRXMQ_MAX_MEMORY_BYTES` | `268435456` | Aggregate in-flight publish-reassembly admission budget (256 MiB). This is not a total-process RSS, queue-storage or cgroup-memory cap. |
 
 Edit the ConfigMap to change any value, then restart the pod:
 
@@ -87,6 +90,13 @@ default ConfigMap; add them only when the corresponding feature is used.
 
 | Variable | Purpose |
 |----------|---------|
+| `HYRXMQ_CONFIG_FILE` | Optional path to a UTF-8 version-1 configuration file. Mount the file read-only; environment values in the ConfigMap override non-empty file values. Validate with `build/hyrxmq-listen config validate` before rollout. |
+| `HYRXMQ_VHOST` | Default virtual host override. |
+| `HYRXMQ_DEFAULT_QUEUE_CAPACITY` | Default capacity for newly declared queues. |
+| `HYRXMQ_MAX_CHANNELS_PER_CONNECTION` | Per-connection open-channel ceiling. |
+| `HYRXMQ_MAX_UNACKED` | Outstanding-delivery admission ceiling. |
+| `HYRXMQ_MAX_AUTH_FAILURES_PER_MINUTE` | Sliding-window authentication failure threshold. |
+| `HYRXMQ_LOG_LEVEL` | Minimum stdout log severity: DEBUG, INFO, WARN or ERROR. |
 | `HYRXMQ_TLS_ENABLED`, `HYRXMQ_TLS_CERT`, `HYRXMQ_TLS_KEY` | TCP-tier TLS material. |
 | `HYRXMQ_WSS_LISTEN`, `HYRXMQ_WSS_TLS_MODE`, `HYRXMQ_WSS_TLS_PATH`, `HYRXMQ_WSS_TLS_KEY`, `HYRXMQ_WSS_ORIGIN` | WebSocket listener, path-based TLS and origin settings. |
 | `HYRXMQ_WSS_TLS_CERT_PEM`, `HYRXMQ_WSS_TLS_KEY_PEM` | Injected WSS certificate chain and private key PEM. Secret values; loaded directly into memory, never written to temporary files. |
@@ -194,10 +204,14 @@ resources:
 ```
 
 - **Requests** (500m CPU / 256Mi) drive scheduling.
-- **Limits** (2 CPU / 512Mi) cap the container. `HYRXMQ_MAX_MEMORY_BYTES`
-  defaults to `536870912` (512 MiB), matching the memory limit — the broker's
-  own ceiling and the cgroup limit align. If you raise the memory limit, raise
-  `HYRXMQ_MAX_MEMORY_BYTES` to match (leave headroom for runtime overhead).
+- **Limits** (2 CPU / 512Mi) cap the container. The checked-in ConfigMap sets
+  `HYRXMQ_MAX_MEMORY_BYTES=268435456` (256 MiB), which limits the aggregate
+  declared bytes in active inbound publish-body reassembly. It does **not**
+  account for total queued message storage, Mojo/runtime heaps, TLS buffers,
+  allocator overhead, stacks or process RSS. The 512 MiB cgroup limit remains
+  the outer process-memory boundary; the 256 MiB admission value leaves
+  headroom, but it is not a measured production capacity recommendation. PR5
+  must still qualify actual RSS/cgroup headroom on the target workload.
 
 ## 8. Volatile broker state
 
