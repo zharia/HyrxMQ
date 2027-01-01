@@ -352,11 +352,11 @@ export class AMQPEmbeddedChannel {
         return { exchange: name };
       }
       if (type === 'headers') {
-        this.exchangeTypes.set(name, type);
         this.headersBindings.set(name, []);
       } else if (!this.engine.declareExchange(name, type)) {
         this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Exchange declaration failed', 40, 10);
       }
+      this.exchangeTypes.set(name, type);
       this.connection.exchangeMetadata.set(name, {
         ...requested, predeclared: false, hadBinding: false
       });
