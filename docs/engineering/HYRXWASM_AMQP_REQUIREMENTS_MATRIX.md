@@ -1,8 +1,8 @@
 # HyrxWASM AMQP Semantic Requirements Matrix
 
 **Programme:** PI-HW-AMQP-001  
-**Status:** Initial classification from M0 source audit; not a conformance declaration.  
-**Normative authority:** pinned AMQP 0-9-1 specification edition and selected extension profile to be recorded in M0.  
+**Status:** Updated after ABI 1.4 implementation tranche; not a conformance declaration.  
+**Normative authority:** pinned AMQP 0-9-1 source revision and explicit RabbitMQ interoperability profile recorded in HYRXWASM_AMQP_SPEC_BASELINE.md.  
 **Implementation boundary:** embedded JavaScript/WASM semantic API; wire-only obligations are separately classified.
 
 Status vocabulary:
@@ -16,62 +16,62 @@ Status vocabulary:
 
 | Domain | Requirement | Initial status | Evidence / work required |
 |---|---|---|---|
-| Connection | Logical connection/context ownership | MISSING | No context object in raw ABI or JS facade |
+| Connection | Logical connection/context ownership | EXISTS_NOT_AMQP_VERIFIED | AMQPEmbeddedConnection owns channels, exchange/binding state and lifecycle; broker equivalence still requires qualification |
 | Connection | Connection lifecycle and close cleanup | PARTIAL | Engine init/shutdown exist; AMQP connection failure semantics absent |
-| Channel | Logical channels and independent state | MISSING | No channel abstraction |
-| Channel | Channel-local delivery tags | MISSING | Current tags are engine delivery identifiers |
-| Channel | Channel close/error isolation | MISSING | Structured AMQP failure scope absent |
-| Exchange | Direct routing | EXISTS_NOT_AMQP_VERIFIED | C exchange matcher; verify empty keys, duplicate bindings and declaration rules |
-| Exchange | Fanout routing | EXISTS_NOT_AMQP_VERIFIED | C exchange matcher; verify duplicate destination collapse and atomic failure |
-| Exchange | Topic routing | EXISTS_NOT_AMQP_VERIFIED | Bounded DP matcher; verify AMQP word semantics and edge cases |
-| Exchange | Headers routing | REUSE_CANDIDATE | Native Hyrx core supports headers; WASM matcher explicitly returns false |
-| Exchange | Default exchange | PARTIAL | Direct publish-to-queue helper; no full predeclared exchange model |
-| Exchange | Exchange declare equivalence/passive | MISSING | Current API rejects duplicates rather than equivalence-checking |
+| Channel | Logical channels and independent state | EXISTS_NOT_AMQP_VERIFIED | AMQPEmbeddedChannel isolates state, consumers, delivery tags, QoS, confirms and errors |
+| Channel | Channel-local delivery tags | EXISTS_NOT_AMQP_VERIFIED | Channel sequence maps to consumer-owned engine tags; multi-ack spans channel deliveries |
+| Channel | Channel close/error isolation | PARTIAL | Channel-scoped AMQPError and cleanup exist; full connection/channel exception choreography remains incomplete |
+| Exchange | Direct routing | EXISTS_NOT_AMQP_VERIFIED | Embedded facade and C matcher; direct queue/default exchange and routing tests exist |
+| Exchange | Fanout routing | EXISTS_NOT_AMQP_VERIFIED | Native engine preflights fanout capacity/allocations and commits all destinations atomically |
+| Exchange | Topic routing | EXISTS_NOT_AMQP_VERIFIED | Bounded dynamic-programming matcher; normative edge-case qualification remains |
+| Exchange | Headers routing | EXISTS_NOT_AMQP_VERIFIED | Embedded JS routes typed Basic headers against x-match=all/any binding tables; per-queue deduplication tested |
+| Exchange | Default exchange | EXISTS_NOT_AMQP_VERIFIED | Empty-name default exchange routes routing key to same-named queue |
+| Exchange | Exchange declare equivalence/passive | PARTIAL | Passive existence/type and redeclaration type equivalence supported; all declaration flags/arguments remain outside profile |
 | Exchange | Internal/auto-delete/alternate exchange/arguments | MISSING | No declaration property model in WASM |
 | Exchange | Exchange-to-exchange bindings | MISSING | Queue-only binding ABI |
 | Queue | Declare/passive/equivalence | PARTIAL | Named queue creation exists; AMQP flags and equivalence absent |
 | Queue | Generated queue names | MISSING | No server-generated queue-name contract |
 | Queue | Exclusive ownership | MISSING | No connection ownership model |
 | Queue | Auto-delete | MISSING | No lifecycle trigger semantics |
-| Queue | Purge | MISSING | No purge operation in public ABI |
+| Queue | Purge | EXISTS_NOT_AMQP_VERIFIED | ABI 1.4 queue.purge removes ready inbox/outbox messages and preserves in-flight deliveries |
 | Queue | Delete preconditions and counts | PARTIAL | Delete exists; AMQP flags and precondition rules absent |
-| Binding | Bind/unbind | PARTIAL | Queue/key binding exists; arguments absent |
-| Binding | Binding argument tables | MISSING | No typed binding-argument ABI |
+| Binding | Bind/unbind | EXISTS_NOT_AMQP_VERIFIED | Direct/fanout/topic use native binding API; headers bindings support typed argument tables and unbind |
+| Binding | Binding argument tables | PARTIAL | Embedded headers exchange supports typed x-match arguments; arbitrary binding argument semantics remain unimplemented |
 | Message | Body and bounded payload | EXISTS_NOT_AMQP_VERIFIED | Payload operations exist; verify full lifecycle limits |
-| Message | Content properties | MISSING | No WASM properties model |
-| Message | Typed headers/field table | MISSING | WASM exposes bounded string pairs only |
-| Message | Message ID/correlation/reply metadata | PARTIAL | Opaque caller ID only |
+| Message | Content properties | EXISTS_NOT_AMQP_VERIFIED | ABI 1.3 preserves encoded AMQP Basic content headers through message cloning/delivery; all 14 Basic properties decode |
+| Message | Typed headers/field table | EXISTS_NOT_AMQP_VERIFIED | JS field-table codec supports RabbitMQ field-value profile, nested tables/arrays and binary long strings; native routing consumes typed headers |
+| Message | Message ID/correlation/reply metadata | EXISTS_NOT_AMQP_VERIFIED | Basic content header carries message-id, correlation-id, reply-to and other Basic properties; opaque legacy ID remains separate |
 | Message | Expiration/priority/delivery mode/timestamp | MISSING | Not represented in WASM message model |
 | Publish | Exchange/routing key | EXISTS_NOT_AMQP_VERIFIED | Existing publish path |
-| Publish | Mandatory unroutable return | MISSING | Unroutable is an error status, not return-event semantics |
+| Publish | Mandatory unroutable return | EXISTS_NOT_AMQP_VERIFIED | Embedded mandatory publish returns NO_ROUTE with original body/properties; WebSocket mandatory return remains unsupported |
 | Publish | Immediate flag | PROFILE_DECISION | Deprecated/unsupported behaviour to be explicitly specified |
 | Publish | Atomic bounded routing | EXISTS_NOT_AMQP_VERIFIED | Existing fanout atomicity tests; extend to AMQP semantics |
-| Consumer | Consume/cancel | PARTIAL | Consumer register/unregister; AMQP tags/options absent |
-| Consumer | No-ack | MISSING | Settlement always explicit |
-| Consumer | Exclusive/no-local | MISSING | No AMQP consumer option model |
-| Consumer | Consumer tag and generated tag | MISSING | Numeric engine consumer IDs only |
+| Consumer | Consume/cancel | EXISTS_NOT_AMQP_VERIFIED | Generated tags, cancel, no-ack and exclusive-consumer checks; no-local/arguments remain unsupported |
+| Consumer | No-ack | EXISTS_NOT_AMQP_VERIFIED | Embedded facade auto-settles no-ack consume/get deliveries and rejects later settlement attempts |
+| Consumer | Exclusive/no-local | PARTIAL | Exclusive consumer ownership is enforced across channels; no-local remains unsupported |
+| Consumer | Consumer tag and generated tag | EXISTS_NOT_AMQP_VERIFIED | Stable generated channel-scoped consumer tags wrap numeric engine consumer IDs |
 | Delivery | Push delivery | EXISTS_NOT_AMQP_VERIFIED | Polling next-message API; no AMQP delivery envelope |
-| Delivery | Basic.get | MISSING | No synchronous get operation |
-| Delivery | Redelivered flag | PARTIAL | Delivery count exists; explicit AMQP redelivered flag not exposed |
-| Delivery | Delivery tags scoped to channel | MISSING | No channel model |
-| QoS | Prefetch count | PARTIAL | Per-consumer count exists |
+| Delivery | Basic.get | EXISTS_NOT_AMQP_VERIFIED | Synchronous embedded basic.get with no-ack or channel-scoped settlement and temporary-consumer cleanup |
+| Delivery | Redelivered flag | PARTIAL | Delivery count is available in metadata; explicit boolean redelivered projection remains to be added |
+| Delivery | Delivery tags scoped to channel | EXISTS_NOT_AMQP_VERIFIED | Channel-local sequence maps to engine consumer/delivery identifiers |
+| QoS | Prefetch count | EXISTS_NOT_AMQP_VERIFIED | Per-consumer and channel-global prefetch-count limits enforced by embedded facade |
 | QoS | Prefetch size | MISSING | Not represented |
-| QoS | Channel/global scope | MISSING | No channel state |
-| QoS | Zero/unlimited semantics | PROFILE_DECISION | Current JS rejects zero |
+| QoS | Channel/global scope | PARTIAL | Per-consumer default and channel-global count supported; exact AMQP global flag interoperability pending |
+| QoS | Zero/unlimited semantics | EXISTS_NOT_AMQP_VERIFIED | Prefetch count zero means unlimited in embedded facade |
 | Settlement | Ack single | PARTIAL | Consumer-owned ACK exists; channel tag semantics absent |
-| Settlement | Ack multiple | MISSING | No multiple flag |
-| Settlement | Reject requeue/discard | PARTIAL | Reject/requeue primitive; AMQP requeue flag absent |
-| Settlement | basic.nack | PROFILE_DECISION | RabbitMQ extension, not core 0-9-1 |
-| Settlement | basic.recover | MISSING | No operation |
+| Settlement | Ack multiple | EXISTS_NOT_AMQP_VERIFIED | Multi-ack iterates all outstanding channel tags up to the requested tag |
+| Settlement | Reject requeue/discard | PARTIAL | Requeue is supported; requeue=false/dead-letter handling is not |
+| Settlement | basic.nack | PARTIAL | RabbitMQ extension implemented for requeue=true, including multiple; discard/dead-letter semantics absent |
+| Settlement | basic.recover | PARTIAL | Requeues all outstanding channel deliveries with requeue=true; recover(false) unsupported |
 | Settlement | Close/cancel outstanding delivery rules | PARTIAL | Cancellation requeue exists; AMQP channel/connection semantics absent |
-| Publisher confirms | Confirm.select/ack/nack/sequence | MISSING | No publisher confirm state |
-| Transactions | Tx.select/commit/rollback | MISSING | No transaction state |
-| Errors | Structured AMQP reply classes/codes | MISSING | Generic engine error enum only |
+| Publisher confirms | Confirm.select/ack/nack/sequence | PARTIAL | Embedded confirms acknowledge synchronous publish; WebSocket client implements confirm.select and individual/cumulative ack/nack sequences |
+| Transactions | Tx.select/commit/rollback | PARTIAL | WebSocket client implements tx.select/commit/rollback; embedded atomic multi-operation transactions remain missing |
+| Errors | Structured AMQP reply classes/codes | PARTIAL | Embedded API emits AMQPError with reply code/class/method/scope; exhaustive method precondition/error mapping remains |
 | Errors | Precondition failure and scope | MISSING | No channel/connection scope |
 | Embedded API | Typed operation facade | PARTIAL | Ergonomic methods exist, not full semantic contract |
 | Embedded API | Offline execution | EXISTS | No network dependency in engine path |
-| Wire protocol | AMQP handshake/SASL/frame codec | NOT_APPLICABLE_EMBEDDED | Required only for remote WSS client/server |
-| Wire protocol | WebSocket RFC 7395 transport | TRANSPORT_ONLY | Go benchmark client exists; no browser JS client |
+| Wire protocol | AMQP handshake/SASL/frame codec | TRANSPORT_ONLY | JS client implements protocol header, SASL PLAIN, tune/open/channel-open, frame parser and negotiated heartbeat |
+| Wire protocol | WebSocket RFC 7395 transport | EXISTS_NOT_AMQP_VERIFIED | JS WSS transport/frame stream and AMQP connection/channel client exist; live broker/browser qualification remains |
 | Wire protocol | Browser WSS authentication/TLS/origin | TRANSPORT_ONLY | Implement and qualify in M7 |
 | Qualification | Normative conformance oracles | MISSING | Existing models are engine-contract models |
 | Qualification | Native/WASM/browser regression | EXISTS_NOT_AMQP_VERIFIED | Existing test infrastructure; extend per requirement |
@@ -94,3 +94,10 @@ This closes the prior gap where the field-table codec existed only as a standalo
 ## M2 queue purge implementation
 
 AMQP queue.purge is now available through the embedded facade and ABI 1.4. It removes ready messages from the queue's inbox/outbox while preserving in-flight deliveries. Queue/exchange declarations, routing, typed headers bindings, queue purge and deletion are now represented in the embedded API; durable recovery and unimplemented declaration flags remain excluded or incomplete.
+
+
+## ABI 1.4 and semantic tranche status
+
+The table above is the current disposition, superseding the initial M0 classification. Implemented subsets remain marked EXISTS_NOT_AMQP_VERIFIED or PARTIAL until normative vectors, method/field obligations and broker differential evidence pass. The 40-export ABI matrix records the C surface; this matrix records the semantic facade, including JS-only routing/settlement behaviour.
+
+Outstanding embedded scope includes durable/exclusive queue lifecycle, generated queue names, queue/exchange declaration arguments, no-local consumers, byte-based QoS, reject-without-requeue/dead-lettering, embedded transactions, complete channel/connection error choreography and full method equivalence. Remote WebSocket scope additionally lacks mandatory returns, unsolicited multi-channel dispatch and live browser/broker qualification.
