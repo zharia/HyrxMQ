@@ -6,7 +6,8 @@
   "evidence": {
     "multi_client_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53131732794",
     "restart_churn_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53130006190",
-    "baseline_report": "program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md"
+    "baseline_report": "program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md",
+    "pika_lifecycle_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53140220248"
   },
   "clients": {
     "pika_1_4_4": {
@@ -27,7 +28,8 @@
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "not_proven",
       "broker_restart_reconnect": "pass_pika_ten_cycles",
-      "automatic_client_recovery": "not_proven"
+      "automatic_client_recovery": "not_proven",
+      "basic_nack_requeue": "pass"
     },
     "node_amqplib": {
       "handshake": "pass",
