@@ -940,8 +940,10 @@ export class AMQPWebSocketChannel {
       const reader = new Reader(result.fields);
       const tag = reader.shortstr();
       if (reader.remaining !== 0) throw new TypeError('Trailing bytes in basic.cancel-ok');
+      this.consumerTags.delete(tag);
       return tag;
     }
+    this.consumerTags.delete(consumerTag);
     return consumerTag;
   }
 
