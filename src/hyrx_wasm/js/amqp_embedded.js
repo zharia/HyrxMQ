@@ -438,6 +438,7 @@ export class AMQPEmbeddedChannel {
       }
       return Object.freeze({
         deliveryTag,
+        redelivered: metadata.deliveryCount > 1,
         body,
         properties: decodedHeader?.properties ?? basicProperties(),
         metadata,
