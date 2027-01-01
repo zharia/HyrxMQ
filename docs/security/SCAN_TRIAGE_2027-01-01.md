@@ -7,14 +7,14 @@ sign-off remains open.
 
 | Field | Value |
 |---|---|
-| Workflow | [Kubernetes lifecycle qualification #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624) |
-| Source revision | `0d034f33acfc9425449fe332067fb2c94c8673c7` |
+| Workflow | [Kubernetes lifecycle qualification #56](https://github.com/zharia/HyrxMQ/actions/runs/53184590859) |
+| Source revision | `49a13dbf05ca79dd7239e59b0fd8bfb99b64adc6` |
 | Runtime image | Commit-addressed HyrxMQ test image, Ubuntu 26.04 |
 | Scanner | Trivy 0.77.0 |
 | Image result | 51 package/CVE occurrences; 18 unique CVEs: 15 Medium, 3 Low |
 | Threshold | No High or Critical findings; CI threshold passed |
 | Source result | 9 scanned source/manifest/dependency targets; zero vulnerability or misconfiguration findings |
-| Retained report | CI artifact `hyrxmq-security-and-sbom-0d034f33acfc9425449fe332067fb2c94c8673c7` (artifact ID 18419810551) |
+| Retained report | CI artifact `hyrxmq-security-and-sbom-49a13dbf05ca79dd7239e59b0fd8bfb99b64adc6` (artifact ID 18420340988) |
 | SBOM | CycloneDX image SBOM included in the same artifact |
 
 The 51 occurrences are package matches, not 51 distinct vulnerabilities. The
@@ -41,9 +41,24 @@ exception.
 or a specific application API/flag not identified in the current product
 source. The Suite B issue is conditional on an explicit configuration not
 identified in source, but the ordinary TLS handshake remains production
-relevant. Do not close this group on package presence alone: verify the
-deployed TLS FFI and runtime provider configuration, keep the OpenSSL update
-watch active, and rerun the scan when Ubuntu publishes a fixed package.
+relevant.
+
+**Build-linkage evidence (source-level, not yet runtime proof):** the
+production Dockerfile copies the pinned Pixi `libssl.so.3` and
+`libcrypto.so.3` into `/usr/local/lib`, then sets
+`LD_LIBRARY_PATH=/usr/local/lib:/app/build`. This is intended to make the
+broker's Flare TLS FFI resolve to the Pixi OpenSSL libraries rather than the
+Ubuntu `libssl3t64` package reported by Trivy. The Ubuntu OpenSSL packages
+remain in the image, however, and no retained `ldd`/loader-map assertion yet
+proves the actual runtime resolution. Add that assertion before closing the
+OpenSSL reachability review.
+
+The expired-client and expired-server negative TLS probes passed in
+[fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523).
+Those tests prove certificate-time rejection on the exercised paths; they do
+not prove the listed CVEs are unreachable or remediate the package findings.
+Keep the OpenSSL update watch active and rerun the scan when Ubuntu publishes
+a fixed package.
 
 ### GCC / libstdc++ runtime packages
 
@@ -83,6 +98,8 @@ pending*, not as an accepted exception.
 |---|---|
 | Confirm source-tree scan has zero reported vulnerability/misconfiguration records | PASS for the scan revision |
 | Confirm image has no High/Critical findings under the enforced CI threshold | PASS for the scan revision |
+| Verify expired client and server certificate rejection on the TLS paths | PASS in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523); this is certificate-time behaviour, not CVE closure |
+| Verify the broker's actual runtime OpenSSL library resolution with a retained link-map assertion | OPEN; Dockerfile copy/loader-path evidence exists, runtime proof does not |
 | Record all 18 unique CVEs and distinguish package occurrences from unique IDs | DONE in this report |
 | Remove unnecessary runtime utilities where this can be done without breaking the broker | OPEN; requires image rebuild and complete matrix rerun |
 | Review OpenSSL FFI and runtime provider configuration for TLS key-share, AES-SIV, encoding and protocol reachability | OPEN; security review required |
