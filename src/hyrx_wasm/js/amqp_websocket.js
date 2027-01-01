@@ -105,7 +105,7 @@ export class AMQPWebSocketTransport {
   async _receive(data) {
     if (typeof data === 'string') {
       this.close(1003, 'binary AMQP frames required');
-      const error = new TypeError('RFC 7395 AMQP messages must be binary');
+      const error = new TypeError('custom Hyrx AMQP 0-9-1 WebSocket binding AMQP messages must be binary');
       for (const listener of this.listeners) listener(null, { error });
       return;
     }
@@ -126,7 +126,7 @@ export class AMQPWebSocketTransport {
 
 
 /**
- * Couples the RFC 7395 byte transport to the AMQP frame parser. It sends the
+ * Couples the custom Hyrx AMQP 0-9-1 WebSocket binding byte transport to the AMQP frame parser. It sends the
  * AMQP 0-9-1 protocol header after subprotocol negotiation and exposes
  * complete frames to the connection/session state machine.
  */
