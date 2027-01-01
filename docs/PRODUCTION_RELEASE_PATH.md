@@ -1,3 +1,5 @@
+> **Scope authority:** HyrxMQ is an in-memory broker. Persistence, durable messaging, WALs, disk storage, restart recovery, backup/restore and persistent volumes are explicitly outside product scope. They are not release gates. This document is subordinate to [the project mandate](PROJECT_MANDATE.md).
+
 # HyrxMQ production release path
 
 **Purpose:** define the single, evidence-driven path from the current v0.0.5
@@ -6,7 +8,7 @@ HyrxMQ broker.
 
 **Release shape:** a single broker instance, deployed and supervised by
 Kubernetes (or an equivalent service manager), with explicitly configured
-listeners, security, resource limits and persistence. Kubernetes provides
+listeners, security, resource limits and lifecycle policy. Broker state is volatile. Kubernetes provides
 placement, restart and storage orchestration; it does not make broker state
 replicated or provide broker-level high availability.
 
@@ -17,10 +19,10 @@ its exit evidence must be recorded and reviewed.
 
 ## 1. Release principles
 
-1. **Correctness before optimisation.** Delivery, acknowledgement, ordering,
-   persistence and recovery semantics outrank benchmark scores.
-2. **Fail closed.** Corrupt state, invalid security configuration and failed
-   durability barriers must be visible failures, never silent fallback.
+1. **Correctness before optimisation.** In-memory delivery, acknowledgement,
+   ordering, lifecycle and resource semantics outrank benchmark scores.
+2. **Fail closed.** Invalid protocol, security and runtime configuration must
+   be visible failures; no persistence or durability barrier is part of this contract.
 3. **One golden path.** The supported production configuration must be
    reproducible from documented configuration, deployment artefacts and
    automated qualification.
@@ -47,19 +49,17 @@ Kubernetes manifests are qualification artefacts, not an approved production
 profile.
 
 **Outcome:** everyone can state exactly what is being released, on which
-runtime, with which ports, persistence mode, security policy and operational
-limits.
+runtime, with which ports, security policy and operational limits.
 
 - [ ] Approve the bounded first-release profile: one Linux x86_64 broker,
-  one process/replica, AMQP TCP as the mandatory transport, durable exclusive
-  storage, and no clustering or in-process admin HTTP promise.
+  one process/replica, AMQP TCP as the mandatory transport, volatile in-memory
+  state, and no clustering or in-process admin HTTP promise.
 - [ ] Requalify the production container, Service, probes and qualification
   harness on AMQP port 5672; the developer host mapping remains 5673:5672
   solely to avoid local RabbitMQ port conflicts (DP-01).
 - [ ] Pass kind lifecycle requalification with TCP socket probes against the
   AMQP listener. Semantic health remains a PR3 requirement (DP-02).
-- [ ] Make a PVC and an explicitly qualified durable storage backend mandatory;
-  choose the backend only after PR1 evidence (DP-03, DP-05).
+- [x] PVC/storage requirements excluded by product scope; no durable backend or persistent volume is required (DP-03/DP-05 superseded).
 - [ ] Pass process-level CI proving production boot rejects missing credentials
   and the built-in `admin/password` credential (DP-04).
 - [x] Add and pass a process-level regression proving invalid storage-mode
@@ -82,36 +82,9 @@ identity; deployment and storage profile; security boot policy; and signed
 scope/known-gaps record. No ambiguous durability, security or availability
 claims.
 
-### PR1 — Data integrity and durability
+### PR1 — Persistence and durability (excluded)
 
-**Outcome:** accepted messages and broker topology obey a documented,
-testable persistence contract.
-
-- [ ] Close M1.1 remaining broker-level failure matrix across append,
-  checkpoint, rotation, reclamation and maintenance paths: disk-full/ENOSPC,
-  EACCES, EROFS, fsync failure and relevant short/partial writes.
-- [ ] Run sustained multi-segment rotation, checkpoint and recovery soak on
-  the intended deployment storage class.
-- [ ] Verify acknowledged-message, publisher-confirm and consumer-ack
-  semantics at each supported durability boundary. Document precisely when
-  an acknowledgement means memory acceptance versus stable-storage commit.
-- [ ] Test restart and recovery after repeated unclean process termination,
-  including checkpoint publication and segment reclamation boundaries.
-- [ ] State the limits of the crash model: SIGKILL/process-crash evidence is
-  not proof of host power-loss or physical-device guarantees.
-- [ ] Capture target-host native-file versus Rust-WAL A/B results with
-  repeated paired samples and variance. Select the production default from
-  evidence; do not assume Rust WAL is faster.
-- [ ] Keep explicit `rust-wal` selection fail-closed. Missing, corrupt or
-  unopenable WAL/checkpoint state must abort startup; no fallback to memory,
-  disabled or native file storage.
-- [ ] Keep native `file` and `memory` modes supported. Legacy migration is
-  not a release gate.
-
-**Exit evidence:** durability contract, automated fault-injection report,
-soak report, target-host benchmark report, and recovery parity report. No
-unexplained loss, duplication or topology divergence within the stated crash
-model.
+**Disposition: NOT IN PRODUCT SCOPE; no work is required.** This gate is retired, not pending or incomplete. All historical WAL, disk-failure, fsync, durable-acknowledgement, restart-recovery and storage-backend acceptance criteria are excluded. Their code and test evidence remain historical artefacts only. Do not schedule or report them as HyrxMQ deliverables.
 
 ### PR2 — Security and isolation
 
@@ -228,8 +201,8 @@ back a release using versioned artefacts and documented procedures.
   record source commit, build inputs and image digest.
 - [ ] Build and scan release artefacts; publish SBOM and vulnerability results.
 - [ ] Validate Kubernetes manifests against the supported cluster versions,
-  storage class and security context. Include requests/limits, probes,
-  termination grace period, secret/config injection and persistent volumes.
+  security context. Include requests/limits, probes,
+  termination grace period and secret/config injection; no persistent volume is required.
 - [ ] Document filesystem and volume requirements, ownership, permissions,
   fsync expectations and capacity planning.
 - [ ] Qualify fresh install, restart, pod reschedule, persistent-volume
@@ -256,7 +229,7 @@ manifest. No undocumented manual intervention may be required.
 PR0 — Freeze release contract and deployment profile
   |
   v
-PR1 — Durability and data-integrity qualification
+PR1 — retired: persistence/durability are outside product scope
   |
   v
 PR2 — Security and isolation qualification
@@ -285,13 +258,12 @@ capacity envelope; it does not require HyrxMQ to lead every benchmark cell.
 
 ### Mandatory for the first production release
 
-- Correct persistence, recovery and fail-closed storage behaviour.
-- Explicit message acknowledgement and durability semantics.
+- Correct in-memory routing, delivery, settlement and lifecycle behaviour. No durability or recovery guarantee.
 - Authentication, authorization, TLS policy and secret handling.
 - Bounded resource consumption and failure containment.
 - Predictable shutdown, health/readiness and actionable observability.
 - Tested compatibility for every advertised client/protocol feature.
-- Reproducible deployment, backup/restore and operational runbooks.
+- Reproducible deployment and operational runbooks for the volatile service lifecycle.
 - A declared and tested capacity envelope.
 
 ### Conditional on the chosen deployment profile
@@ -343,7 +315,7 @@ The first production release may be signed off when:
 2. No unresolved data-loss, corruption, authorization-bypass or
    cross-tenant-isolation defect remains.
 3. Known limitations and the supported operating envelope are published.
-4. Deployment, backup/restore and recovery have been exercised from a clean
+4. Deployment and volatile lifecycle behaviour have been exercised from a clean
    release candidate.
 5. Release artefacts are immutable and traceable to the source revision.
 6. The release decision and evidence index are committed alongside the
