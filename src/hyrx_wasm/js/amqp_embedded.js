@@ -14,6 +14,7 @@ export class AMQPEmbeddedConnection {
     this.engine = engine;
     this.ownsEngine = ownsEngine;
     this.channels = new Map();
+    this.exchangeTypes = connection.exchangeTypes;
     this.nextChannelId = 1;
     this.closed = false;
     this.capabilities = new AMQPCapabilities();
