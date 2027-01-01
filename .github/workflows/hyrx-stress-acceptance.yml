@@ -37,15 +37,22 @@ jobs:
           pixi-version: v0.84.1
           cache: true
 
-      - name: Compile stress harness sources
-        run: python3 -m py_compile benchmarks/stress/*.py
+      - name: Set up Python for the external AMQP client
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
 
       - name: Install pinned Pika for live AMQP scenarios
-        run: python3 -m pip install "pika==1.4.4"
+        run: python -m pip install "pika==1.4.4"
+
+      - name: Compile stress harness sources
+        run: python -m py_compile benchmarks/stress/*.py
 
       - name: Run bounded broker failure scenarios
+        env:
+          PYTHONPATH: ${{ env.PYTHONPATH }}
         run: |
-          pixi run python benchmarks/stress/harness.py \
+          PYTHONPATH="$(python -c 'import site; print(site.getsitepackages()[0])')" pixi run python benchmarks/stress/harness.py \
             --broker hyrx \
             --skip-workloads \
             --scenarios consumer_storm,queue_exhaustion,rapid_reconnect,malformed_frame \
