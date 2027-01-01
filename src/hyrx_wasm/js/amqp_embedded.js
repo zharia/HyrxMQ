@@ -459,7 +459,7 @@ export class AMQPEmbeddedChannel {
       const options = consumerTag ? maybeOptions : deliveryTagOrOptions;
       const multiple = options?.multiple === true;
       const targets = [...this.pendingDeliveries.entries()]
-        .filter(([tag, item]) => (multiple ? tag <= deliveryTag : tag === deliveryTag) &&
+        .filter(([tag, item]) => (multiple ? (deliveryTag === 0n || tag <= deliveryTag) : tag === deliveryTag) &&
           (!consumerTag || item.consumerTag === consumerTag));
       if (!targets.length) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Delivery tag is not outstanding on this channel', 60, 80);
       for (const [tag, item] of targets) {
@@ -498,7 +498,7 @@ export class AMQPEmbeddedChannel {
       if (requeue !== true) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Dead-letter semantics are not implemented by the embedded engine', 60, 120);
       const target = BigInt(deliveryTag);
       const targets = [...this.pendingDeliveries.entries()]
-        .filter(([tag]) => multiple ? tag <= target : tag === target);
+        .filter(([tag]) => multiple ? (target === 0n || tag <= target) : tag === target);
       if (!targets.length) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Delivery tag is not outstanding on this channel', 60, 120);
       for (const [tag, item] of targets) {
         if (!this.engine.reject(item.consumerId, item.engineTag)) {
