@@ -301,19 +301,20 @@ finished successfully. The legacy persistence FFI workflow is manual-only.
 - **Evidence:** an interop matrix report per client × feature.
 
 ### M6.2 Long-running reconnect / failover
-- **Status:** IMPLEMENTED; CI qualification pending.
-- **Gap addressed:** added `scripts/interop/restart_reconnect_churn.py`. It
-  drives a real Pika client through ten Docker broker restarts, verifies each
-  pre-restart queue disappears (the required volatile-state boundary), then
-  reconnects, recreates topology and completes publish/get/ack before and
-  after the churn sequence.
-- **Automation:** `.github/workflows/hyrx-reconnect-churn.yml` builds the
-  production image and runs the bounded churn qualification on push/manual
-  dispatch. The workflow result must be green before this item is marked PASS.
-- **Remaining acceptance:** extend the sustained restart/churn run to the
-  complete supported client matrix once M6.1 automation is in place; retain
-  the machine-readable run report and verify delivery-tag/redelivery behaviour
-  for interrupted in-flight deliveries.
+- **Status:** PASS — Pika baseline; cross-client completion NOT PROVEN.
+- **Implementation:** `scripts/interop/restart_reconnect_churn.py` drives a
+  real Pika 1.4.4 client through ten Docker broker restarts, verifies the
+  pre-restart queue disappears after every replacement, reconnects, recreates
+  topology and completes publish/get/ack. An eleventh round proves useful work
+  resumes after the final restart.
+- **Evidence:** [M6.2 restart/reconnect churn report](reports/M6.2_RESTART_RECONNECT_CHURN.md)
+  and [GitHub Actions run #1](https://github.com/zharia/HyrxMQ/actions/runs/53130006190)
+  both record PASS.
+- **Remaining acceptance:** repeat the churn qualification for Node
+  `amqplib`, RabbitMQ Java and Go `amqp091-go` as part of M6.1; test
+  unacknowledged in-flight delivery, redelivery flags, delivery-tag reset and
+  ordering under disconnects. This result does not imply clustering or
+  cross-node failover.
 
 ---
 
