@@ -219,6 +219,7 @@ and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions
 **Gate:** G (Performance)
 
 ### M4.1 Close the 25 ownership-bound cells
+- **Status:** OPEN — competitive optimisation; not a first-release blocker unless the PR5 capacity envelope requires it.
 - **Gap:** HyrxMQ is behind in 25 of 80 cells (all ≤1.31×): fanout (per-destination
   payload copy), small-payload pubget (per-get dict churn), large-payload
   publish (the single codec→payload memcpy), 256 KiB pubget.
@@ -229,6 +230,7 @@ and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions
 - **Evidence:** `REPORT_*.md` with no cell behind.
 
 ### M4.2 Multi-core serving (`SO_REUSEPORT`)
+- **Status:** DEFERRED — conditional on the measured PR5 workload envelope; do not introduce shared-state concurrency merely to satisfy this historical target.
 - **Gap:** serving is single-threaded; throughput plateaus at high concurrency
   while multi-threaded brokers keep scaling. `flare` already exposes
   `SO_REUSEPORT`.
@@ -238,6 +240,7 @@ and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions
 - **Evidence:** scaling curves to 64+ connections.
 
 ### M4.3 Per-connection queue merge
+- **Status:** IMPLEMENTED AND VALIDATED on its owning workstream; benchmark claim is limited to the isolated Router.consume() path described below.
 - **Gap:** the pubget cost is dominated in part by repeated consumer+queue
   lookups. The former `contains()` + `[]` sequence performed two probes for
   each membership/read pair.
