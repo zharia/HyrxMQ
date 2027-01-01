@@ -151,6 +151,28 @@ public class JavaInterop {
                 }
             }
 
+            // ---- basic.reject(requeue=true) and redelivery flag ----
+            final String rejectQueue = "java-reject-q";
+            final String rejectBody = "java-reject-redelivery";
+            ch.queueDeclare(rejectQueue, false, true, true, (Map<String, Object>) null);
+            ch.basicPublish("", rejectQueue, null, rejectBody.getBytes(StandardCharsets.UTF_8));
+            GetResponse firstReject = ch.basicGet(rejectQueue, false);
+            if (firstReject == null) {
+                fail("reject basic.get returned empty after publish");
+            } else {
+                ch.basicReject(firstReject.getEnvelope().getDeliveryTag(), true);
+                GetResponse redelivery = ch.basicGet(rejectQueue, false);
+                if (redelivery == null) {
+                    fail("basic.reject(requeue=true) did not requeue message");
+                } else {
+                    String redeliveredBody = new String(redelivery.getBody(), StandardCharsets.UTF_8);
+                    if (!rejectBody.equals(redeliveredBody)) fail("reject redelivery body mismatch");
+                    if (!redelivery.getEnvelope().isRedeliver()) fail("reject redelivery flag was not set");
+                    ch.basicAck(redelivery.getEnvelope().getDeliveryTag(), false);
+                    note("basic.reject(requeue=true) redelivered the same body with redelivered=true");
+                }
+            }
+
             // ---- basic.return for a mandatory unroutable publish ----
             final AtomicReference<AMQP.BasicProperties> returnedProps = new AtomicReference<>();
             final AtomicReference<Integer> returnedCode = new AtomicReference<>();
