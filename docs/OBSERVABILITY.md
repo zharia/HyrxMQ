@@ -20,6 +20,9 @@ The JSON and Prometheus formatters expose these current fields:
 | Open AMQP channels | Implemented gauge, from per-connection channel ownership |
 | Published, delivered, acknowledged and rejected messages | Implemented counters |
 | Active and refused connections | Implemented gauge/counter |
+| AMQP transport bytes received/sent | Implemented counters at the listener boundary; includes protocol header, frames and heartbeats, but excludes TCP/TLS record overhead |
+| In-flight publish reassembly bytes | Implemented gauge for declared body bytes currently being assembled |
+| In-flight publish admission ceiling | Implemented gauge exposing the configured max_memory_bytes limit |
 | Content errors | Implemented counter |
 | Queue-capacity rejection | Implemented counter |
 | Memory-admission rejection | Implemented counter |
@@ -28,8 +31,15 @@ The JSON and Prometheus formatters expose these current fields:
 | Publish and consume latency | Implemented fixed-bucket histograms, count and sum |
 
 The broker service wires `channels`, `messages_unacked`, `auth_failures`,
-`memory_rejections` and `queue_rejections` into the live status snapshot.
-The listener overlays active/refused connection and content-error counters.
+`memory_rejections`, `queue_rejections`, `inflight_publish_bytes` and
+`inflight_publish_bytes_limit` into the live status snapshot. The listener
+overlays active/refused connection, transport-byte and content-error counters.
+The byte counters measure AMQP octets at the transport contract boundary:
+the protocol header, frames and heartbeat traffic are included, while
+underlying TCP/IP and TLS record overhead is excluded. The in-flight gauges
+report declared body bytes under reassembly and the configured memory
+admission ceiling; they are not a measure of total process RSS.
+
 The corresponding formatter fields are exercised with non-zero values by
 `tests/phase10/metrics_export_test.mojo`, not merely checked at their default
 zero values. The same regression checks the histogram exposition boundaries.
@@ -38,7 +48,7 @@ zero values. The same regression checks the histogram exposition boundaries.
 
 The following are not currently represented by distinct broker metrics:
 
-- raw bytes in/out by listener or connection;
+- per-connection byte breakdowns (aggregate listener counters are exposed);
 - total routed-message counts as a separate measure from published/delivered;
 - redelivery counts and nack/reject reason breakdowns;
 - publisher-confirm counters and confirm latency;
