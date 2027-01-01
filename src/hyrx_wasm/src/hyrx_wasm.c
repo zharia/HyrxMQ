@@ -462,8 +462,8 @@ uint32_t hyrx_read_delivery_content_properties(
     uint32_t size = 0;
     const uint8_t *data = hyrx_message_content_properties(message, &size);
     if (size == 0) { hyrx_set_error(HYRX_WASM_ERROR_NONE); return 0; }
-    if (!out_buf) { hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT); return 0; }
-    if (buf_len < size) { hyrx_set_error(HYRX_WASM_ERROR_BUFFER_TOO_SMALL); return 0; }
+    if (!out_buf) { hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT); return size; }
+    if (buf_len < size) { hyrx_set_error(HYRX_WASM_ERROR_BUFFER_TOO_SMALL); return size; }
     memcpy(out_buf, data, size);
     hyrx_set_error(HYRX_WASM_ERROR_NONE);
     return size;
