@@ -828,7 +828,8 @@ export class AMQPWebSocketChannel {
     while (true) {
       const frame = await this.client._nextEventFrame(this.id, frame => {
         const method = methodTuple(frame);
-        return method?.[0] === 60 && [50, 80, 120].includes(method[1]);
+        return (method?.[0] === 60 && method[1] === 50) ||
+          (method?.[0] === 85 && (method[1] === 80 || method[1] === 120));
       });
       if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
       if (frame.type !== AMQP_FRAME.METHOD || frame.channel !== this.id) {
@@ -842,8 +843,8 @@ export class AMQPWebSocketChannel {
         this.returnedMessages.push(await this.nextReturn());
         continue;
       }
-      if (classId !== 60 || (methodId !== 80 && methodId !== 120)) {
-        throw new AMQPError(AMQP_REPLY.COMMAND_INVALID, 'Expected basic.ack or basic.nack publisher confirm', classId, methodId, 'channel');
+      if (classId !== 85 || (methodId !== 80 && methodId !== 120)) {
+        throw new AMQPError(AMQP_REPLY.COMMAND_INVALID, 'Expected confirm.ack or confirm.nack publisher confirm', classId, methodId, 'channel');
       }
       const deliveryTag = reader.u64();
       const multiple = (reader.u8() & 1) !== 0;
