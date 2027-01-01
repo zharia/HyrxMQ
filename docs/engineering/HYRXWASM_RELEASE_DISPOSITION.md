@@ -2,7 +2,7 @@
 
 **Assessment date:** 1 January 2027  
 **Component:** HyrxWASM ABI 1.2  
-**Disposition:** component-level qualification is substantially evidenced within the stated test envelope; production deployment approval remains withheld pending explicit deployment requirements and the latest source CI result.
+**Disposition:** component-level qualification is substantially evidenced within the stated test envelope; production deployment approval remains withheld pending explicit deployment requirements; the latest source CI is green.
 
 ## Decision summary
 
@@ -71,7 +71,7 @@ The outstanding items are deployment/product decisions requiring owner input, pl
 
 ## Updated disposition after CI #531091
 
-The ABI-08/09 and ABI-10 source increments are now fully green across all four repository jobs. Native regression and ASan/UBSan each report 15 passing tests. The 50,000-cycle smoke and 250,000-cycle soak both pass; the 250,000-cycle soak took 1,885.0 ms with 1,900,544 bytes stable post-warm-up linear memory. Bounded 16 MiB exhaustion/recovery passed with 14 allocations and 7 reuse operations at 15,990,784 bytes. Browser builds passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. The Router and persistent broker-image jobs passed.
+The ABI-08/09 and ABI-10 source increments are now fully green across all four repository jobs. Native regression and ASan/UBSan each report 15 passing tests. The 50,000-cycle smoke and 250,000-cycle soak both pass; the 250,000-cycle soak took 1,282.8 ms with 1,900,544 bytes stable post-warm-up linear memory. Bounded 16 MiB exhaustion/recovery passed with 14 allocations and 7 reuse operations at 15,990,784 bytes. Browser builds passed Chromium 161.0.8219.4, Firefox 162.0.1 and WebKit 27.2. The Router and persistent broker-image jobs passed.
 
 The remaining component work is now deliberately narrower: close selected per-export ABI edge partitions where the contract warrants them, decide whether a bounded FSM-04 sequence model adds value beyond the complete public allocation-site sweeps, and retain the explicit two-queue exhaustive topology bound rather than expanding it without a concrete need. Production deployment approval remains withheld pending the application/browser/session/memory/concurrency inputs listed above.
 
