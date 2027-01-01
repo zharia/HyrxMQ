@@ -5,7 +5,7 @@
 #ifndef HYRX_WASM_H
 #define HYRX_WASM_H
 #include "freestanding.h"
-#define HYRX_WASM_ABI_VERSION 0x00010004u
+#define HYRX_WASM_ABI_VERSION 0x00010005u
 typedef enum {
     HYRX_WASM_ERROR_NONE = 0,
     HYRX_WASM_ERROR_NOT_INITIALIZED = 1,
@@ -62,6 +62,7 @@ uint32_t hyrx_read_delivery_content_properties(uint64_t consumer_id, uint64_t de
 uint32_t hyrx_read_delivery_headers(uint64_t consumer_id, uint64_t delivery_tag, uint8_t *out_buf, uint32_t buf_len);
 int hyrx_acknowledge(uint64_t consumer_id, uint64_t delivery_tag);
 int hyrx_reject(uint64_t consumer_id, uint64_t delivery_tag);
+int hyrx_discard(uint64_t consumer_id, uint64_t delivery_tag);
 int hyrx_unregister_consumer(uint64_t consumer_id);
 void hyrx_stats(uint64_t *published, uint64_t *delivered, uint64_t *acknowledged, uint64_t *rejected, uint32_t *queues, uint32_t *consumers);
 uint32_t hyrx_get_queue_depth(const char *name);
