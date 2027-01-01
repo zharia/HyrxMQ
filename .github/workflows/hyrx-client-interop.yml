@@ -78,3 +78,8 @@ jobs:
         env:
           HYRXMQ_PORT: "5699"
         run: python scripts/interop/pika_content.py hyrx
+
+      - name: Run Pika asynchronous consumer-push suite
+        env:
+          HYRXMQ_PORT: "5701"
+        run: python scripts/interop/pika_push.py
