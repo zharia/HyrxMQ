@@ -644,8 +644,8 @@ struct HyrxMQConfig:
             raise "config: port out of range"
         if self.max_connections <= 0:
             raise "config: max_connections must be positive"
-        if self.frame_max <= 0:
-            raise "config: frame_max must be positive"
+        if self.frame_max < 4096:
+            raise "config: frame_max must be at least the AMQP frame_min 4096"
         if self.default_queue_capacity <= 0:
             raise "config: default_queue_capacity must be positive"
         if self.heartbeat_secs < 0:
