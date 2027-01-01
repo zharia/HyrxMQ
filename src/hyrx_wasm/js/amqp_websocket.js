@@ -1,4 +1,4 @@
-import { AMQPFrameParser, encodeFrame, encodeProtocolHeader } from './amqp_frame_codec.js';
+import { AMQP_FRAME, AMQPFrameParser, encodeFrame, encodeProtocolHeader } from './amqp_frame_codec.js';
 
 /**
  * RFC 7395 WebSocket byte transport for AMQP 0-9-1.
@@ -79,6 +79,11 @@ export class AMQPWebSocketTransport {
   }
 
 
+  startHeartbeatMonitoring() {
+    this.monitorHeartbeats = this.heartbeatSeconds > 0;
+    this.lastReceivedAt = Date.now();
+  }
+
   onFrame(listener) {
     if (typeof listener !== 'function') throw new TypeError('frame listener must be a function');
     this.listeners.add(listener);
@@ -141,6 +146,7 @@ export class AMQPWebSocketFrameStream {
     this.state = 'idle';
     this.heartbeatTimer = null;
     this.heartbeatSeconds = 0;
+    this.monitorHeartbeats = false;
     this.lastSentAt = Date.now();
     this.lastReceivedAt = Date.now();
     this.removeRawListener = transport.onFrame((bytes, detail) => {
@@ -193,7 +199,7 @@ export class AMQPWebSocketFrameStream {
     this.heartbeatTimer = setInterval(() => {
       if (this.state !== 'open') return;
       const now = Date.now();
-      if (now - this.lastReceivedAt >= seconds * 2000) {
+      if (this.monitorHeartbeats && now - this.lastReceivedAt >= seconds * 2000) {
         this._fail(new Error('AMQP heartbeat timeout'));
         return;
       }
