@@ -48,6 +48,9 @@ jobs:
       - name: Compile stress harness sources
         run: python -m py_compile benchmarks/stress/*.py
 
+      - name: Build the production-shaped volatile broker image
+        run: docker build --tag hyrxmq:stress-test .
+
       - name: Run bounded broker failure scenarios
         env:
           PYTHONPATH: ${{ env.PYTHONPATH }}
