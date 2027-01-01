@@ -19,7 +19,7 @@ claim.
 | Node `amqplib` — QoS enforcement, publish/consume/ack, basic.get/get-empty, nack/reject requeue, confirms, mandatory return, multiple consumers, transactions | `scripts/interop/node_interop.js` | PASS in [run #42](https://github.com/zharia/HyrxMQ/actions/runs/53147456628). |
 | RabbitMQ Java client — QoS enforcement, publish/consume/ack, basic.get/get-empty, nack/reject requeue, confirms, mandatory return, multiple consumers, transactions | `scripts/interop/JavaInterop.java` | PASS in [run #42](https://github.com/zharia/HyrxMQ/actions/runs/53147456628); summary counter corrected in `041d887`. |
 | Go `amqp091-go` — QoS enforcement, publish/consume/ack, basic.get/get-empty, nack/reject requeue, confirms, mandatory return, multiple consumers, transactions | `scripts/interop/go_interop/main.go` | PASS in [run #42](https://github.com/zharia/HyrxMQ/actions/runs/53147456628). |
-| Silent-peer heartbeat expiry | `scripts/heartbeat_silent_peer.py` | Live Docker qualification passed in fast CI #513/#514. |
+| Silent-peer heartbeat expiry | `scripts/heartbeat_silent_peer.py` | Live Docker qualification passed in fast CI #535; external-client idle heartbeat liveness passed for Node, Java, Go and Pika (2s negotiated; 5.5s idle) in [interop run #54](https://github.com/zharia/HyrxMQ/actions/runs/53149984731). |
 | Per-client heartbeat liveness | Node, Java, Go and Pika | PASS in [run #53](https://github.com/zharia/HyrxMQ/actions/runs/53148907270): 2s negotiated heartbeat, 5.5s idle, passive RPC succeeds on original connection. |
 | Restart / reconnect | `scripts/interop/restart_reconnect_churn.py`, `restart_reconnect_clients.py` | Pika 1.4.4: ten cycles; Node, Java and Go: three manual reconnect cycles each, all PASS in [run #53](https://github.com/zharia/HyrxMQ/actions/runs/53148907270). Automatic client recovery and in-flight unacked disconnect semantics remain NOT PROVEN. |
 | QoS prefetch enforcement | Node, Java, Go and Pika | PASS in [extended run #24](https://github.com/zharia/HyrxMQ/actions/runs/53141021246); one unacknowledged delivery at a time, with the next delivery released after ack. |
@@ -28,6 +28,9 @@ claim.
 
 
 **Expanded feature receipt — 1 January 2027:** [run #42](https://github.com/zharia/HyrxMQ/actions/runs/53147456628) passed the full multi-client workflow. Transactions and multiple consumers per connection passed for Node, Java, Go and Pika. Pika publisher confirms and mandatory unroutable returns (reply code 312) passed; Pika lifecycle passed 24/24. The same run passed structured stdout logging/redaction/correlation and bounded active-peer plaintext TCP shutdown probes.
+
+
+**Four-client heartbeat and reconnect receipt — 1 January 2027:** [run #54](https://github.com/zharia/HyrxMQ/actions/runs/53149984731) passed 2-second heartbeat negotiation with a 5.5-second idle interval and a subsequent passive AMQP operation for Node, Java, Go and Pika. In the same workflow, Node, Java and Go each passed three broker replacements; each cycle proved volatile topology loss (404) and reran the full client's AMQP suite against the replacement process. Pika lifecycle passed 25/25 assertions. Automatic library-managed recovery is deliberately not inferred from these fresh-connection tests.
 
 The first multi-client workflow run exposed a build-runtime packaging defect:
 the Pixi listener task did not copy `vendor/libflare_tls.so` into `build/`.
@@ -41,8 +44,9 @@ fixed in commit `041d887`, and a subsequent run includes that fix plus Pika's
 asynchronous-push probe.
 
 Feature cells not listed as PASS remain NOT PROVEN for that client. Current
-gaps include TLS/mTLS, per-client heartbeat liveness (under qualification in
-run #43/#48), automatic client recovery and Node/Java/Go broker-restart churn.
+gaps include per-client TLS/mTLS qualification (in run #66), automatic client
+recovery, unacknowledged in-flight delivery at the exact disconnect instant,
+and delivery ordering under concurrent publishers.
 
 ---
 
