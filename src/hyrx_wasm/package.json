@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./js/hyrx.js",
-    "./amqp": "./js/amqp_semantics.js"
+    "./amqp": "./js/amqp_semantics.js",
+    "./amqp/field-codec": "./js/amqp_field_codec.js"
   },
   "files": [
     "js/",
@@ -20,7 +21,7 @@
     "test": "cd ../.. && make -C src/hyrx_wasm test",
     "serve": "cd dist && python3 -m http.server 8080",
     "test:wasm": "cd ../.. && make -C src/hyrx_wasm test-wasm",
-    "test:semantics": "node --test tests/amqp_semantics.test.mjs"
+    "test:semantics": "node --test tests/amqp_semantics.test.mjs tests/amqp_field_codec.test.mjs"
   },
   "keywords": [
     "wasm",
