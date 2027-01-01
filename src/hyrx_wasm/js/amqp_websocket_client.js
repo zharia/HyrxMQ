@@ -843,7 +843,6 @@ export class AMQPWebSocketChannel {
       const classId = reader.u16();
       const methodId = reader.u16();
       if (classId === 60 && methodId === 50) {
-        this.client._queueAsyncFrame(this.id, frame, true);
         this.returnedMessages.push(await this._readReturnedMessage(frame));
         continue;
       }
