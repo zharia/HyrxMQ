@@ -146,8 +146,7 @@ configuration and stop the broker predictably.
   first-release log-retention model; HyrxMQ does not open or rotate broker
   log files.
 - [x] Extend correlation to protocol method-dispatch and selected broker
-  operation records. Lifecycle events, method dispatch, queue declaration,
-  publish routed/rejected and ack-request records carry the same connection
+  operation records. Lifecycle events, method dispatch, queue declaration,  publish routed/rejected and ack-request records carry the same connection
   ID. The two-concurrent-session probe passed in [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710).
 - [x] Basic Prometheus and JSON status formatters expose broker health,
   queues, consumers, ready/unacked messages, channel count, published/
@@ -177,8 +176,7 @@ configuration and stop the broker predictably.
   [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710).
 - [x] Bound TLS shutdown while the serial OpenSSL read is blocked: TLS listeners
   use an async-signal-safe SIGTERM/SIGINT handler that calls `_exit(0)`.
-  The live idle-TLS-peer probe's shutdown step passed in
-  [interop run #141](https://github.com/zharia/HyrxMQ/actions/runs/53188027843).
+  The live idle-TLS-peer probe passed in [multi-client run #142](https://github.com/zharia/HyrxMQ/actions/runs/53188238517).
   This is immediate volatile-process exit and OS socket closure, not graceful
   TLS close-notify or queue drain; no queued/unacked state is preserved.
 - [x] Credential-file SIGHUP reload passed the live credential-rotation probe
@@ -188,8 +186,6 @@ configuration and stop the broker predictably.
   bounded serving dose, stop accepting, close active peers, release session
   state, then exit within three seconds. This is connection teardown, not
   queue draining; volatile and unacked state is discarded.
-- [ ] Qualify bounded termination while a TLS connection is blocked in the
-  serial TLS read path.
 - [ ] Establish resource requests/limits and capacity guidance from measured
   workloads. Test behaviour at and beyond configured limits.
 - [ ] Provide a validated, versioned configuration path. Invalid or
@@ -296,8 +292,7 @@ back a release using versioned artefacts and documented procedures.
 - [ ] Produce reproducible, versioned release binaries and container images;
   record source commit, build inputs and image digest.
 - [ ] Build and scan release artefacts; publish SBOM and vulnerability results.
-- [x] Validate manifests against Kubernetes 1.36.8, 1.37.0 and 1.38.0,
-  including commit-addressed image, security scans, SBOM, digest enforcement,
+- [x] Validate manifests against Kubernetes 1.36.8, 1.37.0 and 1.38.0,  including commit-addressed image, security scans, SBOM, digest enforcement,
   TCP listener probes, resource declaration and termination behaviour ([run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624)); no persistent volume is required.
 - [ ] Document container filesystem requirements only for executable/configuration/logging concerns; no broker-state volume or fsync contract exists.
 - [ ] Qualify fresh install, restart and pod reschedule, confirming that broker state starts empty after process replacement.
