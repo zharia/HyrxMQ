@@ -519,6 +519,18 @@ assert.equal(wasmExports.hyrx_delivery_message_id(BigInt(abiConsumer), BigInt(ab
 assert.equal(wasmExports.hyrx_delivery_count(BigInt(abiConsumer), BigInt(abiTag)), 1);
 const abiPropertySize = wasmExports.hyrx_delivery_content_properties_size(BigInt(abiConsumer), BigInt(abiTag));
 assert.ok(abiPropertySize > 0);
+assert.equal(wasmExports.hyrx_read_delivery_content_properties(
+  BigInt(abiConsumer), BigInt(abiTag), 0, abiPropertySize), abiPropertySize);
+assert.equal(wasmExports.hyrx_last_error(), 2);
+const tooSmallProperties = wasmExports.hyrx_alloc(abiPropertySize);
+assert.ok(tooSmallProperties > 0);
+new Uint8Array(wasmExports.memory.buffer, tooSmallProperties, abiPropertySize).fill(0xa5);
+assert.equal(wasmExports.hyrx_read_delivery_content_properties(
+  BigInt(abiConsumer), BigInt(abiTag), tooSmallProperties, abiPropertySize - 1), abiPropertySize);
+assert.equal(wasmExports.hyrx_last_error(), 13);
+assert.ok(new Uint8Array(wasmExports.memory.buffer, tooSmallProperties, abiPropertySize)
+  .every(byte => byte === 0xa5), 'short content-property buffer must not be partially written');
+wasmExports.hyrx_free(tooSmallProperties);
 const abiPropertyPointer = wasmExports.hyrx_alloc(abiPropertySize);
 assert.ok(abiPropertyPointer > 0);
 assert.equal(wasmExports.hyrx_read_delivery_content_properties(
@@ -1441,6 +1453,9 @@ assert.equal(wasmExports.hyrx_payload_size(BigInt(consumer), BigInt(emptyTag)), 
 assert.equal(wasmExports.hyrx_delivery_message_id(BigInt(consumer), BigInt(emptyTag)), 0n);
 assert.equal(wasmExports.hyrx_delivery_count(BigInt(consumer), BigInt(emptyTag)), 1);
 assert.equal(wasmExports.hyrx_delivery_headers_size(BigInt(consumer), BigInt(emptyTag)), 0);
+assert.equal(wasmExports.hyrx_delivery_content_properties_size(BigInt(consumer), BigInt(emptyTag)), 0);
+assert.equal(wasmExports.hyrx_read_delivery_content_properties(BigInt(consumer), BigInt(emptyTag), 0, 0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 0);
 assert.equal(wasmExports.hyrx_read_payload(BigInt(consumer), BigInt(emptyTag), 0, 0), 0);
 assert.equal(wasmExports.hyrx_last_error(), 0,
   'a valid empty payload must succeed without requiring an output buffer');
