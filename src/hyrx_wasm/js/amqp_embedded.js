@@ -32,7 +32,10 @@ export class AMQPEmbeddedConnection {
       messageHeadersFieldTable: true,
       queueArguments: false,
       bindingArguments: false,
-      exchangeArguments: false
+      exchangeArguments: false,
+      publisherConfirms: true,
+      mandatoryReturns: true,
+      transactions: false
     });
   }
 
@@ -75,6 +78,8 @@ export class AMQPEmbeddedChannel {
     this.consumers = new Map();
     this.nextConsumerTag = 1;
     this.exchangeTypes = connection.exchangeTypes;
+    this.confirmMode = false;
+    this.publishSequence = 0n;
   }
 
   declareExchange(name, type = 'direct', options = {}) {
@@ -166,6 +171,17 @@ export class AMQPEmbeddedChannel {
     });
   }
 
+  confirmSelect() {
+    this._assertOpen();
+    this.confirmMode = true;
+    return true;
+  }
+
+  waitForConfirms() {
+    this._assertOpen();
+    return true; // Embedded publish operations complete synchronously.
+  }
+
   publish(exchange, routingKey, body, { mandatory = false, properties = {} } = {}) {
     return this._operation(() => {
       if (mandatory) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Mandatory returns are not implemented by the embedded engine', 60, 40);
@@ -180,7 +196,16 @@ export class AMQPEmbeddedChannel {
         ? this.engine.publishToQueue(routingKey, canonical.body, routingKey, metadata)
         : this.engine.publish(routingKey, canonical.body, exchange, metadata);
       // AMQP basic.publish silently discards an unroutable message unless mandatory is set.
-      return { routed: count };
+      const returned = mandatory && count === 0 ? Object.freeze({
+        replyCode: AMQP_REPLY.NO_ROUTE,
+        replyText: 'NO_ROUTE',
+        exchange,
+        routingKey,
+        body: canonical.body.slice(),
+        properties: canonical.properties
+      }) : null;
+      const confirm = this.confirmMode ? Object.freeze({ sequence: ++this.publishSequence, ack: true }) : null;
+      return Object.freeze({ routed: count, returned, confirm });
     });
   }
 
