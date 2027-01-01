@@ -484,9 +484,9 @@ export class AMQPEmbeddedChannel {
         for (const binding of this.headersBindings.get(exchange) ?? []) {
           if (headerBindingMatches(binding, headers)) destinations.add(binding.queue);
         }
-        for (const queue of destinations) {
-          count += this.engine.publishToQueue(routingKey, canonical.body, queue, metadata);
-        }
+        count = destinations.size
+          ? this.engine.publishToQueues(routingKey, canonical.body, [...destinations], metadata)
+          : 0;
       } else {
         count = this.engine.publish(routingKey, canonical.body, exchange, metadata);
       }
