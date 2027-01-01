@@ -202,6 +202,27 @@ def main():
         except Exception as e:
             record("redelivery observed", False, "%s: %s" % (type(e).__name__, e))
 
+        # 14 basic.reject(requeue=True) on C, then verify redelivery flag.
+        try:
+            ch.basic_publish(exchange=EXCH, routing_key=RK, body=b"body-C")
+            got = next(gen)
+            assert got is not None, "no delivery for C (timed out)"
+            delivery_C = got[0]
+            assert got[2] == b"body-C", "body-C mismatch before reject"
+            ch.basic_reject(delivery_C.delivery_tag, requeue=True)
+            got2 = next(gen)
+            assert got2 is not None, "no redelivery after basic.reject"
+            method3, _p3, body3 = got2
+            ok = body3 == b"body-C" and method3.redelivered is True
+            record("basic.reject(requeue=True) redelivery", ok,
+                   "body=%r redelivered=%s" % (body3, method3.redelivered))
+            if ok:
+                ch.basic_ack(method3.delivery_tag)
+                conn.process_data_events(time_limit=1)
+        except Exception as e:
+            record("basic.reject(requeue=True) redelivery", False,
+                   "%s: %s" % (type(e).__name__, e))
+
         # 15 channel close
         try:
             if ch.is_open:
