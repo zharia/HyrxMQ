@@ -169,7 +169,8 @@ The figures above are **measured historical baselines**, not release guarantees.
   environment overrides and a no-bind `hyrxmq-listen config validate`
   command are implemented. The end-to-end validation probe is wired into
   [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523);
-  the configuration acceptance step passed.
+  the configuration acceptance step passed. A live-listener regression for
+  versioned-file versus positional-port precedence is pending [fast CI #703](https://github.com/zharia/HyrxMQ/actions/runs/53192387402).
 - **Product state model:** messages and broker topology are volatile and exist only for the running process. Persistence, WAL/journal storage, checkpointing and restart recovery are explicitly outside product scope; legacy persistence experiments are not supported product features.
 - **Performance:** see the benchmark dashboard above for separate Hyrx Core and HyrxMQ results, methodology and limitations.
 - **Kubernetes:** manifests validated live on kind (probes, rollout,
