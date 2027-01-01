@@ -505,3 +505,11 @@ Mock-broker tests exercise the handshake, channel opening, close sequence and re
 ### Current ABI and CI qualification checkpoint
 
 The public C ABI is now version 1.3 with 39 exports. Rows 36–39 in `HYRXWASM_ABI_QUALIFICATION_MATRIX.md` cover content-property publish/read. The latest implementation changes are wired into the HyrxWASM CI job; the run must pass before these rows are marked CI-qualified. No CI pass is claimed in this checkpoint.
+
+### M1/M7 implementation update — ABI 1.3 and connection bootstrap
+
+The Basic content-property model is now integrated with the WASM message ABI (1.3/39 exports). The message envelope stores encoded Basic content headers, and cloning/delivery preserve them. The JS facade exposes decoded Basic properties and typed field-table headers. Native and actual-WASM tests cover round-trip, ownership, short-buffer no-write, invalid-delivery sentinels, the 1 MiB cap and allocation-failure rollback.
+
+The WebSocket client now completes the AMQP 0-9-1 connection bootstrap and channel-open handshake over RFC 7395: protocol header, SASL PLAIN start/start-ok, tune/tune-ok, connection open/open-ok and channel open/open-ok. Mock-broker tests exercise the negotiation and refusal of unsupported SASL.
+
+**Milestone status remains:** M1 implementation advanced; normative/differential qualification pending. M7 PARTIAL; no complete exchange/queue/basic method surface, delivery dispatch, heartbeat scheduler or live WSS broker/browser qualification. M2/M3 remain partial, M4 and M6 remain unstarted, and M5/M8 remain partial.
