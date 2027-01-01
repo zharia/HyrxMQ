@@ -111,9 +111,10 @@ be explicit and risk-owned.
 **Outcome:** operators can start, inspect, diagnose, reload supported
 configuration and stop the broker predictably.
 
-- [ ] Implement or explicitly defer concurrent listener tiers. The release
-  profile must state which of TCP, UDS, WSS and admin HTTP can coexist in one
-  process; the current one-tier serving limitation must not be hidden.
+- [x] Concurrent listener tiers explicitly deferred for the first release:
+  the bounded profile promises one AMQP TCP serving tier only. UDS, WSS and
+  admin HTTP are not promised to coexist in one process (DP-10). Reopen only
+  if a later release profile advertises multi-tier operation.
 - [ ] Complete structured log sinks and rotation, with per-connection
   correlation propagated through protocol and broker execution paths.
 - [ ] Verify metrics cover broker health, connections, channels, queues,
@@ -130,8 +131,9 @@ configuration and stop the broker predictably.
 - [ ] Provide a validated, versioned configuration path. Invalid or
   contradictory configuration must prevent readiness; document every
   restart-required setting and supported hot reload.
-- [ ] Test concurrent admin and AMQP activity and shutdown races for the
-  chosen serving model.
+- [x] Concurrent admin/AMQP testing is not applicable to the first-release
+  profile because no in-process admin HTTP tier is exposed (DP-10). Continue
+  to test graceful shutdown of the single supported AMQP serving tier.
 
 **Exit evidence:** operator runbook, configuration reference, log/metrics
 examples, health/readiness probes, shutdown qualification and resource
