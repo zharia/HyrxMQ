@@ -409,8 +409,10 @@ struct WsClient:
         self.raw_send(ws_upgrade_request(resource, origin^, protocol))
 
     def send_ws_bin(mut self, var payload: List[UInt8]) raises:
-        var sent = self.conn.send_bytes(client_ws_bin(payload^))
-        check(sent > 0, "ws message fully written")
+        var wire = client_ws_bin(payload^)
+        var want = len(wire)
+        var sent = self.conn.send_bytes(wire^)
+        check(sent == want, "ws message fully written")
 
     def send_close(mut self, code: Int) raises:
         var sent = self.conn.send_bytes(client_ws_close(code))
