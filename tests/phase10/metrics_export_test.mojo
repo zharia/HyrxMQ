@@ -30,8 +30,12 @@ def known_status() -> BrokerStatus:
     s.messages_acked = 42
     s.messages_rejected = 4
     s.active_connections = 5
+    s.bytes_received = 10
+    s.bytes_sent = 11
     s.refused_connections = 6
     s.content_errors = 7
+    s.inflight_publish_bytes = 12
+    s.inflight_publish_bytes_limit = 13
     s.memory_rejections = 8
     s.queue_rejections = 2
     s.auth_failures = 9
@@ -49,6 +53,10 @@ def test_prometheus_lines() raises:
     check(text.find("hyrxmq_consumers 1") >= 0, "consumers gauge value")
     check(text.find("hyrxmq_messages_rejected 4") >= 0, "rejected message counter")
     check(text.find("hyrxmq_active_connections 5") >= 0, "active connection gauge")
+    check(text.find("hyrxmq_bytes_received_total 10") >= 0, "received AMQP byte counter")
+    check(text.find("hyrxmq_bytes_sent_total 11") >= 0, "sent AMQP byte counter")
+    check(text.find("hyrxmq_inflight_publish_bytes 12") >= 0, "in-flight publish memory gauge")
+    check(text.find("hyrxmq_inflight_publish_bytes_limit 13") >= 0, "in-flight publish memory limit gauge")
     check(text.find("hyrxmq_refused_connections 6") >= 0, "refused connection counter")
     check(text.find("hyrxmq_content_errors 7") >= 0, "content error counter")
     check(text.find("hyrxmq_memory_rejections 8") >= 0, "memory admission rejection counter")
@@ -139,7 +147,9 @@ def test_json_fields() raises:
     want += "\"messages_unacked\":3,\"channels\":2,\"messages_published\":42,"
     want += "\"messages_delivered\":42,\"messages_acked\":42,"
     want += "\"messages_rejected\":4,\"active_connections\":5,"
+    want += "\"bytes_received\":10,\"bytes_sent\":11,"
     want += "\"refused_connections\":6,\"content_errors\":7,"
+    want += "\"inflight_publish_bytes\":12,\"inflight_publish_bytes_limit\":13,"
     want += "\"memory_rejections\":8,\"queue_rejections\":2,"
     want += "\"auth_failures\":9,"
     want += "\"pool_stats\":{\"allocations\":0,"
