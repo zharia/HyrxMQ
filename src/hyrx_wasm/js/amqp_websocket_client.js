@@ -637,10 +637,16 @@ export class AMQPWebSocketChannel {
       const multiple = (reader.u8() & 1) !== 0;
       if (reader.remaining !== 0) throw new TypeError('Trailing bytes in publisher confirm');
       if (methodId === 80) {
-        if (multiple) this.confirmedThrough = deliveryTag > this.confirmedThrough ? deliveryTag : this.confirmedThrough;
+        if (multiple) {
+          const through = deliveryTag === 0n ? this.publishSequence : deliveryTag;
+          this.confirmedThrough = through > this.confirmedThrough ? through : this.confirmedThrough;
+        }
         else this.confirmedSequences.add(deliveryTag);
       } else {
-        if (multiple) this.nackedThrough = deliveryTag > this.nackedThrough ? deliveryTag : this.nackedThrough;
+        if (multiple) {
+          const through = deliveryTag === 0n ? this.publishSequence : deliveryTag;
+          this.nackedThrough = through > this.nackedThrough ? through : this.nackedThrough;
+        }
         else this.nackedSequences.add(deliveryTag);
       }
       if (target <= this.nackedThrough || this.nackedSequences.has(target)) {
