@@ -374,6 +374,7 @@ withRawStrings(['abi-publish-queue', 'abi-publish-direct', 'abi.publish.route'],
   const headers = rawBytes(headerBlob);
   const contentPropertiesBytes = encodeBasicContentHeader({ contentType: 'application/octet-stream', priority: 7 }, 3n);
   const contentProperties = rawBytes(contentPropertiesBytes);
+  const oversizedContentProperties = rawBytes(new Uint8Array(1024 * 1024 + 1));
   const maximumHeaderBytes = new TextEncoder().encode(
     Array.from({ length: 16 }, (_, index) => `key-${index}\0value-${index}\0`).join('')
   );
@@ -390,6 +391,13 @@ withRawStrings(['abi-publish-queue', 'abi-publish-direct', 'abi.publish.route'],
     assert.equal(wasmExports.hyrx_publish_to_queue_with_envelope(route, payload, 3, queue,
       0xfedcba9876543210n, headers, headerBlob.byteLength, contentProperties, contentPropertiesBytes.byteLength), 1);
     assert.equal(wasmExports.hyrx_get_queue_depth(queue), 4);
+    assert.equal(wasmExports.hyrx_publish_to_queue_with_envelope(
+      route, payload, 3, queue, 0x3333333333333333n, 0, 0,
+      oversizedContentProperties, 1024 * 1024 + 1
+    ), 0);
+    assert.equal(wasmExports.hyrx_last_error(), 10);
+    assert.equal(wasmExports.hyrx_get_queue_depth(queue), 4,
+      'oversized content properties partially published a message');
 
     for (const [routing, payloadPointer, payloadLength, exchangePointer] of [
       [0, payload, 3, exchange],
@@ -431,6 +439,7 @@ withRawStrings(['abi-publish-queue', 'abi-publish-direct', 'abi.publish.route'],
     wasmExports.hyrx_free(payload);
     wasmExports.hyrx_free(headers);
     wasmExports.hyrx_free(contentProperties);
+    wasmExports.hyrx_free(oversizedContentProperties);
     wasmExports.hyrx_free(maximumHeaders);
     wasmExports.hyrx_free(excessiveHeaders);
   }
