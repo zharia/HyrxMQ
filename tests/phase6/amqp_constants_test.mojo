@@ -118,7 +118,7 @@ def test_reply_codes() raises:
     check((REPLY_PROTOCOL_ERROR() == 502), "L66")
     check((REPLY_NOT_IMPLEMENTED() == 540), "L67")
     check((REPLY_INTERNAL_ERROR() == 541), "L68")
-    check((REPLY_RESOURCE_ERROR() == 541), "legacy alias remains stable")
+    check((REPLY_RESOURCE_ERROR() == 506), "RESOURCE_ERROR is distinct from INTERNAL_ERROR")
 
 
 def test_method_id_struct() raises:
