@@ -566,3 +566,8 @@ The WebSocket channel now permits mandatory Basic publishes and assembles basic.
 | M8 — release/handover | IN PROGRESS | Documentation is current; final qualification, version/release artefacts and handover checklist remain |
 
 The PI is **not complete**. The implementation has advanced materially beyond the M0 documentation-only checkpoint, but normative qualification and the remaining semantic/transport gaps above are release blockers. The next execution batch is CI repair/qualification for the accumulated code, followed by method/field conformance and live broker/browser interoperability.
+
+
+### M7 per-channel asynchronous event dispatch
+
+The WebSocket client now maintains separate per-channel queues and predicates for asynchronous Basic deliver, return, cancel, ack and nack frames, distinct from request/response RPC frames and content header/body frames. Events can arrive while another method is awaiting its reply without corrupting that RPC. Broker-initiated channel/connection closes are acknowledged and mapped to scoped AMQP errors. A two-channel interleaving test verifies that a cancel event on one channel does not consume another channel's event.
