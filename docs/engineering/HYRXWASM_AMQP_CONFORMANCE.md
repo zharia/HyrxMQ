@@ -74,4 +74,4 @@ The source audit and initial requirement classification are recorded in [HYRXWAS
 - The native field-table implementation is a subset, not a complete AMQP field-value algebra. It must not be represented as full typed-field support.
 - A Go benchmark client implements a TCP/WebSocket transport seam with RFC 7395 `amqp` subprotocol and `/ws` path. It is not a browser client and does not qualify the WSS milestone.
 
-The current ABI 1.2 and engine-level tests remain the embedded baseline. The requirements matrix now classifies the major semantic domains. M0 remains open until the exact normative artefact is pinned and the matrix is expanded to method/field-level traceability.
+ABI 1.3 now preserves AMQP Basic content-header bytes end-to-end through the WASM message envelope; the embedded facade and codecs are present but the protocol method surface and broker-level conformance remain incomplete. The requirements matrix now classifies the major semantic domains. M0 has immutable XML/PDF pins, SHA-256 checksums and a 6-class/53-method/122-field inventory; method/field implementation disposition, final errata crosswalk and deployed WSS verification remain open.
