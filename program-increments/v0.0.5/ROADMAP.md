@@ -330,9 +330,10 @@ and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions
   [expanded baseline run #10](https://github.com/zharia/HyrxMQ/actions/runs/53131732794),
   [Pika lifecycle run #11](https://github.com/zharia/HyrxMQ/actions/runs/53140220248),
   and [four-client nack run #15](https://github.com/zharia/HyrxMQ/actions/runs/53140405339).
-  Run #15 passed basic.nack/requeue for all four clients. New basic.reject and
-  QoS prefetch-enforcement probes are in workflow run #23; its result must be
-  recorded before those matrix cells can be promoted to PASS.
+  Run #15 passed basic.nack/requeue for all four clients. Expanded
+  [run #24](https://github.com/zharia/HyrxMQ/actions/runs/53141021246) then
+  passed QoS prefetch enforcement and basic.reject/requeue for all four clients;
+  Pika lifecycle passed 20/20 assertions. These cells are closed in the matrix.
 - **Remaining acceptance:** per-client report and machine-readable results
   for each advertised feature; do not infer untested feature cells from a
   basic publish/consume pass.
