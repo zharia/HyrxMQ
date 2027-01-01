@@ -38,12 +38,10 @@ MemoryMax=512M
 # Socket budget: one fd per connection plus listener/log fds. Keep >= the
 # broker's configured max_connections (default 1024) with headroom.
 LimitNOFILE=65536
-# Only these trees stay writable under ProtectSystem=strict: the runtime
-# socket/pid location, the durable state directory and the log directory.
+# Broker topology and messages are volatile; no state or log directory is
+# required. The runtime directory is retained for optional Unix sockets.
 RuntimeDirectory=hyrxmq
-StateDirectory=hyrxmq
-LogsDirectory=hyrxmq
-ReadWritePaths=/run/hyrxmq /var/lib/hyrxmq /var/log/hyrxmq
+ReadWritePaths=/run/hyrxmq
 
 [Install]
 WantedBy=multi-user.target
