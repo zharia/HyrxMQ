@@ -115,9 +115,9 @@ must be CI-qualified before its status is PASS.
 |-------------|--------|
 | Graceful shutdown seam | IMPLEMENTED (`AMQPListener.begin_shutdown()` / `flush_storage()` in `listener.mojo`) |
 | OS signal handlers | NOT IMPLEMENTED |
-| Hot reload | NOT IMPLEMENTED |
-| Configuration reload | NOT IMPLEMENTED |
-| Log rotation | NOT IMPLEMENTED |
+| Hot reload | PARTIAL | Credential-file reload via SIGHUP only; general broker configuration and TLS certificate reload are not implemented |
+| Configuration reload | NOT IMPLEMENTED | No general runtime configuration reload; credential-table reload is the documented exception |
+| Log rotation | NOT IMPLEMENTED | No built-in sink or rotation policy |
 
 ---
 
