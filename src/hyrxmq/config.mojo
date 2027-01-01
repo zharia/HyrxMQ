@@ -575,13 +575,49 @@ struct HyrxMQConfig:
             _ = lines.pop()
         return cfg^
 
-    # NOTE: load_from_file(path) is intentionally NOT provided. A probe of this
-    # environment's Mojo 1.0.0 stdlib found NO `os` (or `sys`) module resolvable
-    # (`from os import Dir` -> "unable to locate module 'os'"), so a real disk
-    # read is NOT AVAILABLE. Config is therefore exercised from in-memory lines;
-    # env vars / CLI args are the override path at the entry-point layer. When
-    # the stdlib lands, `load_from_file` should read bytes and delegate to
-    # `from_lines`.
+    @staticmethod
+    def from_versioned_lines(var lines: List[String]) raises -> HyrxMQConfig:
+        """Load schema-versioned configuration text.
+
+        The first-release file format requires exactly one config_version=1
+        entry. The version marker is metadata and is not passed to apply().
+        Every other key follows the same typed, unknown-key-rejecting parser
+        as from_lines(); later duplicate values are deterministic last-wins.
+        """
+        var payload = List[String]()
+        var found_version = False
+        for i in range(len(lines)):
+            var raw = String(lines[i])
+            if _is_comment(raw):
+                continue
+            var pair = parse_config_line(raw)
+            if pair.key == "config_version":
+                if found_version:
+                    raise "config: duplicate config_version field"
+                found_version = True
+                if pair.value != "1":
+                    raise "config: unsupported config_version '" + pair.value + "' (supported: 1)"
+            else:
+                payload.append(raw)
+        while len(lines) > 0:
+            _ = lines.pop()
+        if not found_version:
+            raise "config: missing required config_version = 1"
+        return HyrxMQConfig.from_lines(payload^)
+
+    @staticmethod
+    def from_versioned_file(path: String) raises -> HyrxMQConfig:
+        """Read and validate a versioned config file.
+
+        Secrets are deliberately not part of this file format; credentials
+        remain in HYRXMQ_USERS or HYRXMQ_USERS_FILE.
+        """
+        var contents = open(path, "r").read()
+        var source_lines = contents.split("\\n")
+        var lines = List[String]()
+        for i in range(len(source_lines)):
+            lines.append(String(source_lines[i]))
+        return HyrxMQConfig.from_versioned_lines(lines^)
 
     def validate_production_auth(ref self) raises:
         """Reject the built-in development credential in production mode."""
