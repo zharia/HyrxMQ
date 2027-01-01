@@ -53,6 +53,9 @@ jobs:
       - name: Qualify bounded shutdown with an active TCP peer
         run: python scripts/interop/shutdown_probe.py
 
+      - name: Qualify bounded SIGTERM with an idle TLS peer in blocking read
+        run: python scripts/interop/tls_shutdown_probe.py
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
