@@ -36,6 +36,34 @@ function hasUnsupportedArguments(value) {
   return Object.keys(value).length > 0;
 }
 
+function topicRoutingMatches(pattern, routingKey) {
+  const patterns = String(pattern).split('.');
+  const keys = String(routingKey).split('.');
+  const match = (pi, ki) => {
+    while (pi < patterns.length) {
+      const part = patterns[pi];
+      if (part === '#') {
+        if (pi === patterns.length - 1) return true;
+        for (let next = ki; next <= keys.length; next++) if (match(pi + 1, next)) return true;
+        return false;
+      }
+      if (ki >= keys.length || (part !== '*' && part !== keys[ki])) return false;
+      pi++; ki++;
+    }
+    return ki === keys.length;
+  };
+  return match(0, 0);
+}
+
+function alternateExchangeName(argumentsTable) {
+  const value = argumentsTable?.get('alternate-exchange');
+  if (!value) return null;
+  if (value.type !== 'longstr') throw new AMQPError(AMQP_REPLY.PRECONDITION_FAILED, 'alternate-exchange must be a longstr', 40, 10, 'channel');
+  if (value.value instanceof Uint8Array) return new TextDecoder('utf-8', { fatal: true }).decode(value.value);
+  if (typeof value.value !== 'string') throw new AMQPError(AMQP_REPLY.PRECONDITION_FAILED, 'alternate-exchange must be UTF-8 text', 40, 10, 'channel');
+  return value.value;
+}
+
 let nextEmbeddedConnectionId = 1;
 const ENGINE_STATES = new WeakMap();
 
@@ -209,6 +237,34 @@ export class AMQPEmbeddedConnection {
     if (!metadata?.autoDelete || !metadata.hadBinding) return;
     const bindings = this.exchangeBindings.get(name) ?? this.headersBindings.get(name) ?? [];
     if (bindings.length === 0) this._deleteExchangeInternal(name);
+  }
+
+  _resolveExchange(exchange, routingKey, headers, visited = new Set()) {
+    if (visited.has(exchange)) return new Set();
+    visited.add(exchange);
+    const type = this.exchangeTypes.get(exchange);
+    if (!type) return new Set();
+    const destinations = new Set();
+    const bindings = this.exchangeBindings.get(exchange) ?? [];
+    for (const binding of bindings) {
+      const matched = type === 'fanout' ||
+        (type === 'direct' && binding.routingKey === routingKey) ||
+        (type === 'topic' && topicRoutingMatches(binding.routingKey, routingKey)) ||
+        (type === 'headers' && headerBindingMatches(binding, headers));
+      if (!matched) continue;
+      if (binding.kind === 'exchange') {
+        for (const queue of this._resolveExchange(binding.destination, routingKey, headers, new Set(visited))) destinations.add(queue);
+      } else if (binding.queue) {
+        destinations.add(binding.queue);
+      }
+    }
+    if (destinations.size === 0) {
+      const alternate = alternateExchangeName(this.exchangeMetadata.get(exchange)?.arguments);
+      if (alternate && alternate !== exchange && this.exchangeTypes.has(alternate)) {
+        for (const queue of this._resolveExchange(alternate, routingKey, headers, new Set(visited))) destinations.add(queue);
+      }
+    }
+    return destinations;
   }
 
   _assertQueueAccess(name, classId, methodId) {
