@@ -82,3 +82,10 @@ Status vocabulary:
 ## Normative method inventory
 
 The full class/method/field inventory extracted from the pinned AMQP 0-9-1 XML revision is maintained in [HYRXWASM_AMQP_METHOD_TRACEABILITY.md](HYRXWASM_AMQP_METHOD_TRACEABILITY.md). The inventory contains 6 classes, 53 methods and 122 declared method fields. It is a traceability index, not evidence of implementation or conformance; each row still requires an explicit profile disposition and executable test evidence.
+
+
+## ABI 1.3 message-property integration
+
+The canonical field-table model and Basic content-header codec are now connected to the WASM message lifecycle. The message stores opaque encoded Basic content-header bytes; queue/fanout clones copy them; the JavaScript facade reads them back and decodes all 14 Basic properties, including typed nested headers. The legacy string metadata header API remains for compatibility.
+
+This closes the prior gap where the field-table codec existed only as a standalone JavaScript utility. It does not yet expose typed field tables as queue/exchange/binding declaration arguments, nor does it implement headers-exchange routing. Those remain separate M2 acceptance items.
