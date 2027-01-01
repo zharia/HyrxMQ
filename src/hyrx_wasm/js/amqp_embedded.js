@@ -661,7 +661,7 @@ export class AMQPEmbeddedChannel {
 
   consume(queue, options = {}) {
     return this._operation(() => {
-      this._assertOptions(options, ['prefetch', 'noAck', 'exclusive', 'noLocal', 'arguments']);
+      this._assertOptions(options, ['prefetch', 'prefetchSize', 'noAck', 'exclusive', 'noLocal', 'arguments']);
       const { prefetch = this.consumerPrefetchCount, prefetchSize = this.consumerPrefetchSize, noAck = false, exclusive = false, noLocal = false, arguments: args = {} } = options;
       if (!Number.isInteger(prefetch) || prefetch < 0 || prefetch > 65535 || !Number.isSafeInteger(prefetchSize) || prefetchSize < 0 || prefetchSize > 0xffffffff) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'prefetch count/size is outside its AMQP field range', 60, 20);
       if (noLocal || hasUnsupportedArguments(args)) {
@@ -864,7 +864,7 @@ export class AMQPEmbeddedChannel {
       if (typeof requeue !== 'boolean') this._fail(AMQP_REPLY.SYNTAX_ERROR, 'requeue must be boolean', 60, 100);
       for (const [tag, item] of [...this.pendingDeliveries]) {
         this.pendingDeliveries.delete(tag);
-        if (requeue) {
+        if (requeue || item.consumerTag === null) {
           if (!this.engine.reject(item.consumerId, item.engineTag)) {
             this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Engine could not requeue a recovered delivery', 60, 100);
           }
