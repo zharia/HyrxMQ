@@ -101,3 +101,8 @@ ABI 1.5 adds hyrx_discard for reject/nack without requeue. The embedded facade n
 ## Custom WebSocket binding correction
 
 The WSS carrier in this repository transports AMQP 0-9-1, not AMQP 1.0. RFC 7395 is XMPP over WebSocket; the OASIS AMQP WebSocket Binding is for AMQP 1.0. The repository therefore defines a custom binding using the `hyrx-amqp091` subprotocol and `/ws` endpoint. Its byte-stream contract and conformance obligations are specified in [HYRXWASM_AMQP_WEBSOCKET_BINDING.md](HYRXWASM_AMQP_WEBSOCKET_BINDING.md). The former `amqp` subprotocol claim was incorrect and has been removed from the active client/server code.
+
+
+## ABI 1.6 atomic headers routing
+
+The embedded headers exchange no longer performs sequential publishToQueue calls. It resolves and deduplicates matching queues, then invokes HyrxEngine.publishToQueues, backed by hyrx_engine_publish_to_queues and the additive hyrx_publish_to_queues_with_envelope ABI export. All destination queues are preflighted and all message clones are prepared before any enqueue. Native, raw ABI and actual-WASM tests cover capacity, missing destination and clone-allocation rollback. This closes the partial-routing failure mode for headers exchanges; CI qualification is pending.
