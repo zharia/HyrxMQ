@@ -181,6 +181,16 @@ static inline int hyrx_queue_reject_for_consumer(hyrx_queue_t *q, uint64_t deliv
     return 1;
 }
 
+/// Discard a delivery without requeueing (AMQP reject/requeue=false).
+static inline int hyrx_queue_discard_for_consumer(hyrx_queue_t *q, uint64_t delivery_tag, uint64_t consumer_id) {
+    int idx = hyrx_queue_find_unacked(q, delivery_tag);
+    if (idx < 0 || q->unacked[idx].consumer_id != consumer_id) return 0;
+    hyrx_message_destroy(q->unacked[idx].msg);
+    for (uint32_t i = (uint32_t)idx; i < q->unacked_count - 1; i++) q->unacked[i] = q->unacked[i + 1];
+    q->unacked_count--;
+    return 1;
+}
+
 /// Acknowledge a direct-queue delivery (consumer identity zero).
 static inline int hyrx_queue_acknowledge(hyrx_queue_t *q, uint64_t delivery_tag) {
     return hyrx_queue_acknowledge_for_consumer(q, delivery_tag, 0);
