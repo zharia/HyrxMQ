@@ -1,6 +1,33 @@
 import { HyrxEngine } from './hyrx.js';
-import { AMQPError, AMQP_REPLY, AMQPCapabilities, basicProperties, message } from './amqp_semantics.js';
+import { AMQPError, AMQP_REPLY, AMQPCapabilities, basicProperties, fieldTable, message } from './amqp_semantics.js';
 import { encodeBasicContentHeader, decodeBasicContentHeader } from './amqp_content_header.js';
+
+
+function fieldValueEqual(left, right) {
+  if (!left || !right || left.type !== right.type) return false;
+  const a = left.value, b = right.value;
+  if (a instanceof Uint8Array && b instanceof Uint8Array) {
+    return a.length === b.length && a.every((value, index) => value === b[index]);
+  }
+  if (a instanceof Map && b instanceof Map) {
+    if (a.size !== b.size) return false;
+    for (const [key, value] of a) if (!fieldValueEqual(value, b.get(key))) return false;
+    return true;
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((value, index) => fieldValueEqual(value, b[index]));
+  }
+  return Object.is(a, b);
+}
+
+function headerBindingMatches(binding, headers) {
+  const modeValue = binding.arguments.get('x-match')?.value ?? 'all';
+  const mode = modeValue instanceof Uint8Array ? new TextDecoder('utf-8', { fatal: true }).decode(modeValue) : modeValue;
+  if (mode !== 'all' && mode !== 'any') throw new AMQPError(AMQP_REPLY.PRECONDITION_FAILED, 'x-match must be all or any', 50, 20, 'channel');
+  const criteria = [...binding.arguments].filter(([key]) => key !== 'x-match');
+  const matches = criteria.map(([key, value]) => headers.has(key) && fieldValueEqual(headers.get(key), value));
+  return mode === 'all' ? matches.every(Boolean) : matches.some(Boolean);
+}
 
 function hasUnsupportedArguments(value) {
   if (value === undefined || value === null) return false;
@@ -23,6 +50,7 @@ export class AMQPEmbeddedConnection {
     this.ownsEngine = ownsEngine;
     this.channels = new Map();
     this.exchangeTypes = new Map([['', 'direct'], ['amq.direct', 'direct'], ['amq.fanout', 'fanout'], ['amq.topic', 'topic']]);
+    this.headersBindings = new Map();
     this.nextChannelId = 1;
     this.closed = false;
     this.capabilities = new AMQPCapabilities({
@@ -31,7 +59,7 @@ export class AMQPEmbeddedConnection {
       messageProperties: true,
       messageHeadersFieldTable: true,
       queueArguments: false,
-      bindingArguments: false,
+      bindingArguments: true,
       exchangeArguments: false,
       publisherConfirms: true,
       mandatoryReturns: true,
@@ -78,6 +106,7 @@ export class AMQPEmbeddedChannel {
     this.consumers = new Map();
     this.nextConsumerTag = 1;
     this.exchangeTypes = connection.exchangeTypes;
+    this.headersBindings = connection.headersBindings;
     this.confirmMode = false;
     this.publishSequence = 0n;
   }
@@ -85,18 +114,24 @@ export class AMQPEmbeddedChannel {
   declareExchange(name, type = 'direct', options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['passive', 'durable', 'autoDelete', 'internal', 'noWait']);
-      if (type === 'headers') this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'headers exchange is not implemented by the embedded WASM engine', 40, 10);
-      if (!['direct', 'fanout', 'topic'].includes(type)) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, `Unsupported exchange type: ${type}`, 40, 10);
+      if (!['direct', 'fanout', 'topic', 'headers'].includes(type)) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, `Unsupported exchange type: ${type}`, 40, 10);
       if (options.passive) {
-        if (!this.engine.hasExchange(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${name} does not exist`, 40, 10);
+        if (!this.exchangeTypes.has(name) && !this.engine.hasExchange(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${name} does not exist`, 40, 10);
+        const existingType = this.exchangeTypes.get(name);
+        if (existingType && existingType !== type) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Passive exchange declaration has an inequivalent type', 40, 10);
         return { exchange: name };
       }
       if (options.durable || options.autoDelete || options.internal || options.noWait) {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Durability, auto-delete, internal and no-wait exchange flags are outside the volatile embedded profile', 40, 10);
       }
-      if (this.engine.hasExchange(name)) {
+      if (this.exchangeTypes.has(name) || this.engine.hasExchange(name)) {
         const existingType = this.exchangeTypes.get(name);
         if (existingType !== type) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Exchange redeclared with inequivalent or unknown type', 40, 10);
+        return { exchange: name };
+      }
+      if (type === 'headers') {
+        this.exchangeTypes.set(name, type);
+        this.headersBindings.set(name, []);
         return { exchange: name };
       }
       if (!this.engine.declareExchange(name, type)) this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Exchange declaration failed', 40, 10);
@@ -127,9 +162,22 @@ export class AMQPEmbeddedChannel {
   bindQueue(queue, exchange, routingKey = '', options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['noWait', 'arguments']);
-      if (options.noWait || (hasUnsupportedArguments(options.arguments))) {
-        this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Binding arguments and no-wait are outside the embedded profile', 50, 20);
+      if (options.noWait) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'No-wait binding is outside the embedded profile', 50, 20);
+      if (this.exchangeTypes.get(exchange) === 'headers') {
+        if (!this.engine.hasQueue(queue)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${queue} does not exist`, 50, 20);
+        const args = fieldTable(options.arguments ?? new Map());
+        const mode = args.get('x-match')?.value ?? 'all';
+        if (mode !== 'all' && mode !== 'any' && !(mode instanceof Uint8Array && ['all', 'any'].includes(new TextDecoder().decode(mode)))) {
+          this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'x-match must be all or any', 50, 20);
+        }
+        const bindings = this.headersBindings.get(exchange) ?? [];
+        const duplicate = bindings.some(item => item.queue === queue && item.routingKey === routingKey &&
+          item.arguments.size === args.size && [...args].every(([key, value]) => fieldValueEqual(value, item.arguments.get(key))));
+        if (!duplicate) bindings.push({ queue, routingKey, arguments: args });
+        this.headersBindings.set(exchange, bindings);
+        return true;
       }
+      if (hasUnsupportedArguments(options.arguments)) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Binding arguments require a headers exchange in the embedded profile', 50, 20);
       if (!this.engine.bindQueue(queue, exchange, routingKey)) {
         this._fail(AMQP_REPLY.NOT_FOUND, 'Queue or exchange not found, or binding already exists', 50, 20);
       }
@@ -140,9 +188,16 @@ export class AMQPEmbeddedChannel {
   unbindQueue(queue, exchange, routingKey = '', options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['arguments']);
-      if (hasUnsupportedArguments(options.arguments)) {
-        this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Argument-bearing unbind is outside the embedded profile', 50, 50);
+      if (this.exchangeTypes.get(exchange) === 'headers') {
+        const args = fieldTable(options.arguments ?? new Map());
+        const bindings = this.headersBindings.get(exchange) ?? [];
+        const index = bindings.findIndex(item => item.queue === queue && item.routingKey === routingKey &&
+          item.arguments.size === args.size && [...args].every(([key, value]) => fieldValueEqual(value, item.arguments.get(key))));
+        if (index < 0) this._fail(AMQP_REPLY.NOT_FOUND, 'Headers binding not found', 50, 50);
+        bindings.splice(index, 1);
+        return true;
       }
+      if (hasUnsupportedArguments(options.arguments)) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Argument-bearing unbind requires a headers exchange', 50, 50);
       if (!this.engine.unbindQueue(queue, exchange, routingKey)) {
         this._fail(AMQP_REPLY.NOT_FOUND, 'Binding, queue or exchange not found', 50, 50);
       }
@@ -157,6 +212,9 @@ export class AMQPEmbeddedChannel {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Conditional and no-wait queue deletion are outside the embedded profile', 50, 40);
       }
       if (this.engine.deleteQueue(name) < 0) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${name} does not exist`, 50, 40);
+      for (const bindings of this.headersBindings.values()) {
+        for (let i = bindings.length - 1; i >= 0; i--) if (bindings[i].queue === name) bindings.splice(i, 1);
+      }
       return true;
     });
   }
@@ -165,6 +223,11 @@ export class AMQPEmbeddedChannel {
     return this._operation(() => {
       this._assertOptions(options, ['ifUnused', 'noWait']);
       if (options.ifUnused || options.noWait) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Conditional and no-wait exchange deletion are outside the embedded profile', 40, 20);
+      if (this.exchangeTypes.get(name) === 'headers') {
+        this.headersBindings.delete(name);
+        this.exchangeTypes.delete(name);
+        return true;
+      }
       if (this.engine.deleteExchange(name) < 0) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${name} does not exist`, 40, 20);
       this.exchangeTypes.delete(name);
       return true;
@@ -188,9 +251,19 @@ export class AMQPEmbeddedChannel {
       const canonical = message({ body, properties, routingKey, exchange });
       const contentProperties = encodeBasicContentHeader(canonical.properties, BigInt(canonical.body.byteLength));
       const metadata = { contentProperties };
-      const count = exchange === ''
-        ? this.engine.publishToQueue(routingKey, canonical.body, routingKey, metadata)
-        : this.engine.publish(routingKey, canonical.body, exchange, metadata);
+      let count = 0;
+      if (exchange === '') {
+        count = this.engine.publishToQueue(routingKey, canonical.body, routingKey, metadata);
+      } else if (this.exchangeTypes.get(exchange) === 'headers') {
+        const headers = canonical.properties.headers;
+        for (const binding of this.headersBindings.get(exchange) ?? []) {
+          if (headerBindingMatches(binding, headers)) {
+            count += this.engine.publishToQueue(routingKey, canonical.body, binding.queue, metadata);
+          }
+        }
+      } else {
+        count = this.engine.publish(routingKey, canonical.body, exchange, metadata);
+      }
       // AMQP basic.publish silently discards an unroutable message unless mandatory is set.
       const returned = mandatory && count === 0 ? Object.freeze({
         replyCode: AMQP_REPLY.NO_ROUTE,
