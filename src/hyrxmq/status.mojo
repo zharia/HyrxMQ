@@ -240,31 +240,48 @@ struct BrokerStatus:
         parts.append("# HELP hyrxmq_pool_in_use Buffer pool buffers in use")
         parts.append("# TYPE hyrxmq_pool_in_use gauge")
         parts.append("hyrxmq_pool_in_use " + String(self.pool_stats.in_use))
-        # Latency histogram metrics (publish path).
+        # Prometheus histogram buckets are cumulative. LatencyHistogram stores
+        # disjoint buckets to keep observe() constant-time; accumulate here at
+        # export so every emitted le= bucket obeys the exposition contract.
+        var p100 = self.publish_latency.bucket_le_100us
+        var p500 = p100 + self.publish_latency.bucket_le_500us
+        var p1000 = p500 + self.publish_latency.bucket_le_1ms
+        var p5000 = p1000 + self.publish_latency.bucket_le_5ms
+        var p10000 = p5000 + self.publish_latency.bucket_le_10ms
+        var p50000 = p10000 + self.publish_latency.bucket_le_50ms
+        var p100000 = p50000 + self.publish_latency.bucket_le_100ms
+        var p1000000 = p100000 + self.publish_latency.bucket_le_1s
         parts.append("# HELP hyrxmq_publish_latency_us Publish latency microseconds (histogram)")
         parts.append("# TYPE hyrxmq_publish_latency_us histogram")
-        parts.append("hyrxmq_publish_latency_us_bucket{le=\"100\"} " + String(self.publish_latency.bucket_le_100us))
-        parts.append("hyrxmq_publish_latency_us_bucket{le=\"500\"} " + String(self.publish_latency.bucket_le_500us))
-        parts.append("hyrxmq_publish_latency_us_bucket{le=\"1000\"} " + String(self.publish_latency.bucket_le_1ms))
-        parts.append("hyrxmq_publish_latency_us_bucket{le=\"5000\"} " + String(self.publish_latency.bucket_le_5ms))
-        parts.append("hyrxmq_publish_latency_us_bucket{le=\"10000\"} " + String(self.publish_latency.bucket_le_10ms))
-        parts.append("hyrxmq_publish_latency_us_bucket{le=\"50000\"} " + String(self.publish_latency.bucket_le_50ms))
-        parts.append("hyrxmq_publish_latency_us_bucket{le=\"100000\"} " + String(self.publish_latency.bucket_le_100ms))
-        parts.append("hyrxmq_publish_latency_us_bucket{le=\"1000000\"} " + String(self.publish_latency.bucket_le_1s))
+        parts.append("hyrxmq_publish_latency_us_bucket{le=\"100\"} " + String(p100))
+        parts.append("hyrxmq_publish_latency_us_bucket{le=\"500\"} " + String(p500))
+        parts.append("hyrxmq_publish_latency_us_bucket{le=\"1000\"} " + String(p1000))
+        parts.append("hyrxmq_publish_latency_us_bucket{le=\"5000\"} " + String(p5000))
+        parts.append("hyrxmq_publish_latency_us_bucket{le=\"10000\"} " + String(p10000))
+        parts.append("hyrxmq_publish_latency_us_bucket{le=\"50000\"} " + String(p50000))
+        parts.append("hyrxmq_publish_latency_us_bucket{le=\"100000\"} " + String(p100000))
+        parts.append("hyrxmq_publish_latency_us_bucket{le=\"1000000\"} " + String(p1000000))
         parts.append("hyrxmq_publish_latency_us_bucket{le=\"+Inf\"} " + String(self.publish_latency.total_count))
         parts.append("hyrxmq_publish_latency_us_sum " + String(self.publish_latency.total_sum_us))
         parts.append("hyrxmq_publish_latency_us_count " + String(self.publish_latency.total_count))
-        # Latency histogram metrics (consume path).
+        var c100 = self.consume_latency.bucket_le_100us
+        var c500 = c100 + self.consume_latency.bucket_le_500us
+        var c1000 = c500 + self.consume_latency.bucket_le_1ms
+        var c5000 = c1000 + self.consume_latency.bucket_le_5ms
+        var c10000 = c5000 + self.consume_latency.bucket_le_10ms
+        var c50000 = c10000 + self.consume_latency.bucket_le_50ms
+        var c100000 = c50000 + self.consume_latency.bucket_le_100ms
+        var c1000000 = c100000 + self.consume_latency.bucket_le_1s
         parts.append("# HELP hyrxmq_consume_latency_us Consume latency microseconds (histogram)")
         parts.append("# TYPE hyrxmq_consume_latency_us histogram")
-        parts.append("hyrxmq_consume_latency_us_bucket{le=\"100\"} " + String(self.consume_latency.bucket_le_100us))
-        parts.append("hyrxmq_consume_latency_us_bucket{le=\"500\"} " + String(self.consume_latency.bucket_le_500us))
-        parts.append("hyrxmq_consume_latency_us_bucket{le=\"1000\"} " + String(self.consume_latency.bucket_le_1ms))
-        parts.append("hyrxmq_consume_latency_us_bucket{le=\"5000\"} " + String(self.consume_latency.bucket_le_5ms))
-        parts.append("hyrxmq_consume_latency_us_bucket{le=\"10000\"} " + String(self.consume_latency.bucket_le_10ms))
-        parts.append("hyrxmq_consume_latency_us_bucket{le=\"50000\"} " + String(self.consume_latency.bucket_le_50ms))
-        parts.append("hyrxmq_consume_latency_us_bucket{le=\"100000\"} " + String(self.consume_latency.bucket_le_100ms))
-        parts.append("hyrxmq_consume_latency_us_bucket{le=\"1000000\"} " + String(self.consume_latency.bucket_le_1s))
+        parts.append("hyrxmq_consume_latency_us_bucket{le=\"100\"} " + String(c100))
+        parts.append("hyrxmq_consume_latency_us_bucket{le=\"500\"} " + String(c500))
+        parts.append("hyrxmq_consume_latency_us_bucket{le=\"1000\"} " + String(c1000))
+        parts.append("hyrxmq_consume_latency_us_bucket{le=\"5000\"} " + String(c5000))
+        parts.append("hyrxmq_consume_latency_us_bucket{le=\"10000\"} " + String(c10000))
+        parts.append("hyrxmq_consume_latency_us_bucket{le=\"50000\"} " + String(c50000))
+        parts.append("hyrxmq_consume_latency_us_bucket{le=\"100000\"} " + String(c100000))
+        parts.append("hyrxmq_consume_latency_us_bucket{le=\"1000000\"} " + String(c1000000))
         parts.append("hyrxmq_consume_latency_us_bucket{le=\"+Inf\"} " + String(self.consume_latency.total_count))
         parts.append("hyrxmq_consume_latency_us_sum " + String(self.consume_latency.total_sum_us))
         parts.append("hyrxmq_consume_latency_us_count " + String(self.consume_latency.total_count))
