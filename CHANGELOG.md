@@ -163,8 +163,8 @@ cells (tied 5, behind 25 — all ≤1.31×). Full report:
 - The WSS fixture now uses the AMQP minimum frame ceiling (4096), valid
   heartbeat-frame padding for the carrier's full read quota, and a close-dose
   assertion that distinguishes normal dispatch from terminal EOF.
-- Requalification is running in [fast CI #718](https://github.com/zharia/HyrxMQ/actions/runs/53198579679).
+- Requalification is running in [fast CI #719](https://github.com/zharia/HyrxMQ/actions/runs/53199432720).
 
 ### WSS close-ordering regression (1 January 2027)
 
-Fast CI #718 passes compilation and the other WSS stages, but the close-code integration row fails because the client receives a non-binary WebSocket frame where the AMQP `connection.close-ok` binary message is expected. The required ordering—AMQP close-ok first, then WebSocket CLOSE code 1000—remains unproven. This is an open defect, not a completed qualification. [Run #718](https://github.com/zharia/HyrxMQ/actions/runs/53198579679).
+Fast CI #719 passes compilation and the other WSS stages, but the close-code integration row fails because the client receives a non-binary WebSocket frame where the AMQP `connection.close-ok` binary message is expected. The required ordering—AMQP close-ok first, then WebSocket CLOSE code 1000—remains unproven. This is an open defect, not a completed qualification. [Run #719](https://github.com/zharia/HyrxMQ/actions/runs/53199432720).
