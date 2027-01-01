@@ -19,7 +19,6 @@
 - authorization
 - vhosts
 - resource limits
-- persistence
 - performance
 - observability
 - management
@@ -42,8 +41,10 @@ ready.
 The production release gate requires a deterministic, automated configuration
 validation step that can run before deployment and at startup. It must reject
 unknown or invalid values, contradictory listener/security settings,
-unreadable credential and certificate files, unsafe persistence selections
-and invalid resource bounds. Validation errors must identify the setting
+unreadable credential and certificate files, unsupported storage-mode settings
+and invalid resource bounds. HyrxMQ supports volatile in-memory broker state only;
+`HYRXMQ_STORAGE_MODE` values other than `disabled` and `HYRXMQ_STORAGE_PATH`
+are rejected before listener startup. Validation errors must identify the setting
 without disclosing secret values.
 
 ## Hot reload
