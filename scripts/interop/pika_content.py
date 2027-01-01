@@ -180,6 +180,8 @@ def flow_a(host, port):
                             durable=False, auto_delete=True)
         qd = ch.queue_declare(queue=queue, durable=False, exclusive=True)
         ch.queue_bind(queue=queue, exchange=exch, routing_key=rkey)
+        ch.basic_qos(prefetch_count=10)
+        record("A.basic_qos prefetch=10", True, "channel QoS accepted")
 
         # Publish BEFORE subscribing (required by the sync single-conn server).
         ch.basic_publish(exchange=exch, routing_key=rkey, body=BODY_A)
