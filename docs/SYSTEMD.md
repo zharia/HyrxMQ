@@ -10,13 +10,15 @@ The service should support:
 - readiness signaling
 - graceful shutdown
 - restart policy
-- optional watchdog
 - dedicated user/group
-- journal logging
-- runtime directory
-- data directory
+- journal logging (stdout/stderr)
+- runtime directory for optional UDS sockets
 - configuration validation before start
-- safe reload where supported
+- safe credential reload where supported
+
+Broker state is volatile and process-lifetime-bound. No data directory,
+persistent volume, durable-state recovery or broker-state migration is part
+of the service contract.
 
 ## Hardening
 
@@ -42,10 +44,9 @@ A release candidate must:
 2. start successfully
 3. become ready
 4. pass health checks
-5. survive controlled restart
-6. recover expected durable state
-7. stop cleanly
-8. emit useful journal output
+5. survive controlled restart and start with empty broker topology
+6. stop cleanly
+7. emit useful journal output
 
 ## Graceful shutdown (verified)
 
@@ -59,6 +60,7 @@ polls `hyrxmq_shutdown_requested()` on its ~100 ms poll cadence, calls
 The shim is compiled and linked by the pixi `hyrxmq-listen` task:
 
 ```
+cp vendor/libflare_tls.so build/libflare_tls.so
 clang -O2 -c src/hyrxmq/shutdown_shim.c -o build/shutdown_shim.o
 mojo build -I src -I vendor/flare -Xlinker build/shutdown_shim.o \
     src/hyrxmq/main_listen.mojo -o build/hyrxmq-listen
