@@ -1,6 +1,13 @@
 import { HyrxEngine } from './hyrx.js';
 import { AMQPError, AMQP_REPLY, AMQPCapabilities, message } from './amqp_semantics.js';
 
+function hasUnsupportedArguments(value) {
+  if (value === undefined || value === null) return false;
+  if (value instanceof Map) return value.size > 0;
+  if (typeof value !== 'object' || Array.isArray(value)) return true;
+  return Object.keys(value).length > 0;
+}
+
 /**
  * Embedded, offline AMQP operation facade over HyrxEngine.
  *
@@ -93,7 +100,7 @@ export class AMQPEmbeddedChannel {
       }
       if (!name) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Server-generated queue names are not supported by the embedded profile', 50, 10);
       if (options.durable || options.exclusive || options.autoDelete || options.noWait ||
-          (options.arguments && Object.keys(options.arguments).length)) {
+          hasUnsupportedArguments(options.arguments)) {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Durable, exclusive, auto-delete, no-wait and argument-bearing queues are outside the volatile embedded profile', 50, 10);
       }
       if (!this.engine.hasQueue(name) && !this.engine.declareQueue(name)) {
@@ -106,7 +113,7 @@ export class AMQPEmbeddedChannel {
   bindQueue(queue, exchange, routingKey = '', options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['noWait', 'arguments']);
-      if (options.noWait || (options.arguments && Object.keys(options.arguments).length)) {
+      if (options.noWait || (hasUnsupportedArguments(options.arguments))) {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Binding arguments and no-wait are outside the embedded profile', 50, 20);
       }
       if (!this.engine.bindQueue(queue, exchange, routingKey)) {
@@ -168,7 +175,7 @@ export class AMQPEmbeddedChannel {
 
   consume(queue, { prefetch = 256, noAck = false, exclusive = false, noLocal = false, arguments: args = {} } = {}) {
     return this._operation(() => {
-      if (noAck || exclusive || noLocal || (args && Object.keys(args).length)) {
+      if (noAck || exclusive || noLocal || hasUnsupportedArguments(args)) {
         this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'no-ack, exclusive, no-local and consumer arguments are outside the embedded profile', 60, 20);
       }
       if (!this.engine.hasQueue(queue)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${queue} does not exist`, 50, 20);
