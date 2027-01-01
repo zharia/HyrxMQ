@@ -232,12 +232,12 @@ The raw actual-WASM smoke now verifies the allocator's defined zero-size behavio
 The preceding ABI matrix was also reconciled against executable coverage: six independent NULL statistics-output cases and queue/exchange listing size-query, short-buffer sentinel and exact-size terminator checks are present in the actual-WASM smoke. This corrects stale residual descriptions; it does not expand the tested contract beyond those cases.
 
 
-## FSM-04 live in-flight delivery preservation — implemented; CI pending
+## FSM-04 direct live-delivery preservation — historical implementation entry (qualified by CI #531008)
 
 Commit `a6f203186a03b762dae493b70016c206563852f8` strengthens the direct metadata-publish allocation sweep. Each of the six injected allocation failures now occurs while a prefetch-one consumer owns a previously delivered baseline message. The test proves the failed publish leaves that delivery's payload and ownership intact, does not change publication/delivery/acknowledgement accounting, and permits a subsequent successful ACK. It also verifies the raw allocation error before later calls can overwrite the error register. This adds state-preservation evidence around a live in-flight message; it does not yet exhaust allocation failures across all operations, all consumer counts, or all interleavings. Full-repository CI [53100806891](https://github.com/zharia/HyrxMQ/actions/runs/53100806891) passed all four jobs against the corrected test source. The exchange-routed in-flight sequence is now added separately; its CI qualification is pending.
 
 
-## Qualification harness correction and raw error-clear idempotence — CI pending
+## Qualification harness correction and raw error-clear idempotence — historical entry (superseded by CI #531008 and #531081)
 
 The first run for the live-delivery FSM-04 change, [CI #470](https://github.com/zharia/HyrxMQ/actions/runs/53100445314), failed in the native allocation test at the publication-counter assertion. The assertion's expected value was then changed to snapshot the committed baseline publication counter directly after each baseline publish, so the injected operation is compared against observed pre-failure state rather than a locally derived value. This correction is commit `3b67fd5bf216d64cade54f8f2333385f10d184bf`; CI #471 is running. Run #470 was cancelled during the subsequent workflow replacement and is not a qualification pass.
 
@@ -251,9 +251,9 @@ CI run [53100560522](https://github.com/zharia/HyrxMQ/actions/runs/53100560522) 
 The test now supplies all six non-NULL output pointers for every counter snapshot, preserving the documented raw ABI contract. Correction commit: `3db1d0bf67dfee56b2966c15a4cd66bbd13ddce5`. The corrected source passed all four jobs in full-repository CI [53100806891](https://github.com/zharia/HyrxMQ/actions/runs/53100806891). The earlier run's native failure was a harness defect; it is not counted as a pass.
 
 
-## FSM-04 exchange-routed live-delivery preservation — implemented; CI pending
+## FSM-04 exchange-routed live-delivery preservation — historical implementation entry (qualified by CI #531064)
 
-Commit `22e533c40ad55eca7cb288baeeae03f4ee833d69` extends the six-position allocation-failure sweep for `hyrx_publish_with_metadata`. Each injected failure now occurs while a prefetch-one consumer owns a routed baseline delivery. The test verifies the baseline is delivered and readable, then checks that the failed routed publish returns the exact `ALLOCATION_FAILED` error, leaves ready depth at zero, preserves the in-flight payload, and leaves published/delivered/acknowledged counters unchanged. The original delivery is then ACKed and the acknowledgement counter is checked. The baseline uses the exchange's bound routing key. The source commit was followed by a correction to use that same bound key explicitly; final source commit: `6b8dd22431713862f93162e50365ec619d3f7d37`. Full CI qualification is pending.
+Commit `22e533c40ad55eca7cb288baeeae03f4ee833d69` extends the six-position allocation-failure sweep for `hyrx_publish_with_metadata`. Each injected failure now occurs while a prefetch-one consumer owns a routed baseline delivery. The test verifies the baseline is delivered and readable, then checks that the failed routed publish returns the exact `ALLOCATION_FAILED` error, leaves ready depth at zero, preserves the in-flight payload, and leaves published/delivered/acknowledged counters unchanged. The original delivery is then ACKed and the acknowledgement counter is checked. The baseline uses the exchange's bound routing key. The source commit was followed by a correction to use that same bound key explicitly; final source commit: `6b8dd22431713862f93162e50365ec619d3f7d37`. Full-repository CI [53106438681](https://github.com/zharia/HyrxMQ/actions/runs/53106438681) passed all four jobs and qualifies this sweep.
 
 This closes the previously identified gap between direct-queue and exchange-routed live-delivery failure sweeps, once CI passes. It remains a deterministic six-allocation-position test, not exhaustive exploration of every allocation-bearing operation, topology, consumer count or interleaving.
 
