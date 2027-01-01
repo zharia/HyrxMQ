@@ -35,7 +35,7 @@ test('field arrays round-trip and reject unknown or malformed types', () => {
   const values = [field('int8', -2), field('float32', 1.25), field('longstr', 'payload')];
   const decoded = decodeFieldArray(encodeFieldArray(values));
   assert.deepEqual(decoded.map(v => v.value), [-2, 1.25, 'payload']);
-  assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 1, 0])), /Trailing bytes/);
+  assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 2, 1, 97])), /Trailing bytes/);
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 2, 1, 0xff])), /Unknown AMQP field type/);
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 4, 1, 0x78, 0, 0])), /Truncated/);
 });
