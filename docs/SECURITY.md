@@ -2,81 +2,83 @@
 
 ## Scope
 
-Security is part of product correctness.
+Security is part of product correctness. The current product is a single-node,
+volatile in-memory AMQP broker. Security claims below describe tested broker
+controls; they do not imply that every control has completed production
+qualification.
 
-## Implementation status (v0.0.3)
+## Implementation status (reconciled 1 January 2027)
 
-| Control | Status | Evidence |
-|---------|--------|----------|
-| SASL PLAIN authentication | IMPLEMENTED | users table; negative-password test |
-| TCP TLS | PROVEN | TLS 1.3 handshake, AMQP-over-TLS (`scripts/interop/tls_probe.py`) |
-| TLS certificate validation | IMPLEMENTED | server loads cert/key; config validated |
-| Frame size enforcement | IMPLEMENTED | `frame_max` ceiling; `tests/phase6/frame_codec_bounds.mojo` |
-| Hostile input fuzzing | IMPLEMENTED | `tests/phase10/frame_fuzz_test.mojo` |
-| Authorization (ACLs/vhosts) | NOT IMPLEMENTED | single vhost, all authenticated users full access |
-| Connection/I/O timeouts | NOT IMPLEMENTED | — |
-| Connection limits | NOT IMPLEMENTED | single synchronous serving |
-| TLS on UDS | NOT IMPLEMENTED | — |
+| Control | Status | Evidence / boundary |
+|---------|--------|---------------------|
+| SASL PLAIN authentication | IMPLEMENTED | Per-user credentials; production image rejects missing credentials and the built-in `admin/password` identity in [fast CI #535](https://github.com/zharia/HyrxMQ/actions/runs/53141021196). |
+| Per-user virtual hosts and permissions | IMPLEMENTED | Configure/write/read ACLs are enforced at AMQP entry points; see `src/hyrxmq/amqp_service.mojo` and `src/hyrxmq/config.mojo`. |
+| Authenticated publisher identity | IMPLEMENTED | `BasicProperties.user_id` is checked against the SASL identity; live TCP probe passed in fast CI #535. |
+| TCP TLS 1.3 | PROVEN within probe scope | AMQP-over-TLS handshake and certificate checks in `scripts/interop/tls_probe.py`. |
+| Mutual TLS | PROVEN within probe scope | Live qualification covers required, rejected and trusted client-certificate cases; it is not yet a complete client-by-client policy matrix. |
+| Certificate expiry/revocation policy | NOT FULLY QUALIFIED | OpenSSL performs chain validation; explicit expiry, revocation and renewal policy is still required for release. |
+| Credential-file rotation | IMPLEMENTED | SIGHUP reload is atomic with respect to the active user table; malformed candidates preserve the current table. |
+| TLS certificate hot reload | NOT IMPLEMENTED | Credential reload does not reload TLS certificates. |
+| Connection/message/resource limits | IMPLEMENTED in broker configuration | Connection, frame/message, queue/exchange, memory and unacked-delivery ceilings; adversarial limit qualification remains open. |
+| Heartbeat and idle-peer expiry | IMPLEMENTED | Negotiated heartbeat expiry and idle connection checks; live silent-peer qualification passed in fast CI #535. |
+| Secret-field log redaction | IMPLEMENTED | Conservative redaction regression and runtime logging probe; no secret may be emitted in structured event fields. |
+| Parser fuzz / adversarial qualification | PARTIAL | Deterministic malformed-frame/fuzz regressions exist; sustained externally reachable parser fuzzing and release security review remain open. |
+| Dependency and container vulnerability scans | NOT PROVEN | No retained release scan/SBOM receipt yet. |
 
 ## Network security
 
-- TLS
-- certificate validation/configuration
-- secure credential handling
-- SASL authentication
-- connection limits
-- frame/message size limits
-- timeout controls
+The first-release network contract must explicitly state:
+
+- SASL PLAIN is required; anonymous and built-in default credentials are
+  rejected by the production image.
+- TLS and mTLS use OpenSSL certificate validation. The exact supported
+  trust-store, expiry, revocation and renewal policy remains a PR2 exit item.
+- Connection, frame, message, memory, queue and unacked-delivery limits must
+  be configured against the approved workload envelope.
+- TLS certificate replacement is restart-required; SIGHUP only reloads the
+  credential file.
+- Credential files must be injected as secrets with restrictive permissions.
+  Do not pass passwords in command-line arguments or emit them in diagnostics.
 
 ## Authorization
 
-Support:
+HyrxMQ supports users, virtual hosts and per-user configure/write/read
+permissions. Authorization is enforced at the broker's AMQP operations; the
+connection's authenticated SASL identity is the authoritative subject.
 
-- users
-- credentials
-- virtual hosts
-- resource permissions
-- operation permissions
+AMQP `BasicProperties.user_id` is publisher-supplied content, not proof of
+identity. When present, HyrxMQ validates it against the SASL-authenticated
+username for that same connection before the publish can reach the Router.
+A mismatch is rejected with `ACCESS_REFUSED`; valid original property bytes
+remain unchanged. Generic AMQP publishers may omit `user_id`.
 
-The authorization model must be explicit and testable.
+Downstream consumers must use only the broker-validated identity or trusted
+server-side dispatch metadata. Hyrx++ must map that authenticated subject to
+a configured Principal through its authority/policy layer. It must never
+accept a caller-supplied `PrincipalId`, message-body identity, or unchecked
+AMQP property as the authenticated subject.
 
 ## Host security
 
-Use systemd hardening where compatible with operation.
-
-Candidate controls include:
-
-- dedicated service account
-- NoNewPrivileges
-- ProtectSystem
-- ProtectHome
-- PrivateTmp
-- capability bounding
-- resource limits
-- restricted filesystem access
+The container runs as a dedicated non-root user. Production hardening still
+requires qualification of systemd/Kubernetes controls, resource limits,
+filesystem access, address-family restrictions and capability bounds. Do not
+enable a hardening control until it has been tested against every supported
+operation.
 
 ## Hostile input
 
-Fuzz and adversarially test:
+Existing regression coverage exercises frame bounds, malformed frames,
+method sequencing, heartbeat expiry and oversized payloads. Production
+qualification must additionally exercise connection storms, authentication
+rates, memory exhaustion, slow consumers and resource-limit behaviour under
+adversarial load. A malformed client must not crash the broker or corrupt
+unrelated connections.
 
-- frame length
-- malformed fields
-- recursive/large tables where applicable
-- invalid UTF-8 where relevant
-- channel identifiers
-- method sequencing
-- heartbeat behavior
-- oversized payloads
-- connection storms
-- authentication failures
+## TLS and shutdown boundary
 
-A malformed client must not crash the process or corrupt broker state.
-
-
-## Authenticated AMQP message identity
-
-The broker's SASL PLAIN authentication establishes the connection identity. HyrxMQ retains the authenticated authcid in service-owned per-connection state and exposes it through \`AMQPService.authenticated_username(conn_id)\`. That accessor is the authoritative source for the identity of a live AMQP connection; it is empty before successful authentication and after connection teardown.
-
-AMQP \`BasicProperties.user_id\` is publisher-supplied content, not proof of identity. When the property is present, HyrxMQ validates it against the SASL-authenticated username for that same connection before the publish can reach the Router. A malformed value or mismatch is rejected with \`ACCESS_REFUSED\`; the original property bytes remain unchanged for valid messages. Generic AMQP publishers may omit \`user_id\`.
-
-Downstream consumers must use only the broker-validated \`user_id\` or trusted server-side dispatch metadata derived from the connection's authenticated identity. Hyrx++ must map that authenticated subject to a configured Principal through its authority/policy layer. It must never accept a caller-supplied \`PrincipalId\`, message-body identity, or unchecked AMQP property as the authenticated subject. If an application-level control message requires an identity, that requirement belongs at the control-protocol boundary; it must not be imposed on generic AMQP publishing.
+The plaintext TCP event-driven loop observes SIGTERM/SIGINT on its bounded
+poll cadence and closes active peer sockets and per-connection state before
+exiting. The TLS listener currently uses a serial blocking read path because
+the event-driven reader is not TLS-aware; bounded active-peer shutdown during
+a blocked TLS read is not proven and remains a release qualification item.
