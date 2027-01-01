@@ -6,6 +6,33 @@
 **RabbitMQ reference:** 4.3.5 (rabbitmq:4-management, Docker)
 **pika version:** 1.4.4
 
+**Status reconciliation:** 1 January 2027. The historical assessment below
+predates the current multi-client work and must be read with the correction
+table in §0. The gate remains PARTIAL PASS; this is not a full AMQP conformance
+claim.
+
+## 0. Current client evidence (1 January 2027)
+
+| Client / behaviour | Current evidence | Qualification |
+|---|---|---|
+| Pika 1.4.4 — content publish, consume, get, ack, empty-get, 9,000-byte multi-frame body | `scripts/interop/pika_content.py` | Existing HyrxMQ content gate; repeat-restart churn also passed ten cycles in [M6.2 run #1](https://github.com/zharia/HyrxMQ/actions/runs/53130006190). |
+| Node `amqplib` — publish/consume/ack, confirms, mandatory return | `scripts/interop/node_interop.js` | Automated suite wired in `.github/workflows/hyrx-client-interop.yml`; corrected run #2 is pending. |
+| RabbitMQ Java client — publish/consume/ack, confirms, mandatory return | `scripts/interop/JavaInterop.java` | Same automated suite; corrected run #2 is pending. |
+| Go `amqp091-go` — publish/consume/ack, confirms, mandatory return, QoS/prefetch | `scripts/interop/go_interop/main.go` | Same automated suite; corrected run #2 is pending. |
+| Silent-peer heartbeat expiry | `scripts/heartbeat_silent_peer.py` | Live Docker qualification passed in fast CI #513/#514. |
+| Restart / reconnect | `scripts/interop/restart_reconnect_churn.py` | Pika 1.4.4: ten broker restarts, volatile topology reset and reconnect all PASS; other clients not yet covered. |
+
+The first multi-client workflow run exposed a build-runtime packaging defect:
+the Pixi listener task did not copy `vendor/libflare_tls.so` into `build/`.
+The listener task was corrected in commit
+`aa0f9995e640ac58679965a2e0e6e71f32b262f8`; the second workflow run is the
+corrected qualification. Do not report it as passing until it completes.
+
+Feature cells not listed as PASS remain NOT PROVEN for that client. In
+particular, the current scripts do not yet provide uniform per-client coverage
+for TLS, transactions, nack/requeue, multiple consumers, QoS, heartbeat and
+automatic recovery policy.
+
 ---
 
 ## Gate verdict: PARTIAL PASS (Level A proven, Level B partial)
@@ -45,9 +72,9 @@ Steps verified:
 | basic.nack/reject | PASS | Rejection requeues |
 | Content properties | PASS | Byte-faithful content props preserved |
 | Multi-frame body | PASS | 9000-byte body reassembled correctly |
-| QoS/prefetch | NOT TESTED | — |
-| Publisher confirms | NOT IMPLEMENTED | — |
-| Mandatory publish | NOT IMPLEMENTED | — |
+| QoS/prefetch | PARTIAL | Go `amqp091-go` suite; not yet run uniformly for every client |
+| Publisher confirms | SUPPORTED; PARTIAL CLIENT COVERAGE | Node, Java and Go suites; Pika not yet covered in the external-client matrix |
+| Mandatory publish / basic.return | SUPPORTED; PARTIAL CLIENT COVERAGE | Node, Java and Go suites; Pika not yet covered in the external-client matrix |
 | TTL | IMPLEMENTED (engine) | Not tested via pika |
 | Dead-letter exchange | IMPLEMENTED (engine) | Not tested via pika |
 | Exchange-to-exchange | IMPLEMENTED (engine) | Not tested via pika |
@@ -115,8 +142,8 @@ The benchmark harness (`benchmarks/perf/harness.py`) runs the same pika client a
 2. **Headers exchange:** `x-match=all` / `x-match=any` matching implemented in `src/hyrx/core/exchange.mojo`; covered by `tests/phase2/exchange_test.mojo` (`test_headers_match_all`, `test_headers_match_any`, `test_headers_no_match`). D4/D10 resolved.
 3. **Reject ordering:** Requeues to tail (D9), not head like RabbitMQ.
 4. **No channel.close:** Channel lifecycle not fully implemented.
-5. **No publisher confirms:** Cannot verify publish durability.
-6. **No mandatory publish:** Cannot signal unroutable messages.
+5. **Client matrix incomplete:** publisher confirms and mandatory return are implemented and exercised by Node, Java and Go probes; Pika coverage and uniform feature-by-client results remain open.
+6. **Feature gaps remain:** TLS per-client interoperability, transactions, heartbeat negotiation and failure/reconnect semantics are not yet uniformly qualified.
 
 ---
 
