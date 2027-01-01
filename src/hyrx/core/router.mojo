@@ -1219,13 +1219,13 @@ struct Router:
         _ = self._consumers.pop(consumer_id)
         self._deindex_consumer(qname, consumer_id)
         if qname in self._queues:
-            # 0018: a disconnect-requeue keeps every unacked delivery in the
-            # RECOVERED set (still-live redelivered messages — the journal
-            # bumps the REDELIVER approximation for the durable ones).
-            var seqs = self._queues[qname].ack_seqs_through(
-                UInt64(18446744073709551615)
+            # Unacked deliveries are queue-owned but consumer-attributed.
+            # Cancelling one subscription must requeue only that consumer's
+            # outstanding messages; siblings on the same queue remain in
+            # flight and must not see duplicates.
+            var seqs = self._queues[qname].requeue_unacked_for_consumer(
+                consumer_id
             )
-            _ = self._queues[qname].requeue_unacked()
             self._journalize_seqs(qname^, seqs^, self._TOMB_REDELIVER())
         return True
 
@@ -1254,7 +1254,7 @@ struct Router:
         # replaces contains() followed by a second lookup.
         var maybe_delivery = Optional[Delivery]()
         try:
-            maybe_delivery = self._queues[qname].dequeue()
+            maybe_delivery = self._queues[qname].dequeue(consumer_id)
         except:
             # A queue deleted since consumer registration yields no delivery.
             return Optional[Delivery]()
