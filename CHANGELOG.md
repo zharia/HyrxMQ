@@ -26,6 +26,10 @@
   unrelated transport failures as successful rejection.
 
 ### Documentation
+- Added the v0.0.5 engineering exit review, recording qualified scope,
+  the remaining PR0–PR6 production blockers, and the explicit distinction
+  between engineering completion and production release approval.
+
 - Published the v1 configuration schema, supported keys, defaults,
   environment overrides and restart/reload boundaries.
 - Reconciled interoperability, TLS shutdown and production-release status
