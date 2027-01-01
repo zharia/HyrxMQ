@@ -172,10 +172,12 @@ envelope report.
 AMQP contract, including failure and reconnect.
 
 - [ ] Complete the feature matrix for Pika, amqplib, RabbitMQ Java client
-  and amqp091-go. Transactions and multiple consumers are now PASS for all
-  four clients; Pika confirms and mandatory returns are also PASS in run #42.
-  TLS/mTLS, per-client heartbeat and automatic recovery remain NOT PROVEN.
-  The per-client heartbeat probes are now in the next interop workflow run.
+  and amqp091-go. Transactions and multiple consumers are PASS for all four;
+  Pika confirms/mandatory returns PASS; per-client 2s heartbeat/5.5s idle PASS;
+  Node/Java/Go manual reconnect after three process replacements each PASS in
+  [run #53](https://github.com/zharia/HyrxMQ/actions/runs/53148907270).
+  TLS/mTLS using each client library, automatic recovery and in-flight unacked
+  disconnect semantics remain NOT PROVEN.
 - [x] Baseline automation passes for Pika, Node, Java and Go: publish/
   consume/ack, basic.get/get-empty, publisher confirms and mandatory return
   for Node/Java/Go; Pika 9,000-byte multi-frame body and asynchronous consumer
@@ -196,8 +198,9 @@ AMQP contract, including failure and reconnect.
 - [x] Pika baseline: ten Docker broker restart/reconnect cycles passed,
   including volatile-topology loss and post-reconnect publish/get/ack
   ([M6.2 run #2](https://github.com/zharia/HyrxMQ/actions/runs/53140267137)).
-- [ ] Extend restart/reconnect churn to Node, Java and Go clients and retain
-  per-client results.
+- [x] Extend restart/reconnect churn to Node, Java and Go clients; three
+  process-replacement cycles per client, with volatile topology reset and
+  complete fresh-connection client suites, passed in [run #53](https://github.com/zharia/HyrxMQ/actions/runs/53148907270).
 - [ ] Verify delivery tags, redelivery flags, unacked-message recovery,
   acknowledgement idempotence and ordering under disconnects.
 - [ ] Test slow consumers, blocked publishers, queue limits and resource
