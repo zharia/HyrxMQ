@@ -103,7 +103,7 @@ security posture.
 - [ ] Define the production trust-store, not-yet-valid, revocation, renewal
   and rotation policy. Explicit expired server/client certificate test vectors
   are implemented; corrected negative-probe qualification is pending
-  [fast CI #699](https://github.com/zharia/HyrxMQ/actions/runs/53191692991).
+  [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523).
   TLS certificates are restart/redeploy-required; SIGHUP currently reloads
   credentials only.
 - [x] Verify structured log output and conservative redaction do not emit the
@@ -196,7 +196,7 @@ configuration and stop the broker predictably.
   complete key/default/restart reference are present. The acceptance probe
   covers resource overrides, malformed values and the AMQP frame minimum;
   final fast-CI qualification is pending
-  [run #699](https://github.com/zharia/HyrxMQ/actions/runs/53191692991).
+  [run #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523).
 - [x] Concurrent admin/AMQP testing is not applicable to the first-release
   profile because no in-process admin HTTP tier is exposed (DP-10). Continue
   to test graceful shutdown of the single supported AMQP serving tier.
