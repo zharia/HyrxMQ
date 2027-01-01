@@ -22,6 +22,11 @@ function fakeEngine() {
     getQueueDepth: () => 0,
     publish: (_routingKey, _body, _exchange, metadata = {}) => (contentProperties = metadata.contentProperties?.slice() ?? new Uint8Array(0), 1),
     publishToQueue: (_routingKey, _body, _queue, metadata = {}) => (contentProperties = metadata.contentProperties?.slice() ?? new Uint8Array(0), 1),
+    publishToQueues(routingKey, body, names, metadata = {}) {
+      if (!names.every(name => queues.has(name))) return 0;
+      for (const name of names) this.publishToQueue(routingKey, body, name, metadata);
+      return new Set(names).size;
+    },
     consume: q => { const id = nextConsumer++; consumers.set(id, q); return id; },
     nextMessage: id => {
       if (!consumers.has(id)) return 0;
