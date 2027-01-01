@@ -294,6 +294,65 @@ withRawStrings(['abi-scalar-queue', 'abi-scalar-direct'], (queue, exchange) => {
   assert.equal(wasmExports.hyrx_delete_exchange(exchange), 0);
   assert.equal(wasmExports.hyrx_last_error(), 0);
 });
+
+// Deleting a queue is destructive by contract: it returns the total number
+// of ready plus in-flight messages, removes its consumers and all bindings,
+// and invalidates outstanding delivery tags. Recreating the queue must not
+// resurrect the old exchange binding.
+withRawStrings(['abi-delete-queue', 'abi-delete-exchange', 'abi-delete.route'],
+  (queue, exchange, route) => {
+    assert.equal(wasmExports.hyrx_declare_queue(queue), 1);
+    assert.equal(wasmExports.hyrx_declare_exchange(exchange, 0), 1);
+    assert.equal(wasmExports.hyrx_bind_queue(queue, exchange, route), 1);
+    const consumersBeforeDelete = engine.stats().consumers;
+    const deleteConsumer = wasmExports.hyrx_consume(queue);
+    assert.ok(deleteConsumer > 0n);
+    const deletePayload = rawBytes(new Uint8Array([0x71, 0x72]));
+    try {
+      assert.equal(wasmExports.hyrx_publish_to_queue(route, deletePayload, 2, queue), 1);
+      assert.equal(wasmExports.hyrx_publish_to_queue(route, deletePayload, 2, queue), 1);
+      const outstandingTag = wasmExports.hyrx_next_message(deleteConsumer);
+      assert.ok(outstandingTag > 0n);
+      assert.equal(wasmExports.hyrx_get_queue_depth(queue), 1);
+      assert.equal(wasmExports.hyrx_delete_queue(queue), 2,
+        'queue deletion must report both ready and in-flight messages discarded');
+      assert.equal(wasmExports.hyrx_last_error(), 0);
+      assert.equal(wasmExports.hyrx_has_queue(queue), 0);
+      assert.equal(wasmExports.hyrx_last_error(), 0);
+      assert.equal(engine.stats().consumers, consumersBeforeDelete,
+        'queue deletion left an orphaned consumer');
+      assert.equal(wasmExports.hyrx_next_message(deleteConsumer), 0n);
+      assert.equal(wasmExports.hyrx_last_error(), 3);
+      assert.equal(wasmExports.hyrx_acknowledge(deleteConsumer, outstandingTag), 0);
+      assert.equal(wasmExports.hyrx_last_error(), 8);
+      assert.equal(wasmExports.hyrx_has_exchange(exchange), 1);
+      assert.equal(wasmExports.hyrx_last_error(), 0);
+      assert.equal(wasmExports.hyrx_publish(route, deletePayload, 2, exchange), 0);
+      assert.equal(wasmExports.hyrx_last_error(), 7,
+        'queue deletion retained a stale exchange binding');
+
+      assert.equal(wasmExports.hyrx_declare_queue(queue), 1);
+      assert.equal(wasmExports.hyrx_publish(route, deletePayload, 2, exchange), 0);
+      assert.equal(wasmExports.hyrx_last_error(), 7,
+        'queue recreation unexpectedly restored the deleted binding');
+      assert.equal(wasmExports.hyrx_bind_queue(queue, exchange, route), 1);
+      assert.equal(wasmExports.hyrx_publish(route, deletePayload, 2, exchange), 1);
+      const replacementConsumer = wasmExports.hyrx_consume(queue);
+      assert.ok(replacementConsumer > 0n);
+      const replacementTag = wasmExports.hyrx_next_message(replacementConsumer);
+      assert.ok(replacementTag > 0n);
+      assert.equal(wasmExports.hyrx_acknowledge(replacementConsumer, replacementTag), 1);
+      assert.equal(wasmExports.hyrx_unregister_consumer(replacementConsumer), 1);
+      assert.equal(wasmExports.hyrx_delete_exchange(exchange), 0);
+      assert.equal(wasmExports.hyrx_last_error(), 0);
+      assert.equal(wasmExports.hyrx_has_exchange(exchange), 0);
+      assert.equal(wasmExports.hyrx_last_error(), 0);
+      assert.equal(wasmExports.hyrx_delete_queue(queue), 0);
+      assert.equal(wasmExports.hyrx_last_error(), 0);
+    } finally {
+      wasmExports.hyrx_free(deletePayload);
+    }
+  });
 assert.equal(wasmExports.hyrx_has_queue(0), 0);
 assert.equal(wasmExports.hyrx_last_error(), 2);
 
