@@ -238,7 +238,7 @@ Tasks:
 
 **Acceptance:** no in-scope requirement remains `MISSING` or `PARTIAL`; every claimed feature has a passing normative test oracle; all deviations are explicitly documented and approved; no critical/high unresolved semantic defect.
 
-### M7 — AMQP 0-9-1 over WebSocket transport
+### M7 — custom AMQP 0-9-1 over WebSocket transport
 
 Tasks:
 1. Implement the selected WebSocket client/adapter using the existing transport/client abstractions where suitable.
@@ -562,7 +562,7 @@ The WebSocket channel now permits mandatory Basic publishes and assembles basic.
 | M4 — returns/confirms/transactions | PARTIAL | Embedded mandatory returns and synchronous confirms; remote mandatory returns, publisher confirms and tx methods. Embedded atomic transactions remain unimplemented. |
 | M5 — operation facade/errors | PARTIAL | Structured AMQP errors, channel-scoped delivery validation, broker-initiated channel/connection close handling and per-channel async dispatch. Complete method-by-method error scope/precondition choreography and error precedence. |
 | M6 — conformance/differential qualification | NOT COMPLETE | Turn the 53-method/122-field inventory into executable normative obligations; complete protocol vectors, broker differential tests and actual browser/WSS interoperability. |
-| M7 — custom Hyrx AMQP 0-9-1 WebSocket binding WebSocket client | IMPLEMENTED SUBSET | custom Hyrx AMQP 0-9-1 WebSocket binding binary transport, AMQP 0-9-1 handshake, SASL PLAIN, negotiated tune, heartbeat, topology, Basic publish/get/consume, returns, confirms, transactions and channel-isolated async events. Additional SASL mechanisms and live broker/browser WSS proof remain. |
+| M7 — custom AMQP 0-9-1 WebSocket client | IMPLEMENTED SUBSET | custom Hyrx AMQP 0-9-1 binary transport, AMQP 0-9-1 handshake, SASL PLAIN, negotiated tune, heartbeat, topology, Basic publish/get/consume, returns, confirms, transactions and channel-isolated async events. Additional SASL mechanisms and live broker/browser WSS proof remain. |
 | M8 — release/handover | NOT COMPLETE | Green full CI, conformance report, version/release artefacts, support matrix and final handover checklist. |
 
 The PI remains **open**. A documented profile restriction is not counted as implementation of the omitted feature; every required method/field must end with either tested implementation or an explicit, approved profile disposition. The remaining blockers are normative/differential qualification, incomplete embedded semantics and live browser/broker WSS proof.
@@ -606,3 +606,8 @@ The embedded facade now shares queue/exchange lifecycle state across logical con
 - Embedded queue/exchange no-wait flags are immediate local operations; no wire acknowledgement is involved.
 
 Native engine and WASM ABI are unchanged in this batch; these lifecycle semantics live in the shared JavaScript embedded facade. New tests cover generated queues, exclusive cross-connection access, auto-delete, declaration equivalence and queue/exchange delete preconditions. CI qualification is pending. Non-empty declaration arguments, alternate exchanges and exchange-to-exchange bindings remain open.
+
+
+### M7 binding identity correction
+
+The M7 transport is a repository-specific AMQP 0-9-1 WebSocket binding, not RFC 7395 and not the OASIS AMQP 1.0 WebSocket Binding. RFC 7395 specifies XMPP over WebSocket. The active client and broker listener now negotiate the custom `hyrx-amqp091` subprotocol at `/ws`. The normative local contract is [HYRXWASM_AMQP_WEBSOCKET_BINDING.md](../../docs/engineering/HYRXWASM_AMQP_WEBSOCKET_BINDING.md). This correction avoids falsely claiming standards compliance or interoperability with AMQP 1.0 WebSocket endpoints.
