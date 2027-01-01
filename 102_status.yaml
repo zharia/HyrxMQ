@@ -98,7 +98,7 @@ verification:
     workflow_run_number: 652
     conclusion: success
     workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53180640511
-    source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
+    source_commit: 71d2a0a8b63a8ef18b567c1b0dfae88cf9e3e4fa
     broker_build_and_router_regression: passed
     consumer_scoped_unacked_ownership_regression: passed
     ephemeral_broker_image_and_authentication: passed
@@ -135,10 +135,10 @@ verification:
     status: not_proven_pending_ci_723
   latest_kubernetes_lifecycle:
     workflow: .github/workflows/hyrx-k8s-e2e.yml
-    workflow_run: 53180640527
-    workflow_run_number: 50
+    workflow_run: 53200557257
+    workflow_run_number: 77
     conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53180640527
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53200557257
     source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
     scope: "Kubernetes 1.36.8, 1.37.0 and 1.38.0; commit-addressed image; rollout, TCP probes, resource declaration, bounded termination, source/image scans, SBOM and digest enforcement."
     matrix:
@@ -178,10 +178,10 @@ verification:
     machine_readable_matrix: program-increments/v0.0.5/reports/interop_client_feature_matrix.json
   latest_bounded_failure_acceptance:
     workflow: .github/workflows/hyrx-stress-acceptance.yml
-    workflow_run: 53180640445
-    workflow_run_number: 21
+    workflow_run: 53200557241
+    workflow_run_number: 46
     conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53180640445
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53200557241
     source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
     consumer_storm: pass_eight_consumers_exact_message_accounting
     queue_exhaustion: pass_slow_consumer_full_drain
@@ -191,10 +191,10 @@ verification:
     consumer_cancel_scope: only_cancelled_consumers_unacked_deliveries_requeued
   latest_reconnect_churn:
     workflow: .github/workflows/hyrx-reconnect-churn.yml
-    workflow_run: 53180640433
-    workflow_run_number: 43
+    workflow_run: 53200557211
+    workflow_run_number: 67
     workflow_conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53180640433
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53200557211
     source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
     qualification_status: pass
     cross_client_status: pass_manual_reconnect_for_node_java_go_in_interop_127
