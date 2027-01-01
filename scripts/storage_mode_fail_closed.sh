@@ -31,7 +31,7 @@ for mode in memory file rust-wal invalid typo rustwal; do
     exit 1
   fi
 
-  if grep -Fq "listening on" "$output_file"; then
+  if grep -Fq '"message":"listener.started"' "$output_file"; then
     cat "$output_file" >&2
     rm -f "$output_file"
     echo "FAIL: listener bound despite invalid storage mode '$mode'" >&2
