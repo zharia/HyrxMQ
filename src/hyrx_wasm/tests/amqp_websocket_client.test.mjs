@@ -101,6 +101,7 @@ class BrokerSocket {
       offset += exchangeLength;
       const routingLength = payload[offset++];
       const routingKey = new TextDecoder().decode(payload.subarray(offset, offset + routingLength));
+      offset += routingLength;
       const flags = payload[offset];
       if (flags & 1) this.pendingReturn = { exchange, routingKey };
       this.pendingConfirm = this.confirmMode;
