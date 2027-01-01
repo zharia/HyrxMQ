@@ -71,7 +71,7 @@ Status vocabulary:
 | Embedded API | Typed operation facade | PARTIAL | Ergonomic methods exist, not full semantic contract |
 | Embedded API | Offline execution | EXISTS | No network dependency in engine path |
 | Wire protocol | AMQP handshake/SASL/frame codec | TRANSPORT_ONLY | JS client implements protocol header, SASL PLAIN, tune/open/channel-open, frame parser and negotiated heartbeat |
-| Wire protocol | WebSocket RFC 7395 transport | EXISTS_NOT_AMQP_VERIFIED | JS WSS transport/frame stream and AMQP connection/channel client exist; live broker/browser qualification remains |
+| Wire protocol | WebSocket RFC 7395 transport | EXISTS_NOT_AMQP_VERIFIED | JS WSS transport/frame stream and AMQP connection/channel client exist; per-channel asynchronous event queues and interleaving tests are implemented; live broker/browser qualification remains |
 | Wire protocol | Browser WSS authentication/TLS/origin | TRANSPORT_ONLY | Implement and qualify in M7 |
 | Qualification | Normative conformance oracles | MISSING | Existing models are engine-contract models |
 | Qualification | Native/WASM/browser regression | EXISTS_NOT_AMQP_VERIFIED | Existing test infrastructure; extend per requirement |
