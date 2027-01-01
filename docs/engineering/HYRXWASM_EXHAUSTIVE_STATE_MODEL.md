@@ -137,14 +137,14 @@ The six-position allocation-failure sweep for `hyrx_publish_with_metadata` throu
 
 This completes the CI gate for the direct-queue and exchange-routed live-delivery sweeps. FSM-04 as a whole remains incomplete: other allocation-bearing transitions and bounded multi-operation failure sequences have not been exhaustively explored.
 
-## Latest source increment — ABI-08, CI pending
+## ABI-08/09 source increment — CI qualified in full-repository run #531081
 
-Commit `62e2383ed03c7dca251a010dea96e01f17b02795` adds repeated zero-size allocation checks and raw invalid-delivery sentinel/error checks across delivery accessors, including valid empty-payload/no-header delivery values. The new test code is not yet qualified by CI. The existing FSM-01/02/03/03B bounds and trace counts are unchanged; no larger state space is claimed.
+Commit `62e2383ed03c7dca251a010dea96e01f17b02795` adds repeated zero-size allocation checks and raw invalid-delivery sentinel/error checks across delivery accessors, including valid empty-payload/no-header delivery values. The new test code passed full-repository CI [53108101320](https://github.com/zharia/HyrxMQ/actions/runs/53108101320). The existing FSM-01/02/03/03B bounds and trace counts are unchanged; no larger state space is claimed.
 
 
-## Lifecycle-precedence correction — CI pending
+## Lifecycle-precedence correction — CI qualified
 
-Source review found and corrected one inconsistency in `hyrx_consume_with_prefetch`: it checked prefetch validity before checking engine initialisation. It now follows lifecycle-first precedence. The raw smoke checks uninitialised calls with prefetch 0, 1 and 65,537. Implementation commit `6add07343791ebc116db470ba44fcb8852c4e46a`; test commit `1aa534af07c718ac6564b44c42ce92cef72b09f3`. CI is pending.
+Source review found and corrected one inconsistency in `hyrx_consume_with_prefetch`: it checked prefetch validity before checking engine initialisation. It now follows lifecycle-first precedence. The raw smoke checks uninitialised calls with prefetch 0, 1 and 65,537. Implementation commit `6add07343791ebc116db470ba44fcb8852c4e46a`; test commit `1aa534af07c718ac6564b44c42ce92cef72b09f3`. Full-repository CI [53108101320](https://github.com/zharia/HyrxMQ/actions/runs/53108101320) passed all four jobs.
 
 
 ## Latest full-repository verification — CI #531081
