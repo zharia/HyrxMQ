@@ -32,7 +32,8 @@
     "latest_tls_blocked_read_shutdown_status": "pass_bounded_immediate_process_exit_under_2_seconds",
     "pending_fast_ci": "https://github.com/zharia/HyrxMQ/actions/runs/53191692991",
     "pending_multi_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53191693266",
-    "pending_configuration_validation": "https://github.com/zharia/HyrxMQ/actions/runs/53191692991"
+    "pending_configuration_validation": "https://github.com/zharia/HyrxMQ/actions/runs/53191692991",
+    "latest_multi_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53190937610"
   },
   "clients": {
     "pika_1_4_4": {
@@ -131,7 +132,7 @@
       "cross_node_replication",
       "distributed_failover"
     ],
-    "latest_expanded_run": "PASS: multi-client workflow #142 completed every step successfully on commit c2d2205b19f2f92b9acd5433ffc5a29ea59499bf. Runtime structured logging and selected broker-operation correlation passed with two sessions; bounded active plaintext TCP shutdown and bounded blocked-TLS-read SIGTERM exit passed. Pika, Node amqplib, RabbitMQ Java client 5.21.0 and Go amqp091-go 1.10.0 passed the advertised plaintext and AMQPS/mTLS client suites, including server validation and required client certificates. Heartbeat 2s/5.5s idle, QoS, nack/reject requeue, transactions, multiple consumers, publisher confirms/mandatory returns, queue capacity rejection, Pika lifecycle 25/25, content/push, three Node/Java/Go broker replacement cycles, and in-flight unacked redelivery after connection-only loss with redelivered=true for all four clients passed. TLS blocked-read shutdown is a bounded immediate process exit, not TLS close_notify or message drain. Fast CI #674 passed the complete Build/Router, image, WASM and browser jobs.",
+    "latest_expanded_run": "PASS: multi-client workflow #160 completed every step successfully. Node, Java and Go AMQP suites; all-four-client AMQPS/mTLS; Pika content/push/lifecycle; three Node/Java/Go broker replacement cycles; four-client connection-only in-flight redelivery with redelivered=true; and bounded blocked-TLS-read SIGTERM exit passed. Certificate-expiry negative-probe qualification remains pending fast CI #699.",
     "scope_boundary": "The first-release client matrix is complete for the explicitly advertised subset. Every unclaimed capability remains not_proven and is not implied by a baseline client PASS. TLS termination while blocked in SSL_read is bounded by immediate process exit; graceful TLS close_notify is not promised.",
     "not_proven_guarantees": [
       "automatic_client_connection_or_topology_recovery",
