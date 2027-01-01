@@ -100,9 +100,12 @@ security posture.
 - [x] Qualify TLS server validation and positive mTLS client-certificate use
   for Pika, Node, Java and Go, with negative wrong-hostname/untrusted-issuer
   and required-client-certificate checks ([interop #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710), [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600)).
-- [ ] Define the production trust-store, expiry/not-yet-valid, revocation,
-  renewal and rotation policy. TLS certificates are restart/redeploy-required;
-  SIGHUP currently reloads credentials only.
+- [ ] Define the production trust-store, not-yet-valid, revocation, renewal
+  and rotation policy. Explicit expired server/client certificate test vectors
+  are implemented; corrected negative-probe qualification is pending
+  [multi-client run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610).
+  TLS certificates are restart/redeploy-required; SIGHUP currently reloads
+  credentials only.
 - [x] Verify structured log output and conservative redaction do not emit the
   probe secret; runtime check passed in interop [run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475). Process arguments and diagnostic bundles must continue to exclude secret material.
 - [x] Qualify the implemented authentication-rate, ACL, frame/message parser,
@@ -188,9 +191,12 @@ configuration and stop the broker predictably.
   queue draining; volatile and unacked state is discarded.
 - [ ] Establish resource requests/limits and capacity guidance from measured
   workloads. Test behaviour at and beyond configured limits.
-- [ ] Provide a validated, versioned configuration path. Invalid or
-  contradictory configuration must prevent readiness; document every
-  restart-required setting and supported hot reload.
+- [ ] Qualify the implemented versioned configuration path. The v1 file
+  schema, deterministic environment overrides, validation-only command and
+  complete key/default/restart reference are present. The acceptance probe
+  covers resource overrides, malformed values and the AMQP frame minimum;
+  final fast-CI qualification is pending
+  [run #696](https://github.com/zharia/HyrxMQ/actions/runs/53190937620).
 - [x] Concurrent admin/AMQP testing is not applicable to the first-release
   profile because no in-process admin HTTP tier is exposed (DP-10). Continue
   to test graceful shutdown of the single supported AMQP serving tier.
@@ -210,7 +216,7 @@ AMQP contract, including failure and reconnect.
   certificates; QoS, nack/reject requeue, transactions, multiple consumers,
   2-second heartbeat / 5.5-second idle liveness, in-flight unacked redelivery
   after connection-only loss, and the Pika lifecycle (25/25) passed in
-  [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710).
+  [interop run #142](https://github.com/zharia/HyrxMQ/actions/runs/53188238517).
   See the [machine-readable matrix](../program-increments/v0.0.5/reports/interop_client_feature_matrix.json).
   This is a scoped client matrix, not a claim of complete AMQP 0-9-1 conformance.
   Automatic client-library recovery remains NOT PROVEN and is not advertised.
@@ -243,7 +249,7 @@ AMQP contract, including failure and reconnect.
   process-replacement cycles per client, with volatile topology reset and
   complete fresh-connection client suites, passed in [run #53](https://github.com/zharia/HyrxMQ/actions/runs/53148907270).
 - [x] Verify in-flight unacknowledged delivery requeue and redelivery flags
-  after connection-only loss for Pika, Node, Java and Go in [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710). Delivery-tag namespace and the tested redelivery path pass.
+  after connection-only loss for Pika, Node, Java and Go in [interop run #142](https://github.com/zharia/HyrxMQ/actions/runs/53188238517). Delivery-tag namespace and the tested redelivery path pass.
 - [ ] Qualify acknowledgement idempotence and ordering under concurrent
   publishers / ambiguous ack loss before advertising stronger guarantees.
 - [x] Test bounded slow consumers, consumer cancellation, queue capacity,
