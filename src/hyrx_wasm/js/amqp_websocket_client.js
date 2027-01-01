@@ -119,10 +119,12 @@ export class AMQPWebSocketClient {
     this.frameQueues = new Map();
     this.asyncFrames = new Map();
     this.waiters = [];
+    this.eventWaiters = [];
     this.stream.onFrame(frame => this._dispatchFrame(frame));
     this.stream.onClose(detail => {
       this.state = 'closed';
       while (this.waiters.length) this.waiters.shift().reject(new Error('AMQP WebSocket session closed'));
+      while (this.eventWaiters.length) this.eventWaiters.shift().reject(new Error('AMQP WebSocket session closed'));
       this.closeDetail = detail;
     });
   }
@@ -256,6 +258,7 @@ export class AMQPWebSocketClient {
         this.channelObjects.clear();
         this.channels.clear();
         while (this.waiters.length) this.waiters.shift().reject(error);
+        while (this.eventWaiters.length) this.eventWaiters.shift().reject(error);
         this.stream.close(1002, 'AMQP connection closed by broker');
         return;
       }
@@ -273,8 +276,21 @@ export class AMQPWebSocketClient {
         for (let i = this.waiters.length - 1; i >= 0; i--) {
           if (this.waiters[i].channel === frame.channel) this.waiters.splice(i, 1)[0].reject(error);
         }
+        for (let i = this.eventWaiters.length - 1; i >= 0; i--) {
+          if (this.eventWaiters[i].channel === frame.channel) this.eventWaiters.splice(i, 1)[0].reject(error);
+        }
         return;
       }
+    }
+    if (this._isAsyncMethod(frame)) {
+      const eventIndex = this.eventWaiters.findIndex(waiter => waiter.channel === frame.channel);
+      if (eventIndex >= 0) {
+        const [waiter] = this.eventWaiters.splice(eventIndex, 1);
+        waiter.resolve(frame);
+      } else {
+        this._queueAsyncFrame(frame.channel, frame);
+      }
+      return;
     }
     const index = this.waiters.findIndex(waiter => waiter.channel === frame.channel);
     if (index >= 0) {
@@ -287,9 +303,10 @@ export class AMQPWebSocketClient {
     this.frameQueues.set(frame.channel, queue);
   }
 
-  _queueAsyncFrame(channel, frame) {
+  _queueAsyncFrame(channel, frame, front = false) {
     const queue = this.asyncFrames.get(channel) ?? [];
-    queue.push(frame);
+    if (front) queue.unshift(frame);
+    else queue.push(frame);
     this.asyncFrames.set(channel, queue);
   }
 
@@ -320,7 +337,17 @@ export class AMQPWebSocketClient {
       if (queue.length === 0) this.asyncFrames.delete(channel);
       return frame;
     }
-    return this._nextFrame(channel);
+    return new Promise((resolve, reject) => {
+      const waiter = { channel, resolve: null, reject: null };
+      const timer = setTimeout(() => {
+        const index = this.eventWaiters.indexOf(waiter);
+        if (index >= 0) this.eventWaiters.splice(index, 1);
+        reject(new Error('Timed out waiting for AMQP asynchronous frame'));
+      }, this.timeoutMs);
+      waiter.resolve = frame => { clearTimeout(timer); resolve(frame); };
+      waiter.reject = error => { clearTimeout(timer); reject(error); };
+      this.eventWaiters.push(waiter);
+    });
   }
 
   _isAsyncMethod(frame) {
@@ -709,7 +736,7 @@ export class AMQPWebSocketChannel {
       const classId = reader.u16();
       const methodId = reader.u16();
       if (classId === 60 && methodId === 50) {
-        this.client._queueAsyncFrame(this.id, frame);
+        this.client._queueAsyncFrame(this.id, frame, true);
         this.returnedMessages.push(await this.nextReturn());
         continue;
       }
