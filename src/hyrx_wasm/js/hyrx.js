@@ -35,7 +35,7 @@ export class HyrxEngine {
       const result = await WebAssembly.instantiate(bytes, { env: { memory } });
       candidateInstance = result.instance;
       if (typeof candidateInstance.exports.hyrx_abi_version !== 'function' ||
-          candidateInstance.exports.hyrx_abi_version() !== 0x00010005) {
+          candidateInstance.exports.hyrx_abi_version() !== 0x00010006) {
         throw new Error('Unsupported HyrxWASM ABI version (expected 1.4)');
       }
       if (typeof candidateInstance.exports.hyrx_init !== 'function') {
