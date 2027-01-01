@@ -317,15 +317,14 @@ def client_ws_close(code: Int) -> List[UInt8]:
 
 # The (e) row's read-release filler, in octets (see client_ws_pad). The row's
 # real post-header payload is exactly 100 octets (start-ok + tune-ok + open +
-# connection.close, measured); the server's next read wants at most
-# WSS_TEST_FRAME_MAX+8 = 520, so 100 + 448 = 548 satisfies it from bytes that
-# never reach frame dispatch — this row releases its reads WITHOUT a CLOSE
-# marker at all (see client_ws_pad for why), and the 420 filler octets left in
-# the codec's one-frame backlog ceiling (frame_limit+8 = 520) stay behind the
-# connection.close frame that tears the slot down. If the row's pre-written
-# session ever grows, raise this pad to keep the sum above the read quota.
+# connection.close, measured). The server's next read wants at most
+# WSS_TEST_FRAME_MAX+8 bytes; pad to that quota so the read is released by
+# data rather than a peer CLOSE (which would suppress the server's own close
+# handshake). The filler remains behind the connection.close frame and is
+# discarded with the slot. Keep the measured 100-byte session size in sync
+# with write_close_code_session() if that pre-written session changes.
 def WSS_PAD_BYTES() -> Int:
-    return 448
+    return WSS_TEST_FRAME_MAX() + 8 - 100
 
 
 def client_ws_pad(n: Int) -> List[UInt8]:
