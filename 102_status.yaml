@@ -83,13 +83,20 @@ verification:
     includes: "Pixi runtime-library and obsolete-volume corrections; Node/Java/Go/Pika QoS and get probe updates."
     previous_successful_run: 53131110036
     previous_successful_run_number: 517
+  latest_fast_ci_attempt:
+    workflow_run: 53140405420
+    workflow_run_number: 526
+    status_at_update: in_progress
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53140405420
+    includes: "Cumulative Prometheus histogram bucket correction and regression test."
   latest_reconnect_churn:
     harness: scripts/interop/restart_reconnect_churn.py
     workflow: .github/workflows/hyrx-reconnect-churn.yml
-    workflow_run: 53130006190
-    workflow_run_number: 1
+    workflow_run: 53140267137
+    workflow_run_number: 2
     workflow_conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53130006190
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53140267137
+    initial_baseline_run: 53130006190
     cycles: 10
     client: pika 1.4.4
     qualification_status: pass_pika_baseline
@@ -97,9 +104,18 @@ verification:
     evidence_report: program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md
   latest_client_matrix:
     workflow: .github/workflows/hyrx-client-interop.yml
-    workflow_run: 53131732794
-    workflow_run_number: 10
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53131732794
+    workflow_run: 53140405339
+    workflow_run_number: 15
+    workflow_status_at_update: in_progress
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53140405339
+    previous_successful_baseline_run: 53131732794
+    previous_successful_baseline_run_number: 10
+    pika_lifecycle_run: 53140220248
+    pika_lifecycle_run_number: 11
+    pika_lifecycle_conclusion: success
+    pika_lifecycle_assertions: 18
+    pika_nack_redelivery_and_fresh_reconnect: pass
+    node_java_go_nack_requeue_probes: pending_qualification
     clients: [pika, amqplib, rabbitmq-java-client, amqp091-go]
     qualification_status: expanded_baseline_pass
     initial_run: 53130494036
@@ -110,17 +126,18 @@ verification:
     all_clients_basic_get: pass
     all_clients_qos_method_acceptance: pass
     pika_async_push: pass
-    followup_note: "Node, Java, Go and Pika content/get/QoS-method suites all passed; QoS enforcement, TLS, nack/requeue, transactions, per-client heartbeat and cross-client churn remain open."
+    followup_note: "Node, Java, Go and Pika baseline suites passed in run #10. Pika lifecycle run #11 passed nack/requeue, redelivery flag and fresh reconnect (18/18). Node/Java/Go nack probes are in workflow run #15; QoS enforcement, TLS, transactions, per-client heartbeat and cross-client churn remain open."
     evidence_report: program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md
     machine_readable_matrix: program-increments/v0.0.5/reports/interop_client_feature_matrix.json
 
 evidence:
   tests:
     command: pixi run test
-    claimed: "52/0 PASS"
-    source: docs/engineering/CURRENT_STATE.md:6
-    run_by_suite: "tests/phase0..phase10, tests/integration"
-    not_run_by_suite: "tests/fuzz, tests/performance, tests/unit, tests/_selftest"
+    historical_claim: "52/0 PASS (2026 baseline; not current 2027 evidence)"
+    current_focused_regressions: "tests/phase10/metrics_export_test.mojo includes cumulative Prometheus histogram bucket assertions; CI run #526 is in progress."
+    source: docs/engineering/CURRENT_STATE.md
+    run_by_suite: "Historical baseline only; current full-suite receipt must be refreshed from clean checkout."
+    not_run_by_suite: "tests/fuzz, tests/performance, tests/unit, tests/_selftest (unless a named workflow explicitly includes them)"
   gates:
     G1_semantic_correctness: conditional-pass
     G2_ownership_memory: pass
