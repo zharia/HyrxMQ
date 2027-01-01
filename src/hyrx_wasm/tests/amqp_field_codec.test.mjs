@@ -47,7 +47,7 @@ test('field arrays round-trip and reject unknown or malformed types', () => {
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 2, 1, 97])), /Truncated/);
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 3, 1, 97, 0xff])), /Unknown AMQP field type/);
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 6, 1, 120, 83, 0, 0, 0])), /Truncated/);
-  assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 10, 7, 98, 97, 100, 45, 107, 101, 121, 116, 1])), /field-table key/);
+  assert.equal(decodeFieldTable(new Uint8Array([0, 0, 0, 10, 7, 98, 97, 100, 45, 107, 101, 121, 116, 1])).get('bad-key').value, true);
 });
 
 test('RabbitMQ field tags use signed short s, signed long l, and long-string S', () => {
@@ -58,7 +58,7 @@ test('RabbitMQ field tags use signed short s, signed long l, and long-string S',
   assert.throws(() => encodeFieldTable(new Map([['bad-key', field('bool', true)]])), TypeError);
 });
 
-test('field-table encoder rejects invalid field names', () => {
-  const table = new Map([['bad-key', field('bool', true)]]);
-  assert.throws(() => encodeFieldTable(table), TypeError);
+test('field-table keys use AMQP short-string length and NUL constraints', () => {
+  assert.throws(() => encodeFieldTable(new Map([['x'.repeat(256), field('bool', true)]])), RangeError);
+  assert.throws(() => encodeFieldTable(new Map([[String.fromCharCode(0) + 'key', field('bool', true)]])), TypeError);
 });
