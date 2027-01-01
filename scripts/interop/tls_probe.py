@@ -427,29 +427,31 @@ def main():
         with open(ca_index, "w"):
             pass
         with open(ca_serial, "w") as serial_file:
-            serial_file.write("1000\\n")
+            serial_file.write("1000" + chr(10))
         with open(ca_config, "w") as config:
             config.write(
-                "[ca]\\n"
-                "default_ca = CA_default\\n"
-                "[CA_default]\\n"
-                "dir = " + workdir + "\\n"
-                "database = " + ca_index + "\\n"
-                "new_certs_dir = " + ca_newcerts + "\\n"
-                "certificate = " + cert_path + "\\n"
-                "private_key = " + key_path + "\\n"
-                "serial = " + ca_serial + "\\n"
-                "default_md = sha256\\n"
-                "default_days = 365\\n"
-                "policy = policy_any\\n"
-                "unique_subject = no\\n"
-                "copy_extensions = copy\\n"
-                "[policy_any]\\n"
-                "commonName = supplied\\n"
-                "[client_ext]\\n"
-                "basicConstraints=critical,CA:FALSE\\n"
-                "keyUsage=critical,digitalSignature,keyEncipherment\\n"
-                "extendedKeyUsage=clientAuth\\n"
+                chr(10).join([
+                    "[ca]",
+                    "default_ca = CA_default",
+                    "[CA_default]",
+                    "dir = " + workdir,
+                    "database = " + ca_index,
+                    "new_certs_dir = " + ca_newcerts,
+                    "certificate = " + cert_path,
+                    "private_key = " + key_path,
+                    "serial = " + ca_serial,
+                    "default_md = sha256",
+                    "default_days = 365",
+                    "policy = policy_any",
+                    "unique_subject = no",
+                    "copy_extensions = copy",
+                    "[policy_any]",
+                    "commonName = supplied",
+                    "[client_ext]",
+                    "basicConstraints=critical,CA:FALSE",
+                    "keyUsage=critical,digitalSignature,keyEncipherment",
+                    "extendedKeyUsage=clientAuth",
+                ]) + chr(10)
             )
         try:
             subprocess.run(
