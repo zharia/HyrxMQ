@@ -42,8 +42,8 @@ class Reader {
 }
 
 const TYPES = Object.freeze({
-  int8: 'b', uint8: 'B', int16: 'U', uint16: 'u',
-  int32: 'I', uint32: 'i', int64: 'L', uint64: 'l',
+  int8: 'b', uint8: 'B', int16: 's', uint16: 'u',
+  int32: 'I', uint32: 'i', int64: 'l',
   float32: 'f', float64: 'd', decimal: 'D', string: 's',
   longstr: 'S', bytes: 'x', array: 'A', timestamp: 'T',
   table: 'F', void: 'V', bool: 't'
@@ -61,12 +61,11 @@ function encodeValue(w, item) {
     case 'int32': w.i32(v); break;
     case 'uint32': w.u32(v); break;
     case 'int64': w.i64(v); break;
-    case 'uint64': case 'timestamp': w.u64(v); break;
+    case 'timestamp': w.u64(v); break;
     case 'float32': w.f32(v); break;
     case 'float64': w.f64(v); break;
     case 'bool': w.u8(v ? 1 : 0); break;
-    case 'string': w.shortstr(v); break;
-    case 'longstr': w.longstr(encoder.encode(v)); break;
+    case 'string': case 'longstr': w.longstr(encoder.encode(v)); break;
     case 'bytes': w.longstr(v); break;
     case 'decimal': w.u8(v.scale); w.i32(v.value); break;
     case 'void': break;
@@ -83,16 +82,14 @@ function decodeValue(r, code) {
   switch (code) {
     case 'b': return field('int8', r.i8());
     case 'B': return field('uint8', r.u8());
-    case 'U': return field('int16', r.i16());
+    case 'U': throw new TypeError('Non-RabbitMQ AMQP 0-9-1 field tag U is not enabled in the RabbitMQ interoperability profile');
     case 'u': return field('uint16', r.u16());
     case 'I': return field('int32', r.i32());
     case 'i': return field('uint32', r.u32());
-    case 'L': return field('int64', r.i64());
-    case 'l': return field('uint64', r.u64());
+    case 'l': return field('int64', r.i64());
     case 'f': return field('float32', r.f32());
     case 'd': return field('float64', r.f64());
     case 't': { const v = r.u8(); if (v > 1) throw new TypeError('Invalid AMQP boolean'); return field('bool', v === 1); }
-    case 's': return field('string', r.shortstr());
     case 'S': return field('longstr', decoder.decode(r.longstr()));
     case 'x': return field('bytes', r.longstr());
     case 'D': return field('decimal', { scale: r.u8(), value: r.i32() });
