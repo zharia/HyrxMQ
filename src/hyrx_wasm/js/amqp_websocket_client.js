@@ -1,7 +1,7 @@
 import { AMQPWebSocketFrameStream } from './amqp_websocket.js';
 import { AMQP_FRAME, encodeFrame } from './amqp_frame_codec.js';
 import { encodeFieldTable, decodeFieldTable } from './amqp_field_codec.js';
-import { encodeBasicContentHeader } from './amqp_content_header.js';
+import { encodeBasicContentHeader, decodeBasicContentHeader } from './amqp_content_header.js';
 import { field, fieldTable, AMQPError, AMQP_REPLY } from './amqp_semantics.js';
 
 const encoder = new TextEncoder();
@@ -37,6 +37,7 @@ class Reader {
   u8() { return this.take(1)[0]; }
   u16() { return this.u8() * 256 + this.u8(); }
   u32() { return this.u8() * 0x1000000 + this.u8() * 0x10000 + this.u8() * 0x100 + this.u8(); }
+  u64() { let value = 0n; for (let i = 0; i < 8; i++) value = (value << 8n) | BigInt(this.u8()); return value; }
   shortstr() { const value = decoder.decode(this.take(this.u8())); if (value.includes('\0')) throw new TypeError('AMQP short string contains NUL'); return value; }
   longstr() { return this.take(this.u32()).slice(); }
   table() {
@@ -355,6 +356,57 @@ export class AMQPWebSocketChannel {
     });
     await this.client._expectMethod(50, 21, this.id);
     return true;
+  }
+
+
+  async get(queue, { noAck = false } = {}) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 60, 70, writer => {
+      writer.shortstr(''); writer.shortstr(queue); writer.u8(noAck ? 1 : 0);
+    });
+    const response = await this.client._nextFrame();
+    if (response.type !== AMQP_FRAME.METHOD || response.channel !== this.id || response.payload.length < 4) {
+      throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Unexpected frame during basic.get', 60, 70, 'channel');
+    }
+    const reader = new Reader(response.payload);
+    const classId = reader.u16();
+    const methodId = reader.u16();
+    if (classId !== 60 || (methodId !== 71 && methodId !== 72)) {
+      throw new AMQPError(AMQP_REPLY.COMMAND_INVALID, `Unexpected basic.get response ${classId}.${methodId}`, classId, methodId, 'channel');
+    }
+    if (methodId === 72) {
+      const clusterId = reader.shortstr();
+      if (reader.remaining !== 0) throw new TypeError('Trailing bytes in basic.get-empty');
+      return null;
+    }
+    const deliveryTag = reader.u64();
+    const redelivered = (reader.u8() & 1) !== 0;
+    const exchange = reader.shortstr();
+    const routingKey = reader.shortstr();
+    const messageCount = reader.u32();
+    if (reader.remaining !== 0) throw new TypeError('Trailing bytes in basic.get-ok');
+    let headerFrame;
+    do {
+      headerFrame = await this.client._nextFrame();
+      if (headerFrame.type === AMQP_FRAME.HEARTBEAT) continue;
+      if (headerFrame.type !== AMQP_FRAME.HEADER || headerFrame.channel !== this.id) {
+        throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected Basic content header after basic.get-ok', 60, 71, 'channel');
+      }
+    } while (headerFrame.type === AMQP_FRAME.HEARTBEAT);
+    const header = decodeBasicContentHeader(headerFrame.payload);
+    const body = new Uint8Array(Number(header.bodySize));
+    let offset = 0;
+    while (offset < body.length) {
+      const frame = await this.client._nextFrame();
+      if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
+      if (frame.type !== AMQP_FRAME.BODY || frame.channel !== this.id) {
+        throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, 'Expected Basic content body after content header', 60, 71, 'channel');
+      }
+      if (offset + frame.payload.length > body.length) throw new TypeError('AMQP body frames exceed declared body size');
+      body.set(frame.payload, offset);
+      offset += frame.payload.length;
+    }
+    return Object.freeze({ deliveryTag, redelivered, exchange, routingKey, messageCount, body, properties: header.properties });
   }
 
   publish(exchange, routingKey, body, { properties = {}, mandatory = false, immediate = false } = {}) {
