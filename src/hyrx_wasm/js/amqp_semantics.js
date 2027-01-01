@@ -31,10 +31,10 @@ function assertText(value, label) {
 /** Construct a typed AMQP field value without losing integer width or intent. */
 export function field(type, value) {
   if (Object.hasOwn(INTEGER_RANGES, type)) assertInteger(value, type);
-  else if (type === 'int64' || type === 'uint64') {
+  else if (type === 'int64') {
     if (typeof value !== 'bigint') throw new TypeError(`${type} requires BigInt`);
-    const min = type === 'int64' ? -(1n << 63n) : 0n;
-    const max = type === 'int64' ? (1n << 63n) - 1n : (1n << 64n) - 1n;
+    const min = -(1n << 63n);
+    const max = (1n << 63n) - 1n;
     if (value < min || value > max) throw new RangeError(`${type} value is out of range`);
   } else if (type === 'bool') {
     if (typeof value !== 'boolean') throw new TypeError('bool requires a boolean');
@@ -82,7 +82,7 @@ export function fieldTable(entries = {}) {
   const result = new Map();
   for (const [key, typed] of source) {
     assertText(key, 'field-table key');
-    if (encoder.encode(key).length > 255) throw new RangeError('field-table key exceeds 255 UTF-8 bytes');
+    if (!/^[A-Za-z$#][A-Za-z0-9_$#]{0,127}$/.test(key)) throw new TypeError('field-table key must follow the AMQP 0-9-1 128-character field-name grammar');
     if (!typed || typeof typed.type !== 'string' || !Object.hasOwn(typed, 'value')) {
       throw new TypeError(`field-table value for ${key} must be created with field()`);
     }
