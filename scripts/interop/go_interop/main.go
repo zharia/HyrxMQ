@@ -460,6 +460,121 @@ func run(ctx context.Context) error {
     }
     fmt.Println("  transactions PASS (staging hidden, commit visible, rollback discarded)")
 
+	if err := probeInFlightDisconnect(ctx, url, cfg); err != nil {
+		return fmt.Errorf("in-flight disconnect: %w", err)
+	}
+	return nil
+}
+
+func probeInFlightDisconnect(ctx context.Context, url string, base amqp.Config) error {
+	var socket net.Conn
+	dialer := &net.Dialer{Timeout: 10 * time.Second}
+	probeConfig := base
+	probeConfig.Dial = func(network, addr string) (net.Conn, error) {
+		conn, err := dialer.DialContext(ctx, network, addr)
+		if err == nil {
+			socket = conn
+		}
+		return conn, err
+	}
+	first, err := amqp.DialConfig(url, probeConfig)
+	if err != nil {
+		return fmt.Errorf("first connection: %w", err)
+	}
+	queue := fmt.Sprintf("go-inflight-%d", time.Now().UnixNano())
+	ch, err := first.Channel()
+	if err != nil {
+		first.Close()
+		return fmt.Errorf("first channel: %w", err)
+	}
+	if _, err := ch.QueueDeclare(queue, false, false, false, false, nil); err != nil {
+		first.Close()
+		return fmt.Errorf("queue declare: %w", err)
+	}
+	deliveries, err := ch.Consume(queue, "go-inflight-consumer", false, false, false, false, nil)
+	if err != nil {
+		first.Close()
+		return fmt.Errorf("consume: %w", err)
+	}
+	body := []byte("go-inflight-redelivery")
+	if err := ch.PublishWithContext(ctx, "", queue, false, false, amqp.Publishing{Body: body}); err != nil {
+		first.Close()
+		return fmt.Errorf("publish: %w", err)
+	}
+	select {
+	case delivery, ok := <-deliveries:
+		if !ok {
+			first.Close()
+			return fmt.Errorf("consumer delivery stream closed before delivery")
+		}
+		if string(delivery.Body) != string(body) {
+			first.Close()
+			return fmt.Errorf("first delivery body mismatch")
+		}
+		// Deliberately leave this delivery unacknowledged.
+	case <-ctx.Done():
+		first.Close()
+		return fmt.Errorf("wait for unacknowledged delivery: %w", ctx.Err())
+	case <-time.After(10 * time.Second):
+		first.Close()
+		return fmt.Errorf("timed out waiting for unacknowledged delivery")
+	}
+
+	// Destroy the transport socket without sending connection.close or ack.
+	if socket == nil {
+		first.Close()
+		return fmt.Errorf("dial hook did not retain the raw TCP/TLS socket")
+	}
+	if err := socket.Close(); err != nil {
+		return fmt.Errorf("drop first socket: %w", err)
+	}
+	time.Sleep(150 * time.Millisecond)
+
+	second, err := amqp.DialConfig(url, base)
+	if err != nil {
+		return fmt.Errorf("reconnect: %w", err)
+	}
+	defer second.Close()
+	recoveryChannel, err := second.Channel()
+	if err != nil {
+		return fmt.Errorf("recovery channel: %w", err)
+	}
+	defer recoveryChannel.Close()
+	var recovered amqp.Delivery
+	found := false
+	deadline := time.NewTimer(10 * time.Second)
+	defer deadline.Stop()
+	for !found {
+		delivery, ok, getErr := recoveryChannel.Get(queue, false)
+		if getErr != nil {
+			return fmt.Errorf("recovery basic.get: %w", getErr)
+		}
+		if ok {
+			recovered = delivery
+			found = true
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for redelivery: %w", ctx.Err())
+		case <-deadline.C:
+			return fmt.Errorf("unacknowledged delivery was not requeued")
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	if string(recovered.Body) != string(body) {
+		return fmt.Errorf("redelivery body mismatch")
+	}
+	if !recovered.Redelivered {
+		return fmt.Errorf("redelivered flag was not set after socket loss")
+	}
+	if err := recovered.Ack(false); err != nil {
+		return fmt.Errorf("ack recovered delivery: %w", err)
+	}
+	if _, err := recoveryChannel.QueueDelete(queue, false, false, false); err != nil {
+		return fmt.Errorf("delete recovery queue: %w", err)
+	}
+	fmt.Println("  in-flight disconnect PASS (unacked delivery requeued with redelivered=true after raw socket loss)")
 	return nil
 }
 
