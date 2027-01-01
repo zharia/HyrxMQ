@@ -48,7 +48,7 @@ The principal current receipts are:
 - [Kubernetes lifecycle #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624):
   Kubernetes 1.36.8, 1.37.0 and 1.38.0 matrices passed, including image
   scanning, SBOM generation, manifest digest enforcement and lifecycle tests.
-- [Bounded failure/backpressure run #25](https://github.com/zharia/HyrxMQ/actions/runs/53183536643)
+- [Bounded failure/backpressure run #41](https://github.com/zharia/HyrxMQ/actions/runs/53190620314)
   passed the eight-consumer cancel scenario, exact per-message accounting,
   slow-consumer drain, 100 rapid reconnects and 50 malformed-frame handshakes.
   The consumer-cancellation ownership defect found during qualification is
