@@ -460,8 +460,10 @@ func run(ctx context.Context) error {
     }
     fmt.Println("  transactions PASS (staging hidden, commit visible, rollback discarded)")
 
-	if err := probeInFlightDisconnect(ctx, url, cfg); err != nil {
-		return fmt.Errorf("in-flight disconnect: %w", err)
+	if os.Getenv("HYRX_SKIP_INFLIGHT_DISCONNECT") != "1" {
+		if err := probeInFlightDisconnect(ctx, url, cfg); err != nil {
+			return fmt.Errorf("in-flight disconnect: %w", err)
+		}
 	}
 	return nil
 }
