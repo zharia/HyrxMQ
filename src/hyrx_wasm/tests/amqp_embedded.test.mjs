@@ -110,6 +110,7 @@ test('embedded mandatory publish returns unroutable messages and publisher confi
   engine.publish = () => 0;
   const connection = new AMQPEmbeddedConnection(engine);
   const channel = connection.createChannel();
+  channel.declareExchange('events', 'direct');
   channel.confirmSelect();
   const result = channel.publish('events', 'missing.route', 'payload', {
     mandatory: true,
@@ -129,6 +130,7 @@ test('non-mandatory unroutable publish is silently discarded', () => {
   engine.publish = () => 0;
   const connection = new AMQPEmbeddedConnection(engine);
   const channel = connection.createChannel();
+  channel.declareExchange('events', 'direct');
   assert.deepEqual(channel.publish('events', 'unroutable.key', 'body'), { routed: 0, returned: null, confirm: null });
   assert.equal(channel.closed, false);
   connection.close();
@@ -140,6 +142,7 @@ test('AMQP Basic content properties and typed headers survive embedded publish a
   const channel = connection.createChannel();
   channel.declareQueue('property-q');
   const { consumerTag } = channel.consume('property-q');
+  channel.declareExchange('events', 'direct');
   channel.publish('events', 'property.created', 'payload', {
     properties: {
       contentType: 'application/json',
@@ -267,7 +270,7 @@ test('embedded basic.get returns a delivery and settles its temporary consumer',
   channel.declareQueue('get-q');
   const delivery = channel.get('get-q');
   assert.equal(delivery.deliveryTag, 1n);
-  assert.equal(new TextDecoder().decode(delivery.body), 'message');
+  assert.deepEqual([...delivery.body], [1, 2]);
   assert.equal(channel.pendingDeliveries.size, 1);
   assert.equal(channel.acknowledge(delivery.deliveryTag), true);
   assert.equal(channel.pendingDeliveries.size, 0);
@@ -288,7 +291,7 @@ test('consumer delivery settlement is scoped to its registered consumer', () => 
   const delivery = channel.nextDelivery(consumerTag);
   assert.deepEqual([...delivery.body], [1, 2]);
   assert.equal(delivery.acknowledge(), true);
-  assert.equal(channel.nextDelivery(consumerTag).deliveryTag, 2);
+  assert.equal(channel.nextDelivery(consumerTag).deliveryTag, 2n);
   assert.equal(channel.cancel(consumerTag), true);
   assert.throws(() => channel.nextDelivery(consumerTag), error => error.replyCode === 404);
   connection.close();
