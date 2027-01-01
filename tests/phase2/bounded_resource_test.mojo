@@ -273,7 +273,7 @@ def test_fanout_capacity_rejection_is_atomic() raises:
 
 def main() raises:
     test_queue_capacity_is_message_count_not_bytes()
-    test_queue_exhaustion_returns_false_and_destroys_the_message()
+    test_queue_primitive_refuses_full_capacity()
     test_capacity_accounts_unacked_messages()
     test_reject_requeues_without_growing_total_count()
     test_direct_publish_rejects_full_queue_with_distinct_sentinel()
