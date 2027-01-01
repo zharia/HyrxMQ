@@ -21,7 +21,7 @@ function method(classId, methodId, fields) {
   const w = new Writer(); w.u16(classId); w.u16(methodId); fields?.(w); return w.result();
 }
 function sentMethod(socket, classId, methodId) {
-  return socket.sent.map(bytes => decodeFrame(bytes)).find(frame => {
+  return socket.sent.slice(1).map(bytes => decodeFrame(bytes)).find(frame => {
     if (frame.type !== AMQP_FRAME.METHOD || frame.payload.length < 4) return false;
     const view = new DataView(frame.payload.buffer, frame.payload.byteOffset, frame.payload.byteLength);
     return view.getUint16(0, false) === classId && view.getUint16(2, false) === methodId;
@@ -205,7 +205,7 @@ test('WebSocket client negotiates AMQP 0-9-1 connection and opens a channel', as
   assert.equal(result.frameMax, 131072);
   assert.equal(result.heartbeat, 30);
   assert.equal(result.knownHosts, 'localhost');
-  const tuneOk = socket.sent.map(bytes => decodeFrame(bytes)).find(frame =>
+  const tuneOk = socket.sent.slice(1).map(bytes => decodeFrame(bytes)).find(frame =>
     frame.type === AMQP_FRAME.METHOD && frame.channel === 0 &&
     new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(0, false) === 10 &&
     new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(2, false) === 31);
@@ -518,7 +518,7 @@ test('WebSocket channel surfaces broker-initiated basic.cancel independently', a
   const cancellation = await channel.nextCancel();
   assert.equal(cancellation, 'consumer-1');
   assert.equal(channel.consumerTags.has('consumer-1'), false);
-  const cancelOkSent = socket.sent.map(bytes => decodeFrame(bytes)).some(frame =>
+  const cancelOkSent = socket.sent.slice(1).map(bytes => decodeFrame(bytes)).some(frame =>
     frame.type === AMQP_FRAME.METHOD && frame.channel === 1 &&
     new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(0, false) === 60 &&
     new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(2, false) === 31);
