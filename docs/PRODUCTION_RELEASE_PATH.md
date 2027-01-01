@@ -111,7 +111,7 @@ security posture.
 - [x] Qualify bounded live queue/consumer failure behaviour: queue-capacity
   rejection, 8-consumer cancellation with exact ownership/requeue semantics,
   exact message accounting, slow-consumer drain, 100 reconnects and 50
-  malformed-frame connections passed in [stress run #25](https://github.com/zharia/HyrxMQ/actions/runs/53183536643).
+  malformed-frame connections passed in [stress run #32](https://github.com/zharia/HyrxMQ/actions/runs/53187279364).
   The Router regression explicitly proves cancelling one consumer leaves
   sibling in-flight deliveries acknowledgeable (fast CI #652).
 - [x] Run dependency/source and image vulnerability scans, generate CycloneDX
@@ -151,14 +151,19 @@ configuration and stop the broker predictably.
   ID. The two-concurrent-session probe passed in [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710).
 - [x] Basic Prometheus and JSON status formatters expose broker health,
   queues, consumers, ready/unacked messages, channel count, published/
-  delivered/acked/rejected counters, active/refused connections, content
-  errors, authentication failures, queue/memory rejections, buffer-pool
-  statistics and publish/consume fixed-bucket histograms. Non-zero metric
-  values and cumulative Prometheus buckets are checked in fast CI #657.
-- [ ] Extend metrics for raw bytes in/out, distinct routing/redelivery/nack/
-  reject/confirm observations and protocol-error taxonomy where operational
-  decisions require them. Host CPU/RSS/cgroup pressure remains an
-  orchestrator responsibility.
+  delivered/acked/rejected counters, active/refused connections, AMQP
+  transport bytes in/out, current in-flight publish-reassembly bytes and
+  their configured admission ceiling, content errors, authentication
+  failures, queue/memory rejections, buffer-pool statistics and
+  publish/consume fixed-bucket histograms. Non-zero counter/gauge values and
+  cumulative Prometheus buckets are covered by
+  `tests/phase10/metrics_export_test.mojo`; the focused metrics step passed
+  in fast CI #670 (the overall workflow later failed in the separate Router
+  regression before its FIFO test correction).
+- [ ] Extend metrics for distinct routing/redelivery/nack/reject/confirm
+  observations and protocol-error taxonomy where operational decisions
+  require them. Per-connection byte breakdowns are not exposed. Host
+  CPU/RSS/cgroup pressure remains an orchestrator responsibility.
 - [x] Define and qualify the first-release startup/readiness/liveness contract:
   Kubernetes TCP probes target only AMQP listener 5672. Startup and readiness
   mean the process has bound/accepts TCP; liveness detects listener
@@ -170,9 +175,12 @@ configuration and stop the broker predictably.
 - [x] Active plaintext TCP peer shutdown exits within three seconds with
   peer EOF, tested by `scripts/interop/shutdown_probe.py` in
   [interop run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710).
-- [ ] Qualify the TLS serial-read shutdown path; a stalled TLS read can still
-  delay signal polling. Shutdown does not preserve volatile queued or unacked
-  messages.
+- [x] Bound TLS shutdown while the serial OpenSSL read is blocked: TLS listeners
+  use an async-signal-safe SIGTERM/SIGINT handler that calls `_exit(0)`.
+  The live idle-TLS-peer probe's shutdown step passed in
+  [interop run #141](https://github.com/zharia/HyrxMQ/actions/runs/53188027843).
+  This is immediate volatile-process exit and OS socket closure, not graceful
+  TLS close-notify or queue drain; no queued/unacked state is preserved.
 - [x] Credential-file SIGHUP reload passed the live credential-rotation probe
   in [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600).
   TLS certificate hot reload is not provided.
