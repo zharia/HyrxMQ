@@ -391,7 +391,7 @@ jobs:
       - name: Validate JavaScript wrapper syntax
         run: node --check src/hyrx_wasm/js/hyrx.js
       - name: Run canonical AMQP semantic model tests
-        run: node --test src/hyrx_wasm/tests/amqp_semantics.test.mjs src/hyrx_wasm/tests/amqp_field_codec.test.mjs
+        run: node --test src/hyrx_wasm/tests/amqp_semantics.test.mjs src/hyrx_wasm/tests/amqp_field_codec.test.mjs src/hyrx_wasm/tests/amqp_embedded.test.mjs
 
       - name: Exercise the actual WASM and JavaScript API
         run: node src/hyrx_wasm/tests/wasm_smoke.mjs
