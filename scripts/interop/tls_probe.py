@@ -413,6 +413,63 @@ def main():
             record("mTLS rejects an untrusted self-signed client certificate",
                    False, "%s: %s" % (type(e).__name__, e))
 
+        # A correctly chained but expired client leaf must still fail
+        # OpenSSL certificate-time verification. The long-lived server
+        # fixture acts as the CA; only the generated client leaf is expired.
+        expired_client_csr = os.path.join(workdir, "expired-client.csr")
+        expired_client_cert = os.path.join(workdir, "expired-client.pem")
+        expired_client_key = os.path.join(workdir, "expired-client-key.pem")
+        client_ext = os.path.join(workdir, "expired-client.ext")
+        with open(client_ext, "w") as ext:
+            ext.write(
+                "basicConstraints=critical,CA:FALSE\\n"
+                "keyUsage=critical,digitalSignature,keyEncipherment\\n"
+                "extendedKeyUsage=clientAuth\\n"
+            )
+        try:
+            subprocess.run(
+                ["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
+                 "-keyout", expired_client_key, "-out", expired_client_csr,
+                 "-subj", "/CN=expired-client"],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            subprocess.run(
+                ["openssl", "x509", "-req", "-in", expired_client_csr,
+                 "-CA", cert_path, "-CAkey", key_path, "-CAcreateserial",
+                 "-out", expired_client_cert, "-days", "-1", "-sha256",
+                 "-extfile", client_ext],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            expired_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            expired_ctx.check_hostname = False
+            expired_ctx.verify_mode = ssl.CERT_NONE
+            expired_ctx.load_cert_chain(expired_client_cert, expired_client_key)
+            expired_sock = None
+            try:
+                expired_sock = expired_ctx.wrap_socket(
+                    socket.create_connection((HOST, PORT), timeout=6),
+                    server_hostname="localhost",
+                )
+                expired_sock.settimeout(5)
+                expired_sock.sendall(AMQP_HEADER)
+                ftype, payload = read_frame(expired_sock)
+                rejected = not (
+                    ftype == 1 and len(payload) >= 4
+                    and payload[0:4] == b"\\x00\\x0a\\x00\\x0a"
+                )
+                detail = "no AMQP connection.start received" if rejected else "server accepted expired client certificate"
+            except (ssl.SSLError, OSError, socket.timeout) as exc:
+                rejected = True
+                detail = str(exc)
+            finally:
+                if expired_sock is not None:
+                    expired_sock.close()
+            record("mTLS rejects an expired but correctly chained client certificate",
+                   rejected, detail)
+        except Exception as exc:
+            record("mTLS rejects an expired but correctly chained client certificate",
+                   False, "%s: %s" % (type(exc).__name__, exc))
+
         client_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         client_ctx.check_hostname = False
         client_ctx.verify_mode = ssl.CERT_NONE
