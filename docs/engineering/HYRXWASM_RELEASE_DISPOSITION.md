@@ -66,7 +66,7 @@ Headers exchanges are deliberately rejected. Caller-supplied message IDs are opa
 - **Production deployment approval:** **not approved** until the target deployment envelope is explicitly selected and its additional qualification gates pass.
 - **Financial workload suitability:** not certified; application-level controls, persistence/durability requirements, operational controls and independent assurance are outside this component qualification.
 
-The outstanding items are split between (a) a CI gate for the latest code increment and (b) deployment/product decisions requiring owner input. No test-only change can legitimately close the latter.
+The outstanding items are deployment/product decisions requiring owner input, plus explicitly identified residual ABI edge partitions and the optional question of whether a bounded multi-operation FSM-04 model adds material evidence. No test-only change can legitimately choose the deployment envelope on the owner's behalf.
 
 
 ## Updated disposition after CI #531081
