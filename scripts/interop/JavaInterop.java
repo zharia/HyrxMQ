@@ -91,16 +91,18 @@ public class JavaInterop {
             ch.waitForConfirmsOrDie(10000);
             note("publisher confirms OK (broker acked all " + N + ")");
 
+            int consumed = 0;
             for (int i = 1; i <= N; i++) {
                 String expected = MSG_PREFIX + i;
                 String got = received.poll(10, TimeUnit.SECONDS);
+                if (got != null) consumed++;
                 if (!expected.equals(got)) {
                     fail("body mismatch at index " + (i - 1) + ": expected "
                             + quote(expected) + ", got " + quote(got));
                 }
             }
             if (failures.isEmpty()) {
-                note("consumed " + received.size() + " messages, bodies verified");
+                note("consumed " + consumed + " messages, bodies verified");
             }
 
             // ---- basic.return for a mandatory unroutable publish ----
