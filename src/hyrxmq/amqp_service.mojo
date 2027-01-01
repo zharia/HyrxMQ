@@ -221,6 +221,7 @@ from hyrxmq.broker import HyrxMQBroker
 from hyrx.core.storage import MessageJournal
 from hyrxmq.config import HyrxMQConfig, UserRecord
 from hyrxmq.status import BrokerStatus
+from hyrxmq.logging import emit_log
 
 
 # Upper bound on deliveries flushed by one basic.consume reply.
@@ -2084,14 +2085,6 @@ struct AMQPService:
             # password is never logged.
             var authcid = _sasl_plain_authcid(response.copy())
             var passwd = _sasl_plain_passwd(response.copy())
-            print(
-                "hyrxmq: connection.start-ok mechanism="
-                + mechanism
-                + " authcid="
-                + authcid
-                + " locale="
-                + locale
-            )
             var auth_ok = False
             var matched_user_idx = -1
             if len(mechanism.bytes()) != 0 and mechanism.copy() == "PLAIN":
@@ -2124,6 +2117,11 @@ struct AMQPService:
                     CONNECTION_CLOSE().method_id,
                     cargs^,
                 )
+            emit_log(
+                "INFO", "security", "authentication.succeeded",
+                "\"mechanism\":\"PLAIN\"",
+                String(conn_id),
+            )
             if conn_id not in self._conns:
                 self._conns[conn_id] = AMQPConnectionState()
             self._conns[conn_id].set_state(CONN_STATE_TUNE_SENT())
@@ -2369,10 +2367,10 @@ struct AMQPService:
                 if not had_em:
                     self._exchange_meta_keys.append(ex_name.copy())
                 if e_durable:
-                    print(
-                        "hyrxmq: exchange '"
-                        + ex_name.copy()
-                        + "' durable=1 (FLAG ONLY, in-memory; 0018 storage)"
+                    emit_log(
+                        "WARN", "amqp", "amqp.exchange.durable_requested_ignored",
+                        "\"durable_flag\":true",
+                        String(conn_id),
                     )
             if e_no_wait:
                 return Optional[List[UInt8]]()
@@ -2433,7 +2431,7 @@ struct AMQPService:
             var q_auto = (q_bits & QUEUE_DECLARE_BIT_AUTO_DELETE()) != 0
             var q_no_wait = (q_bits & QUEUE_DECLARE_BIT_NO_WAIT()) != 0
             # LAZY x-expires evaluation (get/declare/consume trigger points).
-            _ = self._queue_check_expires(q_name.copy())
+            _ = self._queue_check_expires(conn_id, q_name.copy())
             var q_exists = self._broker.has_queue(q_name.copy())
             if q_passive:
                 if not q_exists:
@@ -2572,10 +2570,10 @@ struct AMQPService:
                 if not found_meta_key:
                     self._queue_meta_keys.append(q_name.copy())
             if q_durable:
-                print(
-                    "hyrxmq: queue '"
-                    + q_name.copy()
-                    + "' durable=1 (FLAG ONLY, in-memory; 0018 storage)"
+                emit_log(
+                    "WARN", "amqp", "amqp.queue.durable_requested_ignored",
+                    "\"durable_flag\":true",
+                    String(conn_id),
                 )
             if (q_bits & QUEUE_DECLARE_BIT_NO_WAIT()) != 0:
                 return Optional[List[UInt8]]()
@@ -2757,7 +2755,7 @@ struct AMQPService:
                 if xcid in self._cids:
                     var xq = self._cids.pop(xcid)
                     # auto_delete: last consumer gone → queue deleted.
-                    self._maybe_auto_delete_queue(xq^)
+                    self._maybe_auto_delete_queue(conn_id, xq^)
             return self._reply(
                 chan,
                 BASIC_CANCEL_OK().class_id,
@@ -3093,7 +3091,7 @@ struct AMQPService:
                     mid,
                 )
             # 0017 T3: exchange auto-delete (delete on the LAST unbind).
-            self._maybe_auto_delete_exchange(ue.copy())
+            self._maybe_auto_delete_exchange(conn_id, ue.copy())
             return self._reply(
                 chan,
                 QUEUE_UNBIND_OK().class_id,
@@ -3196,7 +3194,7 @@ struct AMQPService:
                     mid,
                 )
             # 0017 T3: exchange auto-delete (delete on the LAST unbind).
-            self._maybe_auto_delete_exchange(xsrc.copy())
+            self._maybe_auto_delete_exchange(conn_id, xsrc.copy())
             if (xbits & EXCHANGE_BIND_BIT_NO_WAIT()) != 0:
                 return Optional[List[UInt8]]()
             return self._reply(
@@ -3245,7 +3243,11 @@ struct AMQPService:
         """
         self._content_errors += 1
         self._clear_pending(conn_id)
-        print("hyrxmq: content frame dropped (conn " + String(conn_id) + "): " + why)
+        emit_log(
+            "WARN", "amqp", "amqp.content.frame_dropped",
+            "\"content_errors\":" + String(self._content_errors),
+            String(conn_id),
+        )
 
     # ---- per-channel closed-state (0017 T1: channel.close 20,40) ----
 
@@ -3440,7 +3442,11 @@ struct AMQPService:
                     if deleted >= 0:
                         _ = self._queue_meta.pop(qn.copy())
                         _ = self._queue_meta_keys.pop(i2)
-                        print("hyrxmq: exclusive queue '" + qn.copy() + "' deleted (owning connection closed)")
+                        emit_log(
+                            "INFO", "amqp", "amqp.queue.exclusive_deleted",
+                            "\"reason\":\"owner_connection_closed\"",
+                            String(conn_id),
+                        )
                     else:
                         # A negative sentinel means deletion was refused.
                         i2 += 1
@@ -3460,7 +3466,7 @@ struct AMQPService:
         # 404 NOT_FOUND on a queue just declared (three-broker benchmark).
         for i in range(len(consumer_queues)):
             try:
-                _ = self._maybe_auto_delete_queue(consumer_queues[i].copy())
+                _ = self._maybe_auto_delete_queue(conn_id, consumer_queues[i].copy())
             except:
                 # A failed delete must not prevent connection-state cleanup.
                 pass
@@ -3485,7 +3491,7 @@ struct AMQPService:
 
     # ---- 0017 T3: lazy x-expires + declare-flag metadata upkeep ----
 
-    def _queue_check_expires(mut self, var q: String) raises -> Bool:
+    def _queue_check_expires(mut self, conn_id: UInt64, var q: String) raises -> Bool:
         """LAZY x-expires evaluation: delete the queue when it stayed
         untouched past its x-expires window.
 
@@ -3505,7 +3511,11 @@ struct AMQPService:
                         _ = self._queue_meta_keys.pop(i)
                         break
                     i += 1
-                print("hyrxmq: queue '" + q.copy() + "' expired (x-expires, lazy check)")
+                emit_log(
+                    "INFO", "amqp", "amqp.queue.expired",
+                    "\"trigger\":\"lazy_x_expires\"",
+                    String(conn_id),
+                )
                 return True
         return False
 
@@ -3532,7 +3542,7 @@ struct AMQPService:
         NOT_FOUND channel.close; exclusive queue owned by ANOTHER connection
         → 405 RESOURCE_LOCKED. Otherwise the LAZY x-expires reaping runs
         and the access counts (last-activity basis)."""
-        _ = self._queue_check_expires(queue.copy())
+        _ = self._queue_check_expires(conn_id, queue.copy())
         if not self._broker.has_queue(queue.copy()):
             self._mark_channel_closed(conn_id, chan)
             var msg1 = "NOT_FOUND - no queue '"
@@ -3557,7 +3567,7 @@ struct AMQPService:
 
     # ---- 0017 T3: exchange auto-delete bookkeeping ----
 
-    def _maybe_auto_delete_exchange(mut self, var name: String) raises:
+    def _maybe_auto_delete_exchange(mut self, conn_id: UInt64, var name: String) raises:
         """auto_delete exchange semantic: when the LAST binding leaves
         (queue.unbind / exchange.unbind paths), the exchange goes away."""
         if name.copy() not in self._exchange_meta:
@@ -3575,9 +3585,13 @@ struct AMQPService:
                     _ = self._exchange_meta_keys.pop(i)
                     break
                 i += 1
-            print("hyrxmq: exchange '" + name.copy() + "' auto-deleted (last binding gone)")
+            emit_log(
+                "INFO", "amqp", "amqp.exchange.auto_deleted",
+                "\"reason\":\"last_binding_removed\"",
+                String(conn_id),
+            )
 
-    def _maybe_auto_delete_queue(mut self, var q: String) raises:
+    def _maybe_auto_delete_queue(mut self, conn_id: UInt64, var q: String) raises:
         """auto_delete=8 semantic: when the LAST consumer leaves, the queue
         goes away (basic.cancel path + connection-close cleanup)."""
         if q.copy() not in self._queue_meta:
@@ -3594,7 +3608,11 @@ struct AMQPService:
                     _ = self._queue_meta_keys.pop(i)
                     break
                 i += 1
-            print("hyrxmq: queue '" + q.copy() + "' auto-deleted (last consumer gone)")
+            emit_log(
+                "INFO", "amqp", "amqp.queue.auto_deleted",
+                "\"reason\":\"last_consumer_removed\"",
+                String(conn_id),
+            )
 
     # ---- 0017 T3: ctag → consumer resolution (basic.cancel) ----
 
