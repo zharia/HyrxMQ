@@ -478,14 +478,15 @@ export class AMQPEmbeddedChannel {
       const consumerTag = typeof consumerTagOrDeliveryTag === 'string' ? consumerTagOrDeliveryTag : null;
       const deliveryTag = BigInt(consumerTag ? deliveryTagOrRequeue : consumerTagOrDeliveryTag);
       const requeue = consumerTag ? maybeRequeue : deliveryTagOrRequeue;
-      if (requeue !== true) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Dead-letter/reject-without-requeue semantics are not implemented', 60, 90);
+      if (typeof requeue !== 'boolean') this._fail(AMQP_REPLY.SYNTAX_ERROR, 'requeue must be boolean', 60, 90);
       const item = this.pendingDeliveries.get(deliveryTag);
       if (!item || (consumerTag && item.consumerTag !== consumerTag)) {
         this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Delivery tag is not outstanding on this channel', 60, 90);
       }
-      if (!this.engine.reject(item.consumerId, item.engineTag)) {
-        this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Engine rejected an outstanding delivery rejection', 60, 90);
-      }
+      const settled = requeue
+        ? this.engine.reject(item.consumerId, item.engineTag)
+        : this.engine.discard(item.consumerId, item.engineTag);
+      if (!settled) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Engine rejected an outstanding delivery rejection', 60, 90);
       this.pendingDeliveries.delete(deliveryTag);
       this._finishAutoCancel(item);
       return true;
@@ -495,15 +496,16 @@ export class AMQPEmbeddedChannel {
 
   negativeAcknowledge(deliveryTag, { multiple = false, requeue = true } = {}) {
     return this._operation(() => {
-      if (requeue !== true) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Dead-letter semantics are not implemented by the embedded engine', 60, 120);
+      if (typeof requeue !== 'boolean') this._fail(AMQP_REPLY.SYNTAX_ERROR, 'requeue must be boolean', 60, 120);
       const target = BigInt(deliveryTag);
       const targets = [...this.pendingDeliveries.entries()]
         .filter(([tag]) => multiple ? (target === 0n || tag <= target) : tag === target);
       if (!targets.length) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Delivery tag is not outstanding on this channel', 60, 120);
       for (const [tag, item] of targets) {
-        if (!this.engine.reject(item.consumerId, item.engineTag)) {
-          this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Engine rejected a negative acknowledgement', 60, 120);
-        }
+        const settled = requeue
+          ? this.engine.reject(item.consumerId, item.engineTag)
+          : this.engine.discard(item.consumerId, item.engineTag);
+        if (!settled) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Engine rejected a negative acknowledgement', 60, 120);
         this.pendingDeliveries.delete(tag);
         this._finishAutoCancel(item);
       }
