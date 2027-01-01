@@ -321,3 +321,12 @@ Residual ABI work remains explicit: the 32-bit linear-memory address-space ceili
 The bounded 16 MiB WASM exhaustion harness now fills the heap completely: after 14 one-MiB allocations it makes 33,957 additional minimum-sized allocations, then verifies that a zero-size allocation fails with ALLOCATION_FAILED. Releasing one block permits zero-size allocation again; subsequent reuse and engine operations confirm recovery. This closes the practical zero-size-at-exhaustion cell. Full-repository CI [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/53113366185) passed all four jobs. The 250,000-cycle soak completed in 1,835.3 ms with 1,900,544 bytes stable post-warm-up memory; bounded exhaustion finished at 16,777,216 bytes with seven reuse allocations.
 
 Still not proven: behaviour at the full 32-bit linear-memory address-space ceiling, consumer/delivery identifier exhaustion, 64-bit statistic saturation, selected allocation-failure/error-precedence combinations and hostile arbitrary non-NULL pointers. These are recorded as bounded or unreachable cases, not silently marked complete.
+
+
+## ABI 1.3 content-property envelope tranche — 1 January 2027
+
+The public raw ABI has advanced from 1.2/35 exports to 1.3/39 exports. Four additive exports provide exchange and direct-queue publish with opaque AMQP Basic content-header bytes, plus delivery content-property size/read. The message owns a copy of the bytes; fanout/queue cloning preserves them; the JS facade encodes/decodes Basic properties and typed headers.
+
+Actual-WASM smoke now covers byte-exact content-property delivery, Basic property decoding, NULL and undersized output buffers with no partial write, invalid delivery sentinels, the 1 MiB property limit and rejection atomicity. Native C tests cover message clone preservation and direct/routed publish allocation-failure rollback with content-property buffers.
+
+Full CI is pending for this source head. ABI rows 36–39 in the [39-export matrix](HYRXWASM_ABI_QUALIFICATION_MATRIX.md) are implemented but not yet promoted to CI-qualified. Remaining semantic gaps include full AMQP method equivalence, headers exchanges/binding arguments, channel-scoped delivery tags, confirms/transactions, and complete RFC 7395 client/session behaviour.
