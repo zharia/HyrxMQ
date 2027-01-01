@@ -675,9 +675,30 @@ static void test_wasm_abi_allocation_failure(void) {
     uint32_t queues = 0, consumers = 0;
     hyrx_stats(&published_before, &delivered, &acknowledged, &rejected, &queues, &consumers);
 
+    // Keep a live consumer and one outstanding delivery while injecting each
+    // direct-publish allocation failure. A failed publish must not disturb the
+    // already-delivered payload, its ownership, or any accounting.
+    uint64_t live_consumer = hyrx_consume_with_prefetch("abi-alloc-queue", 1);
+    ASSERT(live_consumer != 0);
+
     // Message construction and queue cloning each allocate a message, buffer
     // record and payload region. Fail each of the six raw-ABI allocation sites.
     for (long fail_after = 0; fail_after < 6; fail_after++) {
+        ASSERT(hyrx_publish_to_queue_with_metadata(
+            "baseline", payload, sizeof(payload), "abi-alloc-queue",
+            0x1111111111111111ULL, headers, sizeof(headers)
+        ) == 1);
+        published_before++;
+
+        uint64_t baseline_tag = hyrx_next_message(live_consumer);
+        ASSERT(baseline_tag != 0);
+        uint8_t baseline_readback[sizeof(payload)] = {0};
+        ASSERT(hyrx_read_payload(live_consumer, baseline_tag, baseline_readback,
+                                 sizeof(baseline_readback)) == sizeof(payload));
+        ASSERT(memcmp(baseline_readback, payload, sizeof(payload)) == 0);
+
+        uint64_t delivered_before = 0, acknowledged_before = 0;
+        hyrx_stats(NULL, &delivered_before, &acknowledged_before, NULL, NULL, NULL);
         hyrx_test_allocator_fail_after(fail_after);
         uint32_t result = hyrx_publish_to_queue_with_metadata(
             "alloc.route", payload, sizeof(payload), "abi-alloc-queue",
@@ -687,10 +708,25 @@ static void test_wasm_abi_allocation_failure(void) {
         ASSERT(result == 0);
         ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_ALLOCATION_FAILED);
         ASSERT(hyrx_get_queue_depth("abi-alloc-queue") == 0);
-        uint64_t published_after = 0;
-        hyrx_stats(&published_after, &delivered, &acknowledged, &rejected, &queues, &consumers);
+
+        // The failed operation leaves the in-flight delivery readable and
+        // acknowledgeable; no publication/delivery/settlement counter moves.
+        memset(baseline_readback, 0, sizeof(baseline_readback));
+        ASSERT(hyrx_read_payload(live_consumer, baseline_tag, baseline_readback,
+                                 sizeof(baseline_readback)) == sizeof(payload));
+        ASSERT(memcmp(baseline_readback, payload, sizeof(payload)) == 0);
+        uint64_t published_after = 0, delivered_after = 0, acknowledged_after = 0;
+        hyrx_stats(&published_after, &delivered_after, &acknowledged_after, NULL, NULL, NULL);
         ASSERT(published_after == published_before);
+        ASSERT(delivered_after == delivered_before);
+        ASSERT(acknowledged_after == acknowledged_before);
+
+        ASSERT(hyrx_acknowledge(live_consumer, baseline_tag) == 1);
+        hyrx_stats(NULL, &delivered_after, &acknowledged_after, NULL, NULL, NULL);
+        ASSERT(delivered_after == delivered_before);
+        ASSERT(acknowledged_after == acknowledged_before + 1u);
     }
+    ASSERT(hyrx_unregister_consumer(live_consumer) == 1);
 
     // Repeat through exchange routing; failed cloning must not enqueue a
     // partial routed message or increment publication accounting.
