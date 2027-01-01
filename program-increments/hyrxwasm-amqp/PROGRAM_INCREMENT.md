@@ -550,7 +550,7 @@ The WebSocket channel now permits mandatory Basic publishes and assembles basic.
 
 ## Current programme checkpoint — 2 January 2027
 
-**Raw ABI:** 1.5, 41 exports.  
+**Raw ABI:** 1.6, 42 exports.  
 **Qualification:** implementation and focused regression coverage have advanced; the accumulated source head still requires a complete green CI run and normative/broker qualification. No pass is inferred from historical ABI-11/12 runs.
 
 | Milestone | Current disposition | Remaining acceptance work |
@@ -611,3 +611,10 @@ Native engine and WASM ABI are unchanged in this batch; these lifecycle semantic
 ### M7 binding identity correction
 
 The M7 transport is a repository-specific AMQP 0-9-1 WebSocket binding, not RFC 7395 and not the OASIS AMQP 1.0 WebSocket Binding. RFC 7395 specifies XMPP over WebSocket. The active client and broker listener now negotiate the custom `hyrx-amqp091` subprotocol at `/ws`. The normative local contract is [HYRXWASM_AMQP_WEBSOCKET_BINDING.md](../../docs/engineering/HYRXWASM_AMQP_WEBSOCKET_BINDING.md). This correction avoids falsely claiming standards compliance or interoperability with AMQP 1.0 WebSocket endpoints.
+
+
+### M2 ABI 1.6 — atomic headers-exchange routing
+
+Added the atomic multi-queue engine primitive and additive WASM export hyrx_publish_to_queues_with_envelope. The engine resolves all unique destinations, preflights queue capacity and prepares complete message clones before mutating any queue. A missing/full destination or clone-allocation failure therefore leaves every destination unchanged. HyrxEngine exposes publishToQueues, and the embedded headers exchange now routes through this batch operation instead of sequential direct publishes.
+
+Native tests exercise full-destination and every clone-allocation failure boundary; raw ABI and actual-WASM smoke tests verify successful multi-queue routing and no partial mutation on a missing destination. The raw ABI is now version 1.6 with 42 exports. Full CI qualification is pending.
