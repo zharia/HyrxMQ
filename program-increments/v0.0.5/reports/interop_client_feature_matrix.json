@@ -32,8 +32,8 @@
     "latest_tls_blocked_read_shutdown_status": "pass_bounded_immediate_process_exit_under_2_seconds",
     "pending_fast_ci": "https://github.com/zharia/HyrxMQ/actions/runs/53191934523",
     "pending_multi_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53191934522",
-    "pending_configuration_validation": "https://github.com/zharia/HyrxMQ/actions/runs/53191934523",
-    "latest_multi_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53190937610"
+    "latest_multi_client_qualification": "https://github.com/zharia/HyrxMQ/actions/runs/53190937610",
+    "latest_configuration_validation": "https://github.com/zharia/HyrxMQ/actions/runs/53191934523"
   },
   "clients": {
     "pika_1_4_4": {
