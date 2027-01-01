@@ -260,3 +260,20 @@ This closes the previously identified gap between direct-queue and exchange-rout
 ## Current verification — 1 January 2027
 
 Full-repository CI [53100806891](https://github.com/zharia/HyrxMQ/actions/runs/53100806891) passed all four jobs on corrected source commit `3db1d0bf67dfee56b2966c15a4cd66bbd13ddce5`: native/WASM, Chromium/Firefox/WebKit, Build/Router regression and persistent broker image. This qualifies the direct live-delivery FSM-04 test and its all-six-output-pointer stats snapshots. It does not yet qualify the subsequent exchange-routed live-delivery test.
+
+
+## Full-repository verification — CI #475
+
+Full-repository CI [53106438681](https://github.com/zharia/HyrxMQ/actions/runs/53106438681) completed successfully on source commit `6b8dd22431713862f93162e50365ec619d3f7d37`. All four jobs passed: HyrxWASM native/module build, Chromium/Firefox/WebKit compatibility, Build/Router regression and persistent broker image. This qualifies the exchange-routed FSM-04 six-position allocation-failure sweep with a live in-flight delivery. The direct-queue counterpart remains qualified by full CI [53100806891](https://github.com/zharia/HyrxMQ/actions/runs/53100806891).
+
+## ABI-08 implementation — CI pending
+
+Commit `62e2383ed03c7dca251a010dea96e01f17b02795` adds repeated zero-size allocation/uniqueness/guard/reuse checks and raw invalid-delivery sentinel/error assertions for all delivery inspection accessors, plus valid empty-delivery raw size and metadata checks. Do not mark these assertions qualified until a full-repository workflow run for this source commit passes.
+
+## Remaining qualification work
+
+- Continue residual per-export argument, lifecycle-precedence, allocation-failure and output-buffer partitions in the 35-export matrix; ABI-08 is targeted coverage, not closure of the matrix.
+- Extend FSM-04 to other allocation-bearing transitions and bounded operation sequences; current direct and routed publish sweeps are deterministic six-position tests, not exhaustive state exploration.
+- Expand topology only where the finite state space and trace bound can be stated and exhaustively enumerated.
+- Select deployment browser versions, device targets, session duration, per-instance memory budget, concurrency and worker/tab lifecycle before asserting a production deployment envelope.
+- Complete invariant-to-evidence review and release disposition. Component qualification does not certify a production or financial workload.
