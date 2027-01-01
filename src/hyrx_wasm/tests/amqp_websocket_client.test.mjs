@@ -353,7 +353,7 @@ test('WebSocket client acknowledges broker channel.close and preserves channel e
   await assert.rejects(channel.declareQueue('missing'), error => error.replyCode === 404 && error.scope === 'channel');
   assert.equal(channel.state, 'closed');
   assert.equal(client.state, 'open');
-  const closeOk = socket.sent.map(decodeFrame).some(frame =>
+  const closeOk = socket.sent.slice(1).map(decodeFrame).some(frame =>
     frame.type === AMQP_FRAME.METHOD && frame.channel === 1 &&
     new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(0, false) === 20 &&
     new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(2, false) === 41);
