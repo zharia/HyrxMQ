@@ -98,7 +98,7 @@ verification:
     workflow_run_number: 652
     conclusion: success
     workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53180640511
-    source_commit: 71d2a0a8b63a8ef18b567c1b0dfae88cf9e3e4fa
+    source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
     broker_build_and_router_regression: passed
     consumer_scoped_unacked_ownership_regression: passed
     ephemeral_broker_image_and_authentication: passed
@@ -139,7 +139,7 @@ verification:
     workflow_run_number: 77
     conclusion: success
     workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53200557257
-    source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
+    source_commit: 71d2a0a8b63a8ef18b567c1b0dfae88cf9e3e4fa
     scope: "Kubernetes 1.36.8, 1.37.0 and 1.38.0; commit-addressed image; rollout, TCP probes, resource declaration, bounded termination, source/image scans, SBOM and digest enforcement."
     matrix:
       - kubernetes: 1.36.8
@@ -182,12 +182,11 @@ verification:
     workflow_run_number: 46
     conclusion: success
     workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53200557241
-    source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
+    source_commit: 71d2a0a8b63a8ef18b567c1b0dfae88cf9e3e4fa
     consumer_storm: pass_eight_consumers_exact_message_accounting
     queue_exhaustion: pass_slow_consumer_full_drain
     rapid_reconnect: pass_100_cycles
     malformed_frame: pass_50_connections_and_valid_followup_handshake
-    artifact_id: 18418472109
     consumer_cancel_scope: only_cancelled_consumers_unacked_deliveries_requeued
   latest_reconnect_churn:
     workflow: .github/workflows/hyrx-reconnect-churn.yml
@@ -195,7 +194,7 @@ verification:
     workflow_run_number: 67
     workflow_conclusion: success
     workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53200557211
-    source_commit: 689e14ef8bad6fb3024487cde7d9f640dccbdb9f
+    source_commit: 71d2a0a8b63a8ef18b567c1b0dfae88cf9e3e4fa
     qualification_status: pass
     cross_client_status: pass_manual_reconnect_for_node_java_go_in_interop_127
     evidence_report: program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md
@@ -206,7 +205,7 @@ engineering_exit_review:
   production_release_approval: not_approved
   open_release_programme: docs/PRODUCTION_RELEASE_PATH.md
   owner_approval_and_target_host_capacity: outstanding
-  wss_close_ordering: requalification_pending_fast_ci_720
+  wss_close_ordering: requalification_pending_fast_ci_723
 
 evidence:
   tests:
