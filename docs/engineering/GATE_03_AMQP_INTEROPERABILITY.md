@@ -138,6 +138,8 @@ The benchmark harness (`benchmarks/perf/harness.py`) runs the same pika client a
 | Negotiation gate | `scripts/interop/pika_negotiation.py` | pika 1.4.4 | HyrxMQ | PASS |
 | Content frame gate | `scripts/interop/pika_content.py` | pika 1.4.4 | HyrxMQ | PASS |
 | RabbitMQ baseline | `scripts/interop/pika_lifecycle.py` | pika 1.4.4 | RabbitMQ 4.3.5 | 18/18 PASS |
+| Multi-client baseline | `.github/workflows/hyrx-client-interop.yml` | Pika, Node, Java, Go | HyrxMQ | [run #10 PASS](https://github.com/zharia/HyrxMQ/actions/runs/53131732794) |
+| Restart/reconnect churn | `scripts/interop/restart_reconnect_churn.py` | Pika 1.4.4 | HyrxMQ Docker image | [10 restarts PASS](https://github.com/zharia/HyrxMQ/actions/runs/53130006190) |
 
 ---
 
