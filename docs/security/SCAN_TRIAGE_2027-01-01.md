@@ -122,11 +122,11 @@ runtime or every dependency cannot reach the functions. Keep the group as
 | Confirm source-tree scan has zero reported vulnerability/misconfiguration records | PASS for the scan revision |
 | Confirm image has no High/Critical findings under the enforced CI threshold | PASS for the scan revision |
 | Verify expired client and server certificate rejection on the TLS paths | PASS in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523); this is certificate-time behaviour, not CVE closure |
-| Verify the broker's actual runtime OpenSSL library resolution with a retained link-map assertion | OPEN; Dockerfile `ldd` assertion added, pending successful image build in fast CI #706 in fast CI #706 |
+| Verify the broker's actual runtime OpenSSL library resolution with a retained link-map assertion | PASS in [fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430); both OpenSSL libraries resolve from `/usr/local/lib` |
 | Record all 18 unique CVEs and distinguish package occurrences from unique IDs | DONE in this report |
 | Remove unnecessary runtime utilities where this can be done without breaking the broker | OPEN; requires image rebuild and complete matrix rerun |
-| Review OpenSSL FFI and runtime provider configuration for TLS key-share, AES-SIV, encoding and protocol reachability | OPEN; security review required |
-| Review GCC/libstdc++ and glibc symbol/call-path reachability in the shipped image | OPEN |
+| Review OpenSSL FFI and runtime provider configuration for TLS key-share, AES-SIV, encoding and protocol reachability | PASS for the pinned Flare FFI source and runtime library resolution; no affected API/protocol call sites found |
+| Review GCC/libstdc++ and glibc symbol/call-path reachability in the shipped image | PARTIAL; source-level review found no advisory-specific constructs in HyrxMQ or pinned Flare FFI; compiled-runtime/binary reachability remains OPEN |
 | Repeat Trivy scans against the final published image digest | OPEN; PR6 |
 | Record owner-approved remediation or time-bounded risk exceptions for residual findings | OPEN; no exceptions are implied by this report |
 
