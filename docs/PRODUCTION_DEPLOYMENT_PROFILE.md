@@ -44,8 +44,12 @@ dependency lock state. The base image is within Mojo's documented Linux
 requirement (glibc 2.34 or later; Modular tests Ubuntu 22.04 LTS or later). The release renderer
 requires immutable application image digests; the base image is now digest-pinned; the remaining reproducible release
 certification must bind the full build and output image provenance. Tags such as
-`:latest` are not release identities. The supported Kubernetes version
-range must be selected and qualified before PR0 closes. No storage-driver/filesystem matrix is required.
+`:latest` are not release identities. The supported Kubernetes minor range
+has been selected as 1.36–1.38 and the tested patches 1.36.8, 1.37.0 and
+1.38.0 passed the kind lifecycle matrix in
+[run #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566).
+Owner approval of that support statement remains required before PR0 closes.
+No storage-driver/filesystem matrix is required.
 
 ## 3. Network and listener contract
 
@@ -151,7 +155,7 @@ probe or scrape endpoint that the production binary does not serve.
 | DP-04 | The broker retains a development default unless explicitly overridden | Docker image enables explicit-auth mode; process-level regression rejects missing credentials and built-in `admin/password`; reverified in [fast CI #642](https://github.com/zharia/HyrxMQ/actions/runs/53176148212). The checked-in Secret remains qualification-only | Closed (implementation/test); operator secret procedure remains PR2 |
 | DP-05 | Legacy Docker/Kubernetes storage-mode mismatch | Not a product-contract issue; persistence implementation is historical and unsupported | Out of product scope |
 | DP-06 | Legacy storage modes were selectable through the broker startup environment | TCP, UDS and WSS startup reject non-`disabled` modes and legacy storage path/checkpoint variables; config validation rejects non-volatile settings. Startup/config/filter tests and Docker restart-reset qualification passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/runs/53119336407). | Closed |
-| DP-07 | Kubernetes previously used mutable `:latest` | Manifest template is a placeholder; `scripts/render_k8s_release.sh` rejects tags and requires `registry/name@sha256:<64 hex>`. Renderer test passed in kind [run #16](https://github.com/zharia/HyrxMQ/actions/runs/53151549697); a real published release digest and source attestation remain PR6 | Implemented; release provenance open |
+| DP-07 | Kubernetes previously used mutable `:latest` | Manifest template is a placeholder; `scripts/render_k8s_release.sh` rejects tags and requires `registry/name@sha256:<64 hex>`. Renderer and digest enforcement passed in kind [run #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566); a real published application digest and source attestation remain PR6 | Implemented; release provenance open |
 | DP-08 | Kubernetes resource memory ceiling equals the 512Mi cgroup limit | Establish broker headroom from measured runtime overhead | PR0 / PR5 |
 | DP-09 | Supported Kubernetes versions were unspecified | Bounded policy targets minors 1.36, 1.37 and 1.38; exact tested patch releases 1.36.8, 1.37.0 and 1.38.0 all passed the kind lifecycle and security-scan matrix in [run #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566). No older/EOL minor is in the support claim | Closed (qualification); final support-policy approval remains PR0 |
 | DP-10 | Current single-tier process cannot serve AMQP and admin HTTP concurrently | Resolved by first-release scope: AMQP TCP only; management HTTP is explicitly excluded, with no false concurrent-listener claim | Scope decision |
