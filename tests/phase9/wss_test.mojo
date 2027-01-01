@@ -188,14 +188,12 @@ def wss_body() -> List[UInt8]:
     return bytes_of("amqp-over-wss-roundtrip-payload")
 
 
-# The serving frame ceiling (see WsServer): 512 exceeds EVERY single client
-# frame this fixture writes (the largest is ~70 B), so the server codec
-# accepts them, and it is small enough that ONE pre-written batch of the
-# whole client session satisfies a single `recv_bytes(frame_max+8)` read
-# (the WS carrier has no short-read; the batch's trailing CLOSE marker is
-# what releases the read even if the bytes fall a little short).
+# The serving frame ceiling (see WsServer) must satisfy the AMQP
+# frame_min of 4096. Every client frame in this fixture is much smaller
+# (the largest is ~70 B), and the batch's trailing CLOSE marker releases
+# the WSS read even when the pre-written session is shorter than frame_max+8.
 def WSS_TEST_FRAME_MAX() -> Int:
-    return 512
+    return 4096
 
 
 # The WIRE delivery-tag of the FIRST message this fixture ever gets on
