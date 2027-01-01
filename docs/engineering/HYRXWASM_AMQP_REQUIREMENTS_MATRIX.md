@@ -43,7 +43,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 | Queue | Auto-delete and full queue arguments | PARTIAL | Auto-delete after the last consumer leaves is implemented; non-empty queue argument tables remain unsupported | x-message-ttl, x-max-length, dead-letter and arbitrary argument semantics |
 | Queue | Delete with if-unused/if-empty preconditions | EXISTS_NOT_AMQP_VERIFIED | if-unused and if-empty preconditions include active consumers and in-flight deliveries; queue cleanup spans shared channels | Full normative reply-code and race vectors |
 | Queue | Purge ready messages | EXISTS_NOT_AMQP_VERIFIED | ABI 1.4 `hyrx_purge_queue`; ready inbox/outbox messages removed, in-flight deliveries preserved | Exhaustive mixed-store and concurrent-delivery partitions |
-| Binding | Bind/unbind direct/fanout/topic | EXISTS_NOT_AMQP_VERIFIED | Native binding primitives and embedded facade | Full duplicate and argument equivalence |
+| Binding | Bind/unbind direct/fanout/topic | EXISTS_NOT_AMQP_VERIFIED | Native binding primitives, embedded facade and remote queue.bind/unbind methods | Full duplicate and argument-equivalence vectors |
 | Binding | Typed headers binding arguments | EXISTS_NOT_AMQP_VERIFIED | Typed field table with `x-match=all/any` | Arbitrary vendor-specific binding arguments |
 
 ## Message model and publication
@@ -57,36 +57,36 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 | Publish | Mandatory unroutable return | EXISTS_NOT_AMQP_VERIFIED | Embedded API returns NO_ROUTE with original body/properties; WebSocket client assembles basic.return before confirm ack | Live broker and empty-body return tests |
 | Publish | Atomic multi-queue routing | EXISTS_NOT_AMQP_VERIFIED | ABI 1.6 `hyrx_publish_to_queues_with_envelope` preflights all queues and allocates all clones before mutation; headers exchange uses it | Full allocation, duplicate-destination and maximum-fanout partitions |
 | Publish | Publisher confirms | PARTIAL | Embedded synchronous confirms; WebSocket client confirm.select/ack/nack, cumulative and tag-zero semantics | Broker ordering, timeout and nack interleaving vectors |
-| Transactions | Tx.select/commit/rollback | PARTIAL | WebSocket client implements AMQP transactions | Embedded atomic multi-operation transactions and rollback semantics |
+| Transactions | Tx.select/commit/rollback | PROFILE_DECISION | Broker-managed transactions are available in WebSocket mode. Embedded mode explicitly excludes transactions because the engine lacks an atomic multi-message plus settlement commit primitive; capability reports false | No sequential emulation; revisit only with a native atomic transaction primitive |
 
 ## Consumers, delivery, QoS and settlement
 
 | Domain | Requirement | Status | Current implementation / evidence | Remaining acceptance work |
 |---|---|---|---|---|
-| Consumer | Basic.consume/cancel | EXISTS_NOT_AMQP_VERIFIED | Generated or caller-supplied tags, cancel, broker-initiated basic.cancel event handling | Full no-wait and broker-cancel lifecycle vectors |
+| Consumer | Basic.consume/cancel | EXISTS_NOT_AMQP_VERIFIED | Generated or caller-supplied tags, cancel, broker-initiated basic.cancel event handling; channel-local tags are removed after cancellation | Full no-wait and broker-cancel lifecycle vectors |
 | Consumer | No-ack | EXISTS_NOT_AMQP_VERIFIED | Embedded no-ack consume/get auto-settles; WebSocket flags implemented | Broker differential proof |
-| Consumer | Exclusive consumer | EXISTS_NOT_AMQP_VERIFIED | Ownership enforced across embedded channels | Connection owner-death and error-precedence tests |
-| Consumer | No-local | MISSING | Not implemented | Implement or explicitly exclude in profile |
+| Consumer | Exclusive consumer | EXISTS_NOT_AMQP_VERIFIED | Ownership enforced across logical connections | Connection owner-death and error-precedence tests |
+| Consumer | No-local | PROFILE_DECISION | Embedded profile excludes no-local because publisher logical-connection identity is not yet carried in the canonical engine envelope; it fails closed. The WSS client can encode the protocol bit but no server-side semantic claim is made | Revisit only with a publisher-identity envelope extension and tests |
 | Delivery | Basic.get | EXISTS_NOT_AMQP_VERIFIED | Embedded and WebSocket synchronous get; get-empty returns no message | Full broker vectors and error paths |
 | Delivery | Redelivered flag | EXISTS_NOT_AMQP_VERIFIED | Embedded deliveryCount projection and WebSocket get/deliver bit decoding | Requeue/redelivery end-to-end broker proof |
 | QoS | Prefetch count per consumer/channel | EXISTS_NOT_AMQP_VERIFIED | Per-consumer and channel-global count limits; zero means unlimited | Normative scope/ordering vectors |
-| QoS | Prefetch size in octets | MISSING | Count-based limits only | Implement or document profile exclusion |
+| QoS | Prefetch size in octets | EXISTS_NOT_AMQP_VERIFIED | Embedded per-consumer and channel-global byte budgets are tracked against outstanding deliveries; zero is unlimited | Normative boundary/oversize vectors and broker differential proof |
 | Settlement | Basic.ack single/multiple | EXISTS_NOT_AMQP_VERIFIED | Channel-scoped tags, multi-ack and delivery-tag zero (= all outstanding) | Cross-channel and stale-tag vectors |
 | Settlement | Basic.reject requeue/discard | EXISTS_NOT_AMQP_VERIFIED | ABI 1.5 `hyrx_discard` plus native requeue path | Dead-letter exchange routing and broker proof |
 | Settlement | Basic.nack requeue/discard | EXISTS_NOT_AMQP_VERIFIED | RabbitMQ extension, multiple and delivery-tag zero supported | Dead-letter exchange routing and broker proof |
-| Settlement | Basic.recover | PARTIAL | `requeue=true` implemented | `requeue=false` original-recipient semantics |
+| Settlement | Basic.recover | EXISTS_NOT_AMQP_VERIFIED | `requeue=true` requeues; `requeue=false` redelivers to the original registered consumer with a new channel tag. Outstanding Basic.Get deliveries are requeued because no consumer recipient exists | Normative multi-consumer and close/cancel interleaving vectors |
 
 ## WebSocket transport and conformance
 
 | Domain | Requirement | Status | Current implementation / evidence | Remaining acceptance work |
 |---|---|---|---|---|
-| Transport | Custom AMQP 0-9-1 WebSocket binding | EXISTS_NOT_AMQP_VERIFIED | Broker WSS listener, Go benchmark transport and JS client negotiate `hyrx-amqp091`; binary payloads carry AMQP byte-stream chunks | Live browser/broker WSS interoperability |
-| Transport | Arbitrary WebSocket message chunking | EXISTS_NOT_AMQP_VERIFIED | JS parser tests split frames across messages and combine multiple frames in one message; WSS server accumulates payload bytes | Server-side partial/multiple-message integration suite |
+| Transport | Custom AMQP 0-9-1 WebSocket binding | EXISTS_NOT_AMQP_VERIFIED | Broker WSS listener and JS client negotiate `hyrx-amqp091`; live injected-TLS integration probe performs publish/get/ack through the real WSS listener | Real browser-to-live-WSS interoperability and deployment Origin policy |
+| Transport | Arbitrary WebSocket message chunking | PARTIAL | JS parser tests split frames across messages and combine multiple frames in one message; WSS server accumulates payload bytes | Live server-side partial/multiple-message integration suite |
 | Transport | Heartbeats and close mapping | PARTIAL | AMQP heartbeat send/monitor; connection/channel close acknowledgement and scoped errors | Live timeout/close and TLS-loss qualification |
 | Transport | Per-channel asynchronous event dispatch | EXISTS_NOT_AMQP_VERIFIED | Separate per-channel event queues/predicates for Basic deliver/return/cancel/ack/nack | Additional async method classes and stress interleavings |
 | Conformance | Normative method/field vectors | PARTIAL | Source inventory, codec vectors, native/raw ABI/actual-WASM tests | Full obligation-by-obligation executable coverage |
-| Conformance | Broker differential suite | MISSING | No completed RabbitMQ differential suite for the full semantic surface | Implement and run differential matrix |
-| Conformance | Browser/WSS interoperability | MISSING | Mock WebSocket and WSS listener tests exist; no completed live browser-to-broker suite | Real TLS, Origin, browser and broker qualification |
+| Conformance | Broker differential suite | PARTIAL | Pinned RabbitMQ 4.3.5 Pika lifecycle reference baseline exists; it validates broker behaviour but is not yet an automated embedded-vs-RabbitMQ differential suite | Add and run semantic differential vectors for overlapping supported operations |
+| Conformance | Browser/WSS interoperability | PARTIAL | Live Node.js client completes a publish/get/ack round trip over injected-TLS WSS; Chromium/Firefox/WebKit embedded compatibility job exists | Join a real browser client to the live WSS listener and exercise the same workflow |
 
 ## Product boundary
 
@@ -98,3 +98,13 @@ The embedded semantic API is deliberately volatile and in-memory. Durable queues
 ## M2 exchange graph and alternate routing
 
 The embedded semantic layer now resolves direct, fanout, topic and headers exchanges through a shared binding graph. RabbitMQ-style exchange-to-exchange bindings are supported with cycle prevention; alternate-exchange is supported as the single non-empty exchange declaration argument. All resolved queue destinations are deduplicated and published atomically through ABI 1.6. Remote WebSocket exchange.bind/unbind and non-empty exchange-binding arguments remain open.
+
+## 2 January 2027 — embedded lifecycle and delivery completion tranche
+
+The embedded facade now implements queue/exchange lifecycle and exchange graph routing, including generated queue names, exclusive queue ownership, auto-delete, declaration equivalence, queue delete preconditions, alternate-exchange, exchange-to-exchange routing and atomic multi-destination headers publication.
+
+Delivery semantics now include byte-based prefetch budgets at consumer/channel scope and Basic.Recover(requeue=false) redelivery to the original registered consumer using a new delivery tag. Basic.Get deliveries have no registered consumer recipient, so recover(false) requeues those outstanding messages. No-local remains an explicit embedded profile exclusion because publisher connection identity is not carried in the engine message envelope. Embedded transactions are likewise an explicit exclusion until a native atomic multi-message plus settlement primitive exists; the WebSocket client exposes broker-managed transactions.
+
+Remote WebSocket exchange.bind/unbind methods are implemented. Non-empty queue declaration arguments and non-empty exchange-binding arguments remain unsupported in the embedded profile and fail closed. The exact current supported/excluded surface is defined in [HYRXWASM_AMQP_PROFILE.md](HYRXWASM_AMQP_PROFILE.md).
+
+Qualification remains outstanding for the full normative vector set, external broker differential matrix and real browser-to-live-WSS workflow. No blanket AMQP conformance claim is made.
