@@ -10,7 +10,7 @@
 predates the current multi-client work and must be read with the correction
 table in §0. The gate remains PARTIAL PASS; this is not a full AMQP conformance
 claim. The currently supported client-feature subset has materially expanded
-and is evidenced by workflow #118.
+and is evidenced by [workflow #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475).
 
 ## 0. Current client evidence (1 January 2027)
 
@@ -197,8 +197,11 @@ No contradictory status remains in the repository.
 
 ## 6. Regression check
 
-- Full test suite: **52/0 PASS**
-- Benchmark harness produces consistent results
+The **52/0 PASS** figure below is the historical 2026 baseline only; it is not
+a fresh 2027 full-suite receipt. Current named acceptance receipts are linked
+in §0 (fast CI #652, multi-client run #127, stress run #21). A fresh
+`pixi run test` from a clean independent checkout remains part of final
+release-candidate evidence.
 
 ---
 
