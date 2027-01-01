@@ -1,0 +1,56 @@
+# AMQP 0-9-1 Errata Crosswalk
+
+**Programme:** PI-HW-AMQP-001  
+**Normative base:** AMQP Working Group AMQP 0-9-1, 13 November 2008.  
+**Interpretation source:** [RabbitMQ AMQP 0-9-1 errata](https://www.rabbitmq.com/amqp-0-9-1-errata), reviewed 2 January 2027.  
+**Purpose:** record each published erratum, the Hyrx profile decision, and the implementation or qualification consequence. Errata are interpretations/corrections, not a replacement protocol version.
+
+Disposition vocabulary:
+- **ADOPTED** — implementation follows the erratum.
+- **PROFILED** — behaviour is deliberately restricted; unsupported requests fail explicitly or are delegated to the remote broker.
+- **OPEN** — implementation work or executable qualification remains.
+
+| # | Erratum | Hyrx decision | Status / consequence |
+|---:|---|---|---|
+| 1 | Ambiguous use of “consumer” | Interpret generically as client/peer except where a {connection, channel, consumer-tag} identity is specified. | ADOPTED — embedded consumer ownership is channel-scoped; remote consumer tags remain channel-local. |
+| 2 | basic.recover(requeue=false) is under-specified for basic.get deliveries and cancelled consumers | Do not invent broker redelivery semantics. Embedded profile rejects requeue=false; remote client transmits the flag to the broker. | PROFILED — embedded original-recipient recovery remains open; RabbitMQ-specific behaviour is documented separately. |
+| 3 | Field-table type tags differ between final 0-9-1 XML and deployed Rabbit/Qpid clients | Use the RabbitMQ interoperability mapping (s signed 16-bit, l signed 64-bit, x byte array, etc.); do not silently mix the incompatible XML tags. | ADOPTED — field codec explicitly rejects tag U; the profile is named in the spec baseline and tests. |
+| 4 | Field-array length is unspecified and long-int is likely a typo | Encode/decode a uint32 byte-length prefix, matching RabbitMQ field-table length handling. | ADOPTED — field-array codec measures encoded octets and rejects truncated/trailing data. |
+| 5 | Exclusive/auto-delete deletion timing is unspecified | Remote transport delegates broker-owned lifecycle to the broker. Embedded volatile profile does not claim queue auto-delete lifecycle. | PROFILED — embedded auto-delete queues remain unsupported; synchronous broker lifecycle is not emulated. |
+| 6 | Queue/exchange declaration equivalence and pre-existence errors are underspecified | Compare all declared attributes when implemented; use PRECONDITION_FAILED for inequivalence. | OPEN — exchange type equivalence exists; queue flags/arguments and full attribute equivalence remain incomplete. |
+| 7 | Exclusive queue rule omits operations such as basic.get and queue.unbind | Exclusive ownership must cover the queue operations identified by RabbitMQ, not merely consume. | OPEN — exclusive consumers are enforced; embedded exclusive queue ownership is not implemented. |
+| 8 | Exclusive-resource error precedence is unspecified | Check resource ownership before ordinary declaration/precondition checks. | PROFILED — exclusive consumer conflicts return RESOURCE_LOCKED; queue exclusivity remains unsupported. |
+| 9 | Passive plus no-wait conflicts with missing/exclusive resource errors | Missing or inaccessible passive resources still fail; no-wait must not hide the exception. | PROFILED — embedded no-wait declarations are rejected explicitly; passive existence checks are implemented. |
+| 10 | channel-max / frame-max zero values are ambiguous in tune negotiation | Treat zero as no limit specified; negotiate the minimum non-zero limit and send that negotiated value in tune-ok. | ADOPTED — client now sends negotiated channel/frame/heartbeat values; mock-broker assertions cover them. |
+| 11 | frame-max total-size wording conflicts with unsplittable method/header frames | Enforce the negotiated frame limit on complete frames; content bodies may be split, methods/content headers may not. | ADOPTED — parser validates complete frames and publisher segments body frames to the negotiated maximum. |
+| 12 | Heartbeat grammar omits payload bytes | Use the interoperable eight-byte heartbeat frame (type 8, channel 0, zero-length payload, frame-end). | ADOPTED — frame codec emits/parses the eight-byte form; frame-stream tests exercise it. |
+| 13 | Heartbeat monitoring start instruction refers to receiving connection.open | Start sending after tune negotiation; begin peer-heartbeat monitoring only after connection.open-ok. | ADOPTED — frame stream separates heartbeat transmission from monitoring; timeout-phase test added. |
+| 14 | Default-exchange access wording is vague | Default exchange is publish-only; do not expose it to explicit declare/bind/unbind/delete operations. | ADOPTED — embedded facade rejects default-exchange declaration/binding/unbinding/deletion and permits routing-key queue publish. |
+| 15 | EBNF grammar uses 8*OCTET where exactly eight octets are intended | Use the corrected fixed-width interpretation in codecs and frame fields. | ADOPTED — fixed-size frame fields are parsed with exact-width bounds checks. |
+| 16 | String-vs-byte semantics are unclear | Preserve long-string payloads as bytes when they are not valid UTF-8; decode protocol short strings under the explicit UTF-8 interoperability profile. | ADOPTED — field codec preserves binary S values and x values; short strings use fatal UTF-8 decoding. |
+| 17 | Reply code 312 NO_ROUTE is missing from the original list | Use 312 for mandatory unroutable Basic publishes/returns. | ADOPTED — embedded return objects and WebSocket basic.return carry 312. |
+| 18 | Missing undeclared queue-name 502 is described at the wrong exception scope | Treat malformed protocol command syntax as a connection-level error where the broker specification requires it; ordinary missing resources remain channel-level 404. | OPEN — error classification needs a method-by-method normative table and broker differential proof. |
+| 19 | Text confuses auto-delete and exclusive deletion | Exclusive queues are connection-owned; auto-delete queues are deleted after their last consumer is cancelled, subject to broker rules. | PROFILED — embedded auto-delete queue lifecycle is not implemented; remote broker owns this behaviour. |
+| 20 | Durability of predeclared amq.* exchanges is unspecified | Do not imply persistent storage in the volatile embedded engine; broker durability belongs to the remote broker. | PROFILED — built-ins exist in memory only; no durability guarantee is advertised. |
+| 21 | Unknown Basic delivery-tag handling is unspecified | Reject unknown or already-settled tags with PRECONDITION_FAILED. | ADOPTED — embedded settlement validates channel-local outstanding tags; raw and semantic tests cover repeated/unknown settlement. |
+| 22 | Invalid heartbeat error description is ambiguous | Invalid frame syntax/heartbeat structure is a connection-level framing failure, not a channel method error. | PROFILED — parser failure closes the stream; exact 501 wire-error choreography remains open. |
+| 23 | server-properties.host should not be required | Accept absent host metadata; treat server properties as optional implementation metadata. | ADOPTED — client parses the field table without requiring host. |
+| 24 | Several synchronous commands lack a no-wait flag | No-wait is a method-specific profile feature; do not silently pretend a synchronous response exists. | PROFILED — unsupported no-wait operations fail explicitly; supported remote methods preserve their synchronous reply flow. |
+| 25 | Auto-delete exchange flag was deprecated despite useful semantics | Do not claim auto-delete exchange support until its consumer/binding lifecycle is implemented. | PROFILED — embedded facade rejects auto-delete exchanges; remote declaration is broker-owned only where exposed. |
+| 26 | Internal exchange flag was deprecated despite useful semantics | Internal exchanges require publish-access enforcement, not merely storage of the flag. | PROFILED — embedded facade rejects internal exchanges; no incomplete access-control approximation is advertised. |
+| 27 | Basic content property descriptions incorrectly tie delivery-mode/priority to queues | Treat these as message content properties; persistence and priority effects depend on broker/queue implementation. | ADOPTED — Basic codec represents all 14 content properties; volatile embedded mode does not claim persistence or priority scheduling. |
+| 28 | basic.recover synchronicity is incorrectly omitted from XML | Use synchronous basic.recover method 110 and recover-ok 111; distinguish deprecated recover-async 100. | ADOPTED — WebSocket client now sends 110/111; mock-broker tests assert the identifiers. |
+| 29 | PDF and XML disagree on heartbeat frame type | Follow deployed RabbitMQ wire behaviour and the corrected eight-byte frame with type 8. | ADOPTED — AMQP_FRAME.HEARTBEAT is 8; frame codec tests cover it. |
+| 30 | Durable plus exclusive queue declaration is undefined | Do not claim a persistence guarantee for exclusive queues; RabbitMQ treats this combination as exclusive transient. | PROFILED — embedded exclusive queues remain unsupported and durable flags do not imply persistence. |
+
+## Completion gates arising from errata
+
+1. Complete queue/exchange declaration attribute equivalence and the related PRECONDITION_FAILED paths (#6).
+2. Implement or explicitly exclude exclusive and auto-delete queue lifecycle with complete ownership rules (#5, #7, #8, #19, #30).
+3. Complete method-specific error-scope mapping, including malformed queue-name/command cases and frame errors (#18, #22).
+4. Complete no-wait disposition for every synchronous method in the declared embedded/remote profiles (#9, #24).
+5. Qualify all adopted decisions against normative vectors and a RabbitMQ differential suite; the errata crosswalk alone is not conformance evidence.
+
+## Relationship to source baseline
+
+The original 0-9-1 PDF and immutable XML pin, including Git blob IDs and SHA-256 checksums, are recorded in [HYRXWASM_AMQP_SPEC_BASELINE.md](HYRXWASM_AMQP_SPEC_BASELINE.md). The 53-method / 122-field source inventory is in [HYRXWASM_AMQP_METHOD_TRACEABILITY.md](HYRXWASM_AMQP_METHOD_TRACEABILITY.md). The current implementation status is in [HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md](HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
