@@ -508,7 +508,8 @@ assert.equal(wasmExports.hyrx_last_error(), 3);
 const abiConsumer = engine.consume('abi-boundary', 1);
 assert.ok(abiConsumer > 0);
 assert.equal(engine.publishToQueue('abi-boundary.key', new Uint8Array([0x42, 0x43]),
-  'abi-boundary', { messageId: 79n, headers: { 'content-type': 'application/octet-stream' } }), 1);
+  'abi-boundary', { messageId: 79n, headers: { 'content-type': 'application/octet-stream' },
+    contentProperties: encodeBasicContentHeader({ contentType: 'application/octet-stream', priority: 5 }, 2n) }), 1);
 const abiTag = engine.nextMessage(abiConsumer);
 assert.ok(abiTag > 0);
 assert.equal(wasmExports.hyrx_payload_size(BigInt(abiConsumer), BigInt(abiTag)), 2);
@@ -516,6 +517,20 @@ assert.equal(wasmExports.hyrx_read_payload(BigInt(abiConsumer), BigInt(abiTag), 
 assert.equal(wasmExports.hyrx_last_error(), 2); // NULL output with a valid non-empty delivery
 assert.equal(wasmExports.hyrx_delivery_message_id(BigInt(abiConsumer), BigInt(abiTag)), 79n);
 assert.equal(wasmExports.hyrx_delivery_count(BigInt(abiConsumer), BigInt(abiTag)), 1);
+const abiPropertySize = wasmExports.hyrx_delivery_content_properties_size(BigInt(abiConsumer), BigInt(abiTag));
+assert.ok(abiPropertySize > 0);
+const abiPropertyPointer = wasmExports.hyrx_alloc(abiPropertySize);
+assert.ok(abiPropertyPointer > 0);
+assert.equal(wasmExports.hyrx_read_delivery_content_properties(
+  BigInt(abiConsumer), BigInt(abiTag), abiPropertyPointer, abiPropertySize), abiPropertySize);
+const abiPropertyBytes = new Uint8Array(wasmExports.memory.buffer.slice(
+  abiPropertyPointer, abiPropertyPointer + abiPropertySize));
+const abiDecodedProperties = decodeBasicContentHeader(abiPropertyBytes);
+assert.equal(abiDecodedProperties.bodySize, 2n);
+assert.equal(abiDecodedProperties.properties.contentType, 'application/octet-stream');
+assert.equal(abiDecodedProperties.properties.priority, 5);
+assert.equal(engine.readMetadata(abiConsumer, abiTag).contentProperties.length, abiPropertySize);
+wasmExports.hyrx_free(abiPropertyPointer);
 
 // Invalid delivery identifiers must return each accessor's documented
 // sentinel and set INVALID_DELIVERY without disturbing the live delivery.
@@ -526,6 +541,10 @@ assert.equal(wasmExports.hyrx_last_error(), 8);
 assert.equal(wasmExports.hyrx_delivery_count(BigInt(abiConsumer), 0n), 0);
 assert.equal(wasmExports.hyrx_last_error(), 8);
 assert.equal(wasmExports.hyrx_delivery_headers_size(BigInt(abiConsumer), 0n), -1);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_delivery_content_properties_size(BigInt(abiConsumer), 0n), -1);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_read_delivery_content_properties(BigInt(abiConsumer), 0n, 0, 0), 0);
 assert.equal(wasmExports.hyrx_last_error(), 8);
 assert.equal(wasmExports.hyrx_read_payload(BigInt(abiConsumer), 0n, 0, 0), 0);
 assert.equal(wasmExports.hyrx_last_error(), 8);
@@ -543,6 +562,10 @@ assert.equal(wasmExports.hyrx_last_error(), 8);
 assert.equal(wasmExports.hyrx_delivery_count(0xffffffffffffffffn, BigInt(abiTag)), 0);
 assert.equal(wasmExports.hyrx_last_error(), 8);
 assert.equal(wasmExports.hyrx_delivery_headers_size(0xffffffffffffffffn, BigInt(abiTag)), -1);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_delivery_content_properties_size(0xffffffffffffffffn, BigInt(abiTag)), -1);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_read_delivery_content_properties(0xffffffffffffffffn, BigInt(abiTag), 0, 0), 0);
 assert.equal(wasmExports.hyrx_last_error(), 8);
 assert.equal(wasmExports.hyrx_read_delivery_headers(0xffffffffffffffffn, BigInt(abiTag), 0, 0), -1);
 assert.equal(wasmExports.hyrx_last_error(), 8);
