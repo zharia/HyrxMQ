@@ -460,3 +460,24 @@ The CI run for the current implementation head is queued/pending; no new semanti
 Pinned the RabbitMQ AMQP 0-9-1 XML to immutable repository commit `b8e975a762b8677263ebbbba1e70654b5263af81` and Git blob `a5dcf5fca283231309a7263c472bd8afe160ce73`. Added `docs/engineering/HYRXWASM_AMQP_METHOD_TRACEABILITY.md`, extracting all 6 classes, 53 methods and 122 declared fields from that exact XML revision, including method IDs, synchronous markers, response methods and chassis obligations.
 
 This closes the moving-source-reference and method-inventory portions of M0. M0 remains IN PROGRESS because SHA-256 checksums for the XML/PDF artefacts, PDF pin/licence record, complete errata disposition and method/field implementation qualification statuses remain outstanding.
+
+### M1/M7 protocol codec batch
+
+Added `src/hyrx_wasm/js/amqp_content_header.js` with AMQP Basic class (class-id 60) content-header encoding/decoding, body-size handling, property-flag packing, short-string properties, typed headers field-table integration, delivery mode/priority and 64-bit timestamps. It rejects wrong class IDs, nonzero weights, unsupported continuation/reserved bits, truncated headers and trailing bytes.
+
+Added `src/hyrx_wasm/js/amqp_frame_codec.js` with the AMQP 0-9-1 protocol header, network-byte-order frame encoding/decoding, frame-end validation, heartbeat shape validation, negotiated frame-max enforcement (including zero/unlimited) and an incremental parser for fragmented/coalesced frames.
+
+Added focused test suites `amqp_content_header.test.mjs` and `amqp_frame_codec.test.mjs`; exported both modules and included them in the CI semantic test command.
+
+Commits:
+- `8aa6683f9de4b61ee41ea9a80be40d486f4238bf` — Basic content-header codec
+- `8703ee271c641bf1f9d2ed6f6eb8a5648d0883e0` — content-header tests
+- `64e988c6eb41670d94f8d9931c34ef7fd50ea17e` — content-header assertion correction
+- `4bedc7f1737ed4baedbb21105f499b0ec71f4be3` — AMQP protocol/frame codec
+- `8c959bb741da2952ce2283c395e5db9c3436721b` — frame codec tests
+- `6a96b6573d47757843c2f4dff0ff05d2e6988a44` — content-header length hardening
+- `b248a21064c0e5c337df436618f8a47691c84b94` — zero frame-max handling
+- `468ef08d3a6b5e6b294c658b89185cfd4ac30e7e` — package exports
+- `4055886962a61ade3b050d6626d00b328adcf333` — CI test integration
+
+These codecs are standalone JavaScript modules. The Basic content-header codec is not yet connected to WASM message storage/delivery, and the frame codec is not yet connected to an AMQP method/session state machine or the WebSocket transport. M1 and M7 therefore remain IN PROGRESS/PARTIAL.
