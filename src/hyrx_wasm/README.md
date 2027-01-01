@@ -293,7 +293,7 @@ Full-repository CI [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/5
 
 ## AMQP semantic programme status
 
-The embedded AMQP semantic objective is first-class product scope; no TCP or network dependency is required for embedded operation. The current ABI 1.4 API remains an engine-level messaging interface with an embedded AMQP operation facade; it is not yet a complete AMQP 0-9-1 implementation. The source audit found reusable native Hyrx headers-exchange and raw content-property paths, but neither is yet exposed as a complete typed WASM envelope. See [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md), the [M0 source audit](../../docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md) and the [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
+The embedded AMQP semantic objective is first-class product scope; no TCP or network dependency is required for embedded operation. The current ABI 1.4 API is an embedded AMQP operation facade over the Hyrx engine. It now preserves Basic properties, supports headers-exchange routing with typed binding arguments, publisher confirms, mandatory returns, channel-scoped delivery tags, basic.get, no-ack/exclusive consumers, QoS count limits, multi-ack, recover and queue.purge. Transactions, byte-based QoS, no-local consumers, queue/exchange argument tables and complete normative AMQP method equivalence remain incomplete. See [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md), the [M0 source audit](../../docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md) and the [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
 
 
 ## Embedded AMQP semantic modules
@@ -345,14 +345,14 @@ The transport negotiates the `amqp` WebSocket subprotocol and carries binary mes
 
 ### ABI 1.4 and AMQP WebSocket client
 
-The current raw ABI is 1.3 (40 exports). It preserves encoded AMQP Basic content headers through message creation, queue/fanout cloning and delivery readback. The package now exports:
+The current raw ABI is 1.4 (40 exports). It preserves encoded AMQP Basic content headers through message creation, queue/fanout cloning and delivery readback. The package now exports:
 
 - `hyrx-wasm/amqp/content-header` — Basic class content-header codec.
 - `hyrx-wasm/amqp/frame-codec` — protocol header, frame codec and incremental parser.
 - `hyrx-wasm/amqp/websocket` — RFC 7395 binary transport and frame stream.
 - `hyrx-wasm/amqp/websocket-client` — AMQP 0-9-1 connection/tune/open and channel-open handshake using SASL PLAIN.
 
-The WebSocket client is a connection bootstrap, not yet a full remote AMQP client. It does not yet provide the complete exchange/queue/basic method surface, delivery dispatch, heartbeat scheduling or live broker/browser qualification.
+The WebSocket client implements connection/tune/open and channel-open handshakes, exchange/queue declaration and binding, Basic publish/get/consume delivery assembly, QoS, acknowledgements, rejects, negative acknowledgements, recover and queue purge. It remains a qualified subset: mandatory returns, publisher confirms, transactions, heartbeat scheduling, unsolicited multi-channel dispatch, broker authentication variants and live broker/browser interoperability remain outstanding.
 
 
 ABI 1.4 adds the queue-purge primitive. It removes ready messages and preserves in-flight deliveries. The embedded facade exposes `purgeQueue(name)` and reports the removed-message count.
