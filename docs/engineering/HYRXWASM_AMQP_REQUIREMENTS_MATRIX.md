@@ -60,8 +60,8 @@ Status vocabulary:
 | QoS | Zero/unlimited semantics | EXISTS_NOT_AMQP_VERIFIED | Prefetch count zero means unlimited in embedded facade |
 | Settlement | Ack single | PARTIAL | Consumer-owned ACK exists; channel tag semantics absent |
 | Settlement | Ack multiple | EXISTS_NOT_AMQP_VERIFIED | Multi-ack iterates all outstanding channel tags up to the requested tag |
-| Settlement | Reject requeue/discard | PARTIAL | Requeue is supported; requeue=false/dead-letter handling is not |
-| Settlement | basic.nack | PARTIAL | RabbitMQ extension implemented for requeue=true, including multiple; discard/dead-letter semantics absent |
+| Settlement | Reject requeue/discard | PARTIAL | Requeue and discard (requeue=false) are supported; dead-letter exchange routing remains absent |
+| Settlement | basic.nack | PARTIAL | RabbitMQ extension implemented for requeue=true/false, including multiple; dead-letter exchange routing absent |
 | Settlement | basic.recover | PARTIAL | Requeues all outstanding channel deliveries with requeue=true; recover(false) unsupported |
 | Settlement | Close/cancel outstanding delivery rules | PARTIAL | Cancellation requeue exists; AMQP channel/connection semantics absent |
 | Publisher confirms | Confirm.select/ack/nack/sequence | PARTIAL | Embedded confirms acknowledge synchronous publish; WebSocket client implements confirm.select and individual/cumulative ack/nack sequences |
