@@ -299,8 +299,8 @@ static inline uint32_t hyrx_engine_publish_to_queues(
     const char *const *queue_names, uint32_t queue_count
 ) {
     if (!e || !msg || !queue_names || queue_count == 0 || queue_count > HYRX_ENGINE_MAX_QUEUES) return 0;
-    hyrx_queue_t *destinations[HYRX_ENGINE_MAX_QUEUES];
-    hyrx_message_t *copies[HYRX_ENGINE_MAX_QUEUES];
+    hyrx_queue_t *destinations[HYRX_ENGINE_MAX_QUEUES] = {0};
+    hyrx_message_t *copies[HYRX_ENGINE_MAX_QUEUES] = {0};
     uint32_t count = 0;
     for (uint32_t i = 0; i < queue_count; i++) {
         if (!queue_names[i] || queue_names[i][0] == '\0') goto rollback;
