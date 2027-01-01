@@ -111,6 +111,8 @@ verification:
     all_clients_qos_method_acceptance: pass
     pika_async_push: pass
     followup_note: "Node, Java, Go and Pika content/get/QoS-method suites all passed; QoS enforcement, TLS, nack/requeue, transactions, per-client heartbeat and cross-client churn remain open."
+    evidence_report: program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md
+    machine_readable_matrix: program-increments/v0.0.5/reports/interop_client_feature_matrix.json
 
 evidence:
   tests:
