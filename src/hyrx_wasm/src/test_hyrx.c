@@ -658,6 +658,12 @@ static void test_wasm_export_contract(void) {
     ASSERT(hyrx_delivery_message_id(properties_consumer, properties_tag) == 0xabcdef0123456789ULL);
     ASSERT(hyrx_acknowledge(properties_consumer, properties_tag) == 1);
     ASSERT(hyrx_unregister_consumer(properties_consumer) == 1);
+    ASSERT(hyrx_publish_to_queue("purge-one", body, sizeof(body), "abi") == 1);
+    ASSERT(hyrx_publish_to_queue("purge-two", body, sizeof(body), "abi") == 1);
+    ASSERT(hyrx_purge_queue("abi") == 2);
+    ASSERT(hyrx_get_queue_depth("abi") == 0);
+    ASSERT(hyrx_purge_queue("missing-purge-queue") == 0xffffffffu);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NOT_FOUND);
     hyrx_stats(NULL, NULL, NULL, NULL, NULL, NULL); // Null output pointers are a no-op.
     // Reinitialisation is transactional: invalid configuration preserves the live engine.
     ASSERT(hyrx_init(HYRX_QUEUE_MAX_MESSAGES + 1u) == 0);
@@ -669,6 +675,8 @@ static void test_wasm_export_contract(void) {
     ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NOT_INITIALIZED);
     ASSERT(hyrx_delivery_headers_size(consumer, tag) == 0xffffffffu);
     ASSERT(hyrx_read_delivery_headers(consumer, tag, NULL, 0) == 0xffffffffu);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NOT_INITIALIZED);
+    ASSERT(hyrx_purge_queue("abi") == 0xffffffffu);
     ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NOT_INITIALIZED);
     PASS();
 }
