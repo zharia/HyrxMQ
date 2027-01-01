@@ -656,6 +656,9 @@ export class AMQPWebSocketChannel {
       body instanceof Uint8Array ? body.slice() :
       body instanceof ArrayBuffer ? new Uint8Array(body.slice(0)) : null;
     if (!payload) throw new TypeError('AMQP message body must be a string or binary value');
+    if (payload.byteLength > this.client.maxMessageBytes) {
+      throw new AMQPError(AMQP_REPLY.RESOURCE_ERROR, 'AMQP message body exceeds the configured client limit', 60, 40, 'channel');
+    }
     this.client._sendMethod(this.id, 60, 40, writer => {
       writer.u16(0); writer.shortstr(exchange); writer.shortstr(routingKey); writer.u8(mandatory ? 1 : 0);
     });
