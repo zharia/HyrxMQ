@@ -113,7 +113,7 @@ Full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/5
 
 ## Final repository-head verification
 
-After the ABI-10 source qualification in CI [#531091](https://github.com/zharia/HyrxMQ/actions/runs/53109131585), the qualification documentation and HyrxWASM README were reconciled. Full-repository CI [#531097](https://github.com/zharia/HyrxMQ/actions/runs/53109724875) then passed all four jobs on documentation head `6fc66b1a3e6e3a59bccd86afbd5a2e6eb1f265fc`. No source-code changes followed the ABI-10 source commit. The final release-disposition document update is documentation-only.
+After ABI-11 source qualification in CI [#531116](https://github.com/zharia/HyrxMQ/actions/runs/53111679232), the qualification matrix, failure record, deployment envelope, roadmap, project status metadata and HyrxWASM README were reconciled in documentation commit `d1e97deab1d243f40dfb8b0d266e458ea9a39a48`. Full-repository CI [#531124](https://github.com/zharia/HyrxMQ/actions/runs/53112422008) then passed all four jobs on that documentation head. No source-code changes followed the ABI-11 source commit.
 
 
 ## ABI-11 — additional raw ABI boundary evidence

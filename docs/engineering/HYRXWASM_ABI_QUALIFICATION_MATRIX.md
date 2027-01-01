@@ -3,7 +3,7 @@
 **ABI:** 1.2 (`HYRX_WASM_ABI_VERSION = 0x00010002`)  
 **Source of truth:** `src/hyrx_wasm/src/hyrx_wasm.h` and `src/hyrx_wasm/src/hyrx_wasm.c`  
 **Inventory:** 35 public function declarations. `hyrx_alloc` is included despite its pointer return type.  
-**Status:** inventory complete; execution coverage is targeted/partial by row. Maximum topology, exact 16 MiB payload, raw ABI allocation-failure sweeps and the 35-export declaration-to-module assertion passed full CI [53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414). A row marked *targeted* means the listed path has evidence, not that the function's complete argument/error matrix has passed.
+**Status:** inventory complete; execution coverage is targeted/partial by row. ABI-11 raw allocator, output-buffer, empty-topology and destructive deletion tests passed full CI [53111679232](https://github.com/zharia/HyrxMQ/actions/runs/53111679232). The latest source qualification passed all four jobs; documentation reconciliation was subsequently verified by CI [53112422008](https://github.com/zharia/HyrxMQ/actions/runs/53112422008). A row marked *targeted* means the listed path has evidence, not that the function's complete argument/error matrix has passed.
 
 ## Return and error conventions
 

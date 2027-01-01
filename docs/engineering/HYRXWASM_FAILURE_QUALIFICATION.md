@@ -2,13 +2,13 @@
 
 **Repository:** `zharia/HyrxMQ`  
 **Component:** `src/hyrx_wasm`  
-**Status date:** 31 December 2026  
-**Latest passing qualification source commit:** `178271039fb5efdc2be6399c6670ac172c8e3c36`.  
-**Latest full-repository CI:** [run 53041410414](https://github.com/zharia/HyrxMQ/actions/runs/53041410414) — all four jobs passed.
+**Status date:** 1 January 2027  
+**Latest passing qualification source commit:** `b529a1a26827b9dd211248c5fc03e406fe40c129` (ABI-11).  
+**Latest source qualification CI:** [run 53111679232](https://github.com/zharia/HyrxMQ/actions/runs/53111679232) — all four jobs passed. The documentation reconciliation commit was then verified by [run 53112422008](https://github.com/zharia/HyrxMQ/actions/runs/53112422008), all four jobs passed.
 
 ## ABI inventory
 
-**Latest full-repository CI:** [#531091](https://github.com/zharia/HyrxMQ/actions/runs/53109131585), all four jobs passed. This run includes ABI-08 repeated zero-size allocation and invalid-delivery sentinels, ABI-09 lifecycle-first prefetch precedence, native/sanitizer/fuzz tests, actual-WASM soak/exhaustion and Chromium/Firefox/WebKit compatibility.
+**Latest source qualification CI:** [#531116](https://github.com/zharia/HyrxMQ/actions/runs/53111679232), all four jobs passed. This run includes ABI-11 allocator invalid-free guards, exact/oversized payload and header buffers, empty-topology listings, destructive queue/exchange deletion semantics, ABI-10 maximum prefetch and UINT64_MAX identity, native/sanitizer/fuzz tests, actual-WASM soak/exhaustion and Chromium/Firefox/WebKit compatibility.
 
 **Current remaining work:** finish only the residual per-export argument/error/lifecycle partitions explicitly listed in the ABI matrix; select the deployment browser/device/session/memory/concurrency envelope; and reopen broader allocation-failure interleaving only if a new allocation-bearing path or concrete invariant justifies it. The direct and exchange-routed six-position live-delivery allocation sweeps are qualified. The invariant-to-evidence review and component release disposition are recorded in [HYRXWASM_RELEASE_DISPOSITION.md](HYRXWASM_RELEASE_DISPOSITION.md).
 

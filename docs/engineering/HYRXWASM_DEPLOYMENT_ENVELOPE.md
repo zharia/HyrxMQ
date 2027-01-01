@@ -1,7 +1,7 @@
 # HyrxWASM Deployment Envelope
 
 **Status:** technical limits documented; deployment-specific session and memory budgets remain undecided.  
-**Current CI evidence:** full-repository run [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585), all four jobs passed; browser engine results are in [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md).
+**Current CI evidence:** source qualification run [53111679232](https://github.com/zharia/HyrxMQ/actions/runs/53111679232) and documentation-head run [53112422008](https://github.com/zharia/HyrxMQ/actions/runs/53112422008) both passed all four jobs; browser engine results are in [HYRXWASM_BROWSER_COMPATIBILITY.md](HYRXWASM_BROWSER_COMPATIBILITY.md).
 
 ## Established component contract
 
