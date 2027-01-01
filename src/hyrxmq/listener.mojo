@@ -492,6 +492,11 @@ struct AMQPConnServing[Conn: AMQPConn]:
         closing the remaining sockets here cannot race a subsequent readiness
         event. Service teardown is idempotent with peer-initiated close.
         """
+        emit_log(
+            "INFO", "listener", "listener.shutdown",
+            "\"active_connections\":" + String(self._active),
+            "",
+        )
         for slot in range(len(self._closed)):
             if not self._closed[slot]:
                 self._close_slot(slot)
