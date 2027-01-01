@@ -8,7 +8,7 @@ The architecture deliberately separates Hyrx Core, embedded APIs, transports, pr
 
 **Project site:** [HyrxMQ](https://hyrxmq.bytemoney.co.za/) · **Technical documentation:** [GitHub Pages](https://zharia.github.io/HyrxMQ/). Hyrx Core must not depend on HyrxMQ, AMQP, SCR, or any application-specific simulation.
 
-Project mandate: [docs/PROJECT_MANDATE.md](docs/PROJECT_MANDATE.md). Repository extraction provenance: [TRANSFER_PROVENANCE.md](TRANSFER_PROVENANCE.md).
+Normative product scope: [docs/PROJECT_MANDATE.md](docs/PROJECT_MANDATE.md). HyrxMQ is in-memory only; persistence is explicitly out of scope and is not a release obligation. Repository extraction provenance: [TRANSFER_PROVENANCE.md](TRANSFER_PROVENANCE.md).
 
 ## Why Hyrx is innovative
 
@@ -23,7 +23,7 @@ That separation creates several important properties:
 - **One semantic engine, multiple execution topologies.** Embedded, local-process and networked messaging are different deployment choices, not different messaging models. Moving an application across those boundaries need not mean replacing its underlying messaging semantics.
 - **Broker independence.** The core does not require a broker process to exist. Small applications, high-performance components and tightly coupled services can use messaging without paying for an unnecessary network hop or operating an additional service.
 - **Protocol independence.** AMQP 0-9-1 gives HyrxMQ access to an established ecosystem of clients and tools, while the core remains free to evolve without making an external protocol its canonical data model.
-- **A deliberate boundary between mechanism and product.** Hyrx is reusable infrastructure; HyrxMQ supplies the standalone broker, protocol endpoint, persistence, security, management and operational facilities. The product can grow without turning the core into a broker-specific implementation.
+- **A deliberate boundary between mechanism and product.** Hyrx is reusable infrastructure; HyrxMQ supplies the standalone in-memory broker, protocol endpoint, security, management and operational facilities. Persistence is not part of the product. The product can grow without turning the core into a broker-specific implementation.
 - **Performance treated as an architectural concern.** The project measures the costs of routing, scheduling, memory movement, protocol processing, transport and persistence separately. Optimisation is constrained by semantic invariants: faster execution must not silently change delivery, ordering, acknowledgement, backpressure or durability behaviour.
 - **Interoperability tested against real ecosystems.** HyrxMQ has demonstrated AMQP client interoperability with independent Python, Node.js, Java and Go clients. Compatibility is treated as an executable contract, not inferred from protocol vocabulary or documentation.
 
@@ -144,11 +144,7 @@ The figures above are **measured historical baselines**, not release guarantees.
 - **TCP TLS/mTLS:** TLS 1.3 + AMQP `connection.start` over TLS; OpenSSL-backed client-certificate chain validation rejects missing and untrusted certificates and accepts an explicitly trusted certificate. HyrxMQ contains no custom certificate verifier. TLS connections use the serial TCP serving path; plaintext TCP remains event-driven.
 - **TLS performance:** paired plaintext-vs-TLS HyrxMQ benchmark is implemented in `scripts/interop/tls_perf.py`; it reports throughput and p50/p95 latency deltas. CI qualification is pending.
 - **Heartbeat liveness:** event-driven TCP and UDS close negotiated silent peers after two heartbeat intervals; live Docker qualification passed in development fast CI.
-- **Persistence:** disabled, memory and native file journal modes, plus an
-  opt-in Rust segmented-WAL backend. The Rust backend preserves HyrxMQ journal
-  frames and ordinals across restart; graceful shutdown publishes a topology
-  checkpoint before reclaiming covered WAL history. Periodic checkpoint
-  scheduling remains outstanding.
+- **Product state model:** messages and broker topology are volatile and exist only for the running process. Persistence, WAL/journal storage, checkpointing and restart recovery are explicitly outside product scope; legacy persistence experiments are not supported product features.
 - **Performance:** see the benchmark dashboard above for separate Hyrx Core and HyrxMQ results, methodology and limitations.
 - **Kubernetes:** manifests validated live on kind (probes, rollout,
   graceful termination exit 0)
@@ -166,8 +162,9 @@ The v0.0.5 engineering backlog is tracked in
 [`program-increments/v0.0.5/ROADMAP.md`](program-increments/v0.0.5/ROADMAP.md).
 The dependency-ordered path to the first production release is defined in
 [`docs/PRODUCTION_RELEASE_PATH.md`](docs/PRODUCTION_RELEASE_PATH.md), with
-mandatory gates for durability, security, operations, interoperability,
-capacity, deployment and release certification. The proposed bounded
+mandatory gates for in-memory correctness, security, operations, interoperability,
+capacity, deployment and release certification. Persistence and durability are
+not release gates or product requirements. The proposed bounded
 deployment target and verified manifest mismatches are recorded in
 [`docs/PRODUCTION_DEPLOYMENT_PROFILE.md`](docs/PRODUCTION_DEPLOYMENT_PROFILE.md). v0.0.5 completion is not
 itself production sign-off; benchmark parity and multi-core serving are
@@ -200,9 +197,7 @@ measurement remain a separate performance qualification activity.
 - Security: SASL PLAIN, per-user vhost + ACLs (configure/write/read), auth
   failure rate limiting, OpenSSL-backed TLS/mTLS via Flare, `HYRXMQ_USERS` configuration
 - Transports: TCP (+ optional TLS), UDS (incl. abstract namespace), WSS
-- Persistence: disabled / memory WAL / file WAL tiers; opt-in Rust segmented WAL
-  with checkpoint-aware startup recovery and graceful-shutdown reclamation
-  (periodic checkpoint scheduling outstanding)
+- In-memory state only: queues, exchanges, messages and delivery state are volatile and process-lifetime-bound. No persistence or restart recovery is promised.
 - Operations: Prometheus/JSON metrics, latency histograms, structured JSON
   logging with correlation IDs, `/health` + `/ready`, graceful shutdown seam
 - Resource governance: message/queue/exchange/channel/connection/memory limits,
@@ -220,12 +215,7 @@ measurement remain a separate performance qualification activity.
 
 ### Run the standalone broker with Docker
 
-The container listens on AMQP port `5672`, enables the Rust WAL backend and
-requires an explicitly supplied credential table. The built-in development
-`admin/password` credentials are rejected. The development convenience task
-publishes it on host port `5673` to avoid colliding with a local RabbitMQ
-instance. Mounting the named volume keeps broker state outside the container
-lifecycle.
+The container listens on AMQP port `5672` and requires an explicitly supplied credential table. The built-in development `admin/password` credentials are rejected. The development convenience task publishes it on host port `5673` to avoid colliding with a local RabbitMQ instance. HyrxMQ state is volatile; stopping or replacing the container loses broker state.
 
 ```sh
 pixi run docker-build
