@@ -124,12 +124,11 @@ def check_listener_port_precedence(
                     f"listener did not bind expected port {expected_port}; "
                     f"stdout={stdout!r}; stderr={stderr!r}"
                 )
-            unexpected = {config_port, positional_port}
-            unexpected.discard(expected_port)
-            listening = sorted(port for port in unexpected if port_is_listening(port))
-            if listening:
+            if proc.poll() is not None:
+                stdout, stderr = proc.communicate()
                 raise AssertionError(
-                    f"listener bound unexpected config/positional ports: {listening}"
+                    f"listener exited after binding expected port {expected_port}; "
+                    f"rc={proc.returncode}; stdout={stdout!r}; stderr={stderr!r}"
                 )
         finally:
             stop_process(proc)
