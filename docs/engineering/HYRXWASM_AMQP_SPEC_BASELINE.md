@@ -44,3 +44,15 @@ The field-table codec targets the RabbitMQ interoperability interpretation of AM
 The codec does not emit the incompatible final-spec alternatives `U` for signed 16-bit, `L` for signed 64-bit, or a field-value unsigned-64 tag. The timestamp remains an unsigned 64-bit POSIX timestamp. The RabbitMQ `x` byte-array tag is treated as part of the explicit interoperability profile. Short strings are used for field names; field names are validated against the 0-9-1 grammar (ASCII letter, `$` or `#` initially; then letters, digits, underscore, `$` or `#`; maximum 128 characters).
 
 This is an explicit compatibility choice and must remain visible in future source pinning and differential tests. The baseline remains AMQP 0-9-1; this does not imply AMQP 1.0 compatibility.
+
+
+## Immutable XML source pin
+
+The machine-readable XML source is now pinned to:
+
+- Repository commit: `b8e975a762b8677263ebbbba1e70654b5263af81`
+- File: `xml/amqp0-9-1.xml`
+- Git blob SHA-1: `a5dcf5fca283231309a7263c472bd8afe160ce73`
+- Immutable URL: https://github.com/rabbitmq/amqp-0.9.1-spec/blob/b8e975a762b8677263ebbbba1e70654b5263af81/xml/amqp0-9-1.xml
+
+The corresponding method/field inventory is in [HYRXWASM_AMQP_METHOD_TRACEABILITY.md](HYRXWASM_AMQP_METHOD_TRACEABILITY.md). The XML is pinned by immutable repository commit and Git blob identity; a separately computed SHA-256 and a PDF checksum remain outstanding.
