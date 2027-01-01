@@ -41,7 +41,7 @@ The evidence is scenario-specific and finite. It supports the tested behaviour a
 ### Public contract and known implementation limits
 
 - The embedded C/WASM API currently exposes direct, fanout and topic exchanges. The exchange enum reserves a headers type, but the WASM matcher explicitly does not match headers because the binding ABI carries no argument table. The native Hyrx core and AMQP adapter already provide headers matching and binding arguments; this is a reuse candidate, not existing WASM support.
-- The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact. The operative raw ABI is declared in `src/hyrx_wasm/src/hyrx_wasm.h` and reports ABI version 1.2 at runtime.
+- The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact. The operative raw ABI is declared in `src/hyrx_wasm/src/hyrx_wasm.h` and reports ABI version 1.3 at runtime.
 - The JavaScript wrapper exposes caller-supplied 64-bit message IDs and up to 16 UTF-8 string headers. It does not expose full AMQP properties or typed field tables.
 - Fan-out is all-or-nothing for the bounded destination set; the 64-destination ceiling fails closed rather than silently truncating. Topic wildcard matching is bounded by protocol field sizes.
 - Consumer ownership is enforced for payload and metadata reads as well as ACK/reject. Cancelling a consumer requeues its outstanding deliveries in their original relative order, behind messages already waiting.
@@ -97,7 +97,7 @@ const metadata = engine.readMetadata(consumerId, tag);
 
 Message IDs are caller-supplied unsigned 64-bit values. Header keys and values are UTF-8 strings; at most 16 headers are supported, with 127-byte key and 255-byte value limits. `readMetadata` returns the message ID as a BigInt, a saturating `deliveryCount`, and headers as a Map. The ID is application-supplied and is not checked for uniqueness; an `idempotency-key` header is just a header. Duplicate publishes and re-deliveries are possible, so business-level idempotency must be enforced by the consumer at its durable transaction boundary. Consumer IDs and delivery tags are returned as Numbers while safely representable, and as BigInts above JavaScript's safe-integer range; either representation may be passed back to the API.
 
-This is a limited embedded message envelope, not the complete AMQP 0-9-1 properties or typed field-table model. Header exchanges, arbitrary typed headers, content encoding semantics and full AMQP message-property parity remain unsupported in the WASM API.
+ABI 1.3 adds opaque Basic content-header bytes to the message envelope. The JavaScript facade encodes and decodes Basic properties and typed field-table headers, and the WASM message clone/read path preserves those bytes. Header exchanges, queue/binding argument tables, publisher confirms, transactions and full AMQP method semantics remain incomplete.
 ## Consumer flow control
 
 `consume(queueName)` retains the historical prefetch of 256. Supply an explicit bound when the workload requires tighter or looser in-flight limits:
@@ -293,7 +293,7 @@ Full-repository CI [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/5
 
 ## AMQP semantic programme status
 
-The embedded AMQP semantic objective is first-class product scope; no TCP or network dependency is required for embedded operation. The current ABI 1.2 API remains an engine-level messaging interface rather than a complete AMQP semantic facade. The source audit found reusable native Hyrx headers-exchange and raw content-property paths, but neither is yet exposed as a complete typed WASM envelope. See [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md), the [M0 source audit](../../docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md) and the [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
+The embedded AMQP semantic objective is first-class product scope; no TCP or network dependency is required for embedded operation. The current ABI 1.3 API remains an engine-level messaging interface with an embedded AMQP operation facade; it is not yet a complete AMQP 0-9-1 implementation. The source audit found reusable native Hyrx headers-exchange and raw content-property paths, but neither is yet exposed as a complete typed WASM envelope. See [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md), the [M0 source audit](../../docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md) and the [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
 
 
 ## Embedded AMQP semantic modules
