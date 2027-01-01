@@ -70,6 +70,10 @@ class BrokerSocket {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(50, 31, w => w.u32(0))));
     } else if (classId === 50 && methodId === 40) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(50, 41, w => w.u32(0))));
+    } else if (classId === 60 && methodId === 10) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 11)));
+    } else if (classId === 60 && methodId === 100) {
+      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 101)));
     } else if (classId === 60 && methodId === 20) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 21, w => w.shortstr('consumer-1'))));
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 60, w => {
@@ -214,6 +218,7 @@ test('WebSocket channel registers consumers and assembles basic.deliver frames',
   socket.open();
   await connecting;
   const channel = await client.openChannel(1);
+  assert.equal(await channel.qos({ prefetchCount: 5, global: false }), true);
   assert.equal(await channel.consume('jobs'), 'consumer-1');
   const delivery = await channel.nextDelivery();
   assert.equal(delivery.consumerTag, 'consumer-1');
@@ -224,6 +229,8 @@ test('WebSocket channel registers consumers and assembles basic.deliver frames',
   assert.equal(delivery.properties.contentType, 'text/plain');
   assert.equal(new TextDecoder().decode(delivery.body), 'hello');
   channel.acknowledge(delivery.deliveryTag);
+  channel.negativeAcknowledge(10n, { multiple: true, requeue: false });
+  await channel.recover(true);
   await channel.cancel('consumer-1');
   await channel.close();
   await client.close();
