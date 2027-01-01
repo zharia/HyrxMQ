@@ -855,26 +855,39 @@ struct AMQPConnServing[Conn: AMQPConn]:
         var is_close = False
         var server_close = False
         var is_tune_ok = False
+        var method_class = UInt16(0)
+        var method_number = UInt16(0)
         if (
             frame.value().frame_type == FRAME_METHOD()
             and frame.value().payload_size() >= 4
         ):
-            var class_id = (
+            method_class = (
                 UInt16(frame.value().payload_byte(0)) << 8
             ) | UInt16(frame.value().payload_byte(1))
-            var method_id = (
+            method_number = (
                 UInt16(frame.value().payload_byte(2)) << 8
             ) | UInt16(frame.value().payload_byte(3))
-            is_close = MethodID(class_id, method_id) == CONNECTION_CLOSE()
+            is_close = MethodID(method_class, method_number) == CONNECTION_CLOSE()
             # frame_max negotiation seam: the client's tune-ok carries the
             # requested frame_max; after dispatch the codec is re-limited to
             # the negotiated value (min(server, client)) — the tune-ok arrives
             # AFTER register, so this is the only point where the per-connection
             # codec ceiling can still shrink.
-            is_tune_ok = MethodID(class_id, method_id) == CONNECTION_TUNE_OK()
+            is_tune_ok = MethodID(method_class, method_number) == CONNECTION_TUNE_OK()
 
         var conn_id = self._conns[slot].value().conn_id()
         var resp = self._service._handle_frame_owned(conn_id, frame.take())
+        if method_number > 0:
+            # Connection-scoped protocol trace, DEBUG-only: connection ID is
+            # the correlation key shared with accept/close lifecycle records.
+            # INFO remains the production default to avoid per-method log tax.
+            emit_log(
+                "DEBUG", "amqp", "amqp.method.dispatched",
+                "\"channel\":" + String(frame.value().channel)
+                + ",\"class_id\":" + String(method_class)
+                + ",\"method_id\":" + String(method_number),
+                String(conn_id),
+            )
         if is_tune_ok:
             var negotiated_fm = self._service.negotiated_frame_max(conn_id)
             if negotiated_fm > 0:
