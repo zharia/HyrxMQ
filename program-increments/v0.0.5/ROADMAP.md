@@ -67,8 +67,9 @@ qualification passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/
 and [fast CI #514](https://github.com/zharia/HyrxMQ/actions/runs/53129977664).
 The complete workflows, including the independent HyrxWASM extended soaks,
 finished successfully. The legacy persistence FFI workflow is manual-only.
-The Pixi runtime-library and stale-volume corrections are undergoing the next
-fast-CI and multi-client qualification runs.
+The Pixi runtime-library and stale-volume corrections subsequently passed
+[fast CI #521](https://github.com/zharia/HyrxMQ/actions/runs/53131732676)
+and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions/runs/53131732794).
 
 ## Cost / risk legend
 
@@ -281,10 +282,12 @@ fast-CI and multi-client qualification runs.
 - **Evidence:** [production release path, PR0 / PR3](../../docs/PRODUCTION_RELEASE_PATH.md).
 
 ### M5.2 Structured log sinks
-- **Status:** OPEN.
+- **Status:** OPEN (unchanged by the current qualification pass).
 - **Gap:** `logging.mojo` renders JSON and filters severity, but has no sink or
   rotation. The formatter accepts a correlation-ID field; no per-connection
   ID is generated or propagated through frame, broker and lifecycle paths.
+  The observability documentation was reconciled against the actual exporter;
+  this does not close the sink or correlation implementation.
 - **Cost:** M · **Risk:** medium (file lifecycle, rotation boundaries and
   secret-safe diagnostics).
 - **Acceptance:** configurable stdout/file sink; bounded size-based rotation
@@ -306,29 +309,27 @@ fast-CI and multi-client qualification runs.
 - **Gap:** existing individual probes cover a useful but non-uniform feature
   subset. Confirms, QoS, mandatory/return, heartbeat, reconnect, nack/requeue,
   transactions and TLS are not yet exercised consistently for every client.
-- **Automation:** added `.github/workflows/hyrx-client-interop.yml`. It builds
-  the listener, runs the Node `amqplib`, RabbitMQ Java and Go
-  `amqp091-go` suites, then runs Pika's content-frame, get/ack and large-body
-  suite. First run #1 exposed a real local-build defect: the Pixi listener
-  task did not stage `vendor/libflare_tls.so` beside the executable, so the
-  broker failed at runtime before binding. Fixed in commit
-  `aa0f9995e640ac58679965a2e0e6e71f32b262f8`. Corrected run #3 passed all
-  three Node/Java/Go suites and Pika's nine content assertions:
-  [workflow run #3](https://github.com/zharia/HyrxMQ/actions/runs/53130865452)
-  and follow-up [workflow run #6](https://github.com/zharia/HyrxMQ/actions/runs/53131121997).
-  Run #6 passed all suites with the corrected Java consumed-message counter
-  and the additional Pika asynchronous-push probe enabled.
+- **Automation:** `.github/workflows/hyrx-client-interop.yml` builds the
+  listener, runs Node `amqplib`, RabbitMQ Java, Go `amqp091-go`, Pika
+  content/get and asynchronous push probes, and a Docker-backed Pika lifecycle
+  suite. The initial listener runtime staging defect was fixed in
+  `pixi.toml`. [Run #10](https://github.com/zharia/HyrxMQ/actions/runs/53131732794)
+  passed the four-client baseline; [run #11](https://github.com/zharia/HyrxMQ/actions/runs/53140220248)
+  passed Pika lifecycle qualification (18/18 assertions); [run #15](https://github.com/zharia/HyrxMQ/actions/runs/53140405339)
+  passed `basic.nack(requeue=true)` and redelivery-flag probes for all four
+  clients.
 - **Acceptance:** each advertised client × feature cell has a named test,
   machine-readable result and explicit PASS / FAIL / NOT PROVEN disposition.
   Extend the matrix to confirms, QoS, mandatory/return, heartbeat, TLS,
   multiple consumers, nack/requeue, transactions where supported and reconnect.
 - **Evidence:** [M6.1 client interop baseline report](reports/M6.1_CLIENT_INTEROP_BASELINE.md),
   [machine-readable feature matrix](reports/interop_client_feature_matrix.json),
-  [passing workflow run #3](https://github.com/zharia/HyrxMQ/actions/runs/53130865452),
-  [follow-up workflow run #6](https://github.com/zharia/HyrxMQ/actions/runs/53131121997)
-  and [expanded workflow run #10](https://github.com/zharia/HyrxMQ/actions/runs/53131732794).
-  Run #10 passed basic.get/get-empty and QoS-method acceptance for all four
-  clients; prefetch enforcement remains unproven.
+  [expanded baseline run #10](https://github.com/zharia/HyrxMQ/actions/runs/53131732794),
+  [Pika lifecycle run #11](https://github.com/zharia/HyrxMQ/actions/runs/53140220248),
+  and [four-client nack run #15](https://github.com/zharia/HyrxMQ/actions/runs/53140405339).
+  Run #15 passed basic.nack/requeue for all four clients. New basic.reject and
+  QoS prefetch-enforcement probes are in workflow run #23; its result must be
+  recorded before those matrix cells can be promoted to PASS.
 - **Remaining acceptance:** per-client report and machine-readable results
   for each advertised feature; do not infer untested feature cells from a
   basic publish/consume pass.
@@ -341,8 +342,8 @@ fast-CI and multi-client qualification runs.
   topology and completes publish/get/ack. An eleventh round proves useful work
   resumes after the final restart.
 - **Evidence:** [M6.2 restart/reconnect churn report](reports/M6.2_RESTART_RECONNECT_CHURN.md)
-  and [GitHub Actions run #1](https://github.com/zharia/HyrxMQ/actions/runs/53130006190)
-  both record PASS.
+  and repeat [GitHub Actions run #2](https://github.com/zharia/HyrxMQ/actions/runs/53140267137)
+  both record ten-cycle Pika PASS (runs #1 and #2).
 - **Remaining acceptance:** repeat the churn qualification for Node
   `amqplib`, RabbitMQ Java and Go `amqp091-go` as part of M6.1; test
   unacknowledged in-flight delivery, redelivery flags, delivery-tag reset and
