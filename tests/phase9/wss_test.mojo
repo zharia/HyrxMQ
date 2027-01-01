@@ -1035,6 +1035,19 @@ def test_wss_subprotocol_negative() raises:
     )
     c2.conn.close()
 
+    var c3 = WsClient(p)
+    c3.send_upgrade("/ws", "", "amqp")
+    check(
+        server.accept() == -1,
+        "subprotocol: the AMQP 1.0 'amqp' token is not accepted for this 0-9-1 binding",
+    )
+    var row3 = c3.read_http_row()
+    check(
+        row3.find("HTTP/1.1 400") == 0,
+        "subprotocol: the AMQP 1.0 token is refused with HTTP 400",
+    )
+    c3.conn.close()
+
     check(
         server.listener.is_listening(),
         "subprotocol: the tier keeps listening after refused upgrades",
