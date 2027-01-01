@@ -86,12 +86,15 @@ verification:
     evidence_report: program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md
   latest_client_matrix:
     workflow: .github/workflows/hyrx-client-interop.yml
-    workflow_run: 53130494036
-    workflow_run_number: 1
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53130494036
+    workflow_run: 53130711018
+    workflow_run_number: 2
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53130711018
     clients: [pika, amqplib, rabbitmq-java-client, amqp091-go]
     qualification_status: in_progress
-    note: "First automated multi-client baseline; feature-complete matrix still requires per-client feature cells."
+    initial_run: 53130494036
+    initial_run_conclusion: failure
+    initial_failure: "Listener could not load build/libflare_tls.so; fixed in pixi.toml listener task."
+    note: "Corrected multi-client baseline is running; feature-complete matrix still requires per-client feature cells."
 
 evidence:
   tests:
