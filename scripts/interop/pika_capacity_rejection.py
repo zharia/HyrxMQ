@@ -68,24 +68,28 @@ def run_case(use_confirms: bool) -> None:
         else:
             ch.basic_publish("", queue, accepted, mandatory=False)
 
-        close_code = None
-        try:
-            result = ch.basic_publish("", queue, rejected, mandatory=False)
-            if use_confirms:
-                raise AssertionError(
-                    f"publisher confirm incorrectly accepted a full-queue publish: {result!r}"
+        if use_confirms:
+            try:
+                ch.basic_publish("", queue, rejected, mandatory=False)
+            except pika.exceptions.NackError:
+                pass
+            else:
+                raise AssertionError("full-queue publish received a publisher ACK, not a NACK")
+            assert ch.is_open, "publisher NACK should not close the channel"
+        else:
+            # Without confirms, basic.publish is one-way. The server reports
+            # RESOURCE_ERROR at connection scope; Pika raises this when the
+            # next synchronous RPC observes connection.close.
+            try:
+                ch.basic_publish("", queue, rejected, mandatory=False)
+                ch.queue_declare(queue=queue, passive=True)
+            except pika.exceptions.ConnectionClosedByBroker as exc:
+                assert exc.reply_code == 506, (
+                    f"expected RESOURCE_ERROR 506, got {exc.reply_code}"
                 )
-            # Without confirms, basic.publish is one-way. The channel.close
-            # arrives asynchronously and is surfaced by the next synchronous
-            # channel RPC.
-            ch.queue_declare(queue=queue, passive=True)
-        except pika.exceptions.ChannelClosedByBroker as exc:
-            close_code = exc.reply_code
-
-        assert close_code == 506, (
-            f"expected RESOURCE_ERROR 506 on full queue, got {close_code!r}"
-        )
-        assert not ch.is_open, "broker did not close the publishing channel"
+            else:
+                raise AssertionError("full-queue publish did not close the connection")
+            assert not conn.is_open, "connection-level RESOURCE_ERROR did not close the connection"
     finally:
         try:
             conn.close()
@@ -95,8 +99,11 @@ def run_case(use_confirms: bool) -> None:
     retrieve_and_verify(queue, accepted, rejected)
     mode = "publisher-confirms" if use_confirms else "ordinary-publish"
     print(f"queue_full_{mode}=PASS")
-    print("resource_error_506=PASS")
-    print("no_false_confirm_or_partial_delivery=PASS")
+    if use_confirms:
+        print("publisher_basic_nack=PASS")
+    else:
+        print("connection_resource_error_506=PASS")
+    print("no_false_ack_or_partial_delivery=PASS")
     print("accepted_message_preserved=PASS")
 
 
