@@ -71,6 +71,16 @@ test('embedded profile fails closed for unsupported AMQP flags and closes channe
   connection.close();
 });
 
+test('typed field-table arguments are rejected rather than silently ignored', () => {
+  const connection = new AMQPEmbeddedConnection(fakeEngine());
+  const channel = connection.createChannel();
+  assert.throws(() => channel.declareQueue('arg-q', {
+    arguments: new Map([['x-max-length', { type: 'uint32', value: 10 }]])
+  }), error => error.replyCode === 540);
+  assert.equal(channel.closed, true);
+  connection.close();
+});
+
 test('consumer delivery settlement is scoped to its registered consumer', () => {
   const connection = new AMQPEmbeddedConnection(fakeEngine());
   const channel = connection.createChannel();
