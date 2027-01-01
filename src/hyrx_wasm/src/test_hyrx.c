@@ -187,6 +187,51 @@ static void test_queue(void) {
     PASS();
 }
 
+static void test_engine_batch_publish(void) {
+    TEST("engine: atomic multi-queue publish and allocation rollback");
+    hyrx_engine_t *e = hyrx_engine_create_with_capacity(1);
+    ASSERT(e != NULL);
+    ASSERT(hyrx_engine_declare_queue(e, "batch-a"));
+    ASSERT(hyrx_engine_declare_queue(e, "batch-b"));
+    const uint8_t payload[] = {0x11, 0x22, 0x33};
+    hyrx_message_t *msg = hyrx_message_create("headers.route", payload, sizeof(payload));
+    ASSERT(msg != NULL);
+    msg->message_id = 0x123456789abcdef0ULL;
+    const uint8_t props[] = {0x00, 0x3c, 0x00, 0x00, 0x00, 0x00};
+    ASSERT(hyrx_message_set_content_properties(msg, props, sizeof(props)) == 0);
+    const char *destinations[] = {"batch-a", "batch-b"};
+
+    // A full second destination must not leave a partial first-queue publish.
+    hyrx_message_t *filler = hyrx_message_create("filler", payload, sizeof(payload));
+    ASSERT(filler != NULL);
+    ASSERT(hyrx_engine_publish_to_queue(e, filler, "batch-b") == 1);
+    hyrx_message_destroy(filler);
+    uint64_t published_before = e->messages_published;
+    ASSERT(hyrx_engine_publish_to_queues(e, msg, destinations, 2) == 0);
+    ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "batch-a")]) == 0);
+    ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "batch-b")]) == 1);
+    ASSERT(e->messages_published == published_before);
+    ASSERT(hyrx_engine_purge_queue(e, "batch-b") == 1);
+
+    // Fail every clone-allocation boundary. No destination may be mutated.
+    published_before = e->messages_published;
+    for (long fail_after = 0; fail_after < 8; fail_after++) {
+        hyrx_test_allocator_fail_after(fail_after);
+        ASSERT(hyrx_engine_publish_to_queues(e, msg, destinations, 2) == 0);
+        hyrx_test_allocator_reset();
+        ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "batch-a")]) == 0);
+        ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "batch-b")]) == 0);
+        ASSERT(e->messages_published == published_before);
+    }
+    ASSERT(hyrx_engine_publish_to_queues(e, msg, destinations, 2) == 2);
+    ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "batch-a")]) == 1);
+    ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "batch-b")]) == 1);
+    hyrx_message_destroy(msg);
+    hyrx_engine_destroy(e);
+    hyrx_test_allocator_reset();
+    PASS();
+}
+
 static void test_engine_discard(void) {
     TEST("engine: discard settlement removes delivery without requeue");
     hyrx_engine_t *e = hyrx_engine_create_with_capacity(4);
@@ -1281,6 +1326,7 @@ int main(void) {
     test_topic_matcher_differential();
     test_engine();
     test_engine_discard();
+    test_engine_batch_publish();
     test_engine_consumer_lifecycle();
     test_engine_counter_saturation();
     test_interleaved_consumer_cancellation();
