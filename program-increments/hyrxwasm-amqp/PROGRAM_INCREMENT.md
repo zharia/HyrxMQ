@@ -555,10 +555,10 @@ The WebSocket channel now permits mandatory Basic publishes and assembles basic.
 
 | Milestone | Current disposition | Remaining acceptance work |
 |---|---|---|
-| M0 — sources and architecture | PARTIAL | Original PDF/XML are immutably pinned with Git blob IDs, SHA-256 and lengths; all 30 RabbitMQ errata are cross-walked. Complete method/field obligation dispositions and deployed WSS endpoint/origin/authentication verification. |
+| M0 — sources and architecture | PARTIAL | Original PDF/XML are immutably pinned with Git blob IDs, SHA-256 and lengths; all 30 RabbitMQ errata are cross-walked. Complete the 53-method/122-field obligation dispositions and deployed WSS endpoint/origin/authentication verification. |
 | M1 — canonical message/field model | IMPLEMENTED SUBSET | Basic content properties and RabbitMQ field-value profile are preserved through WASM publish/clone/delivery. Complete normative field-value vectors, full bounds/invalid-input matrix and broker differential checks. |
-| M2 — exchange/queue/binding | IMPLEMENTED SUBSET | Direct/fanout/topic/default/headers routing, typed headers bindings, bind/unbind, purge/delete and publish-only default-exchange restrictions. Complete generated queue names, queue/exchange declaration equivalence and supported arguments; implement or explicitly profile queue exclusivity, auto-delete, internal/alternate exchanges and exchange-to-exchange bindings. |
-| M3 — consumers/delivery/QoS/settlement | IMPLEMENTED SUBSET | Channel-scoped tags, basic.get, consume/cancel, no-ack, exclusive consumers, redelivery projection, count QoS, ack/multi-ack/nack/recover, and ABI 1.5 discard for requeue=false. Complete no-local, byte QoS, queue-exclusive lifecycle and recover(false) original-recipient semantics. |
+| M2 — exchange/queue/binding | IMPLEMENTED SUBSET | Direct/fanout/topic/default/headers routing, typed headers bindings, bind/unbind, purge/delete and publish-only default-exchange restrictions. Complete non-empty queue/exchange argument semantics, alternate exchanges and exchange-to-exchange bindings; verify lifecycle against normative and broker vectors. |
+| M3 — consumers/delivery/QoS/settlement | IMPLEMENTED SUBSET | Channel-scoped tags, basic.get, consume/cancel, no-ack, exclusive consumers, redelivery projection, count QoS, ack/multi-ack/nack/recover, and ABI 1.5 discard for requeue=false. Complete no-local, byte QoS and recover(false) original-recipient semantics; queue-exclusive lifecycle is now implemented. |
 | M4 — returns/confirms/transactions | PARTIAL | Embedded mandatory returns and synchronous confirms; remote mandatory returns, publisher confirms and tx methods. Embedded atomic transactions remain unimplemented. |
 | M5 — operation facade/errors | PARTIAL | Structured AMQP errors, channel-scoped delivery validation, broker-initiated channel/connection close handling and per-channel async dispatch. Complete method-by-method error scope/precondition choreography and error precedence. |
 | M6 — conformance/differential qualification | NOT COMPLETE | Turn the 53-method/122-field inventory into executable normative obligations; complete protocol vectors, broker differential tests and actual browser/WSS interoperability. |
@@ -591,3 +591,18 @@ ABI 1.5 adds hyrx_discard as the raw native/WASM settlement primitive for basic.
 - Added the 30-entry RabbitMQ errata crosswalk at `docs/engineering/HYRXWASM_AMQP_ERRATA_CROSSWALK.md`.
 
 The above implementation is not yet CI-qualified at this checkpoint. The next gate is a stable, uncancelled full CI run; then complete M0 method/field dispositions, M2/M3 remaining semantics and M6/M7 interoperability.
+
+
+### M2 queue and exchange lifecycle implementation batch — 2 January 2027
+
+The embedded facade now shares queue/exchange lifecycle state across logical connections backed by the same Hyrx engine.
+
+- Empty queue names produce unique in-process generated names. Durable flags are retained as volatile metadata only; durable+exclusive is normalised to an exclusive transient queue.
+- Queue declaration equivalence compares durable, exclusive, auto-delete and argument-table attributes (non-empty queue arguments remain unsupported).
+- Exclusive queues are owned by the declaring logical connection. Access checks cover passive declare, bind, unbind, purge, delete, consume, get and default-exchange publish. Owner connection closure deletes its exclusive queues.
+- Auto-delete queues are removed after their last consumer leaves, but not before any consumer has existed. Consumer cancellation and channel/connection cleanup trigger the lifecycle.
+- Queue.delete enforces if-unused and if-empty preconditions, including in-flight deliveries, returns the ready-message count and removes consumer/binding state across channels.
+- Exchange declaration equivalence compares type, durable, auto-delete, internal and arguments. Internal exchanges reject direct client publishing; if-unused deletion is enforced; auto-delete exchanges are removed after their final binding is removed.
+- Embedded queue/exchange no-wait flags are immediate local operations; no wire acknowledgement is involved.
+
+Native engine and WASM ABI are unchanged in this batch; these lifecycle semantics live in the shared JavaScript embedded facade. New tests cover generated queues, exclusive cross-connection access, auto-delete, declaration equivalence and queue/exchange delete preconditions. CI qualification is pending. Non-empty declaration arguments, alternate exchanges and exchange-to-exchange bindings remain open.
