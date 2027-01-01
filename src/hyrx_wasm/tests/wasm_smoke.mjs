@@ -9,7 +9,7 @@ globalThis.fetch = async () => new Response(wasmBytes, { status: 200 });
 const engine = new HyrxEngine();
 assert.equal(await engine.init(32, 'hyrx-wasm-smoke'), true);
 assert.equal(engine.ready, true);
-assert.equal(engine._exports().hyrx_abi_version(), 0x00010003);
+assert.equal(engine._exports().hyrx_abi_version(), 0x00010004);
 assert.equal(engine.getLastError().name, 'NONE');
 
 // A failed replacement artifact must not destroy the currently working instance.
@@ -155,10 +155,10 @@ assert.equal(engine.unregisterConsumer(prefetchConsumer), 1);
 const wasmExports = engine._exports();
 
 // Keep the raw WASM export surface synchronized with the authoritative public
-// header and the 39-row ABI qualification matrix.
+// header and the 40-row ABI qualification matrix.
 const abiHeader = await readFile(new URL('../src/hyrx_wasm.h', import.meta.url), 'utf8');
 const declaredAbiExports = [...abiHeader.matchAll(/\b(hyrx_[A-Za-z0-9_]+)\s*\(/g)].map(match => match[1]);
-assert.equal(declaredAbiExports.length, 39, 'Update the ABI qualification matrix when the public export inventory changes');
+assert.equal(declaredAbiExports.length, 40, 'Update the ABI qualification matrix when the public export inventory changes');
 assert.equal(new Set(declaredAbiExports).size, declaredAbiExports.length, 'duplicate public ABI declaration');
 const actualWasmExports = new Set(Object.keys(wasmExports));
 for (const name of declaredAbiExports) {
@@ -217,7 +217,7 @@ const withRawStrings = (values, callback) => {
 };
 
 // ABI-01: scalar status, declaration, lookup and topology lifecycle exports.
-assert.equal(wasmExports.hyrx_abi_version(), 0x00010003);
+assert.equal(wasmExports.hyrx_abi_version(), 0x00010004);
 assert.equal(wasmExports.hyrx_last_error(), 0);
 assert.equal(wasmExports.hyrx_clear_error(), undefined);
 assert.equal(wasmExports.hyrx_last_error(), 0);
@@ -551,6 +551,12 @@ assert.equal(abiDecodedProperties.bodySize, 2n);
 assert.equal(abiDecodedProperties.properties.contentType, 'application/octet-stream');
 assert.equal(abiDecodedProperties.properties.priority, 5);
 assert.equal(engine.readMetadata(abiConsumer, abiTag).contentProperties.length, abiPropertySize);
+assert.equal(engine.publishToQueue('purge-one', new Uint8Array([1]), 'abi-boundary'), 1);
+assert.equal(engine.publishToQueue('purge-two', new Uint8Array([2]), 'abi-boundary'), 1);
+assert.equal(engine.purgeQueue('abi-boundary'), 2);
+assert.equal(wasmExports.hyrx_get_queue_depth(abiQueue), 0);
+assert.throws(() => engine.purgeQueue('missing-purge-queue'), /does not exist/);
+assert.equal(wasmExports.hyrx_last_error(), 9);
 wasmExports.hyrx_free(abiPropertyPointer);
 
 // Invalid delivery identifiers must return each accessor's documented
@@ -1731,6 +1737,8 @@ assert.equal(wasmExports.hyrx_last_error(), 1);
 assert.equal(wasmExports.hyrx_delivery_headers_size(0n, 0n), -1);
 assert.equal(wasmExports.hyrx_last_error(), 1);
 assert.equal(wasmExports.hyrx_delivery_content_properties_size(0n, 0n), -1);
+assert.equal(wasmExports.hyrx_purge_queue(0), -1);
+assert.equal(wasmExports.hyrx_last_error(), 1);
 assert.equal(wasmExports.hyrx_last_error(), 1);
 assert.equal(wasmExports.hyrx_read_delivery_content_properties(0n, 0n, 0, 0), 0);
 assert.equal(wasmExports.hyrx_last_error(), 1);
