@@ -218,6 +218,36 @@ test('embedded delivery tags are channel-scoped and multiple acknowledgement spa
   connection.close();
 });
 
+test('embedded QoS enforces per-consumer and channel-global prefetch counts', () => {
+  const connection = new AMQPEmbeddedConnection(fakeEngine());
+  const channel = connection.createChannel();
+  channel.declareQueue('q1');
+  channel.declareQueue('q2');
+  channel.qos({ prefetchCount: 1 });
+  const c1 = channel.consume('q1').consumerTag;
+  const c2 = channel.consume('q2').consumerTag;
+  const first = channel.nextDelivery(c1);
+  assert.ok(first);
+  assert.equal(channel.nextDelivery(c1), null);
+  assert.ok(channel.nextDelivery(c2));
+  channel.acknowledge(first.deliveryTag);
+  assert.ok(channel.nextDelivery(c1));
+
+  const globalConnection = new AMQPEmbeddedConnection(fakeEngine());
+  const globalChannel = globalConnection.createChannel();
+  globalChannel.declareQueue('g1');
+  globalChannel.declareQueue('g2');
+  globalChannel.qos({ prefetchCount: 1, global: true });
+  const g1 = globalChannel.consume('g1').consumerTag;
+  const g2 = globalChannel.consume('g2').consumerTag;
+  const outstanding = globalChannel.nextDelivery(g1);
+  assert.equal(globalChannel.nextDelivery(g2), null);
+  globalChannel.acknowledge(outstanding.deliveryTag);
+  assert.ok(globalChannel.nextDelivery(g2));
+  globalConnection.close();
+  connection.close();
+});
+
 test('embedded basic.get returns a delivery and settles its temporary consumer', () => {
   const engine = fakeEngine();
   const connection = new AMQPEmbeddedConnection(engine);
