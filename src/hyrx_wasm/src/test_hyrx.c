@@ -676,6 +676,25 @@ static void test_wasm_export_contract(void) {
     ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_INVALID_DELIVERY);
     ASSERT(hyrx_unregister_consumer(discard_consumer) == 1);
 
+    ASSERT(hyrx_declare_queue("batch-abi-a") == 1);
+    ASSERT(hyrx_declare_queue("batch-abi-b") == 1);
+    const char *batch_queues[] = {"batch-abi-a", "batch-abi-b"};
+    ASSERT(hyrx_publish_to_queues_with_envelope(
+        "headers.route", first_body, sizeof(first_body), batch_queues, 2,
+        0x1020304050607080ULL, NULL, 0, NULL, 0
+    ) == 2);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NONE);
+    ASSERT(hyrx_get_queue_depth("batch-abi-a") == 1);
+    ASSERT(hyrx_get_queue_depth("batch-abi-b") == 1);
+    const char *invalid_batch[] = {"batch-abi-a", "missing-batch-queue"};
+    ASSERT(hyrx_publish_to_queues_with_envelope(
+        "headers.route", first_body, sizeof(first_body), invalid_batch, 2,
+        0, NULL, 0, NULL, 0
+    ) == 0);
+    ASSERT(hyrx_last_error() == HYRX_WASM_ERROR_NOT_FOUND);
+    ASSERT(hyrx_get_queue_depth("batch-abi-a") == 1);
+    ASSERT(hyrx_get_queue_depth("batch-abi-b") == 1);
+
     const uint8_t body[] = {0x00, 0x7f, 0x80, 0xff};
     const uint8_t headers[] = {
         'c','o','n','t','e','n','t','-','t','y','p','e',0,
