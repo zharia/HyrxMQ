@@ -1,7 +1,9 @@
 import { AMQP_FRAME, AMQPFrameParser, encodeFrame, encodeProtocolHeader } from './amqp_frame_codec.js';
 
+export const HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL = 'hyrx-amqp091';
+
 /**
- * RFC 7395 WebSocket byte transport for AMQP 0-9-1.
+ * Custom Hyrx AMQP 0-9-1 WebSocket byte transport.
  *
  * This is deliberately only a byte transport: AMQP protocol header, frame
  * codec, connection negotiation, channels and method sequencing belong to the
@@ -11,7 +13,7 @@ export class AMQPWebSocketTransport {
   constructor(url, {
     WebSocketImpl = globalThis.WebSocket,
     allowInsecureLocalhost = false,
-    protocols = ['amqp']
+    protocols = [HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL]
   } = {}) {
     if (typeof url !== 'string') throw new TypeError('WebSocket URL must be a string');
     const parsed = new URL(url);
@@ -21,8 +23,8 @@ export class AMQPWebSocketTransport {
       throw new TypeError('AMQP WebSocket transport requires wss:// (ws:// is permitted only for explicit localhost tests)');
     }
     if (typeof WebSocketImpl !== 'function') throw new TypeError('A WebSocket implementation is required');
-    if (!Array.isArray(protocols) || !protocols.includes('amqp')) {
-      throw new TypeError("RFC 7395 negotiation must offer the 'amqp' subprotocol");
+    if (!Array.isArray(protocols) || !protocols.includes(HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL)) {
+      throw new TypeError(`Hyrx AMQP 0-9-1 WebSocket binding requires the '${HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL}' subprotocol`);
     }
     this.url = parsed.href;
     this.WebSocketImpl = WebSocketImpl;
@@ -42,8 +44,8 @@ export class AMQPWebSocketTransport {
       this.socket = socket;
       socket.binaryType = 'arraybuffer';
       socket.onopen = () => {
-        if (socket.protocol !== 'amqp') {
-          const error = new Error(`Server did not negotiate RFC 7395 amqp subprotocol (selected: ${socket.protocol || 'none'})`);
+        if (socket.protocol !== HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL) {
+          const error = new Error(`Server did not negotiate Hyrx AMQP 0-9-1 subprotocol (selected: ${socket.protocol || 'none'})`);
           this.state = 'closed';
           try { socket.close(1002, 'AMQP subprotocol required'); } catch {}
           if (!settled) { settled = true; reject(error); }
