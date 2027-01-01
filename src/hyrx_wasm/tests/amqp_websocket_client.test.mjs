@@ -136,12 +136,14 @@ class BrokerSocket {
           w.shortstr('consumer-1'); w.u8(0);
         })));
       }
-      this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 60, w => {
-        w.shortstr('consumer-1'); w.u64(9n); w.u8(1); w.shortstr('events'); w.shortstr('events.created');
-      })));
-      this.serverSend(encodeFrame(AMQP_FRAME.HEADER, frame.channel,
-        encodeBasicContentHeader({ contentType: 'text/plain' }, 5n)));
-      this.serverSend(encodeFrame(AMQP_FRAME.BODY, frame.channel, new TextEncoder().encode('hello')));
+      if (!this.sendCancelOnConsume) {
+        this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 60, w => {
+          w.shortstr('consumer-1'); w.u64(9n); w.u8(1); w.shortstr('events'); w.shortstr('events.created');
+        })));
+        this.serverSend(encodeFrame(AMQP_FRAME.HEADER, frame.channel,
+          encodeBasicContentHeader({ contentType: 'text/plain' }, 5n)));
+        this.serverSend(encodeFrame(AMQP_FRAME.BODY, frame.channel, new TextEncoder().encode('hello')));
+      }
     } else if (classId === 60 && methodId === 30) {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 31, w => w.shortstr('consumer-1'))));
     } else if (classId === 60 && methodId === 70) {
