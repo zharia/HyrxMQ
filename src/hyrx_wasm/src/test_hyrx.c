@@ -688,7 +688,9 @@ static void test_wasm_abi_allocation_failure(void) {
             "baseline", payload, sizeof(payload), "abi-alloc-queue",
             0x1111111111111111ULL, headers, sizeof(headers)
         ) == 1);
-        published_before++;
+        // Read the committed baseline counter rather than deriving it; the
+        // assertion below is specifically about mutation by the failed call.
+        hyrx_stats(&published_before, NULL, NULL, NULL, NULL, NULL);
 
         uint64_t baseline_tag = hyrx_next_message(live_consumer);
         ASSERT(baseline_tag != 0);
