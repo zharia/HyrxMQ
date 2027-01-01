@@ -392,6 +392,37 @@ test('WebSocket client isolates interleaved asynchronous frames by channel', asy
   await client.close();
 });
 
+
+test('WebSocket asynchronous method dispatch is channel-scoped and handles broker basic.cancel', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: BrokerSocket });
+  const client = new AMQPWebSocketClient(transport, { username: 'guest', password: 'guest' });
+  const connecting = client.connect();
+  const socket = BrokerSocket.latest;
+  socket.open();
+  await connecting;
+  const channelOne = await client.openChannel(1);
+  const channelTwo = await client.openChannel(2);
+  channelOne.consumerTags.add('consumer-one');
+  channelTwo.consumerTags.add('consumer-two');
+  const waitingTwo = channelTwo.nextCancel();
+  socket.serverSend(encodeFrame(AMQP_FRAME.METHOD, 1, method(60, 30, w => {
+    w.shortstr('consumer-one'); w.u8(0);
+  })));
+  socket.serverSend(encodeFrame(AMQP_FRAME.METHOD, 2, method(60, 30, w => {
+    w.shortstr('consumer-two'); w.u8(0);
+  })));
+  assert.equal(await waitingTwo, 'consumer-two');
+  assert.equal(await channelOne.nextCancel(), 'consumer-one');
+  assert.equal(channelOne.consumerTags.size, 0);
+  assert.equal(channelTwo.consumerTags.size, 0);
+  const cancelOk = socket.sent.slice(1).map(decodeFrame).filter(frame =>
+    frame.type === AMQP_FRAME.METHOD && frame.channel > 0 &&
+    new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(0, false) === 60 &&
+    new DataView(frame.payload.buffer, frame.payload.byteOffset).getUint16(2, false) === 31);
+  assert.equal(cancelOk.length, 2);
+  await client.close();
+});
+
 test('WebSocket client refuses a server without SASL PLAIN', async () => {
   const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: class extends BrokerSocket {
     constructor(url, protocols) { super(url, protocols, { mechanisms: 'AMQPLAIN' }); }
