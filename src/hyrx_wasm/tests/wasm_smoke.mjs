@@ -312,6 +312,14 @@ withRawStrings(['abi-publish-queue', 'abi-publish-direct', 'abi.publish.route'],
     0x61, 0x70, 0x70, 0x6c, 0x69, 0x63, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2f, 0x6f, 0x63, 0x74, 0x65, 0x74, 0x2d, 0x73, 0x74, 0x72, 0x65, 0x61, 0x6d, 0
   ]);
   const headers = rawBytes(headerBlob);
+  const maximumHeaderBytes = new TextEncoder().encode(
+    Array.from({ length: 16 }, (_, index) => `key-${index}\\0value-${index}\\0`).join('')
+  );
+  const maximumHeaders = rawBytes(maximumHeaderBytes);
+  const excessiveHeaderBytes = new TextEncoder().encode(
+    Array.from({ length: 17 }, (_, index) => `key-${index}\\0value-${index}\\0`).join('')
+  );
+  const excessiveHeaders = rawBytes(excessiveHeaderBytes);
   try {
     assert.equal(wasmExports.hyrx_publish(route, payload, 3, exchange), 1);
     assert.equal(wasmExports.hyrx_publish_with_metadata(route, payload, 3, exchange,
@@ -344,9 +352,24 @@ withRawStrings(['abi-publish-queue', 'abi-publish-direct', 'abi.publish.route'],
     assert.equal(wasmExports.hyrx_publish(route, payload, 0x01000001, exchange), 0);
     assert.equal(wasmExports.hyrx_last_error(), 10); // LIMIT_EXCEEDED
     assert.equal(wasmExports.hyrx_get_queue_depth(queue), 4);
+
+    // The ABI accepts the exact 16-header boundary and rejects header 17
+    // without partially publishing or changing destination depth.
+    assert.equal(wasmExports.hyrx_publish_to_queue_with_metadata(
+      route, payload, 3, queue, 0xffffffffffffffffn, maximumHeaders, maximumHeaderBytes.byteLength
+    ), 1);
+    assert.equal(wasmExports.hyrx_get_queue_depth(queue), 5);
+    assert.equal(wasmExports.hyrx_publish_to_queue_with_metadata(
+      route, payload, 3, queue, 0x1111111111111111n, excessiveHeaders, excessiveHeaderBytes.byteLength
+    ), 0);
+    assert.equal(wasmExports.hyrx_last_error(), 2);
+    assert.equal(wasmExports.hyrx_get_queue_depth(queue), 5,
+      'over-limit header count partially published a message');
   } finally {
     wasmExports.hyrx_free(payload);
     wasmExports.hyrx_free(headers);
+    wasmExports.hyrx_free(maximumHeaders);
+    wasmExports.hyrx_free(excessiveHeaders);
   }
 });
 const publishConsumer = engine.consume('abi-publish-queue', 1);
@@ -355,7 +378,8 @@ const publishExpectations = [
   { messageId: 0n, headers: 0 },
   { messageId: 0x123456789abcdef0n, headers: 1 },
   { messageId: 0n, headers: 0 },
-  { messageId: 0xfedcba9876543210n, headers: 1 }
+  { messageId: 0xfedcba9876543210n, headers: 1 },
+  { messageId: 0xffffffffffffffffn, headers: 16 }
 ];
 for (const expected of publishExpectations) {
   const tag = engine.nextMessage(publishConsumer);
@@ -364,6 +388,11 @@ for (const expected of publishExpectations) {
   const metadata = engine.readMetadata(publishConsumer, tag);
   assert.equal(metadata.messageId, expected.messageId);
   assert.equal(metadata.headers.size, expected.headers);
+  if (expected.headers === 16) {
+    for (let index = 0; index < 16; index++) {
+      assert.equal(metadata.headers.get(`key-${index}`), `value-${index}`);
+    }
+  }
   assert.equal(engine.acknowledge(publishConsumer, tag), 1);
 }
 assert.equal(engine.unregisterConsumer(publishConsumer), 1);
@@ -394,6 +423,10 @@ withRawStrings(['abi-consumer-missing'], missing => {
   assert.equal(wasmExports.hyrx_last_error(), 2);
 });
 withRawStrings(['abi-boundary'], queue => {
+  const maximumPrefetchConsumer = wasmExports.hyrx_consume_with_prefetch(queue, 65536);
+  assert.ok(maximumPrefetchConsumer > 0n, 'maximum legal raw prefetch must be accepted');
+  assert.equal(wasmExports.hyrx_unregister_consumer(maximumPrefetchConsumer), 1);
+  assert.equal(wasmExports.hyrx_last_error(), 0);
   assert.equal(wasmExports.hyrx_consume_with_prefetch(queue, 0), 0n);
   assert.equal(wasmExports.hyrx_last_error(), 2);
   assert.equal(wasmExports.hyrx_consume_with_prefetch(queue, 65537), 0n);
@@ -427,6 +460,21 @@ assert.equal(wasmExports.hyrx_last_error(), 8);
 assert.equal(wasmExports.hyrx_read_payload(BigInt(abiConsumer), 0n, 0, 0), 0);
 assert.equal(wasmExports.hyrx_last_error(), 8);
 assert.equal(wasmExports.hyrx_read_delivery_headers(BigInt(abiConsumer), 0n, 0, 0), -1);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+
+// A valid tag paired with an unknown consumer is also an invalid delivery;
+// neither payload nor metadata inspection may leak the owned message.
+assert.equal(wasmExports.hyrx_payload_size(0n, BigInt(abiTag)), -1);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_read_payload(0n, BigInt(abiTag), 0, 0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_delivery_message_id(0n, BigInt(abiTag)), 0n);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_delivery_count(0n, BigInt(abiTag)), 0);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_delivery_headers_size(0n, BigInt(abiTag)), -1);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+assert.equal(wasmExports.hyrx_read_delivery_headers(0n, BigInt(abiTag), 0, 0), -1);
 assert.equal(wasmExports.hyrx_last_error(), 8);
 const tooSmallPayload = wasmExports.hyrx_alloc(1);
 assert.ok(tooSmallPayload > 0);
