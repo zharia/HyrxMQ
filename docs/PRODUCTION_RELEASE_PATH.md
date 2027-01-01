@@ -281,7 +281,7 @@ test.
 
 #- [ ] Requalify the WSS integration suite after correcting its test fixture
   to the AMQP minimum frame ceiling (4096) and valid heartbeat-frame padding.
-  The full regression is pending [fast CI #717](https://github.com/zharia/HyrxMQ/actions/runs/53198188398).
+  The full regression is pending [fast CI #718](https://github.com/zharia/HyrxMQ/actions/runs/53198579679).
 
 ## PR5 — Capacity and performance qualification
 
