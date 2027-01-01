@@ -12,6 +12,11 @@ when that process terminates or is replaced. There is no broker-state backup,
 restore, replication or restart recovery. Clients must redeclare topology and
 republish application state after a process replacement.
 
+The container filesystem contract is documented separately in
+[CONTAINER_FILESYSTEM.md](CONTAINER_FILESYSTEM.md): read-only root filesystem,
+read-only configuration/secret inputs, stdout/stderr logs and no broker-state
+volume or writable scratch path.
+
 The supported first-deployment shape is one Linux amd64 pod, one replica,
 AMQP TCP on 5672, SASL PLAIN authentication, and no in-process admin HTTP.
 The Kubernetes Service is ClusterIP; exposing it outside the cluster requires
@@ -226,7 +231,7 @@ event-driven TCP shutdown, which stops accepting, closes active peer sockets
 and exits after the bounded serving dose.
 
 The idle-TLS-peer process-exit probe passed its dedicated step in
-[multi-client workflow #142](https://github.com/zharia/HyrxMQ/actions/runs/53188238517);
+[multi-client workflow #170](https://github.com/zharia/HyrxMQ/actions/runs/53200557279);
 the full client workflow is still the retained end-to-end qualification.
 Never document this as graceful TLS shutdown or message draining.
 
