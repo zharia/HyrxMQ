@@ -8,9 +8,7 @@ HyrxMQ broker.
 
 **Release shape:** a single broker instance, deployed and supervised by
 Kubernetes (or an equivalent service manager), with explicitly configured
-listeners, security, resource limits and lifecycle policy. Broker state is volatile. Kubernetes provides
-placement, restart and storage orchestration; it does not make broker state
-replicated or provide broker-level high availability.
+listeners, security, resource limits and lifecycle policy. Broker state is volatile. Kubernetes provides placement and process orchestration; restarting a broker creates empty volatile broker state and does not provide replication or high availability.
 
 **Authority:** this document defines production-release sequencing and gates.
 The [v0.0.5 roadmap](../program-increments/v0.0.5/ROADMAP.md) remains the
@@ -31,9 +29,8 @@ its exit evidence must be recorded and reviewed.
 5. **Bound the product.** The first production release is a standalone broker.
    Clustering, consensus, cross-node replication and distributed failover are
    not prerequisites.
-6. **No gratuitous migration machinery.** There are no deployed legacy WALs
-   to migrate. Do not add production migration, backend-selection sidecars or
-   rollback state machines without a real compatibility requirement.
+6. **Respect the volatile-state boundary.** Do not add storage, WAL, checkpoint,
+   backup, restore or broker-state migration requirements to this product.
 
 ## 2. Production release gates
 
@@ -62,14 +59,12 @@ runtime, with which ports, security policy and operational limits.
 - [x] PVC/storage requirements excluded by product scope; no durable backend or persistent volume is required (DP-03/DP-05 superseded).
 - [ ] Pass process-level CI proving production boot rejects missing credentials
   and the built-in `admin/password` credential (DP-04).
-- [x] Add and pass a process-level regression proving invalid storage-mode
-  values abort startup before any listener binds (DP-06; fast CI run 48146448084).
+
 - [ ] Replace mutable `:latest` deployment with immutable version/digest
   provenance (DP-07).
 - [ ] Define a memory ceiling with measured headroom below the cgroup limit
   (DP-08).
-- [ ] Declare a bounded Kubernetes version and storage/filesystem support
-  matrix (DP-09).
+- [ ] Declare a bounded Kubernetes version support matrix (DP-09); no storage/filesystem matrix is required.
 - [x] First-release scope explicitly excludes admin HTTP and other concurrent
   listener tiers; M5.1 remains future scope, not a release blocker (DP-10).
 - [ ] Publish the supported AMQP feature matrix, workload envelope and
@@ -78,9 +73,8 @@ runtime, with which ports, security policy and operational limits.
   disposition.
 
 **Exit evidence:** approved, versioned release contract; immutable runtime
-identity; deployment and storage profile; security boot policy; and signed
-scope/known-gaps record. No ambiguous durability, security or availability
-claims.
+identity; deployment profile; security boot policy; and signed scope/known-gaps
+record. No ambiguous security or availability claims.
 
 ### PR1 — Persistence and durability (excluded)
 
@@ -124,13 +118,13 @@ configuration and stop the broker predictably.
   correlation propagated through protocol and broker execution paths.
 - [ ] Verify metrics cover broker health, connections, channels, queues,
   consumers, message rates, unacked/delayed messages, resource pressure,
-  persistence failures, WAL/checkpoint state and protocol errors.
+  in-memory resource pressure, lifecycle events and protocol errors.
 - [ ] Define liveness versus readiness. Readiness must fail when the broker
   cannot safely accept work; liveness must not trigger restart loops for
   recoverable dependency or capacity conditions.
 - [ ] Define graceful shutdown: stop admission, handle in-flight work,
-  enforce a bounded drain deadline, persist required state, then exit with
-  an observable result.
+  enforce a bounded drain deadline for in-flight work, then exit with
+  an observable result. Broker state is discarded.
 - [ ] Establish resource requests/limits and capacity guidance from measured
   workloads. Test behaviour at and beyond configured limits.
 - [ ] Provide a validated, versioned configuration path. Invalid or
@@ -172,8 +166,8 @@ test.
 attractive benchmark headlines.
 
 - [ ] Establish production-representative throughput and latency baselines
-  for transient and durable workloads, including confirms, fan-out, payload
-  sizes and connection concurrency.
+  for in-memory workloads, including confirms, fan-out, payload sizes and
+  connection concurrency.
 - [ ] Include open-loop or otherwise overload-revealing tests; closed-loop
   microbenchmarks alone do not establish saturation behaviour.
 - [ ] Set and test acceptance thresholds for throughput, p50/p95/p99 latency,
@@ -203,18 +197,14 @@ back a release using versioned artefacts and documented procedures.
 - [ ] Validate Kubernetes manifests against the supported cluster versions,
   security context. Include requests/limits, probes,
   termination grace period and secret/config injection; no persistent volume is required.
-- [ ] Document filesystem and volume requirements, ownership, permissions,
-  fsync expectations and capacity planning.
-- [ ] Qualify fresh install, restart, pod reschedule, persistent-volume
-  reattachment and recovery from an unclean termination.
-- [ ] Define backup and restore. A backup is not qualified until a restore
-  into an isolated deployment proves topology and message integrity.
+- [ ] Document container filesystem requirements only for executable/configuration/logging concerns; no broker-state volume or fsync contract exists.
+- [ ] Qualify fresh install, restart and pod reschedule, confirming that broker state starts empty after process replacement.
+- [x] Broker-state backup/restore is excluded by product scope.
 - [ ] Define upgrade and downgrade policy, including explicit data-format
   compatibility. If downgrade is unsafe, say so and provide a forward-recovery
   procedure.
-- [ ] Publish operator runbooks for deployment, health diagnosis, disk-full,
-  credential rotation, TLS renewal, backup/restore, graceful shutdown and
-  incident recovery.
+- [ ] Publish operator runbooks for deployment, health diagnosis,
+  credential rotation, TLS renewal, graceful shutdown and incident recovery.
 - [ ] Run a release-candidate qualification from a clean checkout using only
   documented automation.
 - [ ] Produce release notes, checksums, SBOM, evidence index, known-gaps
@@ -274,9 +264,7 @@ capacity envelope; it does not require HyrxMQ to lead every benchmark cell.
   agreed envelope.
 - TLS on the event-driven reactor: required only if measured serial TLS
   capacity fails the envelope or the release promises that concurrency model.
-- Periodic checkpoint scheduling: required if the supported durable workload
-  cannot meet recovery-time and disk-growth bounds with current checkpoint
-  behaviour.
+- Persistence, checkpoints and recovery: excluded by product scope; not conditional release work.
 
 ### Not first-release blockers
 
@@ -284,7 +272,7 @@ capacity envelope; it does not require HyrxMQ to lead every benchmark cell.
   2%-within-leader target.
 - SASL challenge negotiation while SASL PLAIN is the explicitly supported
   mechanism and is protected by TLS.
-- Legacy WAL migration: no deployed legacy WALs exist.
+- Broker-state migration: excluded; no persisted broker state is part of the product contract.
 - Broker clustering, consensus, replication, leader election and
   cross-node failover.
 - HyrxMQ++ integration or unrelated Hyrx product expansion.
