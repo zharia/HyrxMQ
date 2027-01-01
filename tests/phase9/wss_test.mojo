@@ -788,12 +788,13 @@ def wss_ack_args(tag: UInt64) -> List[UInt8]:
 
 def wss_close_args() -> List[UInt8]:
     """connection.close: reply-code(short) + reply-text(shortstr) +
-    class-id(short) + method-id(short) — the 1000/"success" reply."""
+    class-id(short) + method-id(short) — all four 16-bit fields are present.
+    The close-code test uses 1000/"success" and zero failing-method IDs."""
     var clargs = List[UInt8]()
     write_u16(clargs, 1000)
     write_short_string(clargs, "")
-    clargs.append(0)
-    clargs.append(0)
+    write_u16(clargs, UInt16(0))  # failing class-id
+    write_u16(clargs, UInt16(0))  # failing method-id
     return clargs^
 
 
@@ -1157,10 +1158,9 @@ def test_wss_close_codes() raises:
 
     The pad and NOT the client's CLOSE marker is the release here, and that
     is load-bearing for THIS row only: decoding the client marker would set
-    the connection's closed flag, and `WSSConnection.close` skips its own
-    close handshake when already closed (wss.mojo) — the code-1000 teardown
-    the row must observe would never reach the wire, and the client would
-    read a bare carrier EOF."""
+    the connection's closed flag and would not exercise the server-initiated
+    code-1000 teardown being qualified. The AMQP close arguments include
+    both 16-bit failing-method fields, even when both are zero."""
     var server = WsServer(0)
     var p = server.bind()
     var client = WsClient(p)
@@ -1179,9 +1179,10 @@ def test_wss_close_codes() raises:
         slot, WSS_HANDSHAKE_FRAME_COUNT() + 2
     )
     check(
-        terminal_dispatches == 0,
-        "close: the terminal connection.close dose returns EOF, not rc == 1; "
-        "the handshake and close-ok replies are verified below",
+        terminal_dispatches == WSS_HANDSHAKE_FRAME_COUNT() + 1,
+        "close: start-ok, tune-ok, open and connection.close each dispatch; "
+        "the close response is written before the slot teardown, and the "
+        "following bounded dose observes EOF",
     )
     check(
         server.step(slot) == -1,
