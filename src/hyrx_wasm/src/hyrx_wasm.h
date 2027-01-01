@@ -5,7 +5,7 @@
 #ifndef HYRX_WASM_H
 #define HYRX_WASM_H
 #include "freestanding.h"
-#define HYRX_WASM_ABI_VERSION 0x00010002u
+#define HYRX_WASM_ABI_VERSION 0x00010003u
 typedef enum {
     HYRX_WASM_ERROR_NONE = 0,
     HYRX_WASM_ERROR_NOT_INITIALIZED = 1,
@@ -45,7 +45,9 @@ int hyrx_has_exchange(const char *name);
 uint32_t hyrx_publish(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *exchange_name);
 uint32_t hyrx_publish_to_queue(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *queue_name);
 uint32_t hyrx_publish_with_metadata(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *exchange_name, uint64_t message_id, const uint8_t *headers_blob, uint32_t headers_blob_len);
+uint32_t hyrx_publish_with_envelope(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *exchange_name, uint64_t message_id, const uint8_t *headers_blob, uint32_t headers_blob_len, const uint8_t *content_properties_blob, uint32_t content_properties_blob_len);
 uint32_t hyrx_publish_to_queue_with_metadata(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *queue_name, uint64_t message_id, const uint8_t *headers_blob, uint32_t headers_blob_len);
+uint32_t hyrx_publish_to_queue_with_envelope(const char *routing_key, const uint8_t *payload, uint32_t payload_len, const char *queue_name, uint64_t message_id, const uint8_t *headers_blob, uint32_t headers_blob_len, const uint8_t *content_properties_blob, uint32_t content_properties_blob_len);
 uint64_t hyrx_consume(const char *queue_name);
 uint64_t hyrx_consume_with_prefetch(const char *queue_name, uint32_t prefetch);
 uint64_t hyrx_next_message(uint64_t consumer_id);
@@ -54,6 +56,8 @@ uint32_t hyrx_read_payload(uint64_t consumer_id, uint64_t delivery_tag, uint8_t 
 uint64_t hyrx_delivery_message_id(uint64_t consumer_id, uint64_t delivery_tag);
 uint32_t hyrx_delivery_count(uint64_t consumer_id, uint64_t delivery_tag);
 uint32_t hyrx_delivery_headers_size(uint64_t consumer_id, uint64_t delivery_tag);
+uint32_t hyrx_delivery_content_properties_size(uint64_t consumer_id, uint64_t delivery_tag);
+uint32_t hyrx_read_delivery_content_properties(uint64_t consumer_id, uint64_t delivery_tag, uint8_t *out_buf, uint32_t buf_len);
 uint32_t hyrx_read_delivery_headers(uint64_t consumer_id, uint64_t delivery_tag, uint8_t *out_buf, uint32_t buf_len);
 int hyrx_acknowledge(uint64_t consumer_id, uint64_t delivery_tag);
 int hyrx_reject(uint64_t consumer_id, uint64_t delivery_tag);
