@@ -266,7 +266,8 @@ test('embedded exchange-to-exchange and alternate-exchange routing are recursive
   assert.equal(channel.publish('source', 'route', 'through-e2e').routed, 1);
   assert.throws(() => channel.bindExchange('source', 'destination', ''),
     error => error.replyCode === 406);
-  assert.throws(() => channel.deleteExchange('destination', { ifUnused: true }),
+  const deleteCheck = connection.createChannel();
+  assert.throws(() => deleteCheck.deleteExchange('destination', { ifUnused: true }),
     error => error.replyCode === 406);
 
   const fallback = connection.createChannel();
