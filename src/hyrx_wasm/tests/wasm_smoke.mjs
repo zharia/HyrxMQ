@@ -182,7 +182,7 @@ assert.equal(engine.unregisterConsumer(prefetchConsumer), 1);
 const wasmExports = engine._exports();
 
 // Keep the raw WASM export surface synchronized with the authoritative public
-// header and the 40-row ABI qualification matrix.
+// header and the 42-row ABI qualification matrix.
 const abiHeader = await readFile(new URL('../src/hyrx_wasm.h', import.meta.url), 'utf8');
 const declaredAbiExports = [...abiHeader.matchAll(/\b(hyrx_[A-Za-z0-9_]+)\s*\(/g)].map(match => match[1]);
 assert.equal(declaredAbiExports.length, 42, 'Update the ABI qualification matrix when the public export inventory changes');
