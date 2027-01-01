@@ -14,13 +14,22 @@
  */
 
 const amqp = require('amqplib');
+const fs = require('fs');
 const defs = require('amqplib/lib/defs');
 
 const HOST = process.env.HYRX_HOST || '127.0.0.1';
 const PORT = process.env.HYRX_PORT || '5672';
 const USER = process.env.HYRX_USER || 'admin';
 const PASS = process.env.HYRX_PASS || 'password';
-const URL = `amqp://${encodeURIComponent(USER)}:${encodeURIComponent(PASS)}@${HOST}:${PORT}/?heartbeat=2`;
+const TLS_ENABLED = process.env.HYRX_TLS_ENABLED === 'true';
+const URL = `${TLS_ENABLED ? 'amqps' : 'amqp'}://${encodeURIComponent(USER)}:${encodeURIComponent(PASS)}@${HOST}:${PORT}/?heartbeat=2`;
+const TLS_OPTIONS = TLS_ENABLED ? {
+  ca: fs.readFileSync(process.env.HYRX_TLS_CA),
+  cert: fs.readFileSync(process.env.HYRX_TLS_CERT),
+  key: fs.readFileSync(process.env.HYRX_TLS_KEY),
+  servername: process.env.HYRX_TLS_SERVER_NAME || 'localhost',
+  rejectUnauthorized: true,
+} : undefined;
 
 const EXCH = 'node-ex';
 const QUEUE = 'node-q';
@@ -66,7 +75,7 @@ async function waitFor(predicate, ms, label) {
 
 async function main() {
   try {
-    conn = await withTimeout(amqp.connect(URL), 10000, 'connect');
+    conn = await withTimeout(amqp.connect(URL, TLS_OPTIONS), 10000, 'connect');
     note(`connected as ${USER}@${HOST}:${PORT} vhost=/`);
 
     const ch = await withTimeout(conn.createConfirmChannel(), 10000, 'createConfirmChannel');
