@@ -271,10 +271,14 @@ uint32_t hyrx_publish_with_envelope(
     }
     hyrx_message_t *msg = hyrx_message_create(routing_key, payload, payload_len);
     if (!msg) { hyrx_set_error(HYRX_WASM_ERROR_ALLOCATION_FAILED); return 0; }
-    if (!hyrx_wasm_apply_metadata(msg, message_id, headers_blob, headers_blob_len) ||
-        hyrx_message_set_content_properties(msg, content_properties_blob, content_properties_blob_len) != 0) {
+    if (!hyrx_wasm_apply_metadata(msg, message_id, headers_blob, headers_blob_len)) {
         hyrx_message_destroy(msg);
         hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT);
+        return 0;
+    }
+    if (hyrx_message_set_content_properties(msg, content_properties_blob, content_properties_blob_len) != 0) {
+        hyrx_message_destroy(msg);
+        hyrx_set_error(HYRX_WASM_ERROR_ALLOCATION_FAILED);
         return 0;
     }
     uint32_t result = hyrx_engine_publish(g_engine, msg, exchange_name);
@@ -320,10 +324,14 @@ uint32_t hyrx_publish_to_queue_with_envelope(
     }
     hyrx_message_t *msg = hyrx_message_create(routing_key, payload, payload_len);
     if (!msg) { hyrx_set_error(HYRX_WASM_ERROR_ALLOCATION_FAILED); return 0; }
-    if (!hyrx_wasm_apply_metadata(msg, message_id, headers_blob, headers_blob_len) ||
-        hyrx_message_set_content_properties(msg, content_properties_blob, content_properties_blob_len) != 0) {
+    if (!hyrx_wasm_apply_metadata(msg, message_id, headers_blob, headers_blob_len)) {
         hyrx_message_destroy(msg);
         hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT);
+        return 0;
+    }
+    if (hyrx_message_set_content_properties(msg, content_properties_blob, content_properties_blob_len) != 0) {
+        hyrx_message_destroy(msg);
+        hyrx_set_error(HYRX_WASM_ERROR_ALLOCATION_FAILED);
         return 0;
     }
     uint32_t result = hyrx_engine_publish_to_queue(g_engine, msg, queue_name);
