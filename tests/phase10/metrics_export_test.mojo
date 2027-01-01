@@ -74,6 +74,38 @@ def test_prometheus_lines() raises:
     check(text.find("# HELP hyrxmq_queues") >= 0, "queues HELP line")
 
 
+def test_histogram_prometheus_buckets_are_cumulative() raises:
+    var s = BrokerStatus()
+    s.publish_latency.observe(50)
+    s.publish_latency.observe(200)
+    s.publish_latency.observe(700)
+    s.publish_latency.observe(2000)
+    s.publish_latency.observe(7000)
+    s.publish_latency.observe(20000)
+    s.publish_latency.observe(70000)
+    s.publish_latency.observe(200000)
+    s.publish_latency.observe(2000000)
+    var text = s.to_prometheus()
+    check(text.find("hyrxmq_publish_latency_us_bucket{le=\"100\"} 1") >= 0,
+          "first bucket count")
+    check(text.find("hyrxmq_publish_latency_us_bucket{le=\"500\"} 2") >= 0,
+          "500us bucket is cumulative")
+    check(text.find("hyrxmq_publish_latency_us_bucket{le=\"1000\"} 3") >= 0,
+          "1ms bucket is cumulative")
+    check(text.find("hyrxmq_publish_latency_us_bucket{le=\"5000\"} 4") >= 0,
+          "5ms bucket is cumulative")
+    check(text.find("hyrxmq_publish_latency_us_bucket{le=\"10000\"} 5") >= 0,
+          "10ms bucket is cumulative")
+    check(text.find("hyrxmq_publish_latency_us_bucket{le=\"50000\"} 6") >= 0,
+          "50ms bucket is cumulative")
+    check(text.find("hyrxmq_publish_latency_us_bucket{le=\"100000\"} 7") >= 0,
+          "100ms bucket is cumulative")
+    check(text.find("hyrxmq_publish_latency_us_bucket{le=\"1000000\"} 8") >= 0,
+          "1s bucket is cumulative")
+    check(text.find("hyrxmq_publish_latency_us_bucket{le=\"+Inf\"} 9") >= 0,
+          "infinite bucket equals total sample count")
+
+
 def test_json_fields() raises:
     var s = known_status()
     var json = s.to_json()
@@ -139,6 +171,7 @@ def test_boolean_values() raises:
 
 def main() raises:
     test_prometheus_lines()
+    test_histogram_prometheus_buckets_are_cumulative()
     test_json_fields()
     test_json_escaping()
     test_boolean_values()
