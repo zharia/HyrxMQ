@@ -1,97 +1,139 @@
 # Observability
 
-## Principle
+## Contract
 
-Observability must not become a hidden hot-path tax.
+Observability must not become a hidden hot-path tax. The first-release
+operational surface is a snapshot/formatter plus structured stdout events.
+There is no in-process HTTP admin or `/metrics` endpoint in the first-release
+broker profile.
 
-## Implementation status (reconciled 1 January 2027)
+## Implemented status snapshot
 
-| Surface | Status | Evidence |
-|---------|--------|----------|
-| Prometheus text export | IMPLEMENTED as a formatter | `BrokerStatus.to_prometheus()` (`src/hyrxmq/status.mojo`) |
-| JSON status export | IMPLEMENTED as a formatter | `BrokerStatus.to_json()` |
-| Broker health/readiness/listening state | IMPLEMENTED in status snapshot | `BrokerStatus`; listener overlays connection counters |
-| Queue and consumer gauges | IMPLEMENTED | `BrokerStatus.queues`, `consumers` |
-| Message published/delivered/acked/rejected counters | IMPLEMENTED in status snapshot | `BrokerStatus` / engine statistics |
-| Active/refused connection and content-error counters | IMPLEMENTED in listener status snapshot | `AMQPListener.status()` |
-| Buffer-pool counters/gauges | IMPLEMENTED | `PoolStats` exported by `BrokerStatus` |
-| Publish/consume latency histograms | IMPLEMENTED, fixed buckets | `LatencyHistogram`; Prometheus exposition uses cumulative buckets |
-| Percentile estimates (p50/p95/p99/p99.9) | NOT IMPLEMENTED | Fixed buckets are exported; no quantile calculation is exposed |
-| Structured JSON record formatting | IMPLEMENTED | `log_json()` in `src/hyrxmq/logging.mojo` |
-| Runtime stdout sink | IMPLEMENTED | `emit_log()` emits one redacted JSON line per enabled event |
-| Log severity filtering | IMPLEMENTED | `HYRXMQ_LOG_LEVEL=DEBUG|INFO|WARN|ERROR`; startup rejects unknown values |
-| Secret-field redaction | IMPLEMENTED, conservative | `redact_fields_json()` / `log_json_redacted()` |
-| Connection correlation | IMPLEMENTED for the qualified event set | Lifecycle, AMQP method-dispatch, queue declaration, publish routed/rejected and acknowledgement-request records carry the per-connection `correlation_id`; two simultaneous client sessions are checked in [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475) |
-| Log rotation/retention | HOST RESPONSIBILITY | Use container-runtime log rotation or systemd journal retention; broker intentionally does not open or rotate a log file |
-| Graceful shutdown | QUALIFIED for event-driven plaintext TCP | SIGTERM stops the loop, closes active peer sockets and releases per-connection state; runtime probe passes within 3 seconds |
-| TLS blocked-read shutdown | NOT PROVEN | TLS uses the serial blocking transport path; see the release-path risk |
-| Credential reload | IMPLEMENTED | SIGHUP requests credential-file reload; not general config or TLS certificate reload |
-| HTTP `/metrics` endpoint | NOT IMPLEMENTED | Formatter exists; first-release profile excludes in-process admin HTTP |
-| Tracing | NOT IMPLEMENTED | No trace context or sampling implementation |
+`BrokerStatus` is populated by the broker engine, AMQP service and listener.
+The JSON and Prometheus formatters expose these current fields:
 
-## Metrics
+| Surface | Current state |
+|---|---|
+| Broker uptime, readiness and listener state | Implemented |
+| Declared queues and active consumers | Implemented gauges |
+| Ready and unacknowledged messages | Implemented gauges, from live Router/service state |
+| Open AMQP channels | Implemented gauge, from per-connection channel ownership |
+| Published, delivered, acknowledged and rejected messages | Implemented counters |
+| Active and refused connections | Implemented gauge/counter |
+| Content errors | Implemented counter |
+| Queue-capacity rejection | Implemented counter |
+| Memory-admission rejection | Implemented counter |
+| SASL authentication failures | Implemented counter |
+| Buffer-pool allocations, reuse, capacity and in-use | Implemented counters/gauges |
+| Publish and consume latency | Implemented fixed-bucket histograms, count and sum |
 
-The current snapshot/exporter covers broker readiness, listener state,
-queue/consumer counts, message publish/delivery/ack/reject counts, active and
-refused connections, content errors, buffer-pool statistics, and publish/
-consume latency histograms.
+The broker service wires `channels`, `messages_unacked`, `auth_failures`,
+`memory_rejections` and `queue_rejections` into the live status snapshot.
+The listener overlays active/refused connection and content-error counters.
+The corresponding formatter fields are exercised with non-zero values by
+`tests/phase10/metrics_export_test.mojo`, not merely checked at their default
+zero values. The same regression checks the histogram exposition boundaries.
 
-It does **not** yet provide a complete operational metric set. Missing or
-unproven metrics include routing counts, redelivery and nack/reject reasons,
-publisher-confirm counters, channel counts, bytes in/out, resource pressure
-outside the buffer pool, protocol-error taxonomy, and end-to-end latency
-percentiles. The `auth_failures` status field is present in the serialized
-shape but is not yet wired to a live listener counter; do not treat it as an
-observed metric.
+## Metrics not currently exposed
 
-## Histograms
+The following are not currently represented by distinct broker metrics:
+
+- raw bytes in/out by listener or connection;
+- total routed-message counts as a separate measure from published/delivered;
+- redelivery counts and nack/reject reason breakdowns;
+- publisher-confirm counters and confirm latency;
+- delayed-message gauges (there is no advertised delayed-message feature);
+- a structured AMQP protocol-error taxonomy;
+- host CPU/RSS/cgroup pressure and scheduler/transport internals;
+- direct p50/p95/p99/p99.9 estimates.
+
+Host-level resource monitoring belongs to the container runtime or orchestrator.
+The broker's pool counters are not a substitute for process RSS or cgroup
+headroom. Capacity claims must be based on measured deployment workloads, not
+inferred from the current gauges.
+
+## Prometheus histogram semantics
 
 Publish and consume histograms use fixed, disjoint internal buckets. The
-Prometheus exporter converts these to cumulative `_bucket{le=...}` samples,
-as required by the Prometheus exposition format. The histogram currently
-exports count and sum; it does not calculate p50, p95, p99 or p99.9. Consumers
-may estimate quantiles from bucket data, subject to bucket resolution.
+Prometheus exporter converts those to cumulative `_bucket{le=...}` samples,
+including the `+Inf` count. It exports count and sum; it does not calculate
+quantiles. Consumers may estimate quantiles from the bucket distribution,
+subject to the configured bucket resolution. The cumulative conversion is
+covered by a regression that checks each boundary.
 
 ## Structured logging
 
 The runtime emits one-line redacted JSON records to standard output.
-`HYRXMQ_LOG_LEVEL` sets the minimum severity and is validated before the
-broker starts. The first lifecycle events include `connection.accepted`,
-`connection.refused` and `connection.closed`; accepted/closed records use
-the same connection ID as `correlation_id`.
+`HYRXMQ_LOG_LEVEL` sets the minimum severity and invalid values prevent
+startup. The qualified event set includes:
+
+- connection accepted, refused and closed;
+- AMQP method dispatch, with class/method coordinates;
+- queue declaration;
+- publish routed and queue-capacity rejected;
+- acknowledgement requests.
+
+Each event carries the stable connection identifier as `correlation_id`.
+The runtime probe holds two authenticated client connections concurrently and
+checks distinct IDs, accept/close continuity and correlation across the
+qualified protocol/broker events. It also checks JSON parsing, severity
+filtering, escaping and absence of a configured probe secret. The current
+probe is `scripts/interop/logging_probe.py`; the latest full qualification is
+[multi-client run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710).
 
 For containers, log collection, rotation and retention belong to the node's
 container runtime/logging agent. For systemd services, stdout/stderr are
 captured by journald and retention is configured by the operator. HyrxMQ does
 not create broker log files or implement a second file-rotation lifecycle.
-Do not claim full connection tracing: protocol and broker-operation records
-are not yet emitted with the connection ID.
+This event correlation is not distributed tracing or complete engine-internal
+instrumentation.
 
-The runtime probe in `scripts/interop/logging_probe.py` checks JSON validity,
-correlation continuity, severity filtering and absence of the configured
-probe secret.
+## Startup, readiness and liveness
+
+The production Kubernetes profile uses TCP probes against the AMQP listener
+on port 5672:
+
+- startup succeeds when the process has bound the AMQP listener;
+- readiness means the AMQP TCP endpoint is accepting connections;
+- liveness means the listener remains available, so Kubernetes restarts a
+  process whose listener has stopped.
+
+These are transport-level checks, not semantic queue-capacity or dependency
+health endpoints. Queue/resource limits are enforced through AMQP backpressure
+and explicit protocol errors (for example, queue-full `RESOURCE_ERROR 506`);
+a full queue is not by itself a reason to restart a healthy broker. The
+profile deliberately does not advertise HTTP probes or an HTTP scrape
+endpoint. The probe/resource/termination contract passed the Kubernetes
+1.36.8, 1.37.0 and 1.38.0 matrix in
+[Kubernetes run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624).
 
 ## Graceful shutdown
 
 For event-driven plaintext TCP, SIGTERM/SIGINT is observed on the poll loop.
-After the current bounded serving dose, the loop stops and closes every live
-connection, unregistering its consumers and releasing connection-owned state.
+After the current bounded serving dose, the loop stops and closes live
+connections, unregistering consumers and releasing connection-owned state.
 A built-process probe keeps an AMQP peer active and verifies peer EOF and
-process exit within three seconds.
+process exit within three seconds in
+[multi-client run #131](https://github.com/zharia/HyrxMQ/actions/runs/53183536710).
 
-This is bounded connection teardown, not a promise to drain queued messages or
-preserve unacknowledged deliveries. Broker state is volatile and is discarded
-on process exit. TLS currently uses a serial blocking read path; shutdown
-during a stalled TLS read remains unqualified.
+This is bounded connection teardown, not a promise to drain queued messages
+or preserve unacknowledged deliveries. Broker state is volatile and is
+discarded on process exit. The TLS listener currently uses a serial blocking
+read path; shutdown while a TLS peer is stalled in that read is not yet
+qualified. The Kubernetes termination grace period bounds orchestration
+termination, but is not evidence of graceful TLS-read interruption.
 
-## Tracing
+## Credential and configuration reload
 
-Tracing is not implemented. When introduced, it must be optional and
-sampling-aware. Never make verbose tracing the default for high-throughput
-production workloads.
+SIGHUP reloads the configured credential file by parsing a candidate user
+table before replacing the active table. A failed parse leaves the active
+table unchanged. This does not reload inline environment credentials, general
+broker configuration or TLS certificates. TLS certificate replacement
+requires restart/redeploy.
 
-## Diagnostics
+## Diagnostics and non-goals
 
-Available diagnostics are limited to the current status snapshot, basic
-topology description and queue/consumer statistics. Structured snapshots for
-connections, consumers, scheduler and transport internals remain incomplete.
+The current diagnostics are the status snapshot, basic topology description
+and aggregate queue/consumer statistics. Structured per-consumer, scheduler
+and transport snapshots remain incomplete. Optional tracing, sampling and an
+HTTP metrics/admin endpoint are not implemented or advertised.
