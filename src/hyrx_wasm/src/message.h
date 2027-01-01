@@ -19,6 +19,7 @@ typedef struct {
 typedef struct {
     char routing_key[HYRX_MAX_ROUTING_KEY];
     hyrx_buffer_t *payload;
+    hyrx_buffer_t *content_properties; // opaque AMQP Basic content-header bytes
     hyrx_header_t headers[HYRX_MAX_HEADERS];
     uint32_t header_count;
     uint64_t message_id;
@@ -45,6 +46,7 @@ static inline hyrx_message_t *hyrx_message_create(
         free(msg);
         return NULL;
     }
+    msg->content_properties = NULL;
     msg->header_count = 0;
     msg->delivery_count = 0;
     return msg;
@@ -59,6 +61,16 @@ static inline hyrx_message_t *hyrx_message_clone(const hyrx_message_t *source) {
     if (!copy) return NULL;
     copy->header_count = source->header_count;
     memcpy(copy->headers, source->headers, sizeof(source->headers));
+    if (source->content_properties && source->content_properties->size > 0) {
+        copy->content_properties = hyrx_buffer_create(source->content_properties->size);
+        if (!copy->content_properties ||
+            hyrx_buffer_fill(copy->content_properties, source->content_properties->data,
+                source->content_properties->size) != source->content_properties->size) {
+            if (copy->content_properties) hyrx_buffer_destroy(copy->content_properties);
+            hyrx_message_destroy(copy);
+            return NULL;
+        }
+    }
     copy->message_id = source->message_id;
     copy->delivery_count = 0;
     return copy;
@@ -68,7 +80,42 @@ static inline hyrx_message_t *hyrx_message_clone(const hyrx_message_t *source) {
 static inline void hyrx_message_destroy(hyrx_message_t *msg) {
     if (!msg) return;
     if (msg->payload) hyrx_buffer_destroy(msg->payload);
+    if (msg->content_properties) hyrx_buffer_destroy(msg->content_properties);
     free(msg);
+}
+
+/// Replace the opaque AMQP content-property bytes. Returns 0 on success.
+static inline int hyrx_message_set_content_properties(
+    hyrx_message_t *msg, const uint8_t *data, uint32_t length
+) {
+    if (!msg || (length > 0 && !data)) return -1;
+    hyrx_buffer_t *replacement = NULL;
+    if (length > 0) {
+        replacement = hyrx_buffer_create(length);
+        if (!replacement) return -1;
+        if (hyrx_buffer_fill(replacement, data, length) != length) {
+            hyrx_buffer_destroy(replacement);
+            return -1;
+        }
+    }
+    if (msg->content_properties) hyrx_buffer_destroy(msg->content_properties);
+    msg->content_properties = replacement;
+    return 0;
+}
+
+/// Get opaque AMQP content-property bytes.
+static inline const uint8_t *hyrx_message_content_properties(
+    const hyrx_message_t *msg, uint32_t *out_len
+) {
+    if (!out_len) return NULL;
+    if (!msg || !msg->content_properties) { *out_len = 0; return NULL; }
+    *out_len = msg->content_properties->size;
+    return msg->content_properties->data;
+}
+
+/// Get opaque AMQP content-property byte length.
+static inline uint32_t hyrx_message_content_properties_size(const hyrx_message_t *msg) {
+    return (msg && msg->content_properties) ? msg->content_properties->size : 0;
 }
 
 /// Get routing key.
