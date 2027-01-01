@@ -71,8 +71,7 @@ The active in-scope items below are the outstanding gaps, with the evidence that
 - **Evidence:** all nine live TLS/mTLS probe assertions passed (9/9), including
   the three mTLS acceptance/rejection cases, in
   [development fast CI run 48087706940](https://github.com/zharia/HyrxMQ/actions/runs/48087706940).
-  The same run passed the complete fast-CI build/regression job and the Docker
-  persistent-message restart and live heartbeat qualifications.
+  The same run passed the fast-CI build/regression job and live heartbeat qualification.
 
 ### M2.2 Paired TLS performance probe
 - **Status:** CLOSED.
@@ -115,8 +114,7 @@ The active in-scope items below are the outstanding gaps, with the evidence that
   avoiding the conflicting symbol.
 - **Evidence:** [CI run #48134638600](https://github.com/zharia/HyrxMQ/actions/runs/48134638600)
   passed the Hyrx Core and HyrxMQ broker builds, listener build, focused live
-  credential-rotation probe, TLS/mTLS probe, paired TLS benchmark, WAL recovery
-  and failure-containment probes, checkpoint crash-boundary probes, Router
+  credential-rotation probe, TLS/mTLS probe, paired TLS benchmark, Router
   regressions and AMQP protocol regressions. The companion
   [Rust adapter run #48134638528](https://github.com/zharia/HyrxMQ/actions/runs/48134638528)
   also passed. The subsequent
@@ -313,8 +311,9 @@ out of scope.
 
 **Status update — 1 January 2027:** M2.1–M2.3 and M3.1–M3.3 remain closed within their stated scopes; M4.3 is implemented and measured on its owning workstream. HyrxWASM ABI stabilisation has advanced through ABI-12 with full-repository CI #531133. The increment remains open for in-scope work only: M5 operationalisation and M6 client-matrix/churn evidence remain outstanding. M1.1 persistence/storage evidence is retired and excluded. Production PR0–PR6 remain separately gated by the production release path.
 
-- [x] M1.1 persistence/storage qualification — retired as out of scope; no further work
-  evidence and sustained rotation/recovery soak are complete.
+- [x] M1.1 persistence/storage qualification — RETIRED as out of scope. This
+  checkbox records scope disposition only; it does not assert that persistence
+  qualification is required or complete. No further persistence work is authorised.
 - [ ] M2 security and credential/TLS operational boundaries are accurately
   documented and qualified.
 - [ ] M3 protocol behaviour remains regression-clean.
