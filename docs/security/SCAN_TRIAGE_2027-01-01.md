@@ -101,7 +101,7 @@ pending*, not as an accepted exception.
 | Confirm source-tree scan has zero reported vulnerability/misconfiguration records | PASS for the scan revision |
 | Confirm image has no High/Critical findings under the enforced CI threshold | PASS for the scan revision |
 | Verify expired client and server certificate rejection on the TLS paths | PASS in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523); this is certificate-time behaviour, not CVE closure |
-| Verify the broker's actual runtime OpenSSL library resolution with a retained link-map assertion | OPEN; Dockerfile `ldd` assertion added, pending successful image build |
+| Verify the broker's actual runtime OpenSSL library resolution with a retained link-map assertion | OPEN; Dockerfile `ldd` assertion added, pending successful image build in fast CI #706 in fast CI #706 |
 | Record all 18 unique CVEs and distinguish package occurrences from unique IDs | DONE in this report |
 | Remove unnecessary runtime utilities where this can be done without breaking the broker | OPEN; requires image rebuild and complete matrix rerun |
 | Review OpenSSL FFI and runtime provider configuration for TLS key-share, AES-SIV, encoding and protocol reachability | OPEN; security review required |
