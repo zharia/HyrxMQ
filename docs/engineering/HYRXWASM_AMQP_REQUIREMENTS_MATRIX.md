@@ -27,14 +27,14 @@ Status vocabulary:
 | Exchange | Headers routing | EXISTS_NOT_AMQP_VERIFIED | Embedded JS routes typed Basic headers against x-match=all/any binding tables; per-queue deduplication tested |
 | Exchange | Default exchange | EXISTS_NOT_AMQP_VERIFIED | Empty-name default exchange routes routing key to same-named queue |
 | Exchange | Exchange declare equivalence/passive | PARTIAL | Passive existence/type and redeclaration type equivalence supported; all declaration flags/arguments remain outside profile |
-| Exchange | Internal/auto-delete/alternate exchange/arguments | MISSING | No declaration property model in WASM |
-| Exchange | Exchange-to-exchange bindings | MISSING | Queue-only binding ABI |
-| Queue | Declare/passive/equivalence | PARTIAL | Named queue creation exists; AMQP flags and equivalence absent |
-| Queue | Generated queue names | MISSING | No server-generated queue-name contract |
-| Queue | Exclusive ownership | MISSING | No connection ownership model |
-| Queue | Auto-delete | MISSING | No lifecycle trigger semantics |
+| Exchange | Internal/auto-delete/alternate exchange/arguments | PARTIAL | Internal publish restriction and auto-delete-on-last-unbind are implemented; alternate exchange and non-empty declaration arguments remain unsupported |
+| Exchange | Exchange-to-exchange bindings | MISSING | Queue-only native binding ABI; remains outside the current implementation tranche |
+| Queue | Declare/passive/equivalence | EXISTS_NOT_AMQP_VERIFIED | Generated names, passive checks and equivalence over durable/exclusive/auto-delete/arguments are implemented; non-empty queue arguments remain unsupported; durable is volatile metadata only |
+| Queue | Generated queue names | EXISTS_NOT_AMQP_VERIFIED | Stable unique in-process names are generated for empty queue names and returned to the caller |
+| Queue | Exclusive ownership | EXISTS_NOT_AMQP_VERIFIED | Exclusive queues are owned by the logical connection and access checks cover declare/bind/unbind/purge/delete/consume/get/default-exchange publish |
+| Queue | Auto-delete | EXISTS_NOT_AMQP_VERIFIED | Auto-delete queues are removed after the last consumer leaves, but not before a consumer has existed; exclusive queues are removed when their owner connection closes |
 | Queue | Purge | EXISTS_NOT_AMQP_VERIFIED | ABI 1.4 queue.purge removes ready inbox/outbox messages and preserves in-flight deliveries |
-| Queue | Delete preconditions and counts | PARTIAL | Delete exists; AMQP flags and precondition rules absent |
+| Queue | Delete preconditions and counts | EXISTS_NOT_AMQP_VERIFIED | if-unused and if-empty preconditions include active consumers and in-flight deliveries; delete returns ready-message count and cleans shared channel state |
 | Binding | Bind/unbind | EXISTS_NOT_AMQP_VERIFIED | Direct/fanout/topic use native binding API; headers bindings support typed argument tables and unbind |
 | Binding | Binding argument tables | PARTIAL | Embedded headers exchange supports typed x-match arguments; arbitrary binding argument semantics remain unimplemented |
 | Message | Body and bounded payload | EXISTS_NOT_AMQP_VERIFIED | Payload operations exist; verify full lifecycle limits |
@@ -48,7 +48,7 @@ Status vocabulary:
 | Publish | Atomic bounded routing | EXISTS_NOT_AMQP_VERIFIED | Existing fanout atomicity tests; extend to AMQP semantics |
 | Consumer | Consume/cancel | EXISTS_NOT_AMQP_VERIFIED | Generated tags, cancel, no-ack and exclusive-consumer checks; no-local/arguments remain unsupported |
 | Consumer | No-ack | EXISTS_NOT_AMQP_VERIFIED | Embedded facade auto-settles no-ack consume/get deliveries and rejects later settlement attempts |
-| Consumer | Exclusive/no-local | PARTIAL | Exclusive consumer ownership is enforced across channels; no-local remains unsupported |
+| Consumer | Exclusive/no-local | PARTIAL | Exclusive consumer ownership is enforced across logical connections; no-local remains unsupported |
 | Consumer | Consumer tag and generated tag | EXISTS_NOT_AMQP_VERIFIED | Stable generated channel-scoped consumer tags wrap numeric engine consumer IDs |
 | Delivery | Push delivery | EXISTS_NOT_AMQP_VERIFIED | Polling next-message API; no AMQP delivery envelope |
 | Delivery | Basic.get | EXISTS_NOT_AMQP_VERIFIED | Synchronous embedded basic.get with no-ack or channel-scoped settlement and temporary-consumer cleanup |
@@ -60,8 +60,8 @@ Status vocabulary:
 | QoS | Zero/unlimited semantics | EXISTS_NOT_AMQP_VERIFIED | Prefetch count zero means unlimited in embedded facade |
 | Settlement | Ack single | PARTIAL | Consumer-owned ACK exists; channel tag semantics absent |
 | Settlement | Ack multiple | EXISTS_NOT_AMQP_VERIFIED | Multi-ack iterates all outstanding channel tags up to the requested tag |
-| Settlement | Reject requeue/discard | PARTIAL | Requeue and discard (requeue=false) are supported; dead-letter exchange routing remains absent |
-| Settlement | basic.nack | PARTIAL | RabbitMQ extension implemented for requeue=true/false, including multiple; dead-letter exchange routing absent |
+| Settlement | Reject requeue/discard | EXISTS_NOT_AMQP_VERIFIED | Requeue and discard (requeue=false) are supported; dead-letter exchange routing remains absent |
+| Settlement | basic.nack | EXISTS_NOT_AMQP_VERIFIED | RabbitMQ extension implemented for requeue=true/false, including multiple; dead-letter exchange routing absent |
 | Settlement | basic.recover | PARTIAL | Requeue=true requeues outstanding channel deliveries; requeue=false original-recipient redelivery remains unsupported and is rejected explicitly |
 | Settlement | Close/cancel outstanding delivery rules | PARTIAL | Cancellation requeue exists; AMQP channel/connection semantics absent |
 | Publisher confirms | Confirm.select/ack/nack/sequence | PARTIAL | Embedded confirms acknowledge synchronous publish; WebSocket client implements confirm.select and individual/cumulative ack/nack sequences |
@@ -111,3 +111,10 @@ The WASM engine now distinguishes requeue from discard for an in-flight delivery
 ## ABI 1.5 settlement qualification
 
 The raw ABI now includes hyrx_discard, enabling the embedded facade to implement basic.reject and basic.nack with requeue=false. The engine removes the in-flight message and releases outstanding/prefetch accounting. Actual-WASM smoke verifies discard and repeated settlement. Export inventory: 41.
+
+
+## M2 queue/exchange lifecycle tranche — 2 January 2027
+
+The embedded facade now shares lifecycle metadata across logical connections that use the same engine. It supports generated queue names, durable flags as volatile metadata, queue declaration equivalence, exclusive queue ownership, auto-delete queues after their first consumer has left, and exclusive-queue deletion when the owning connection closes. Exclusive access is checked for declare, bind, unbind, purge, delete, consume, get and default-exchange publish.
+
+Queue.delete now enforces if-unused and if-empty preconditions, including in-flight deliveries, returns a message-count result and cleans consumer/binding state across all channels sharing the engine. Exchange declarations compare type/durable/auto-delete/internal/arguments, internal exchanges reject direct client publish, if-unused deletion is enforced, and auto-delete exchanges are removed after their final binding is removed. Non-empty queue/exchange argument tables, alternate exchanges and exchange-to-exchange bindings remain open.
