@@ -1757,8 +1757,31 @@ struct AMQPService:
 
     def status(mut self) -> BrokerStatus:
         var s = self._broker.status()
-        # 0025 M2: expose auth failure count in status.
+
+        # Ready queue depth is a sum of the live Router queue depths, not a
+        # proxy based on publish/ack counters. The engine is volatile; this is
+        # a point-in-time snapshot only.
+        var queue_names = self._broker.list_queue_names()
+        for i in range(len(queue_names)):
+            var queue_name = queue_names[i]
+            var depth = self._broker.queue_depth(queue_name^)
+            if depth > 0:
+                s.messages_ready += depth
+
+        # Per-connection maps are the authoritative live sets for channel and
+        # outstanding-unacked gauges.
+        var channel_connections = self._open_channels.keys()
+        for i in range(len(channel_connections)):
+            var conn_id = channel_connections[i]
+            s.channels += len(self._open_channels[conn_id])
+
+        var unacked_connections = self._unacked_counts.keys()
+        for i in range(len(unacked_connections)):
+            var conn_id = unacked_connections[i]
+            s.messages_unacked += self._unacked_counts[conn_id]
+
         s.auth_failures = self._auth_failures
+        s.memory_rejections = self._memory_rejections
         return s^
 
     def node_name(mut self) -> String:
