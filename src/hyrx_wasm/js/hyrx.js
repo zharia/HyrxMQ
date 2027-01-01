@@ -250,7 +250,7 @@ export class HyrxEngine {
     const consumer = this._toUint64(consumerId, 'consumerId');
     const tag = this._toUint64(deliveryTag, 'deliveryTag');
     const size = exp.hyrx_payload_size(consumer, tag);
-    if (size === 0xffffffff) throw new Error('Invalid or unavailable delivery');
+    if (size < 0) throw new Error('Invalid or unavailable delivery');
     if (size === 0) return new Uint8Array(0);
 
     const bufPtr = this._allocate(size);
@@ -291,13 +291,13 @@ export class HyrxEngine {
     const consumer = this._toUint64(consumerId, 'consumerId');
     const tag = this._toUint64(deliveryTag, 'deliveryTag');
     const payloadSize = exp.hyrx_payload_size(consumer, tag);
-    if (payloadSize === 0xffffffff) throw new Error('Invalid or unavailable delivery');
+    if (payloadSize < 0) throw new Error('Invalid or unavailable delivery');
 
     const messageId = BigInt.asUintN(64, exp.hyrx_delivery_message_id(consumer, tag));
     const deliveryCount = exp.hyrx_delivery_count(consumer, tag);
     if (deliveryCount === 0) throw new Error('Invalid or unavailable delivery');
     const headerSize = exp.hyrx_delivery_headers_size(consumer, tag);
-    if (headerSize === 0xffffffff) throw new Error('Invalid or unavailable delivery');
+    if (headerSize < 0) throw new Error('Invalid or unavailable delivery');
 
     const headers = new Map();
     if (headerSize > 0) {
@@ -326,7 +326,7 @@ export class HyrxEngine {
       }
     }
     const contentPropertiesSize = exp.hyrx_delivery_content_properties_size(consumer, tag);
-    if (contentPropertiesSize === 0xffffffff) throw new Error('Invalid or unavailable delivery');
+    if (contentPropertiesSize < 0) throw new Error('Invalid or unavailable delivery');
     let contentProperties = new Uint8Array(0);
     if (contentPropertiesSize > 0) {
       const ptr = this._allocate(contentPropertiesSize);
