@@ -21,6 +21,8 @@ claim.
 | Go `amqp091-go` — QoS method, publish/consume/ack, basic.get/get-empty, confirms, mandatory return | `scripts/interop/go_interop/main.go` | PASS in run #10. |
 | Silent-peer heartbeat expiry | `scripts/heartbeat_silent_peer.py` | Live Docker qualification passed in fast CI #513/#514. |
 | Restart / reconnect | `scripts/interop/restart_reconnect_churn.py` | Pika 1.4.4: ten broker restarts, volatile topology reset and reconnect all PASS; other clients not yet covered. |
+| `basic.nack(requeue=true)` and redelivery flag | Node `amqplib`, RabbitMQ Java client, Go `amqp091-go`, and Pika lifecycle | PASS in [multi-client run #15](https://github.com/zharia/HyrxMQ/actions/runs/53140405339); each client re-read the same body with `redelivered=true`. `basic.reject` is being qualified separately. |
+| Pika lifecycle | `scripts/interop/pika_lifecycle.py` | [run #11](https://github.com/zharia/HyrxMQ/actions/runs/53140220248): 18/18 assertions, including negative authentication, nack/requeue, redelivery flag and fresh reconnect. |
 
 The first multi-client workflow run exposed a build-runtime packaging defect:
 the Pixi listener task did not copy `vendor/libflare_tls.so` into `build/`.
