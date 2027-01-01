@@ -106,6 +106,20 @@ verification:
     tls_wss_credential_rotation: passed
     metrics_logging_acl_auth_rate_and_fuzz_regressions: passed
     includes: "Consumer-owned unacked delivery requeue regression; full build/router/image/WASM/browser qualification."
+  latest_wss_close_ordering:
+    source_commit: c171c1f678de565a1973ba29003d430ba6799e38
+    previous_run:
+      workflow_run: 53199432720
+      workflow_run_number: 719
+      conclusion: failure
+      diagnosis: "Test fixture omitted the two-byte AMQP connection.close failing-method identifier; broker correctly failed closed. This was not evidence of a production WSS close-ordering defect."
+    requalification:
+      workflow_run: 53199939475
+      workflow_run_number: 720
+      conclusion: pending
+      workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53199939475
+    correction: "Fixture now writes both 16-bit failing-method fields; bounded-dose assertion matches dispatch-before-teardown semantics."
+    status: not_proven_pending_ci
   latest_kubernetes_lifecycle:
     workflow: .github/workflows/hyrx-k8s-e2e.yml
     workflow_run: 53180640527
