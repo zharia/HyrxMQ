@@ -20,10 +20,11 @@ claim.
 | RabbitMQ Java client — QoS enforcement, publish/consume/ack, basic.get/get-empty, nack/reject requeue, confirms, mandatory return, multiple consumers, transactions | `scripts/interop/JavaInterop.java` | PASS in [run #42](https://github.com/zharia/HyrxMQ/actions/runs/53147456628); summary counter corrected in `041d887`. |
 | Go `amqp091-go` — QoS enforcement, publish/consume/ack, basic.get/get-empty, nack/reject requeue, confirms, mandatory return, multiple consumers, transactions | `scripts/interop/go_interop/main.go` | PASS in [run #42](https://github.com/zharia/HyrxMQ/actions/runs/53147456628). |
 | Silent-peer heartbeat expiry | `scripts/heartbeat_silent_peer.py` | Live Docker qualification passed in fast CI #513/#514. |
-| Restart / reconnect | `scripts/interop/restart_reconnect_churn.py` | Pika 1.4.4: ten broker restarts, volatile topology reset and reconnect PASS in [run #2](https://github.com/zharia/HyrxMQ/actions/runs/53140267137); other clients not yet covered. |
+| Per-client heartbeat liveness | Node, Java, Go and Pika | PASS in [run #53](https://github.com/zharia/HyrxMQ/actions/runs/53148907270): 2s negotiated heartbeat, 5.5s idle, passive RPC succeeds on original connection. |
+| Restart / reconnect | `scripts/interop/restart_reconnect_churn.py`, `restart_reconnect_clients.py` | Pika 1.4.4: ten cycles; Node, Java and Go: three manual reconnect cycles each, all PASS in [run #53](https://github.com/zharia/HyrxMQ/actions/runs/53148907270). Automatic client recovery and in-flight unacked disconnect semantics remain NOT PROVEN. |
 | QoS prefetch enforcement | Node, Java, Go and Pika | PASS in [extended run #24](https://github.com/zharia/HyrxMQ/actions/runs/53141021246); one unacknowledged delivery at a time, with the next delivery released after ack. |
 | `basic.nack(requeue=true)` and `basic.reject(requeue=true)` | Node, Java, Go and Pika | PASS in run #24; same body redelivered with `redelivered=true` for both methods. |
-| Pika lifecycle | `scripts/interop/pika_lifecycle.py` | [run #42](https://github.com/zharia/HyrxMQ/actions/runs/53147456628): 24/24 assertions, including negative authentication, nack/reject, redelivery flags, QoS, confirms, mandatory return, multiple consumers, transactions and fresh reconnect. |
+| Pika lifecycle | `scripts/interop/pika_lifecycle.py` | [run #53](https://github.com/zharia/HyrxMQ/actions/runs/53148907270): 25/25 assertions, including 2s heartbeat/5.5s idle, negative authentication, nack/reject, QoS, confirms, mandatory return, multiple consumers, transactions and fresh reconnect. |
 
 
 **Expanded feature receipt — 1 January 2027:** [run #42](https://github.com/zharia/HyrxMQ/actions/runs/53147456628) passed the full multi-client workflow. Transactions and multiple consumers per connection passed for Node, Java, Go and Pika. Pika publisher confirms and mandatory unroutable returns (reply code 312) passed; Pika lifecycle passed 24/24. The same run passed structured stdout logging/redaction/correlation and bounded active-peer plaintext TCP shutdown probes.
@@ -183,3 +184,6 @@ No contradictory status remains in the repository.
 | Benchmark Results | `benchmarks/perf/results.json` |
 | Interop Scripts | `scripts/interop/` |
 | This Gate | `docs/engineering/GATE_03_AMQP_INTEROPERABILITY.md` |
+
+
+**Current expanded evidence — run #53:** all four clients pass heartbeat liveness at 2s negotiated / 5.5s idle. Node, Java and Go each pass three manual fresh-reconnect cycles after process replacement; Pika lifecycle passes 25/25. See the M6.1/M6.2 receipts and machine-readable matrix for detailed cell status.
