@@ -196,7 +196,7 @@ configuration and stop the broker predictably.
   complete key/default/restart reference are present. The acceptance probe
   passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523),
   including resource overrides, malformed values and the AMQP frame minimum.
-  A follow-up live-listener port-precedence regression is pending
+  The live-listener port-precedence regression also passed in
   [fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430).
 - [x] Concurrent admin/AMQP testing is not applicable to the first-release
   profile because no in-process admin HTTP tier is exposed (DP-10). Continue
