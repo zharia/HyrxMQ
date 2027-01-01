@@ -557,7 +557,7 @@ The WebSocket channel now permits mandatory Basic publishes and assembles basic.
 |---|---|---|
 | M0 — sources and architecture | PARTIAL | Original PDF/XML are immutably pinned with Git blob IDs, SHA-256 and lengths; all 30 RabbitMQ errata are cross-walked. Method and field dispositions are now recorded for all 53 methods/122 fields; validate profile approval, normative vectors and deployed WSS endpoint/origin/authentication details. |
 | M1 — canonical message/field model | IMPLEMENTED SUBSET | Basic content properties and RabbitMQ field-value profile are preserved through WASM publish/clone/delivery. Complete normative field-value vectors, full bounds/invalid-input matrix and broker differential checks. |
-| M2 — exchange/queue/binding | IMPLEMENTED SUBSET | Direct/fanout/topic/default/headers routing, typed headers bindings, bind/unbind, purge/delete and publish-only default-exchange restrictions. Complete non-empty queue/exchange argument semantics, alternate exchanges and exchange-to-exchange bindings; verify lifecycle against normative and broker vectors. |
+| M2 — exchange/queue/binding | IMPLEMENTED SUBSET | Direct/fanout/topic/default/headers routing, typed headers bindings, bind/unbind, purge/delete and publish-only default-exchange restrictions. Complete non-empty queue arguments, non-alternate exchange arguments, exchange-binding arguments and remote exchange.bind/unbind; verify lifecycle against normative and broker vectors. |
 | M3 — consumers/delivery/QoS/settlement | IMPLEMENTED SUBSET | Channel-scoped tags, basic.get, consume/cancel, no-ack, exclusive consumers, redelivery projection, count QoS, ack/multi-ack/nack/recover, and ABI 1.5 discard for requeue=false. Complete no-local, byte QoS and recover(false) original-recipient semantics; queue-exclusive lifecycle is now implemented. |
 | M4 — returns/confirms/transactions | PARTIAL | Embedded mandatory returns and synchronous confirms; remote mandatory returns, publisher confirms and tx methods. Embedded atomic transactions remain unimplemented. |
 | M5 — operation facade/errors | PARTIAL | Structured AMQP errors, channel-scoped delivery validation, broker-initiated channel/connection close handling and per-channel async dispatch. Complete method-by-method error scope/precondition choreography and error precedence. |
@@ -632,3 +632,10 @@ The normative XML extraction is now accompanied by two explicit obligation matri
 - `HYRXWASM_AMQP_FIELD_TRACEABILITY.md` records all 122 extracted method fields, wire domains and profile restrictions.
 
 The matrices do not claim conformance. They make every field/method gap visible and traceable into the requirements matrix and errata crosswalk. M0 remains partial pending formal profile sign-off and verification of the intended WSS endpoint, browser origin policy and authentication configuration.
+
+
+### M2 exchange graph and alternate-exchange implementation batch — 2 January 2027
+
+The embedded router now resolves direct, fanout, topic and headers exchanges through a shared graph. Queue bindings and exchange-to-exchange bindings participate in routing; exchange cycles are rejected before insertion. Alternate-exchange is supported as the sole non-empty exchange declaration argument and is followed when the primary exchange has no matching destination. All final queue destinations are deduplicated and committed through ABI 1.6 atomic multi-queue publish.
+
+New semantic tests cover recursive exchange-to-exchange routing, cycle rejection, if-unused protection and alternate-exchange fallback. Remote WebSocket exchange.bind/unbind, non-empty exchange-binding arguments and non-empty queue declaration arguments remain open. Full CI qualification is pending.
