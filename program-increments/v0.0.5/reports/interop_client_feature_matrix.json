@@ -8,7 +8,8 @@
     "restart_churn_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53130006190",
     "baseline_report": "program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md",
     "pika_lifecycle_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53140220248",
-    "multi_client_nack_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53140405339"
+    "multi_client_nack_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53140405339",
+    "multi_client_extended_feature_workflow": "https://github.com/zharia/HyrxMQ/actions/runs/53141021246"
   },
   "clients": {
     "pika_1_4_4": {
@@ -22,15 +23,16 @@
       "publisher_confirms": "not_proven",
       "mandatory_return": "not_proven",
       "qos_prefetch_method": "pass",
-      "qos_prefetch_enforcement": "not_proven",
-      "nack_reject_requeue": "not_proven",
+      "qos_prefetch_enforcement": "pass",
+      "nack_reject_requeue": "pass",
       "multiple_consumers": "not_proven",
       "transactions": "not_proven",
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "not_proven",
       "broker_restart_reconnect": "pass_pika_ten_cycles",
       "automatic_client_recovery": "not_proven",
-      "basic_nack_requeue": "pass"
+      "basic_nack_requeue": "pass",
+      "basic_reject_requeue": "pass"
     },
     "node_amqplib": {
       "handshake": "pass",
@@ -40,16 +42,17 @@
       "publisher_confirms": "pass",
       "mandatory_return_312": "pass",
       "qos_prefetch_method": "pass",
-      "qos_prefetch_enforcement": "not_proven",
+      "qos_prefetch_enforcement": "pass",
       "basic_get": "pass",
-      "nack_reject_requeue": "not_proven",
+      "nack_reject_requeue": "pass",
       "multiple_consumers": "not_proven",
       "transactions": "not_proven",
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "not_proven",
       "broker_restart_reconnect": "not_proven",
       "automatic_client_recovery": "not_proven",
-      "basic_nack_requeue": "pass"
+      "basic_nack_requeue": "pass",
+      "basic_reject_requeue": "pass"
     },
     "rabbitmq_java_amqp_client_5_21_0": {
       "handshake": "pass",
@@ -59,16 +62,17 @@
       "publisher_confirms": "pass",
       "mandatory_return_312": "pass",
       "qos_prefetch_method": "pass",
-      "qos_prefetch_enforcement": "not_proven",
+      "qos_prefetch_enforcement": "pass",
       "basic_get": "pass",
-      "nack_reject_requeue": "not_proven",
+      "nack_reject_requeue": "pass",
       "multiple_consumers": "not_proven",
       "transactions": "not_proven",
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "not_proven",
       "broker_restart_reconnect": "not_proven",
       "automatic_client_recovery": "not_proven",
-      "basic_nack_requeue": "pass"
+      "basic_nack_requeue": "pass",
+      "basic_reject_requeue": "pass"
     },
     "go_amqp091_go_1_10_0": {
       "handshake": "pass",
@@ -78,16 +82,17 @@
       "publisher_confirms": "pass",
       "mandatory_return_312": "pass",
       "qos_prefetch_method": "pass",
-      "qos_prefetch_enforcement": "not_proven",
+      "qos_prefetch_enforcement": "pass",
       "basic_get": "pass",
-      "nack_reject_requeue": "not_proven",
+      "nack_reject_requeue": "pass",
       "multiple_consumers": "not_proven",
       "transactions": "not_proven",
       "tls_mtls": "not_proven",
       "heartbeat_liveness": "not_proven",
       "broker_restart_reconnect": "not_proven",
       "automatic_client_recovery": "not_proven",
-      "basic_nack_requeue": "pass"
+      "basic_nack_requeue": "pass",
+      "basic_reject_requeue": "pass"
     }
   },
   "interpretation": {
