@@ -331,6 +331,17 @@ export class AMQPWebSocketChannel {
     return { queue, messageCount, consumerCount };
   }
 
+
+  async unbindQueue(queue, exchange, routingKey = '', argumentsTable = new Map()) {
+    this._assertOpen();
+    this.client._sendMethod(this.id, 50, 50, writer => {
+      writer.shortstr(''); writer.shortstr(queue); writer.shortstr(exchange);
+      writer.shortstr(routingKey); writer.push(encodeFieldTable(argumentsTable));
+    });
+    await this.client._expectMethod(50, 51, this.id);
+    return true;
+  }
+
   async deleteQueue(name, { ifUnused = false, ifEmpty = false } = {}) {
     this._assertOpen();
     this.client._sendMethod(this.id, 50, 40, writer => {
