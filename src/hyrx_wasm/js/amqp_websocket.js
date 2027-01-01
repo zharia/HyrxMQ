@@ -78,6 +78,30 @@ export class AMQPWebSocketTransport {
     this.socket.send(bytes);
   }
 
+
+  startHeartbeat(seconds) {
+    if (!Number.isInteger(seconds) || seconds < 0 || seconds > 0xffff) {
+      throw new RangeError('heartbeat interval must be uint16 seconds');
+    }
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = null;
+    this.heartbeatSeconds = seconds;
+    if (seconds === 0) return;
+    const intervalMs = seconds * 500;
+    this.heartbeatTimer = setInterval(() => {
+      if (this.state !== 'open') return;
+      const now = Date.now();
+      if (now - this.lastReceivedAt >= seconds * 2000) {
+        this._fail(new Error('AMQP heartbeat timeout'));
+        return;
+      }
+      if (now - this.lastSentAt >= intervalMs) {
+        try { this.sendFrame(AMQP_FRAME.HEARTBEAT, 0); }
+        catch (error) { this._fail(error); }
+      }
+    }, intervalMs);
+  }
+
   onFrame(listener) {
     if (typeof listener !== 'function') throw new TypeError('frame listener must be a function');
     this.listeners.add(listener);
@@ -138,6 +162,10 @@ export class AMQPWebSocketFrameStream {
     this.listeners = new Set();
     this.closeListeners = new Set();
     this.state = 'idle';
+    this.heartbeatTimer = null;
+    this.heartbeatSeconds = 0;
+    this.lastSentAt = Date.now();
+    this.lastReceivedAt = Date.now();
     this.removeRawListener = transport.onFrame((bytes, detail) => {
       if (!bytes) {
         if (detail?.error) this._fail(detail.error);
@@ -145,6 +173,7 @@ export class AMQPWebSocketFrameStream {
       }
       try {
         for (const frame of this.parser.push(bytes)) {
+          this.lastReceivedAt = Date.now();
           for (const listener of this.listeners) listener(frame);
         }
       } catch (error) {
@@ -170,6 +199,7 @@ export class AMQPWebSocketFrameStream {
   sendFrame(type, channel, payload = new Uint8Array(0)) {
     if (this.state !== 'open') throw new Error('AMQP frame stream is not open');
     this.transport.send(encodeFrame(type, channel, payload, this.parser.frameMax));
+    this.lastSentAt = Date.now();
   }
 
   onFrame(listener) {
@@ -190,6 +220,8 @@ export class AMQPWebSocketFrameStream {
     this.removeRawListener?.();
     this.removeCloseListener?.();
     this.parser.close();
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = null;
     this.transport.close(code, reason);
     this.state = 'closed';
     for (const listener of this.closeListeners) listener({ code, reason, wasClean: false });
@@ -201,6 +233,8 @@ export class AMQPWebSocketFrameStream {
     this.removeRawListener?.();
     this.removeCloseListener?.();
     this.parser.close();
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = null;
     this.transport.close(1002, 'invalid AMQP frame stream');
     for (const listener of this.closeListeners) listener({ error });
   }
