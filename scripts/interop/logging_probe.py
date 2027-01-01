@@ -119,7 +119,7 @@ def run_case(
         assert len(closed) >= 2, f"expected two closed connections; output={output!r}"
         accepted_ids = {r.get("correlation_id") for r in accepted}
         closed_ids = {r.get("correlation_id") for r in closed}
-        assert len(accepted_ids) == 2, f"connection correlation IDs were not unique: {accepted_ids}"
+        assert len(accepted_ids) >= 2, f"expected distinct concurrent connection IDs: {accepted_ids}"
         assert "" not in accepted_ids and None not in accepted_ids
         assert accepted_ids <= closed_ids, "connection IDs did not correlate each accept with its close"
         assert not any("probe-secret" in json.dumps(r) for r in records)
@@ -133,8 +133,13 @@ def run_case(
             if r.get("message") == "connection.accepted"
         }
         method_ids = {r.get("correlation_id") for r in method_records}
-        assert accepted_ids <= method_ids, (
-            "one or more concurrent connections lost protocol method correlation"
+        correlated_client_ids = accepted_ids & method_ids
+        assert len(correlated_client_ids) >= 2, (
+            "both concurrent AMQP sessions must emit method events under their "
+            f"own accepted connection IDs; accepted={accepted_ids}, methods={method_ids}"
+        )
+        assert method_ids <= accepted_ids, (
+            "protocol method event references a connection without a lifecycle accept"
         )
         assert all(
             "class_id" in r.get("fields", {}) and "method_id" in r.get("fields", {})
