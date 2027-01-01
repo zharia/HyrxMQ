@@ -1,3 +1,5 @@
+> **HISTORICAL / NON-NORMATIVE.** This record belongs to an earlier persistence/storage engineering effort. HyrxMQ is now explicitly defined as an in-memory broker; persistence, durability, WALs, disk-backed state, restart recovery and backup/restore are outside product scope and are not current requirements or release gates. This record is retained for engineering provenance only and is subordinate to `docs/PROJECT_MANDATE.md`.
+
 # 0012 — persistent codec buffers + direct-into-codec ingest
 
 **Status:** complete — P2/P3 SKIPPED BY GATE: P1 measured recoverable ingest cost 8.6us/msg (1.3% of wall) < implement threshold 10us/msg; increment closes as measurement-only, P2 rejected by rule 17
