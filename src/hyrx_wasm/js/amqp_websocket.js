@@ -28,7 +28,6 @@ export class AMQPWebSocketTransport {
     this.socket = null;
     this.listeners = new Set();
     this.closeListeners = new Set();
-    this.pending = null;
     this.state = 'idle';
   }
 
@@ -63,9 +62,7 @@ export class AMQPWebSocketTransport {
         if (!settled) {
           settled = true;
           reject(new Error(`AMQP WebSocket closed before opening (${event.code || 0})`));
-        } else if (wasOpen) {
-          for (const listener of this.listeners) listener(null, detail);
-        }
+
       };
     });
   }
