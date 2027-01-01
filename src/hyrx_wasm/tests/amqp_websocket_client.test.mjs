@@ -23,9 +23,9 @@ function method(classId, methodId, fields) {
 
 class BrokerSocket {
   static latest;
-  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false, closeOnQueueDeclare = false, dispatchToChannel2 = false, sendCancelOnConsume = false } = {}) {
+  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false, closeOnQueueDeclare = false, dispatchToChannel2 = false, sendCancelOnConsume = false, malformedStartTable = false } = {}) {
     this.url = url; this.protocols = protocols; this.protocol = '';
-    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.closeOnQueueDeclare = closeOnQueueDeclare; this.dispatchToChannel2 = dispatchToChannel2; this.sendCancelOnConsume = sendCancelOnConsume; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
+    this.readyState = 0; this.sent = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.closeOnQueueDeclare = closeOnQueueDeclare; this.dispatchToChannel2 = dispatchToChannel2; this.sendCancelOnConsume = sendCancelOnConsume; this.malformedStartTable = malformedStartTable; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
     BrokerSocket.latest = this;
   }
   open() { this.protocol = 'amqp'; this.readyState = 1; this.onopen?.(); }
@@ -35,7 +35,9 @@ class BrokerSocket {
     this.sent.push(bytes.slice());
     if (bytes.length === 8 && bytes[0] === 0x41) {
       const start = method(10, 10, w => {
-        w.u8(0); w.u8(9); w.raw(encodeFieldTable(new Map()));
+        w.u8(0); w.u8(9);
+        if (this.malformedStartTable) w.u32(0xffffffff);
+        else w.raw(encodeFieldTable(new Map()));
         w.longstr(this.mechanisms); w.longstr('en_US en_GB');
       });
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, 0, start));
@@ -462,6 +464,19 @@ test('WebSocket channel surfaces broker-initiated basic.cancel independently', a
   assert.equal(cancelOkSent, true);
   await channel.close();
   await client.close();
+});
+
+
+test('WebSocket client rejects oversized peer field-table length before allocation', async () => {
+  const MalformedBroker = class extends BrokerSocket {
+    constructor(url, protocols) { super(url, protocols, { malformedStartTable: true }); }
+  };
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: MalformedBroker });
+  const client = new AMQPWebSocketClient(transport, { username: 'guest', password: 'guest' });
+  const connecting = client.connect();
+  MalformedBroker.latest.open();
+  await assert.rejects(connecting, /Truncated AMQP method payload/);
+  assert.equal(client.state, 'failed');
 });
 
 test('WebSocket client refuses a server without SASL PLAIN', async () => {
