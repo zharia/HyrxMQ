@@ -8,7 +8,7 @@
 
 ## ABI inventory
 
-**Latest full-repository CI:** [#531081](https://github.com/zharia/HyrxMQ/actions/runs/53108101320), all four jobs passed. This run includes ABI-08 repeated zero-size allocation and invalid-delivery sentinels, ABI-09 lifecycle-first prefetch precedence, native/sanitizer/fuzz tests, actual-WASM soak/exhaustion and Chromium/Firefox/WebKit compatibility.
+**Latest full-repository CI:** [#531091](https://github.com/zharia/HyrxMQ/actions/runs/53109131585), all four jobs passed. This run includes ABI-08 repeated zero-size allocation and invalid-delivery sentinels, ABI-09 lifecycle-first prefetch precedence, native/sanitizer/fuzz tests, actual-WASM soak/exhaustion and Chromium/Firefox/WebKit compatibility.
 
 **Current remaining work:** finish only the residual per-export argument/error/lifecycle partitions explicitly listed in the ABI matrix; select the deployment browser/device/session/memory/concurrency envelope; and reopen broader allocation-failure interleaving only if a new allocation-bearing path or concrete invariant justifies it. The direct and exchange-routed six-position live-delivery allocation sweeps are qualified. The invariant-to-evidence review and component release disposition are recorded in [HYRXWASM_RELEASE_DISPOSITION.md](HYRXWASM_RELEASE_DISPOSITION.md).
 
@@ -88,7 +88,7 @@ The first run exposed two test-fixture issues: a raw string helper initially emi
 5. Reconcile every public invariant with test evidence and record exclusions.
 6. Review application-level idempotency, transaction boundaries and operational controls before any financial-message deployment decision.
 
-**Current disposition (1 January 2027):** the latest component qualification tranche passes full CI #531081. The documented finite failure and state-model evidence is green; residual per-export ABI partitions and deployment-owner decisions remain open. Do not claim exhaustive coverage, formal verification, crash-free operation, financial-sector certification or production financial-message readiness.
+**Current disposition (1 January 2027):** the latest component qualification tranche passes full CI #531091. The documented finite failure and state-model evidence is green; residual per-export ABI partitions and deployment-owner decisions remain open. Do not claim exhaustive coverage, formal verification, crash-free operation, financial-sector certification or production financial-message readiness.
 
 
 ## Maximum-capacity and maximum-payload tranche — implemented, awaiting CI
@@ -297,6 +297,11 @@ The 250,000-cycle soak completed in 1,885.0 ms with stable post-warm-up linear m
 The prior queued run [53107975750](https://github.com/zharia/HyrxMQ/actions/runs/53107975750) was superseded and cancelled when a later push triggered CI #531081; it is not a qualification pass. CI #531081 is the authoritative full-repository result for ABI-08/09.
 
 
-## ABI-10 — maximum boundary qualification increment — CI pending
+## ABI-10 — maximum boundary qualification increment — CI qualified
 
-The latest raw actual-WASM smoke tranche adds maximum prefetch acceptance/rejection, unknown nonzero consumer ownership checks, UINT64_MAX message ID round-trip, and the 16/17 metadata-header count boundary with atomic failure. Source commits: `6119f0c6aed71c28d25d5385492c56f2fd3dda12`, `60a9e18e04af63b65d6f1ec82764c6fb9766d2a5`, `8e77d7dcd0d4b5473620c57eedcb2a2dbde498aa`. Do not mark these cases qualified until the associated full-repository CI run passes.
+The latest raw actual-WASM smoke tranche adds maximum prefetch acceptance/rejection, unknown nonzero consumer ownership checks, UINT64_MAX message ID round-trip, and the 16/17 metadata-header count boundary with atomic failure. Source commits: `6119f0c6aed71c28d25d5385492c56f2fd3dda12`, `60a9e18e04af63b65d6f1ec82764c6fb9766d2a5`, `8e77d7dcd0d4b5473620c57eedcb2a2dbde498aa`. Full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585) passed all four jobs, qualifying these boundary assertions.
+
+
+## ABI-10 full-repository verification
+
+Full-repository CI [53109131585](https://github.com/zharia/HyrxMQ/actions/runs/53109131585) passed all four jobs. ABI-10 maximum prefetch, invalid nonzero consumer, UINT64_MAX message ID and 16/17-header boundary assertions passed in the actual-WASM smoke. The 250,000-cycle soak passed in 1,282.8 ms with 1,900,544 bytes stable post-warm-up memory; bounded exhaustion/recovery passed with 14 allocations and 7 reuse operations. This closes the new ABI-10 gate; the residual matrix cells remain explicit.
