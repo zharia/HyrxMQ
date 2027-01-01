@@ -661,6 +661,27 @@ struct WsServer:
                 return self.served - before
         raise "wss drive: " + String(budget) + " doses without a CLOSE"
 
+    # Diagnostic-only raw dose: unlike serve_one_frame(), this lets a
+    # failing close-code fixture surface the original AMQP/codec error rather
+    # than reducing it to SERVE_FAILED. The production path remains covered by
+    # every other row in this suite.
+    def step_raw(mut self, slot: Int) raises -> Int:
+        var rc = self.serving._serve_step(slot, False)
+        if rc == 1:
+            self.served += 1
+        return rc
+
+    def drive_raw(mut self, slot: Int, budget: Int) raises -> Int:
+        var before = self.served
+        var doses = 0
+        while doses < budget:
+            var rc = self.step_raw(slot)
+            print("WSS_CLOSE_RAW_RC=" + String(rc))
+            doses += 1
+            if rc < 0:
+                return self.served - before
+        raise "wss raw drive: " + String(budget) + " doses without a CLOSE"
+
     def published_count(mut self) -> Int:
         return self.serving.status().messages_published
 
@@ -1175,7 +1196,7 @@ def test_wss_close_codes() raises:
     upgrade_check(client, slot)
 
     check(server.step(slot) == 1, "the protocol-header dose dispatches")
-    var terminal_dispatches = server.drive(
+    var terminal_dispatches = server.drive_raw(
         slot, WSS_HANDSHAKE_FRAME_COUNT() + 2
     )
     check(
