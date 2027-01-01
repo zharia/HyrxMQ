@@ -33,6 +33,7 @@ NODE_RC=1
 JAVA_RC=1
 GO_BIN="${GO_INTEROP_BIN:-/tmp/go_interop}"
 GO_RC=1
+CAPACITY_RC=1
 BROKER_PID=""
 LOG="$(mktemp)"
 BROKER_LOG="$(mktemp)"
@@ -163,6 +164,19 @@ else
     GO_RC=$?
 fi
 
+# ---------------- queue-capacity fail-closed contract ----------------
+echo
+echo "== queue capacity rejection =="
+if command -v python3 >/dev/null 2>&1; then
+    HYRX_HOST=127.0.0.1 HYRX_PORT="$PORT" \
+    HYRX_USER="${HYRX_USER:-admin}" HYRX_PASS="${HYRX_PASS:-password}" \
+        timeout "$CLIENT_TIMEOUT" python3 "$INTEROP/pika_capacity_rejection.py"
+    CAPACITY_RC=$?
+else
+    echo "python3 not found"
+    CAPACITY_RC=127
+fi
+
 # ---------------- teardown + report ----------------
 cleanup
 trap - EXIT INT TERM
@@ -180,9 +194,11 @@ if [ "$GO_RC" -eq 0 ]; then gs=PASS; else gs=FAIL; fi
 printf '%-8s  %-4s  %s\n' "node" "$NODE_RC" "$ns"
 printf '%-8s  %-4s  %s\n' "java" "$JAVA_RC" "$js"
 printf '%-8s  %-4s  %s\n' "go" "$GO_RC" "$gs"
+if [ "$CAPACITY_RC" -eq 0 ]; then cs=PASS; else cs=FAIL; fi
+printf '%-8s  %-4s  %s\n' "capacity" "$CAPACITY_RC" "$cs"
 echo "===================================================="
 
-if [ "$NODE_RC" -eq 0 ] && [ "$JAVA_RC" -eq 0 ] && [ "$GO_RC" -eq 0 ]; then
+if [ "$NODE_RC" -eq 0 ] && [ "$JAVA_RC" -eq 0 ] && [ "$GO_RC" -eq 0 ] && [ "$CAPACITY_RC" -eq 0 ]; then
     echo "MULTI_INTEROP=PASS"
     exit 0
 fi
