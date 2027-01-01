@@ -217,30 +217,40 @@ export class AMQPEmbeddedChannel {
 
   declareExchange(name, type = 'direct', options = {}) {
     return this._operation(() => {
-      this._assertOptions(options, ['passive', 'durable', 'autoDelete', 'internal', 'noWait']);
-      if (name === '') this._fail(AMQP_REPLY.ACCESS_REFUSED, 'The default exchange is accessible only through basic.publish', 40, 10);
+      this._assertOptions(options, ['passive', 'durable', 'autoDelete', 'internal', 'noWait', 'arguments']);
+      if (typeof name !== 'string' || name === '') this._fail(AMQP_REPLY.ACCESS_REFUSED, 'The default exchange is accessible only through basic.publish', 40, 10);
       if (!['direct', 'fanout', 'topic', 'headers'].includes(type)) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, `Unsupported exchange type: ${type}`, 40, 10);
+      const args = fieldTable(options.arguments ?? new Map());
+      if (args.size) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Exchange declaration arguments are not yet supported by the embedded profile', 40, 10);
       if (options.passive) {
         if (!this.exchangeTypes.has(name) && !this.engine.hasExchange(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${name} does not exist`, 40, 10);
-        const existingType = this.exchangeTypes.get(name);
-        if (existingType && existingType !== type) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Passive exchange declaration has an inequivalent type', 40, 10);
+        const existing = this.connection.exchangeMetadata.get(name);
+        if (existing && existing.type !== type) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Passive exchange declaration has an inequivalent type', 40, 10);
         return { exchange: name };
       }
-      if (options.durable || options.autoDelete || options.internal || options.noWait) {
-        this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Durability, auto-delete, internal and no-wait exchange flags are outside the volatile embedded profile', 40, 10);
-      }
+      const requested = {
+        type, durable: options.durable === true, autoDelete: options.autoDelete === true,
+        internal: options.internal === true, arguments: args
+      };
       if (this.exchangeTypes.has(name) || this.engine.hasExchange(name)) {
-        const existingType = this.exchangeTypes.get(name);
-        if (existingType !== type) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Exchange redeclared with inequivalent or unknown type', 40, 10);
+        const existing = this.connection.exchangeMetadata.get(name);
+        if (!existing || existing.type !== requested.type || existing.durable !== requested.durable ||
+            existing.autoDelete !== requested.autoDelete || existing.internal !== requested.internal ||
+            !fieldTablesEqual(existing.arguments, requested.arguments)) {
+          this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Exchange redeclared with inequivalent type, durable, auto-delete, internal or arguments fields', 40, 10);
+        }
         return { exchange: name };
       }
       if (type === 'headers') {
         this.exchangeTypes.set(name, type);
         this.headersBindings.set(name, []);
-        return { exchange: name };
+      } else if (!this.engine.declareExchange(name, type)) {
+        this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Exchange declaration failed', 40, 10);
       }
-      if (!this.engine.declareExchange(name, type)) this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Exchange declaration failed', 40, 10);
-      this.exchangeTypes.set(name, type);
+      this.connection.exchangeMetadata.set(name, {
+        ...requested, predeclared: false, hadBinding: false
+      });
+      this.connection.exchangeBindings.set(name, []);
       return { exchange: name };
     });
   }
@@ -298,8 +308,9 @@ export class AMQPEmbeddedChannel {
       if (exchange === '') this._fail(AMQP_REPLY.ACCESS_REFUSED, 'The default exchange cannot be bound explicitly', 50, 20);
       this._assertQueueAccess(queue, 50, 20);
       if (options.noWait) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'No-wait binding is outside the embedded profile', 50, 20);
+      if (!this.engine.hasQueue(queue)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${queue} does not exist`, 50, 20);
+      if (!this.exchangeTypes.has(exchange) && !this.engine.hasExchange(exchange)) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${exchange} does not exist`, 50, 20);
       if (this.exchangeTypes.get(exchange) === 'headers') {
-        if (!this.engine.hasQueue(queue)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${queue} does not exist`, 50, 20);
         const args = fieldTable(options.arguments ?? new Map());
         const mode = args.get('x-match')?.value ?? 'all';
         if (mode !== 'all' && mode !== 'any' && !(mode instanceof Uint8Array && ['all', 'any'].includes(new TextDecoder().decode(mode)))) {
@@ -308,14 +319,25 @@ export class AMQPEmbeddedChannel {
         const bindings = this.headersBindings.get(exchange) ?? [];
         const duplicate = bindings.some(item => item.queue === queue && item.routingKey === routingKey &&
           item.arguments.size === args.size && [...args].every(([key, value]) => fieldValueEqual(value, item.arguments.get(key))));
-        if (!duplicate) bindings.push({ queue, routingKey, arguments: args });
+        if (!duplicate) {
+          bindings.push({ queue, routingKey, arguments: args });
+          const tracked = this.connection.exchangeBindings.get(exchange) ?? [];
+          tracked.push({ queue, routingKey, arguments: args });
+          this.connection.exchangeBindings.set(exchange, tracked);
+          const metadata = this.connection.exchangeMetadata.get(exchange);
+          if (metadata) metadata.hadBinding = true;
+        }
         this.headersBindings.set(exchange, bindings);
         return true;
       }
       if (hasUnsupportedArguments(options.arguments)) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Binding arguments require a headers exchange in the embedded profile', 50, 20);
-      if (!this.engine.bindQueue(queue, exchange, routingKey)) {
-        this._fail(AMQP_REPLY.NOT_FOUND, 'Queue or exchange not found, or binding already exists', 50, 20);
-      }
+      const tracked = this.connection.exchangeBindings.get(exchange) ?? [];
+      if (tracked.some(item => item.queue === queue && item.routingKey === routingKey && item.arguments.size === 0)) return true;
+      if (!this.engine.bindQueue(queue, exchange, routingKey)) this._fail(AMQP_REPLY.NOT_FOUND, 'Queue or exchange binding failed', 50, 20);
+      tracked.push({ queue, routingKey, arguments: new Map() });
+      this.connection.exchangeBindings.set(exchange, tracked);
+      const metadata = this.connection.exchangeMetadata.get(exchange);
+      if (metadata) metadata.hadBinding = true;
       return true;
     });
   }
@@ -332,12 +354,20 @@ export class AMQPEmbeddedChannel {
           item.arguments.size === args.size && [...args].every(([key, value]) => fieldValueEqual(value, item.arguments.get(key))));
         if (index < 0) this._fail(AMQP_REPLY.NOT_FOUND, 'Headers binding not found', 50, 50);
         bindings.splice(index, 1);
+        const tracked = this.connection.exchangeBindings.get(exchange) ?? [];
+        const trackedIndex = tracked.findIndex(item => item.queue === queue && item.routingKey === routingKey &&
+          fieldTablesEqual(item.arguments, args));
+        if (trackedIndex >= 0) tracked.splice(trackedIndex, 1);
+        this.connection._maybeAutoDeleteExchange(exchange);
         return true;
       }
       if (hasUnsupportedArguments(options.arguments)) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Argument-bearing unbind requires a headers exchange', 50, 50);
-      if (!this.engine.unbindQueue(queue, exchange, routingKey)) {
-        this._fail(AMQP_REPLY.NOT_FOUND, 'Binding, queue or exchange not found', 50, 50);
-      }
+      const tracked = this.connection.exchangeBindings.get(exchange) ?? [];
+      const index = tracked.findIndex(item => item.queue === queue && item.routingKey === routingKey);
+      if (index < 0) this._fail(AMQP_REPLY.NOT_FOUND, 'Binding, queue or exchange not found', 50, 50);
+      if (!this.engine.unbindQueue(queue, exchange, routingKey)) this._fail(AMQP_REPLY.NOT_FOUND, 'Binding, queue or exchange not found', 50, 50);
+      tracked.splice(index, 1);
+      this.connection._maybeAutoDeleteExchange(exchange);
       return true;
     });
   }
@@ -370,15 +400,12 @@ export class AMQPEmbeddedChannel {
   deleteExchange(name, options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['ifUnused', 'noWait']);
-      if (options.ifUnused || options.noWait) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Conditional and no-wait exchange deletion are outside the embedded profile', 40, 20);
       if (['', 'amq.direct', 'amq.fanout', 'amq.topic', 'amq.headers'].includes(name)) this._fail(AMQP_REPLY.ACCESS_REFUSED, 'Predeclared AMQP exchanges cannot be deleted', 40, 20);
-      if (this.exchangeTypes.get(name) === 'headers') {
-        this.headersBindings.delete(name);
-        this.exchangeTypes.delete(name);
-        return true;
-      }
-      if (this.engine.deleteExchange(name) < 0) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${name} does not exist`, 40, 20);
-      this.exchangeTypes.delete(name);
+      const metadata = this.connection.exchangeMetadata.get(name);
+      if (!metadata && !this.engine.hasExchange(name) && !this.exchangeTypes.has(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${name} does not exist`, 40, 20);
+      const bindingCount = this.connection.exchangeBindings.get(name)?.length ?? this.headersBindings.get(name)?.length ?? 0;
+      if (options.ifUnused && bindingCount > 0) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Exchange still has bindings', 40, 20);
+      this.connection._deleteExchangeInternal(name);
       return true;
     });
   }
