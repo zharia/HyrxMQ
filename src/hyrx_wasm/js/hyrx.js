@@ -35,8 +35,8 @@ export class HyrxEngine {
       const result = await WebAssembly.instantiate(bytes, { env: { memory } });
       candidateInstance = result.instance;
       if (typeof candidateInstance.exports.hyrx_abi_version !== 'function' ||
-          candidateInstance.exports.hyrx_abi_version() !== 0x00010002) {
-        throw new Error('Unsupported HyrxWASM ABI version (expected 1.2)');
+          candidateInstance.exports.hyrx_abi_version() !== 0x00010003) {
+        throw new Error('Unsupported HyrxWASM ABI version (expected 1.3)');
       }
       if (typeof candidateInstance.exports.hyrx_init !== 'function') {
         throw new Error('HyrxWASM artifact is missing hyrx_init');
@@ -171,7 +171,7 @@ export class HyrxEngine {
     const exBytes = this._encodeString(exchangeName, 'exchangeName');
     const payloadBytes = this._encodePayload(payload);
     const meta = this._encodeMetadata(metadata);
-    const total = rkBytes.length + 1 + exBytes.length + 1 + payloadBytes.length + meta.headerBytes.length;
+    const total = rkBytes.length + 1 + exBytes.length + 1 + payloadBytes.length + meta.headerBytes.length + meta.contentPropertiesBytes.length;
     const ptr = this._allocate(total);
     try {
       const view = new Uint8Array(exp.memory.buffer);
@@ -181,10 +181,13 @@ export class HyrxEngine {
       const payloadStart = off;
       view.set(payloadBytes, off); off += payloadBytes.length;
       const headersStart = off;
-      view.set(meta.headerBytes, off);
-      return exp.hyrx_publish_with_metadata(
+      view.set(meta.headerBytes, off); off += meta.headerBytes.length;
+      const propertiesStart = off;
+      view.set(meta.contentPropertiesBytes, off);
+      return exp.hyrx_publish_with_envelope(
         ptr, payloadStart, payloadBytes.length, ptr + rkBytes.length + 1,
-        meta.messageId, headersStart, meta.headerBytes.length
+        meta.messageId, headersStart, meta.headerBytes.length,
+        propertiesStart, meta.contentPropertiesBytes.length
       );
     } finally {
       exp.hyrx_free(ptr);
@@ -198,7 +201,7 @@ export class HyrxEngine {
     const qnBytes = this._encodeString(queueName, 'queueName');
     const payloadBytes = this._encodePayload(payload);
     const meta = this._encodeMetadata(metadata);
-    const total = rkBytes.length + 1 + qnBytes.length + 1 + payloadBytes.length + meta.headerBytes.length;
+    const total = rkBytes.length + 1 + qnBytes.length + 1 + payloadBytes.length + meta.headerBytes.length + meta.contentPropertiesBytes.length;
     const ptr = this._allocate(total);
     try {
       const view = new Uint8Array(exp.memory.buffer);
@@ -208,10 +211,13 @@ export class HyrxEngine {
       const payloadStart = off;
       view.set(payloadBytes, off); off += payloadBytes.length;
       const headersStart = off;
-      view.set(meta.headerBytes, off);
-      return exp.hyrx_publish_to_queue_with_metadata(
+      view.set(meta.headerBytes, off); off += meta.headerBytes.length;
+      const propertiesStart = off;
+      view.set(meta.contentPropertiesBytes, off);
+      return exp.hyrx_publish_to_queue_with_envelope(
         ptr, payloadStart, payloadBytes.length, ptr + rkBytes.length + 1,
-        meta.messageId, headersStart, meta.headerBytes.length
+        meta.messageId, headersStart, meta.headerBytes.length,
+        propertiesStart, meta.contentPropertiesBytes.length
       );
     } finally {
       exp.hyrx_free(ptr);
@@ -244,7 +250,7 @@ export class HyrxEngine {
     const consumer = this._toUint64(consumerId, 'consumerId');
     const tag = this._toUint64(deliveryTag, 'deliveryTag');
     const size = exp.hyrx_payload_size(consumer, tag);
-    if (size < 0) throw new Error('Invalid or unavailable delivery');
+    if (size === 0xffffffff) throw new Error('Invalid or unavailable delivery');
     if (size === 0) return new Uint8Array(0);
 
     const bufPtr = this._allocate(size);
@@ -285,42 +291,54 @@ export class HyrxEngine {
     const consumer = this._toUint64(consumerId, 'consumerId');
     const tag = this._toUint64(deliveryTag, 'deliveryTag');
     const payloadSize = exp.hyrx_payload_size(consumer, tag);
-    if (payloadSize < 0) throw new Error('Invalid or unavailable delivery');
+    if (payloadSize === 0xffffffff) throw new Error('Invalid or unavailable delivery');
 
     const messageId = BigInt.asUintN(64, exp.hyrx_delivery_message_id(consumer, tag));
     const deliveryCount = exp.hyrx_delivery_count(consumer, tag);
     if (deliveryCount === 0) throw new Error('Invalid or unavailable delivery');
     const headerSize = exp.hyrx_delivery_headers_size(consumer, tag);
-    if (headerSize < 0) throw new Error('Invalid or unavailable delivery');
+    if (headerSize === 0xffffffff) throw new Error('Invalid or unavailable delivery');
 
     const headers = new Map();
-    if (headerSize === 0) return { messageId, deliveryCount, headers };
-
-    const ptr = this._allocate(headerSize);
-    try {
-      const written = exp.hyrx_read_delivery_headers(consumer, tag, ptr, headerSize);
-      if (written !== headerSize) throw new Error('Incomplete message-header read');
-      const bytes = new Uint8Array(exp.memory.buffer.slice(ptr, ptr + written));
-      const decoder = new TextDecoder('utf-8', { fatal: true });
-      let offset = 0;
-      while (offset < bytes.length) {
-        let keyEnd = offset;
-        while (keyEnd < bytes.length && bytes[keyEnd] !== 0) keyEnd++;
-        if (keyEnd === bytes.length) throw new Error('Malformed message-header key encoding');
-        const key = decoder.decode(bytes.subarray(offset, keyEnd));
-        offset = keyEnd + 1;
-
-        let valueEnd = offset;
-        while (valueEnd < bytes.length && bytes[valueEnd] !== 0) valueEnd++;
-        if (valueEnd === bytes.length) throw new Error('Malformed message-header value encoding');
-        const value = decoder.decode(bytes.subarray(offset, valueEnd));
-        offset = valueEnd + 1;
-        headers.set(key, value);
+    if (headerSize > 0) {
+      const ptr = this._allocate(headerSize);
+      try {
+        const written = exp.hyrx_read_delivery_headers(consumer, tag, ptr, headerSize);
+        if (written !== headerSize) throw new Error('Incomplete message-header read');
+        const bytes = new Uint8Array(exp.memory.buffer.slice(ptr, ptr + written));
+        const decoder = new TextDecoder('utf-8', { fatal: true });
+        let offset = 0;
+        while (offset < bytes.length) {
+          let keyEnd = offset;
+          while (keyEnd < bytes.length && bytes[keyEnd] !== 0) keyEnd++;
+          if (keyEnd === bytes.length) throw new Error('Malformed message-header key encoding');
+          const key = decoder.decode(bytes.subarray(offset, keyEnd));
+          offset = keyEnd + 1;
+          let valueEnd = offset;
+          while (valueEnd < bytes.length && bytes[valueEnd] !== 0) valueEnd++;
+          if (valueEnd === bytes.length) throw new Error('Malformed message-header value encoding');
+          const value = decoder.decode(bytes.subarray(offset, valueEnd));
+          offset = valueEnd + 1;
+          headers.set(key, value);
+        }
+      } finally {
+        exp.hyrx_free(ptr);
       }
-      return { messageId, deliveryCount, headers };
-    } finally {
-      exp.hyrx_free(ptr);
     }
+    const contentPropertiesSize = exp.hyrx_delivery_content_properties_size(consumer, tag);
+    if (contentPropertiesSize === 0xffffffff) throw new Error('Invalid or unavailable delivery');
+    let contentProperties = new Uint8Array(0);
+    if (contentPropertiesSize > 0) {
+      const ptr = this._allocate(contentPropertiesSize);
+      try {
+        const written = exp.hyrx_read_delivery_content_properties(consumer, tag, ptr, contentPropertiesSize);
+        if (written !== contentPropertiesSize) throw new Error('Incomplete AMQP content-property read');
+        contentProperties = new Uint8Array(exp.memory.buffer.slice(ptr, ptr + written));
+      } finally {
+        exp.hyrx_free(ptr);
+      }
+    }
+    return { messageId, deliveryCount, headers, contentProperties };
   }
 
   /// Get engine statistics.
@@ -452,7 +470,15 @@ export class HyrxEngine {
       headerBytes.set(keyBytes, offset); offset += keyBytes.length; headerBytes[offset++] = 0;
       headerBytes.set(valueBytes, offset); offset += valueBytes.length; headerBytes[offset++] = 0;
     }
-    return { messageId, headerBytes };
+    const rawProperties = metadata.contentProperties ?? new Uint8Array(0);
+    let contentPropertiesBytes;
+    if (rawProperties instanceof Uint8Array) contentPropertiesBytes = rawProperties.slice();
+    else if (rawProperties instanceof ArrayBuffer) contentPropertiesBytes = new Uint8Array(rawProperties.slice(0));
+    else if (ArrayBuffer.isView(rawProperties)) {
+      contentPropertiesBytes = new Uint8Array(rawProperties.buffer, rawProperties.byteOffset, rawProperties.byteLength).slice();
+    } else throw new TypeError('metadata.contentProperties must be binary');
+    if (contentPropertiesBytes.length > 1024 * 1024) throw new RangeError('content properties exceed the 1 MiB HyrxWASM limit');
+    return { messageId, headerBytes, contentPropertiesBytes };
   }
 
   _safeNumber(value, label) {
