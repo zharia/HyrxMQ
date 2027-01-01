@@ -121,7 +121,10 @@ def run_case(
         }
         method_ids = {r.get("correlation_id") for r in method_records}
         assert accepted_ids & method_ids, "protocol method events lost connection correlation"
-        assert all("class_id" in r and "method_id" in r for r in method_records)
+        assert all(
+            "class_id" in r.get("fields", {}) and "method_id" in r.get("fields", {})
+            for r in method_records
+        ), "protocol method coordinates missing from nested fields object"
     else:
         assert not method_records, f"{level} threshold failed to filter DEBUG method events"
     return records
