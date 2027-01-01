@@ -69,6 +69,61 @@ def test_from_lines_and_comments() raises:
     check((cfg.vhost == "/prod"), "from_lines vhost")
 
 
+def test_versioned_config_lines() raises:
+    var lines = List[String]()
+    lines.append("# HyrxMQ config schema")
+    lines.append("config_version = 1")
+    lines.append("port = 5678")
+    lines.append("listen_host = 127.0.0.1")
+    lines.append("max_connections = 64")
+    var cfg = HyrxMQConfig.from_versioned_lines(lines^)
+    check(cfg.port == 5678, "versioned config port")
+    check(cfg.listen_host == "127.0.0.1", "versioned config host")
+    check(cfg.max_connections == 64, "versioned config connection limit")
+    check(cfg.frame_max == 131072, "versioned config preserves defaults")
+
+
+def test_versioned_config_rejects_missing_or_unknown_schema() raises:
+    var missing = List[String]()
+    missing.append("port = 5678")
+    var missing_raised = False
+    try:
+        _ = HyrxMQConfig.from_versioned_lines(missing^)
+    except:
+        missing_raised = True
+    check(missing_raised, "version marker is mandatory")
+
+    var unsupported = List[String]()
+    unsupported.append("config_version = 2")
+    unsupported.append("port = 5678")
+    var version_raised = False
+    try:
+        _ = HyrxMQConfig.from_versioned_lines(unsupported^)
+    except:
+        version_raised = True
+    check(version_raised, "unsupported config schema version is rejected")
+
+    var duplicate = List[String]()
+    duplicate.append("config_version = 1")
+    duplicate.append("config_version = 1")
+    var duplicate_raised = False
+    try:
+        _ = HyrxMQConfig.from_versioned_lines(duplicate^)
+    except:
+        duplicate_raised = True
+    check(duplicate_raised, "duplicate config version marker is rejected")
+
+    var unknown = List[String]()
+    unknown.append("config_version = 1")
+    unknown.append("mystery_setting = true")
+    var unknown_raised = False
+    try:
+        _ = HyrxMQConfig.from_versioned_lines(unknown^)
+    except:
+        unknown_raised = True
+    check(unknown_raised, "versioned config rejects unknown settings")
+
+
 def test_bad_int_raises() raises:
     var lines = List[String]()
     lines.append("port = notanumber")
@@ -146,6 +201,8 @@ def main() raises:
     test_parse_invalid_raises()
     test_from_key_values()
     test_from_lines_and_comments()
+    test_versioned_config_lines()
+    test_versioned_config_rejects_missing_or_unknown_schema()
     test_bad_int_raises()
     test_validate()
     test_storage_backends_are_out_of_scope()
