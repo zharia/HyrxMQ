@@ -84,6 +84,9 @@ jobs:
       - name: Verify volatile-only configuration contract
         run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase7/config_test.mojo
 
+      - name: Validate product qualification filter script
+        run: bash -n scripts/test_group.sh
+
       - name: Verify credential-file rotation without restart
         run: PYTHONPATH="$(python -c 'import site; print(site.getsitepackages()[0])')" pixi run python scripts/interop/credential_rotation_probe.py
 
@@ -220,6 +223,52 @@ jobs:
 
       - name: Verify authenticated AMQP user_id binding over live TCP
         run: python tests/interop/authenticated_identity_probe.py
+
+      - name: Publish transient state for restart-boundary qualification
+        run: |
+          python - <<'PY'
+          import pika
+          c = pika.BlockingConnection(pika.ConnectionParameters(
+              "127.0.0.1", 5673,
+              credentials=pika.PlainCredentials("admin", "ci-test-only-credential"),
+              connection_attempts=10, retry_delay=1, socket_timeout=5))
+          ch = c.channel()
+          ch.queue_declare(queue="volatile-restart-contract", durable=False)
+          ch.basic_publish(exchange="", routing_key="volatile-restart-contract", body=b"volatile-only")
+          c.close()
+          PY
+
+      - name: Restart broker and wait for volatile state reset
+        run: |
+          docker restart hyrxmq-mvp-ci
+          for attempt in $(seq 1 60); do
+            state="$(docker inspect --format='{{.State.Health.Status}}' hyrxmq-mvp-ci)"
+            [ "$state" = healthy ] && exit 0
+            [ "$state" = unhealthy ] && docker logs hyrxmq-mvp-ci && exit 1
+            sleep 2
+          done
+          docker logs hyrxmq-mvp-ci
+          exit 1
+
+      - name: Verify broker state is empty after restart
+        run: |
+          python - <<'PY'
+          import pika
+          c = pika.BlockingConnection(pika.ConnectionParameters(
+              "127.0.0.1", 5673,
+              credentials=pika.PlainCredentials("admin", "ci-test-only-credential"),
+              connection_attempts=10, retry_delay=1, socket_timeout=5))
+          ch = c.channel()
+          try:
+              ch.queue_declare(queue="volatile-restart-contract", passive=True)
+          except pika.exceptions.ChannelClosedByBroker as exc:
+              assert exc.reply_code == 404, (exc.reply_code, exc.reply_text)
+              print("VOLATILE_STATE_RESET=PASS")
+          else:
+              raise AssertionError("broker state survived process restart")
+          c.close()
+          PY
+
 
       - name: Qualify live silent-peer heartbeat expiry
         env:
