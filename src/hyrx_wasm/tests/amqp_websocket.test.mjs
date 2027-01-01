@@ -74,6 +74,22 @@ test('AMQP frame stream schedules heartbeat frames at half the negotiated interv
   assert.equal(stream2.heartbeatTimer, null);
 });
 
+
+test('AMQP heartbeat monitoring begins only after connection.open-ok', async () => {
+  const transport = new AMQPWebSocketTransport('wss://broker.example/ws', { WebSocketImpl: FakeWebSocket });
+  const stream = new AMQPWebSocketFrameStream(transport);
+  const connecting = stream.connect();
+  const socket = FakeWebSocket.latest;
+  socket.open('amqp');
+  await connecting;
+  stream.startHeartbeat(1);
+  await new Promise(resolve => setTimeout(resolve, 2200));
+  assert.equal(stream.state, 'open', 'monitoring must not time out before connection.open-ok');
+  stream.startHeartbeatMonitoring();
+  await new Promise(resolve => setTimeout(resolve, 2200));
+  assert.equal(stream.state, 'closed', 'missing inbound heartbeats must time out after monitoring begins');
+});
+
 test('RFC 7395 transport requires secure URL and AMQP subprotocol', () => {
   assert.throws(() => new AMQPWebSocketTransport('ws://broker.example/ws', { WebSocketImpl: FakeWebSocket }), /requires wss/);
   assert.throws(() => new AMQPWebSocketTransport('wss://broker.example/ws', {
