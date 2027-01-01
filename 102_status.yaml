@@ -72,6 +72,13 @@ verification:
     volatile_restart_state_reset: passed
     product_qualification_filter_syntax: passed
     hyrxwasm_extended_soak: passed
+  latest_reconnect_churn:
+    harness: scripts/interop/restart_reconnect_churn.py
+    workflow: .github/workflows/hyrx-reconnect-churn.yml
+    cycles: 10
+    client: pika 1.4.4
+    qualification_status: pending
+    note: "Harness and workflow committed; do not report PASS until the GitHub Actions run succeeds."
 
 evidence:
   tests:
