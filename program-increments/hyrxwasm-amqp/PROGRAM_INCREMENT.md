@@ -523,7 +523,7 @@ The native queue and engine now expose a ready-message purge operation. It remov
 
 The embedded facade now includes headers-exchange routing with typed x-match=all|any binding arguments; AMQP field-table keys follow short-string semantics (255 UTF-8 octets, embedded NUL preserved) rather than an invented identifier grammar. Queue purge is implemented in the native queue/engine and exposed through ABI 1.4. It removes ready inbox/outbox messages and leaves in-flight deliveries intact.
 
-The embedded channel now assigns channel-scoped delivery tags and maps them to engine consumer deliveries. It supports basic.get, no-ack delivery settlement, exclusive consumers, per-consumer and channel-global prefetch-count limits, multi-ack, basic.nack/requeue and basic.recover(requeue=true). Publisher confirms are synchronous in-process acknowledgements; mandatory unroutable publishes return the original message and properties with NO_ROUTE. Transactions, requeue=false/dead-letter handling, no-local, byte-based QoS, full declaration argument equivalence and durable recovery remain incomplete.
+The embedded channel now assigns channel-scoped delivery tags and maps them to engine consumer deliveries. It supports basic.get, no-ack delivery settlement, exclusive consumers, per-consumer and channel-global prefetch-count limits, multi-ack, basic.nack/requeue and basic.recover(requeue=true). Publisher confirms are synchronous in-process acknowledgements; mandatory unroutable publishes return the original message and properties with NO_ROUTE. Transactions, dead-letter exchange routing, no-local, byte-based QoS, full declaration argument equivalence and durable recovery remain incomplete.
 
 ### M7 remote operation subset
 
@@ -571,3 +571,8 @@ The PI is **not complete**. The implementation has advanced materially beyond th
 ### M7 per-channel asynchronous event dispatch
 
 The WebSocket client now maintains separate per-channel queues and predicates for asynchronous Basic deliver, return, cancel, ack and nack frames, distinct from request/response RPC frames and content header/body frames. Events can arrive while another method is awaiting its reply without corrupting that RPC. Broker-initiated channel/connection closes are acknowledged and mapped to scoped AMQP errors. A two-channel interleaving test verifies that a cancel event on one channel does not consume another channel's event.
+
+
+### M3 reject/discard semantics
+
+Embedded basic.reject and basic.nack now implement both requeue=true and discard/requeue=false, including multiple negative acknowledgement and delivery-tag-zero semantics. Native engine discard is used for the non-requeue path. Dead-letter exchange routing remains outside the implemented profile.
