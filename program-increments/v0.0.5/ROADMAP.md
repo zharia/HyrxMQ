@@ -323,7 +323,7 @@ and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions
   listener, runs Node `amqplib`, RabbitMQ Java, Go `amqp091-go`, Pika
   content/get and asynchronous push probes, a Docker-backed Pika lifecycle
   suite, mTLS, heartbeat, restart and in-flight disconnect probes.
-- **Current evidence:** [run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610)
+- **Current evidence:** [run #169](https://github.com/zharia/HyrxMQ/actions/runs/53193330767)
   completed all steps. Pika, Node, Java and Go passed the advertised AMQP
   subset, mTLS with server validation and required client certificates, QoS
   prefetch, nack/reject requeue, transactions, multiple consumers, 2s/5.5s
@@ -349,7 +349,7 @@ and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions
   `amqplib`, RabbitMQ Java and Go `amqp091-go` each passed three broker
   replacements, topology-loss (404) assertions and a complete fresh-connection
   client suite after each replacement.
-- **Connection-only failure:** repeated in [interop run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610),
+- **Connection-only failure:** repeated in [interop run #169](https://github.com/zharia/HyrxMQ/actions/runs/53193330767),
   all four clients also passed the separate unacknowledged-in-flight delivery
   test after a dropped connection without broker restart; the same body was
   requeued and redelivered with `redelivered=true`.
@@ -400,7 +400,7 @@ out of scope.
 
 ## v0.0.5 engineering exit criteria
 
-**Status update — 1 January 2027:** M2.1–M2.3 and M3.1–M3.3 remain closed within their stated scopes; M4.3 is implemented and measured on its owning workstream. M5.2 stdout logging, redaction, lifecycle, method and selected broker-operation correlation passed in interop #160. M6.1's advertised four-client feature subset and M6.2 manual reconnect/in-flight redelivery are qualified in run #160; Pika's ten broker-restart cycles passed again in churn #49. The bounded backpressure/failure suite passed in stress #42, including consumer-owner isolation and exact message accounting. Kubernetes #76 passed the 1.36.8/1.37.0/1.38.0 matrix and image/source security scan threshold. M1.1 persistence/storage evidence is retired and excluded. Production PR0–PR6 remain separately gated by the production release path; owner approval, CVE reachability/exception decisions, capacity-envelope approval and published release artefacts remain outstanding. TLS blocked-read process termination is now qualified in [multi-client run #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610); this is immediate volatile-process exit, not graceful TLS close-notify or queue draining. A versioned configuration file and validation-only listener command are now implemented and wired into fast CI; configuration acceptance, including live-listener port precedence, passed in [fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430); the refined test harness passed in [fast CI #707](https://github.com/zharia/HyrxMQ/actions/runs/53193330768).
+**Status update — 1 January 2027:** M2.1–M2.3 and M3.1–M3.3 remain closed within their stated scopes; M4.3 is implemented and measured on its owning workstream. M5.2 stdout logging, redaction, lifecycle, method and selected broker-operation correlation passed in interop #169. M6.1's advertised four-client feature subset and M6.2 manual reconnect/in-flight redelivery are qualified in run #169; Pika's ten broker-restart cycles passed again in churn #49. The bounded backpressure/failure suite passed in stress #42, including consumer-owner isolation and exact message accounting. Kubernetes #76 passed the 1.36.8/1.37.0/1.38.0 matrix and image/source security scan threshold. M1.1 persistence/storage evidence is retired and excluded. Production PR0–PR6 remain separately gated by the production release path; owner approval, CVE reachability/exception decisions, capacity-envelope approval and published release artefacts remain outstanding. TLS blocked-read process termination is now qualified in [multi-client run #169](https://github.com/zharia/HyrxMQ/actions/runs/53193330767); this is immediate volatile-process exit, not graceful TLS close-notify or queue draining. A versioned configuration file and validation-only listener command are now implemented and wired into fast CI; configuration acceptance, including live-listener port precedence, passed in [fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430); the refined test harness passed in [fast CI #707](https://github.com/zharia/HyrxMQ/actions/runs/53193330768).
 
 - [x] M1.1 persistence/storage qualification — RETIRED as out of scope. This
   checkbox records scope disposition only; it does not assert that persistence
@@ -410,7 +410,7 @@ out of scope.
 - [x] M3 protocol behaviour remains regression-clean within the supported
   protocol contract (M3.1–M3.3 evidence above).
 - [x] M5.2 stdout logging, redaction, lifecycle, method and selected
-  broker-operation correlation passed in [interop #160](https://github.com/zharia/HyrxMQ/actions/runs/53190937610). The operator retention model is documented; M5.1 is explicitly deferred.
+  broker-operation correlation passed in [interop #169](https://github.com/zharia/HyrxMQ/actions/runs/53193330767). The operator retention model is documented; M5.1 is explicitly deferred.
 - [x] M6.1 machine-readable client-feature matrix for the advertised subset is
   complete for the first-release advertised subset and passed in [interop
   #127](https://github.com/zharia/HyrxMQ/actions/runs/53184590968); automatic
