@@ -73,16 +73,16 @@ verification:
     product_qualification_filter_syntax: passed
     hyrxwasm_extended_soak: passed
   latest_fast_ci:
-    workflow_run: 53131110036
-    workflow_run_number: 517
+    workflow_run: 53131732676
+    workflow_run_number: 521
     conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53131110036
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53131732676
     broker_build_and_router_regression: passed
     hyrxwasm_native_module_and_extended_soak: passed
     browser_compatibility_chromium_firefox_webkit: passed
-    includes: "Pixi runtime-library and obsolete-volume corrections; Java interop counter correction."
-    previous_successful_run: 53129977664
-    previous_successful_run_number: 514
+    includes: "Pixi runtime-library and obsolete-volume corrections; Node/Java/Go/Pika QoS and get probe updates."
+    previous_successful_run: 53131110036
+    previous_successful_run_number: 517
   latest_reconnect_churn:
     harness: scripts/interop/restart_reconnect_churn.py
     workflow: .github/workflows/hyrx-reconnect-churn.yml
@@ -97,18 +97,20 @@ verification:
     evidence_report: program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md
   latest_client_matrix:
     workflow: .github/workflows/hyrx-client-interop.yml
-    workflow_run: 53131121997
-    workflow_run_number: 6
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53131121997
+    workflow_run: 53131732794
+    workflow_run_number: 10
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53131732794
     clients: [pika, amqplib, rabbitmq-java-client, amqp091-go]
-    qualification_status: baseline_pass
+    qualification_status: expanded_baseline_pass
     initial_run: 53130494036
     initial_run_conclusion: failure
     initial_failure: "Listener could not load build/libflare_tls.so; fixed in pixi.toml listener task."
     java_report_counter_fix: 041d88765a7bfc2bf99ced81d2ef73aacaf5f71c
-    prior_baseline_run: 53130865452
+    previous_baseline_run: 53131121997
+    all_clients_basic_get: pass
+    all_clients_qos_method_acceptance: pass
     pika_async_push: pass
-    followup_note: "Node, Java, Go, Pika content and Pika asynchronous-push suites all passed; feature-complete matrix still requires per-client feature cells."
+    followup_note: "Node, Java, Go and Pika content/get/QoS-method suites all passed; QoS enforcement, TLS, nack/requeue, transactions, per-client heartbeat and cross-client churn remain open."
 
 evidence:
   tests:
