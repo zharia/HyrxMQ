@@ -123,22 +123,66 @@ def main():
         record("untrusted issuer is rejected", rejected, detail)
 
         # OpenSSL must reject an expired server leaf even when it is
-        # presented with a matching trust anchor and hostname. This is a
-        # dedicated negative test for X.509 time-validity verification.
+        # signed by the trusted CA and has the expected hostname. Generate
+        # explicit historical validity dates with openssl ca; openssl req's
+        # -days option rejects negative values on current OpenSSL releases.
         expired_cert = os.path.join(workdir, "expired-server.pem")
         expired_key = os.path.join(workdir, "expired-server-key.pem")
+        expired_csr = os.path.join(workdir, "expired-server.csr")
+        ca_config = os.path.join(workdir, "expired-server-ca.cnf")
+        ca_index = os.path.join(workdir, "expired-server-ca-index.txt")
+        ca_serial = os.path.join(workdir, "expired-server-ca-serial")
+        ca_newcerts = os.path.join(workdir, "expired-server-ca-newcerts")
         try:
+            os.makedirs(ca_newcerts, exist_ok=True)
+            with open(ca_index, "w"):
+                pass
+            with open(ca_serial, "w") as serial_file:
+                serial_file.write("2000" + chr(10))
+            with open(ca_config, "w") as config:
+                config.write(
+                    chr(10).join([
+                        "[ca]",
+                        "default_ca = CA_default",
+                        "[CA_default]",
+                        "dir = " + workdir,
+                        "database = " + ca_index,
+                        "new_certs_dir = " + ca_newcerts,
+                        "certificate = " + cert_path,
+                        "private_key = " + key_path,
+                        "serial = " + ca_serial,
+                        "default_md = sha256",
+                        "default_days = 365",
+                        "policy = policy_any",
+                        "unique_subject = no",
+                        "copy_extensions = copy",
+                        "[policy_any]",
+                        "commonName = supplied",
+                        "[server_ext]",
+                        "basicConstraints=critical,CA:FALSE",
+                        "keyUsage=critical,digitalSignature,keyEncipherment",
+                        "extendedKeyUsage=serverAuth",
+                        "subjectAltName=DNS:localhost",
+                    ]) + chr(10)
+                )
             subprocess.run(
-                ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
-                 "-keyout", expired_key, "-out", expired_cert, "-days", "-1",
+                ["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
+                 "-keyout", expired_key, "-out", expired_csr,
                  "-subj", "/CN=localhost",
                  "-addext", "subjectAltName=DNS:localhost"],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            subprocess.run(
+                ["openssl", "ca", "-batch", "-notext", "-config", ca_config,
+                 "-in", expired_csr, "-out", expired_cert,
+                 "-startdate", "20200101000000Z", "-enddate", "20200102000000Z",
+                 "-extensions", "server_ext"],
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
             stop_broker(proc)
             proc = None
             proc, _ = start_broker(expired_cert, expired_key, verify_peer="false")
-            expired_client = ssl.create_default_context(cafile=expired_cert)
+            expired_client = ssl.create_default_context(cafile=cert_path)
             expired_client.check_hostname = True
             rejected = False
             detail = "connection completed without certificate-time rejection"
