@@ -60,7 +60,7 @@ runtime, with which ports, security policy and operational limits.
 - [x] PVC/storage requirements excluded by product scope; no durable backend or persistent volume is required (DP-03/DP-05 superseded).
 - [x] Pass process-level CI proving production boot rejects missing credentials
   and the built-in `admin/password` credential (DP-04); reverified in
-  [fast CI #642](https://github.com/zharia/HyrxMQ/actions/runs/53176148212).
+  [fast CI #652](https://github.com/zharia/HyrxMQ/actions/runs/53180640511).
 - [x] Require immutable `image@sha256:<digest>` references in the release
   renderer and reject mutable tags; verified in Kubernetes [run #45](https://github.com/zharia/HyrxMQ/actions/runs/53174570566).
 - [ ] Build and publish the actual versioned application image digest with
@@ -96,18 +96,18 @@ security posture.
 
 - [x] Audit the implemented SASL identity binding, per-user vhost isolation and
   configure/write/read authorization at AMQP entry points; ACL and authentication
-  rate-limit regressions passed in [fast CI #642](https://github.com/zharia/HyrxMQ/actions/runs/53176148212).
+  rate-limit regressions passed in [fast CI #652](https://github.com/zharia/HyrxMQ/actions/runs/53180640511).
 - [x] Qualify TLS server validation and positive mTLS client-certificate use
   for Pika, Node, Java and Go, with negative wrong-hostname/untrusted-issuer
-  and required-client-certificate checks ([interop #118](https://github.com/zharia/HyrxMQ/actions/runs/53176155148), [fast CI #642](https://github.com/zharia/HyrxMQ/actions/runs/53176148212)).
+  and required-client-certificate checks ([interop #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475), [fast CI #652](https://github.com/zharia/HyrxMQ/actions/runs/53180640511)).
 - [ ] Define the production trust-store, expiry/not-yet-valid, revocation,
   renewal and rotation policy. TLS certificates are restart/redeploy-required;
   SIGHUP currently reloads credentials only.
 - [x] Verify structured log output and conservative redaction do not emit the
-  probe secret; runtime check passed in interop [run #118](https://github.com/zharia/HyrxMQ/actions/runs/53176155148). Process arguments and diagnostic bundles must continue to exclude secret material.
+  probe secret; runtime check passed in interop [run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475). Process arguments and diagnostic bundles must continue to exclude secret material.
 - [x] Qualify the implemented authentication-rate, ACL, frame/message parser,
   field-table, stateful method-sequence and AMQP service fuzz regressions in
-  [fast CI #642](https://github.com/zharia/HyrxMQ/actions/runs/53176148212).
+  [fast CI #652](https://github.com/zharia/HyrxMQ/actions/runs/53180640511).
 - [x] Qualify bounded live queue/consumer failure behaviour: queue-capacity
   rejection, 8-consumer cancellation with exact ownership/requeue semantics,
   exact message accounting, slow-consumer drain, 100 reconnects and 50
@@ -135,7 +135,7 @@ configuration and stop the broker predictably.
   if a later release profile advertises multi-tier operation.
 - [x] Structured JSON records, validated severity filtering, stdout emission,
   escaping and conservative secret redaction are implemented. Runtime probes
-  verify the sink and redaction in [interop run #41](https://github.com/zharia/HyrxMQ/actions/runs/53146897758).
+  verify the sink and redaction in [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475).
 - [x] Connection lifecycle events (accepted/refused/closed) carry the stable
   connection ID; the runtime probe verifies accept/close correlation.
 - [x] Container-runtime/journald collection and rotation are the supported
@@ -148,7 +148,7 @@ configuration and stop the broker predictably.
 - [x] Basic Prometheus and JSON status formatters expose broker health,
   queue/consumer counts, message counters, listener connection/error counters,
   buffer-pool statistics and publish/consume fixed-bucket histograms. The
-  Prometheus cumulative-bucket contract is regression-tested in fast CI #536.
+  Prometheus cumulative-bucket contract is regression-tested in fast CI #652.
 - [ ] Verify metrics cover broker health, connections, channels, queues,
   consumers, message rates, unacked/delayed messages, resource pressure,
   in-memory resource pressure, lifecycle events and protocol errors.
@@ -159,12 +159,12 @@ configuration and stop the broker predictably.
   TCP/UDS shutdown closes live peers and releases session state.
 - [x] Active plaintext TCP peer shutdown exits within three seconds with
   peer EOF, tested by `scripts/interop/shutdown_probe.py` in
-  [interop run #41](https://github.com/zharia/HyrxMQ/actions/runs/53146897758).
+  [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475).
 - [ ] Qualify the TLS serial-read shutdown path; a stalled TLS read can still
   delay signal polling. Shutdown does not preserve volatile queued or unacked
   messages.
 - [x] Credential-file SIGHUP reload passed the live credential-rotation probe
-  in [fast CI #536](https://github.com/zharia/HyrxMQ/actions/runs/53141815376).
+  in [fast CI #652](https://github.com/zharia/HyrxMQ/actions/runs/53180640511).
   TLS certificate hot reload is not provided.
 - [x] Define and qualify bounded plaintext TCP shutdown: finish the current
   bounded serving dose, stop accepting, close active peers, release session
@@ -190,13 +190,16 @@ envelope report.
 **Outcome:** supported clients behave consistently across the documented
 AMQP contract, including failure and reconnect.
 
-- [ ] Complete the feature matrix for Pika, amqplib, RabbitMQ Java client
-  and amqp091-go. Transactions and multiple consumers are PASS for all four;
-  Pika confirms/mandatory returns PASS; per-client 2s heartbeat/5.5s idle PASS;
-  Node/Java/Go manual reconnect after three process replacements each PASS in
-  [run #53](https://github.com/zharia/HyrxMQ/actions/runs/53148907270).
-  TLS/mTLS using each client library, automatic recovery and in-flight unacked
-  disconnect semantics remain NOT PROVEN.
+- [x] Complete and retain the feature matrix for the advertised
+  first-release subset of Pika, amqplib, RabbitMQ Java client and amqp091-go.
+  All four clients passed TLS/mTLS with server validation and required client
+  certificates; QoS, nack/reject requeue, transactions, multiple consumers,
+  2-second heartbeat / 5.5-second idle liveness, in-flight unacked redelivery
+  after connection-only loss, and the Pika lifecycle (25/25) passed in
+  [interop run #127](https://github.com/zharia/HyrxMQ/actions/runs/53180640475).
+  See the [machine-readable matrix](../program-increments/v0.0.5/reports/interop_client_feature_matrix.json).
+  This is a scoped client matrix, not a claim of complete AMQP 0-9-1 conformance.
+  Automatic client-library recovery remains NOT PROVEN and is not advertised.
 - [x] Baseline automation passes for Pika, Node, Java and Go: publish/
   consume/ack, basic.get/get-empty, publisher confirms and mandatory return
   for Node/Java/Go; Pika 9,000-byte multi-frame body and asynchronous consumer
@@ -231,9 +234,11 @@ AMQP contract, including failure and reconnect.
   publishers / ambiguous ack loss before advertising stronger guarantees.
 - [x] Test bounded slow consumers, consumer cancellation, queue capacity,
   publisher fail-closed behaviour, rapid reconnect and malformed network
-  frames without cross-connection corruption in [stress run #15](https://github.com/zharia/HyrxMQ/actions/runs/53178285256). Larger open-loop saturation, memory exhaustion and production load remain PR5.
-- [ ] Document client-specific limitations rather than silently weakening
-  protocol semantics.
+  frames without cross-connection corruption in [stress run #21](https://github.com/zharia/HyrxMQ/actions/runs/53180640445). Larger open-loop saturation, memory exhaustion and production load remain PR5.
+- [x] Document client-feature dispositions and unproven recovery/ordering
+  guarantees in the [machine-readable matrix](../program-increments/v0.0.5/reports/interop_client_feature_matrix.json)
+  and [known-gaps register](KNOWN_GAPS.md); do not infer automatic recovery
+  from explicit fresh-connection procedures.
 
 **Exit evidence:** interop matrix report, churn/soak report and delivery
 correctness report. Every advertised compatibility claim has a reproducible
