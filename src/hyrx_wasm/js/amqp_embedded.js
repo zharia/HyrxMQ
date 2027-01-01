@@ -296,6 +296,7 @@ export class AMQPEmbeddedChannel {
     return this._operation(() => {
       this._assertOptions(options, ['noWait', 'arguments']);
       if (exchange === '') this._fail(AMQP_REPLY.ACCESS_REFUSED, 'The default exchange cannot be bound explicitly', 50, 20);
+      this._assertQueueAccess(queue, 50, 20);
       if (options.noWait) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'No-wait binding is outside the embedded profile', 50, 20);
       if (this.exchangeTypes.get(exchange) === 'headers') {
         if (!this.engine.hasQueue(queue)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${queue} does not exist`, 50, 20);
@@ -323,6 +324,7 @@ export class AMQPEmbeddedChannel {
     return this._operation(() => {
       this._assertOptions(options, ['arguments']);
       if (exchange === '') this._fail(AMQP_REPLY.ACCESS_REFUSED, 'The default exchange cannot be unbound explicitly', 50, 50);
+      this._assertQueueAccess(queue, 50, 50);
       if (this.exchangeTypes.get(exchange) === 'headers') {
         const args = fieldTable(options.arguments ?? new Map());
         const bindings = this.headersBindings.get(exchange) ?? [];
@@ -342,6 +344,7 @@ export class AMQPEmbeddedChannel {
 
   purgeQueue(name) {
     return this._operation(() => {
+      this._assertQueueAccess(name, 50, 30);
       const messageCount = this.engine.purgeQueue(name);
       if (messageCount < 0) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${name} does not exist`, 50, 30);
       return { messageCount };
@@ -351,31 +354,16 @@ export class AMQPEmbeddedChannel {
   deleteQueue(name, options = {}) {
     return this._operation(() => {
       this._assertOptions(options, ['ifUnused', 'ifEmpty', 'noWait']);
-      if (options.ifUnused || options.ifEmpty || options.noWait) {
-        this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'Conditional and no-wait queue deletion are outside the embedded profile', 50, 40);
-      }
-      if (this.engine.deleteQueue(name) < 0) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${name} does not exist`, 50, 40);
-      for (const channel of this.connection.channels.values()) {
-        for (const [tag, consumer] of channel.consumers) {
-          if (consumer.queue === name) {
-            channel.engine.unregisterConsumer(consumer.id);
-            channel._releaseConsumer(tag, consumer);
-          }
-        }
-        for (const [tag, item] of channel.pendingDeliveries) {
-          if (item.queue === name) {
-            if (item.autoCancel) channel.engine.unregisterConsumer(item.consumerId);
-            channel.pendingDeliveries.delete(tag);
-            channel.temporaryConsumers.delete(item.consumerId);
-          }
-        }
-      }
-      this.connection.queueConsumers.delete(name);
-      this.connection.exclusiveConsumers.delete(name);
-      for (const bindings of this.headersBindings.values()) {
-        for (let i = bindings.length - 1; i >= 0; i--) if (bindings[i].queue === name) bindings.splice(i, 1);
-      }
-      return true;
+      if (!this.engine.hasQueue(name)) this._fail(AMQP_REPLY.NOT_FOUND, `Queue ${name} does not exist`, 50, 40);
+      this._assertQueueAccess(name, 50, 40);
+      const consumerCount = this.connection.queueConsumers.get(name)?.size ?? 0;
+      const inFlight = [...this.connection.shared.channels].reduce((total, channel) =>
+        total + [...channel.pendingDeliveries.values()].filter(item => item.queue === name).length, 0);
+      const readyCount = this.engine.getQueueDepth(name);
+      if (options.ifUnused && consumerCount > 0) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Queue still has active consumers', 50, 40);
+      if (options.ifEmpty && readyCount + inFlight > 0) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Queue is not empty', 50, 40);
+      this.connection._deleteQueueInternal(name);
+      return { messageCount: readyCount };
     });
   }
 
@@ -686,6 +674,10 @@ export class AMQPEmbeddedChannel {
     this.pendingDeliveries.clear();
     this.closed = true;
     this.connection.channels.delete(this.id);
+  }
+
+  _assertQueueAccess(name, classId, methodId) {
+    this.connection._assertQueueAccess(name, classId, methodId);
   }
 
   _assertOptions(options, allowed) {
