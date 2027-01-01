@@ -43,6 +43,44 @@ jobs:
           IMAGE: hyrxmq:ci-${{ github.sha }}
         run: docker build --pull --tag "${IMAGE}" .
 
+      - name: Scan source tree for dependency vulnerabilities and misconfiguration
+        env:
+          IMAGE: hyrxmq:ci-${{ github.sha }}
+        run: |
+          mkdir -p security-reports
+          docker run --rm \
+            -v "${PWD}:/repo" -w /repo \
+            aquasec/trivy:0.77.0 fs \
+            --scanners vuln,misconfig \
+            --format json --output /repo/security-reports/trivy-source.json \
+            --exit-code 0 /repo
+
+      - name: Scan test image and generate CycloneDX SBOM
+        env:
+          IMAGE: hyrxmq:ci-${{ github.sha }}
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "${PWD}:/repo" -w /repo \
+            aquasec/trivy:0.77.0 image \
+            --format json --output /repo/security-reports/trivy-image.json \
+            --exit-code 0 "${IMAGE}"
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "${PWD}:/repo" -w /repo \
+            aquasec/trivy:0.77.0 image \
+            --format cyclonedx --output /repo/security-reports/image-sbom.cdx.json \
+            "${IMAGE}"
+
+      - name: Retain security scan and SBOM reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyrxmq-security-and-sbom-${{ github.sha }}
+          path: security-reports/
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Validate kind lifecycle, AMQP port, resources and shutdown
         env:
           IMAGE: hyrxmq:ci-${{ github.sha }}
