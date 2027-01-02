@@ -137,15 +137,11 @@ export class HyrxEngine {
 
   /// Delete a queue.
   purgeQueue(name) {
-    const exp = this._requireInitialized();
-    const ptr = this._string(name);
-    try {
-      const count = exp.hyrx_purge_queue(ptr);
-      if (count < 0) throw new Error('Queue does not exist or could not be purged');
+    return this._writeString(name, (ptr) => {
+      const count = this._exports().hyrx_purge_queue(ptr);
+      if (count === 0xffffffff) throw new Error('Queue does not exist or could not be purged');
       return count;
-    } finally {
-      exp.hyrx_free(ptr);
-    }
+    });
   }
 
   deleteQueue(name) {
