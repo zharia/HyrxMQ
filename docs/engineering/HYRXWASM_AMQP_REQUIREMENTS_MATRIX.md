@@ -80,10 +80,10 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 
 | Domain | Requirement | Status | Current implementation / evidence | Remaining acceptance work |
 |---|---|---|---|---|
-| Transport | Custom AMQP 0-9-1 WebSocket binding | EXISTS_NOT_AMQP_VERIFIED | Broker WSS listener and JS client negotiate `hyrx-amqp091`; live injected-TLS probe verifies TLS identity and WebSocket 101 upgrade; full AMQP handshake/publish/get/ack is pending nested-table codec requalification | Real browser-to-live-WSS interoperability and deployment Origin policy |
+| Transport | Custom AMQP 0-9-1 WebSocket binding | EXISTS_NOT_AMQP_VERIFIED | Broker WSS listener and JS client negotiate `hyrx-amqp091`; live Node and Chromium clients completed AMQP connect/channel/declare/publish/get/ack/delete/close on the last green source head. New live tests cover confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery and strict Origin allowlisting. | Exact-head CI #1107 must pass; broader frame-loss/close/interleaving and external peer vectors remain.
 | Transport | Arbitrary WebSocket message chunking | IMPLEMENTED_SUBSET | JS parser tests split/combine AMQP frames; WSS byte-stream adapter returns available bytes without quota deadlock; live WSS client tests pass | The client uses the negotiated AMQP frame limit and configured message-size bound |
 | Transport | Heartbeats and close mapping | IMPLEMENTED_SUBSET | Heartbeat send/monitor, close acknowledgement and WSS close-code mapping have deterministic and live transport coverage | No claim of automatic reconnection or durable delivery recovery |
-| Transport | Per-channel asynchronous event dispatch | EXISTS_NOT_AMQP_VERIFIED | Separate per-channel event queues/predicates for Basic deliver/return/cancel/ack/nack | Additional async method classes and stress interleavings |
+| Transport | Per-channel asynchronous event dispatch | EXISTS_NOT_AMQP_VERIFIED | Separate per-channel event queues/predicates for Basic deliver/return/cancel/ack/nack; live browser test exercises delivery, return and confirm interleaving | Additional async method classes and stress interleavings |
 | Conformance | Normative method/field vectors | IMPLEMENTED_SUBSET | 53 core methods and 122 fields are inventoried, dispositioned and linked to implementation/profile rules; codec, state, error and fuzz suites cover the declared subset | Profiled-out methods/fields remain explicitly unsupported |
 | Conformance | Broker differential suite | IMPLEMENTED_SUBSET | Automated embedded-WASM versus RabbitMQ differential passes for direct/fanout/topic/headers routing, typed headers, Basic properties, delivery/ack and queue deletion | Extend vectors if the supported profile expands |
 | Conformance | Browser/WSS interoperability | IMPLEMENTED_SUBSET | Live Node and Chromium clients complete AMQP 0-9-1 connect/channel/declare/publish/get/ack/delete/close over TLS WSS; origin allow-list and close/chunking tests pass | Additional SASL mechanisms and production Origin policy remain deployment/profile configuration |
@@ -132,3 +132,12 @@ The matrix contains 48 domain-level requirement rows. Current dispositions:
 | `EXCLUDED` | 1 | Outside the volatile embedded product contract. |
 
 The 53-method and 122-field inventories are fully dispositioned, but this does not automatically close the 36 domain-level normative-verification rows. M6 remains open until each in-scope row is backed by an independent oracle or a traceable profile decision, and the external differential suite covers the declared compatibility surface.
+
+
+## Performance instrumentation
+
+Two reproducible CI probes now report the modes separately:
+- Embedded WASM: 10,000 publish/deliver/ack operations, 256-byte payload, throughput, batch p50/p95, WASM linear memory and host heap/RSS deltas.
+- Remote WSS: 100 sequential publish/get/ack round trips, 256-byte payload, throughput, batch p50/p95 and host heap/RSS deltas.
+
+The probes are measurement instrumentation, not pre-approved performance budgets. The first exact-head CI run must provide the baseline before a budget can be set without inventing a target.
