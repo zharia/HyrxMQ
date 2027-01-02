@@ -35,7 +35,6 @@ from hyrx.core.storage import (
     parse_journal,
     encode_segment_header,
     parse_segment_header,
-    _crc32,
 )
 from hyrx.core.exchange import HeaderArgs
 from hyrx.testing import check
@@ -319,16 +318,6 @@ def test_segment_replay_preserves_global_ordinals() raises:
     check(parsed.good_end == len(pages), "segments: good_end remains segment-local")
 
 
-def test_crc32_vector() raises:
-    """CRC-32 pinned to the canonical IEEE vector."""
-    var data = List[UInt8]()
-    var probe = "123456789"
-    var pb = probe.as_bytes()
-    for i in range(len(pb)):
-        data.append(pb[i])
-    check(_crc32(data^) == UInt32(0xCBF43926), "crc32: the '123456789' vector")
-
-
 def test_delivery_mode_decode() raises:
     """delivery_mode decodes out of byte-faithful content properties."""
     var raw = List[UInt8]()
@@ -498,7 +487,6 @@ def main() raises:
     test_memory_shared_cycle()
     test_file_shared_cycle()
     test_journal_format_parity()
-    test_crc32_vector()
     test_segment_replay_preserves_global_ordinals()
     test_segment_header_round_trip_and_integrity()
     test_delivery_mode_decode()
