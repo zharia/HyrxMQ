@@ -64,3 +64,6 @@ All new limits have safe defaults. Key environment variables:
 **Engineering qualification: complete.** The declared embedded AMQP profile and Hyrx-specific AMQP 0-9-1 WSS client passed final fast CI #1166 on documentation head `febb2e31c661cba3d488f11070cb18e7ece8ae23`. The 80/80 semantic tests, native and sanitizer suites, six fuzz campaigns, actual-WASM soak, bounded-memory exhaustion/recovery, browser compatibility, broker/Router regression and live WSS 8/8 probes passed. Multi-client interoperability, Kubernetes lifecycle and restart/reconnect qualification passed on the same final head.
 
 The profile remains deliberately bounded: embedded persistence/durable recovery, no-local, arbitrary queue/exchange argument tables and atomic transactions are excluded. This is not blanket AMQP 0-9-1 broker conformance. The `hyrx-wasm` 0.2.0 package is source-prepared but not published; package publication requires separate release-owner approval.
+
+
+Final-main verification: Hyrx fast CI #1168, multi-client interoperability #585, Kubernetes lifecycle #483 and restart/reconnect #473 passed on `b8a333c4586de693f2f05ec4f346018de8171218`. PI-HW-AMQP-001 is complete for the declared Hyrx profile (9/9 milestones). Package publication remains a separate release-owner action.
