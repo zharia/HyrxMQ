@@ -204,6 +204,13 @@ def CONFIRM_SELECT() -> MethodID:
 def CONFIRM_SELECT_OK() -> MethodID:
     return MethodID(85, 11)
 
+# Publisher-confirm responses use the AMQP confirm class (85), not Basic (60).
+def CONFIRM_ACK() -> MethodID:
+    return MethodID(85, 80)
+
+def CONFIRM_NACK() -> MethodID:
+    return MethodID(85, 120)
+
 
 # Tx class (90)
 def TX_SELECT() -> MethodID:
