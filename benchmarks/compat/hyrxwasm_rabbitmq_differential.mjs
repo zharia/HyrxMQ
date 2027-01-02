@@ -188,7 +188,7 @@ try {
       messageId: 'msg-17',
       timestamp: 1700000000,
       type: 'invoice.created',
-      userId: 'hyrx-ci',
+      userId: 'hyrx_ci',
       appId: 'hyrxwasm-differential',
       clusterId: 'cluster-a'
     };
