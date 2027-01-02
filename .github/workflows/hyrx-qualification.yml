@@ -114,6 +114,9 @@ jobs:
       - name: Qualify deterministic ENOSPC containment for durable backends
         run: bash scripts/enospc_failure_harness.sh
 
+      - name: Qualify fail-closed startup for invalid, inaccessible and corrupt durable storage
+        run: bash scripts/storage_startup_failure_harness.sh
+
       - name: Qualify checkpoint publication process-crash boundaries
         run: bash scripts/checkpoint_process_crash_harness.sh
 
