@@ -1,0 +1,130 @@
+name: HyrxWASM and HyrxMQ performance profile
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/hyrx_wasm/**"
+      - "benchmarks/**"
+      - "docs/engineering/HYRXWASM_VS_HYRXMQ_PERFORMANCE.md"
+      - "program-increments/hyrxwasm-vs-hyrxmq-performance/**"
+      - "pixi.toml"
+      - "pixi.lock"
+      - ".github/workflows/performance-profile.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyrx-performance-profile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  performance-profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout source and submodules
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Install locked Pixi environment
+        uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.84.1
+          cache: true
+          locked: true
+
+      - name: Record benchmark environment
+        run: |
+          mkdir -p artifacts/performance
+          {
+            echo "commit=${GITHUB_SHA}"
+            echo "date_utc=$(date -u +%FT%TZ)"
+            echo "kernel=$(uname -a)"
+            echo "cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | xargs)"
+            echo "logical_cpus=$(nproc)"
+            echo "memory=$(awk '/MemTotal/ {print $2 " kB"}' /proc/meminfo)"
+            echo "node=$(node --version)"
+            echo "python=$(python3 --version 2>&1)"
+            echo "mojo=$(pixi run mojo --version 2>&1 | head -n1)"
+            echo "docker=$(docker --version 2>&1)"
+            echo "governor=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo unavailable)"
+          } | tee artifacts/performance/environment.txt
+          git rev-parse HEAD > artifacts/performance/source-revision.txt
+
+      - name: Build WASM and run HyrxWASM embedded size/fan-out matrix
+        run: |
+          set -o pipefail
+          make -C src/hyrx_wasm clean wasm
+          node --expose-gc src/hyrx_wasm/tests/performance_matrix.mjs | tee artifacts/performance/hyrxwasm-embedded.jsonl
+
+      - name: Run HyrxMQ native in-process steady-state benchmark
+        run: |
+          set -o pipefail
+          pixi run bench-direct 2>&1 | tee artifacts/performance/hyrxmq-direct.log
+
+      - name: Run HyrxMQ transport overhead matrix
+        run: |
+          set -o pipefail
+          pixi run bench-transport 2>&1 | tee artifacts/performance/hyrxmq-transport.log
+
+      - name: Run HyrxMQ fan-out copy investigation
+        run: |
+          set -o pipefail
+          pixi run bench-fanout 2>&1 | tee artifacts/performance/hyrxmq-fanout.log
+
+      - name: Run HyrxMQ phase profiling probe
+        run: |
+          set -o pipefail
+          pixi run bench-profile 2>&1 | tee artifacts/performance/hyrxmq-profiling.log
+
+      - name: Run paired HyrxMQ and RabbitMQ broker matrix
+        env:
+          BENCH_MAX_CELL_SECONDS: "30"
+          BENCH_PAYLOADS: "64,256,1024,4096,16384,65536"
+          BENCH_CELLS: "rabbit-tcp,hyrx-tcp-docker,hyrx-tcp-native,hyrx-uds"
+        run: |
+          set -euo pipefail
+          docker run -d --name node-rabbitmq \
+            -p 5672:5672 -p 15672:15672 \
+            -e RABBITMQ_DEFAULT_USER=admin \
+            -e RABBITMQ_DEFAULT_PASS=password rabbitmq:4-management
+          ready=0
+          for _ in $(seq 1 120); do
+            if docker exec node-rabbitmq rabbitmq-diagnostics -q ping >/dev/null 2>&1; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" -eq 1
+          python3 -m venv /tmp/amqp-venv
+          /tmp/amqp-venv/bin/pip install --disable-pip-version-check 'pika==1.4.4'
+          pixi run bench-fair 2>&1 | tee artifacts/performance/hyrxmq-rabbitmq-matrix.log
+        env:
+          BENCH_PY: /tmp/amqp-venv/bin/python
+          BENCH_MAX_CELL_SECONDS: "30"
+          BENCH_PAYLOADS: "64,256,1024,4096,16384,65536"
+          BENCH_CELLS: "rabbit-tcp,hyrx-tcp-docker,hyrx-tcp-native,hyrx-uds"
+
+      - name: Run full HyrxMQ broker certification and one-hour soak
+        env:
+          SOAK_DURATION: "3600"
+        run: |
+          set -o pipefail
+          bash benchmarks/certification/run_certification.sh 2>&1 | tee artifacts/performance/hyrxmq-certification-soak.log
+
+      - name: Run live WSS transport and HyrxWASM remote-client probe
+        run: |
+          set -o pipefail
+          pixi run python scripts/interop/wss_tls_probe.py 2>&1 | tee artifacts/performance/hyrxwasm-wss.log
+
+      - name: Upload raw measurements and environment
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyrx-performance-profile-${{ github.sha }}
+          path: artifacts/performance/
+          if-no-files-found: warn
+          retention-days: 90
