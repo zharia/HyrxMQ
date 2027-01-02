@@ -540,7 +540,7 @@ def main() raises:
         storage_enabled_json = "true"
     emit_log(
         "INFO", "storage", "storage.mode.selected",
-        "\"storage_mode\":\"" + storage_label + "\\\","
+        "\"storage_mode\":\"" + storage_label + "\","
         + "\"journal_enabled\":" + journal_enabled_json
         + ",\"persistence_enabled\":" + storage_enabled_json,
         "process",
