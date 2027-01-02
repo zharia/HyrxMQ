@@ -1,12 +1,13 @@
-> **HISTORICAL / NON-NORMATIVE — NOT A HYRXMQ PRODUCT SPECIFICATION.** HyrxMQ is an in-memory broker. Persistence is explicitly outside product scope and is not an optional mode, supported capability, roadmap item or release gate. This document records legacy persistence implementation and research only. It is subordinate to [Project Mandate](PROJECT_MANDATE.md); none of the implementation details or open items below create product obligations. Any `OPEN` labels below describe the historical state of that research at the time it was written; they are not current HyrxMQ backlog or release gates.
+# HyrxMQ persistence
 
-# Historical persistence implementation notes
+**Status:** supported broker capability. HyrxMQ supports `disabled` (default),
+`memory`, `file` and `rust-wal` modes. HyrxWASM embedded execution remains
+in-memory-only; this document describes HyrxMQ broker persistence only.
 
-## Historical principle
-
-The following describes an earlier engineering direction, not the current HyrxMQ product contract.
-
-Durable messaging must provide crash-consistent semantics without forcing all in-process ephemeral messages through disk.
+Persistence is selectable at startup. Set `HYRXMQ_STORAGE_MODE=disabled` to
+run without a journal, or select `memory`, `file` or `rust-wal`. File-backed
+modes require `HYRXMQ_STORAGE_PATH`. The listener reports the selected mode
+and whether persistence is enabled in its structured `listener.started` event.
 
 ## Candidate architecture
 
@@ -35,12 +36,11 @@ rejected. Set `HYRXMQ_STORAGE_MODE=rust-wal` to opt in; the
 journal records (zero disables periodic checkpoints, not the final
 graceful-shutdown checkpoint).
 
-## Historical durability notes — not a release requirement
+## Durability contract and qualification
 
-The names below are conceptual categories, not a claim that four selectable
-modes are implemented. The production contract must specify the exact
-acknowledgement boundary, ordering, crash model and performance cost of every
-supported mode before it is advertised:
+The following durability distinctions must remain explicit in operator and
+protocol documentation. Do not infer stable-storage acknowledgement from the
+mere presence of a journal:
 
 - **Ephemeral:** accepted state may be lost on process termination.
 - **Buffered durable:** data is written to the operating system but may not
