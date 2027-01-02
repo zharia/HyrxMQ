@@ -2,7 +2,7 @@ name: Hyrx qualification
 
 on:
   push:
-    branches: [release-candidate]
+    branches: [main, release-candidate]
     paths:
       - "src/**"
       - "tests/**"
