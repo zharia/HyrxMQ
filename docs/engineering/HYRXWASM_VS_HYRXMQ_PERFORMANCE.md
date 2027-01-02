@@ -405,3 +405,18 @@ The fresh soak passed for **3,600 seconds**, 100 operations/s and 1 KiB payload:
 Live TLS/WSS passed **8/8** checks; the remote client completed 100 256-byte publish/get/ack cycles at 3,565 ops/s, p50 0.224 ms, p95 0.428 ms, including trust/hostname rejection, Origin policy and Chromium round-trip checks.
 
 The formal strict-comparator CI run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) remains in progress as an additional check. Run #43's completed baseline/current captures have already been independently rechecked against the current strict rules with zero issues. The accepted programme is 8/8; the next performance target is to reduce the facade cost and improve the broker's fair-pair rating beyond its current non-regression threshold.
+
+
+## Broker-score attribution correction — 2 January 2027
+
+The paired comparison at source revisions `0d1d98c` and `cca902c` produced the following composite scores from the raw captures:
+
+| Component | Pre-optimisation | Later run | Delta |
+|---|---:|---:|---:|
+| Geometric throughput factor | 0.921768 | 0.904100 | -0.017668 |
+| 256-byte p50 latency factor | 1.043643 | 1.005792 | -0.037851 |
+| Composite `R=(G_T+G_L)/2` | 0.982706 | 0.954946 | **-0.027760** |
+
+This is an end-to-end HyrxMQ/RabbitMQ score for Docker-published TCP, not a HyrxWASM component score or a persistence measurement. The HyrxMQ broker source is unchanged between the two compared revisions; the source diff is confined to HyrxWASM, benchmark and documentation material. Therefore the `-0.027760` movement is **not attributable to a HyrxMQ broker-source regression**. The larger contribution is the relative p50 latency factor (-0.037851), not throughput (-0.017668). The later score remains inside the defined +/-0.10 non-regression gate, and all 28 Hyrx-gated rows passed. It remains below RabbitMQ parity (`R<1`) on this closed-loop, single-connection workload, which is a product-performance opportunity rather than evidence that the broker's persistence or core engine regressed.
+
+Do not conflate this run's `R=0.954946` with the separate run #30 current-vs-RabbitMQ score `R=1.020` recorded in the PI's later exact-source measurement; they are distinct captures and workloads, not interchangeable before/after values.
