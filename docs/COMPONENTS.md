@@ -85,7 +85,7 @@ HyrxMQ dependency is permitted to flow back into the Core.
 | File | Role |
 |---|---|
 | `main.mojo` | Non-listening/self-check entry point. |
-| `main_listen.mojo` | Standalone network listener entry point, configuration resolution, listener selection, storage bootstrap and signal policy. |
+| `main_listen.mojo` | Standalone network listener entry point, configuration resolution, listener selection, volatile broker-state bootstrap and signal policy. |
 | `broker.mojo` | Broker/product composition around the Hyrx engine. |
 | `amqp_service.mojo` | AMQP service facade over broker semantics; authentication, vhost permissions, exchanges, queues, consumers and AMQP methods. |
 | `config.mojo` | Typed configuration model, parsing, defaults and validation. |

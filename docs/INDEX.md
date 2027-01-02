@@ -7,12 +7,14 @@
 3. `ARCHITECTURE.md` — complete architecture
 4. `REQUIREMENTS.md` — normative requirements
 5. `IMPLEMENTATION_PLAN.md` — phased implementation programme
+6. `COMPONENTS.md` — source tree, component ownership and dependency boundaries
 6. `TESTING.md` — test strategy and quality gates
 7. `FORMALIZATION.md` — Lean formal model, proof scope and refinement programme
 
 ## Architecture
 
 - `ARCHITECTURE.md`
+- `COMPONENTS.md`
 - `CORE_ENGINE.md`
 - `TRANSPORTS.md`
 - `MEMORY_MODEL.md`

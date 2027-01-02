@@ -73,7 +73,7 @@ The wider ambition is consequential, but it should be earned: a messaging substr
 
 ## Performance at a glance
 
-<sub>Empirical results · latest published benchmark reports: 8–15 September 2026 · single AMD Ryzen 5 3600 host</sub>
+<sub>Historical comparative results · 8–15 September 2026 · single AMD Ryzen 5 3600 host; latest optimisation profile follows.</sub>
 
 Hyrx and HyrxMQ have been measured at two distinct levels. **Hyrx Core** is measured as an in-process messaging engine and across its transports; **HyrxMQ** is measured as a standalone AMQP 0-9-1 broker against RabbitMQ and LavinMQ. These are different workloads and must not be conflated.
 
@@ -333,17 +333,17 @@ bash benchmarks/perf/three_broker/run_three_broker.sh
 .
 ├── README.md
 ├── docs/               # design, engineering gates, semantic invariants
-│   └── engineering/    # CURRENT_STATE, GATE_01..06, final assessments
+│   └── engineering/    # architecture, gate records, measurements and assessments
 ├── src/hyrx/           # Hyrx core, transports, AMQP adapter
 ├── src/hyrx_wasm/      # embedded C/WASM engine and JavaScript binding
 ├── src/hyrxmq/         # broker product (config, listener, service, status)
-├── src/hyrxmq_web/     # web dashboard + embedded broker
+├── src/hyrxmq_web/     # browser management surface and frontend
 ├── tests/phase0..10/    # phase test suites
 ├── tests/integration/   # end-to-end transport tests
-├── benchmarks/          # performance harness + three-broker comparison
+├── benchmarks/          # performance harnesses, certification and broker comparisons
 ├── scripts/interop/     # external client proofs (pika, Node, Java, Go, TLS)
 ├── k8s/                 # Kubernetes manifests
-└── program-increments/  # v0.0.1-alpha .. v0.0.4 programmes; v0.0.5 roadmap
+└── program-increments/  # scoped programmes, milestones and acceptance evidence
 ```
 
 ## Naming
