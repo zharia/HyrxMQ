@@ -769,3 +769,15 @@ test('multi-queue publish preflights every destination before mutating any queue
   assert.equal(engine.publishCalls.get('atomic-a') ?? 0, 0);
   connection.close();
 });
+
+
+test('predeclared exchange deletion fails with AMQP ACCESS_REFUSED and preserves the exchange', () => {
+  const connection = new AMQPEmbeddedConnection(fakeEngine());
+  const channel = connection.createChannel();
+  assert.throws(() => channel.deleteExchange('amq.direct'), error =>
+    error.replyCode === 403 && error.classId === 40 && error.methodId === 20);
+  assert.equal(channel.exchangeTypes.get('amq.direct'), 'direct');
+  assert.throws(() => channel.deleteExchange('missing.exchange'), error =>
+    error.replyCode === 404 && error.classId === 40 && error.methodId === 20);
+  connection.close();
+});
