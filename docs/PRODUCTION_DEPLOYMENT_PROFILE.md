@@ -176,7 +176,7 @@ manifests.
   concurrent listener tiers are excluded by scope.
 - [x] Pass process-level production-auth regression rejecting missing and
   built-in default credentials in [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600) (DP-04).
-- [x] Persistence backend selection is not applicable; no backend is part of the product contract.
+- [ ] Qualify the selected persistence backend and its durability/recovery guarantees for any deployment that enables persistence. The default deployment remains `disabled`.
 - [x] Require immutable application image digests in the release manifest
   renderer; publish the actual release image, digest and provenance at PR6.
 - [ ] Approve workload envelope targets for PR5 measurement.
