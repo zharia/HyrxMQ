@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify the listen binary rejects every storage mode except the in-memory default before binding.
+# Verify the broker accepts supported persistence modes and rejects invalid combinations.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,58 +10,44 @@ if [[ ! -x "$BIN" ]]; then
   exit 127
 fi
 
-for mode in memory file rust-wal invalid typo rustwal; do
-  output_file="$(mktemp)"
-  set +e
-  HYRXMQ_STORAGE_MODE="$mode" HYRXMQ_PORT=5672 timeout 10s "$BIN" >"$output_file" 2>&1
-  status=$?
-  set -e
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
 
-  if [[ "$status" -eq 0 ]]; then
-    cat "$output_file" >&2
-    rm -f "$output_file"
-    echo "FAIL: invalid storage mode '$mode' was accepted" >&2
-    exit 1
+validate_mode() {
+  local mode="$1"
+  local expected_path="$2"
+  local output="$tmp/validate-$mode.log"
+  if [[ "$expected_path" == "yes" ]]; then
+    HYRXMQ_STORAGE_MODE="$mode" HYRXMQ_STORAGE_PATH="$tmp/$mode" "$BIN" config validate >"$output" 2>&1
+  else
+    HYRXMQ_STORAGE_MODE="$mode" "$BIN" config validate >"$output" 2>&1
   fi
-
-  if ! grep -Fq "unsupported HYRXMQ_STORAGE_MODE '$mode'" "$output_file"; then
-    cat "$output_file" >&2
-    rm -f "$output_file"
-    echo "FAIL: invalid storage mode '$mode' did not produce the expected validation error" >&2
-    exit 1
-  fi
-
-  if grep -Fq '"message":"listener.started"' "$output_file"; then
-    cat "$output_file" >&2
-    rm -f "$output_file"
-    echo "FAIL: listener bound despite invalid storage mode '$mode'" >&2
-    exit 1
-  fi
-
-  rm -f "$output_file"
-done
-
-reject_legacy_setting() {
-  local setting="$1"
-  local value="$2"
-  local expected="$3"
-  local output_file
-  output_file="$(mktemp)"
-  set +e
-  env HYRXMQ_STORAGE_MODE=disabled "$setting=$value" HYRXMQ_PORT=5672 timeout 10s "$BIN" >"$output_file" 2>&1
-  local status=$?
-  set -e
-  if [[ "$status" -eq 0 ]] || ! grep -Fq "$expected" "$output_file" || grep -Fq "listening on" "$output_file"; then
-    cat "$output_file" >&2
-    rm -f "$output_file"
-    echo "FAIL: legacy setting $setting was not rejected before listener bind" >&2
-    exit 1
-  fi
-  rm -f "$output_file"
+  grep -Fq "HYRXMQ_CONFIG_VALID=PASS" "$output"
+  grep -Fq "storage_mode=$mode" "$output"
 }
 
-reject_legacy_setting HYRXMQ_STORAGE_PATH /tmp/hyrxmq "unsupported HYRXMQ_STORAGE_PATH"
-reject_legacy_setting HYRXMQ_CHECKPOINT_RECORDS 10 "unsupported HYRXMQ_CHECKPOINT_RECORDS"
-reject_legacy_setting HYRXMQ_WAL_SEGMENT_BYTES 1048576 "unsupported HYRXMQ_WAL_SEGMENT_BYTES"
+validate_mode disabled no
+validate_mode memory no
+validate_mode file yes
+validate_mode rust-wal yes
 
-echo "STORAGE_MODE_FAIL_CLOSED=PASS"
+reject_config() {
+  local mode="$1"
+  local path="$2"
+  local output="$tmp/reject.log"
+  set +e
+  HYRXMQ_STORAGE_MODE="$mode" HYRXMQ_STORAGE_PATH="$path" "$BIN" config validate >"$output" 2>&1
+  local status=$?
+  set -e
+  if [[ "$status" -eq 0 ]]; then
+    cat "$output" >&2
+    echo "FAIL: invalid persistence configuration accepted: mode=$mode path=$path" >&2
+    exit 1
+  fi
+}
+reject_config invalid ""
+reject_config file ""
+reject_config rust-wal ""
+reject_config disabled "$tmp/unexpected"
+
+echo "PERSISTENCE_MODE_CONFIGURATION=PASS"
