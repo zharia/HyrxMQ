@@ -44,6 +44,40 @@ expect_failure() {
     echo "STORAGE_STARTUP_FAILURE_CASE=$label PASS exit=$status"
 }
 
+expect_startup_success() {
+    local mode="$1" path="$2" journal="$3" persistence="$4"
+    local log="$TMP/$mode-startup.log"
+    local port=$((41000 + RANDOM % 18000))
+    env HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT="$port" \
+        HYRXMQ_STORAGE_MODE="$mode" HYRXMQ_STORAGE_PATH="$path" \
+        HYRXMQ_WAL_SEGMENT_BYTES=1048576 "$BIN" >"$log" 2>&1 &
+    PID=$!
+    local i=0
+    while [ "$i" -lt 80 ]; do
+        if grep -Fq 'listener.started' "$log"; then break; fi
+        if ! kill -0 "$PID" 2>/dev/null; then cat "$log" >&2; fail "$mode valid startup exited"; fi
+        sleep 0.05
+        i=$((i + 1))
+    done
+    grep -Fq 'storage.mode.selected' "$log" || { cat "$log" >&2; fail "$mode missing selected-mode event"; }
+    grep -Fq 'listener.started' "$log" || { cat "$log" >&2; fail "$mode missing listener-started event"; }
+    for event in storage.mode.selected listener.started; do
+        line="$(grep -F "$event" "$log" | tail -n1)"
+        [[ "$line" == *"\"storage_mode\":\"$mode\""* ]] || fail "$mode $event has wrong storage_mode"
+        [[ "$line" == *"\"journal_enabled\":$journal"* ]] || fail "$mode $event has wrong journal_enabled"
+        [[ "$line" == *"\"persistence_enabled\":$persistence"* ]] || fail "$mode $event has wrong persistence_enabled"
+    done
+    kill "$PID" 2>/dev/null || true
+    wait "$PID" 2>/dev/null || true
+    PID=""
+    echo "STORAGE_STARTUP_EVENTS=$mode PASS journal=$journal persistence=$persistence"
+}
+
+expect_startup_success disabled "" false false
+expect_startup_success memory "" true false
+expect_startup_success file "$TMP/valid-file.journal" true true
+expect_startup_success rust-wal "$TMP/valid-rustwal" true true
+
 # A file backend cannot use a directory as its journal file.
 mkdir "$TMP/file-is-directory"
 expect_failure file "$TMP/file-is-directory" file_path_is_directory
