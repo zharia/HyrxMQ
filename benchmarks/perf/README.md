@@ -135,7 +135,14 @@ same RabbitMQ service and Pika runtime, and overlays the identical current
 benchmark harness, cell helper, UDS client, runner and rating code into the
 historical worktree. Only target broker source/build context differs. It
 uploads the baseline capture and
-`artifacts/performance/same-host-regression-report.json`. The checked-in
+`artifacts/performance/same-host-regression-report.json`.
+
+The comparator's `--require-complete` mode is fail-closed. Both historical
+and current captures must contain all five broker cells, all six throughput
+payload sizes (64 B through 64 KiB), at least five valid throughput repetitions
+for every cell/payload, and the 256 B p99 latency sample for every cell. A
+missing cell/payload/repetition or p99 record returns exit 2 (`INCONCLUSIVE`);
+it cannot pass merely because the remaining numeric cells show no regression. The checked-in
 `baseline.json` remains a historical reference; its older CPU/RabbitMQ
 signature must not be used to claim a cross-machine regression.
 

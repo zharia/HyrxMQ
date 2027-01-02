@@ -19,6 +19,7 @@ A changed host signature is ALWAYS warned about (§48): R is a machine-relative
 number, so a cross-machine delta is not evidence of a regression.
 """
 import argparse
+import math
 import datetime
 import json
 import os
@@ -45,6 +46,60 @@ HOST_KEYS = (
 )
 HYRX_CELLS = ('hyrx-tcp-docker', 'hyrx-tcp-hostnet', 'hyrx-tcp-native',
               'hyrx-uds')
+REQUIRED_CELLS = tuple(rating_mod.CELL_ORDER)
+REQUIRED_PAYLOADS = ('64', '256', '1024', '4096', '16384', '65536')
+REQUIRED_LATENCY_PAYLOAD = '256'
+REQUIRED_REPETITIONS = 5
+
+def capture_issues(data, label='capture'):
+    """Return missing/invalid cells, payloads or samples in a benchmark capture."""
+    issues = []
+    cells = data.get('cells') or {}
+    for name in REQUIRED_CELLS:
+        record = cells.get(name)
+        if not isinstance(record, dict) or record.get('status') != 'OK':
+            status = record.get('status', 'MISSING') if isinstance(record, dict) else 'MISSING'
+            issues.append(f'{label}: {name} status={status}, expected OK')
+            continue
+        throughput = record.get('throughput') or {}
+        latency = record.get('latency') or {}
+        for payload in REQUIRED_PAYLOADS:
+            sample = throughput.get(payload)
+            if not isinstance(sample, dict):
+                issues.append(f'{label}: {name}/{payload} throughput missing')
+            else:
+                reps = sample.get('per_rep')
+                if not isinstance(reps, list) or len(reps) < REQUIRED_REPETITIONS:
+                    count = len(reps) if isinstance(reps, list) else 0
+                    issues.append(
+                        f'{label}: {name}/{payload} throughput repetitions '
+                        f'{count} < {REQUIRED_REPETITIONS}'
+                    )
+                elif any(not isinstance(item, dict) or
+                         not isinstance(item.get('msgs_per_s'), (int, float)) or
+                         not math.isfinite(item.get('msgs_per_s')) or
+                         item.get('msgs_per_s') <= 0
+                         for item in reps):
+                    issues.append(f'{label}: {name}/{payload} invalid throughput sample')
+        latency_sample = latency.get(REQUIRED_LATENCY_PAYLOAD)
+        p99 = ((latency_sample or {}).get('summary') or {}).get('p99_us') \
+            if isinstance(latency_sample, dict) else None
+        if not isinstance(p99, (int, float)) or not math.isfinite(p99) or p99 <= 0:
+            issues.append(
+                f'{label}: {name}/{REQUIRED_LATENCY_PAYLOAD} latency p99 missing/invalid'
+            )
+    return issues
+
+
+def gate_exit_code(host, failed, inconclusive):
+    """Apply fail-closed priority: host/data incomparability before numeric gates."""
+    if not host.get('same'):
+        return 3
+    if inconclusive:
+        return 2
+    if failed:
+        return 1
+    return 0
 
 
 def _cell(data, name):
@@ -71,24 +126,39 @@ def compare_cells(baseline, now):
                          f'INCONCLUSIVE ({"+".join(missing)} cell absent)',
                          False))
             continue
-        payloads = sorted(set(b.get('throughput', {})) & set(n.get('throughput', {})),
-                          key=int)
-        for p in payloads:
-            br = _median([r['msgs_per_s']
-                          for r in b['throughput'][p]['per_rep']])
-            nr = _median([r['msgs_per_s']
-                          for r in n['throughput'][p]['per_rep']])
+        b_throughput = b.get('throughput') or {}
+        n_throughput = n.get('throughput') or {}
+        for p in sorted(set(b_throughput) | set(n_throughput), key=int):
+            if p not in b_throughput or p not in n_throughput:
+                absent = 'baseline' if p not in b_throughput else 'now'
+                rows.append((cell, int(p), 'msgs_per_s', None, None, None,
+                             f'INCONCLUSIVE ({absent} throughput payload absent)',
+                             cell in HYRX_CELLS))
+                continue
+            br = _median([(sample or {}).get('msgs_per_s')
+                          for sample in (b_throughput[p].get('per_rep') or [])
+                          if isinstance(sample, dict)])
+            nr = _median([(sample or {}).get('msgs_per_s')
+                          for sample in (n_throughput[p].get('per_rep') or [])
+                          if isinstance(sample, dict)])
             rows.append(_row(cell, int(p), 'msgs_per_s', br, nr,
-                              gated=cell in HYRX_CELLS))
-        lp = sorted(set(b.get('latency', {})) & set(n.get('latency', {})),
-                    key=int)
-        for p in lp:
-            bp = b['latency'][p]['summary']['p99_us']
-            np_ = n['latency'][p]['summary']['p99_us']
-            # p99: lower is better -> a RISE is the regression direction
+                             gated=cell in HYRX_CELLS))
+
+        b_latency = b.get('latency') or {}
+        n_latency = n.get('latency') or {}
+        for p in sorted(set(b_latency) | set(n_latency), key=int):
+            if p not in b_latency or p not in n_latency:
+                absent = 'baseline' if p not in b_latency else 'now'
+                rows.append((cell, int(p), 'p99_us', None, None, None,
+                             f'INCONCLUSIVE ({absent} latency payload absent)',
+                             cell in HYRX_CELLS))
+                continue
+            bp = ((b_latency[p] or {}).get('summary') or {}).get('p99_us')
+            np_ = ((n_latency[p] or {}).get('summary') or {}).get('p99_us')
+            # p99: lower is better -> a RISE is the regression direction.
             rows.append(_row(cell, int(p), 'p99_us', bp, np_,
-                              higher_is_better=False,
-                              gated=cell in HYRX_CELLS))
+                             higher_is_better=False,
+                             gated=cell in HYRX_CELLS))
     return rows
 
 
@@ -198,7 +268,7 @@ def report(baseline, now):
         print(f'{len(inconclusive)} comparison(s) INCONCLUSIVE (no numbers '
               f'invented): ' + ', '.join(f'{c}/{p}/{m}'
                                          for c, p, m in inconclusive))
-    return rows, rt, host, failed
+    return rows, rt, host, failed, inconclusive
 
 
 def main():
@@ -209,6 +279,8 @@ def main():
     ap.add_argument('--update-baseline', action='store_true',
                     help='write --now as the new baseline and exit')
     ap.add_argument('--fail-on-host-mismatch', action='store_true')
+    ap.add_argument('--require-complete', action='store_true',
+                    help='require all five broker cells, six payloads, and five repetitions')
     ap.add_argument('--json-out', default=None)
     args = ap.parse_args()
 
@@ -236,7 +308,16 @@ def main():
     with open(args.baseline) as fh:
         baseline = json.load(fh)
 
-    rows, rt, host, failed = report(baseline, now)
+    if args.require_complete:
+        issues = (capture_issues(baseline, 'baseline') +
+                  capture_issues(now, 'current'))
+        if issues:
+            print('CAPTURE INCOMPLETE:')
+            for issue in issues:
+                print('  - ' + issue)
+            return 2
+
+    rows, rt, host, failed, inconclusive = report(baseline, now)
     if args.json_out:
         with open(args.json_out, 'w') as fh:
             json.dump({'rows': [dict(zip(
@@ -247,11 +328,15 @@ def main():
                     'p99_rise_pct': P99_RISE_PCT,
                     'rating_delta': RATING_DELTA}}, fh, indent=1)
 
-    if not host['same']:
+    exit_code = gate_exit_code(host, failed, inconclusive)
+    if exit_code == 3:
         print('GATE INCONCLUSIVE: host signature changed; cross-host deltas '
               'are diagnostic only, not regressions.')
         return 3 if args.fail_on_host_mismatch else 2
-    if failed:
+    if exit_code == 2:
+        print('GATE INCONCLUSIVE: required broker cells or payload metrics are missing.')
+        return 2
+    if exit_code == 1:
         print(f'GATE FAIL: {len(failed)} regression(s)')
         return 1
     print('GATE PASS')

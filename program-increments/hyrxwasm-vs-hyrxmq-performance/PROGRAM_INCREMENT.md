@@ -180,8 +180,11 @@ same current benchmark harness, cell helper, UDS client, runner and rating
 code into the historical worktree; only target broker source/build context
 differs. Source SHA is reported separately from host identity. Machine/runtime
 identity includes CPU, logical CPU count, architecture, kernel, governor,
-Python, Pika and RabbitMQ version/image. Exact numeric deltas are not asserted
-until the workflow completes.
+Python, Pika and RabbitMQ version/image. The comparison requires all five
+cells, six throughput payload sizes with five repetitions each, and the
+256-byte p99 latency sample per cell. Missing data returns INCONCLUSIVE
+(exit 2), not PASS. Exact numeric deltas are not asserted until the workflow
+completes.
 
 
 ## Updated acceptance evidence — 2 January 2027

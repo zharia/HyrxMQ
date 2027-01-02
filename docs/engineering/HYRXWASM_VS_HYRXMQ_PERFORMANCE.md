@@ -197,7 +197,10 @@ HyrxWASM performance-optimisation commit (commit `160166f`), source
 source on the same host and RabbitMQ/Pika runtime. It overlays identical
 current benchmark harness, cell helper, UDS client, runner and rating code
 into the historical worktree; only target broker source/build context differs.
-Exact-head results are recorded in PI-HW-PERF-001 after the workflow completes.
+The comparison now requires all five cells, six throughput payload sizes with
+five repetitions each, and the 256-byte p99 latency sample per cell. Missing
+data returns INCONCLUSIVE (exit 2), not PASS. Exact-head results are recorded
+in PI-HW-PERF-001 after the workflow completes.
 
 
 ## AMQP/TCP TLS certification evidence — run #39

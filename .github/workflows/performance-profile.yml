@@ -207,6 +207,7 @@ jobs:
             --baseline artifacts/performance/hyrxmq-pre-optimisation-samehost.json \
             --now artifacts/performance/hyrxmq-rabbitmq-results.json \
             --fail-on-host-mismatch \
+            --require-complete \
             --json-out artifacts/performance/same-host-regression-report.json
 
       - name: Run full HyrxMQ broker certification and one-hour soak
