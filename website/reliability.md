@@ -14,8 +14,9 @@ HyrxMQ is a complete AMQP broker with four explicit storage modes:
 - `rust-wal`: segmented Rust WAL with checkpoint and recovery support.
 
 The operator selects the mode through `HYRXMQ_STORAGE_MODE`. File-backed modes
-require `HYRXMQ_STORAGE_PATH` and a writable persistent volume in container
-deployments. The startup event reports the effective mode, whether a journal
+require `HYRXMQ_STORAGE_PATH` and a writable parent volume in container
+deployments. The native `file` mode expects a journal file path; `rust-wal`
+expects a WAL directory. The startup event reports the effective mode, whether a journal
 is attached, and whether durable storage is enabled. An operator may set
 `HYRXMQ_STORAGE_MODE=disabled` to override dormant path/WAL configuration
 without opening storage.
