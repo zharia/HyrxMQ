@@ -89,11 +89,9 @@ def test_basic_class() raises:
 
 
 def test_confirm_and_tx_classes() raises:
-    """Confirm (85, RabbitMQ extension) and tx (index=90) method IDs."""
+    """Confirm Select/Select-Ok (85) and tx (90); publisher confirms reuse Basic.Ack/Nack."""
     check((CONFIRM_SELECT() == MethodID(85, 10)), "L66")
     check((CONFIRM_SELECT_OK() == MethodID(85, 11)), "L67")
-    check((CONFIRM_ACK() == MethodID(85, 80)), "confirm.ack is class 85 method 80")
-    check((CONFIRM_NACK() == MethodID(85, 120)), "confirm.nack is class 85 method 120")
     check((TX_SELECT() == MethodID(90, 10)), "L68")
     check((TX_SELECT_OK() == MethodID(90, 11)), "L69")
     check((TX_COMMIT() == MethodID(90, 20)), "L70")
