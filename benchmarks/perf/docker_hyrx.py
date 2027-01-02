@@ -180,7 +180,10 @@ def up(tag=None, port=PORT, name=CONTAINER, network='bridge'):
         # nothing.
         cmd += ['-e', 'HYRXMQ_HOST=127.0.0.1', '-e', f'HYRXMQ_PORT={port}']
     else:
-        cmd += ['-p', f'127.0.0.1:{port}:{port}']
+        # docker-proxy forwards to the container interface; explicitly bind
+        # there rather than relying on an image-level loopback default.
+        cmd += ['-e', 'HYRXMQ_HOST=0.0.0.0', '-e', f'HYRXMQ_PORT={port}',
+                '-p', f'127.0.0.1:{port}:{port}']
     cmd.append(tag)
     res = _sh(*cmd)
     if res.returncode != 0:
