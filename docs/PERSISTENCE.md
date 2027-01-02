@@ -128,3 +128,7 @@ Do not use durable benchmarks to characterize the latency of the in-memory engin
 Use checksums or equivalent integrity mechanisms where appropriate.
 
 Recovery must fail safely rather than silently producing incorrect topology or message state.
+
+## Completion tracking
+
+The executable acceptance path for persistence, performance, deployment and release is maintained in the [HyrxMQ completion specification](engineering/HYRXMQ_COMPLETION_SPEC_2027-01.md). Persistence gate status must be updated there with exact-head evidence; this guide remains the operator-facing storage contract.
