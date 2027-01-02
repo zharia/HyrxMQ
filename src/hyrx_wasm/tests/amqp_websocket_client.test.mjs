@@ -75,7 +75,7 @@ class BrokerSocket {
       }
       if (this.pendingConfirm) {
         this.pendingConfirm = false;
-        this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(85, 80, w => { w.u64(0n); w.u8(1); })));
+        this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 80, w => { w.u64(0n); w.u8(1); })));
       }
       return;
     }
