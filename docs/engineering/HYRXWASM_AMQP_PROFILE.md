@@ -81,3 +81,16 @@ The profile is complete only when:
 - a real browser completes the same live WSS workflow;
 - the CI run for the exact final source commit passes native, sanitizer, actual-WASM, semantic, browser and broker integration jobs;
 - documentation and release artefacts state the exact feature profile and do not claim blanket AMQP conformance.
+
+## Qualification boundaries
+
+The profile is a deliberately bounded AMQP 0-9-1 semantic surface, not a claim of complete broker parity. The following edge partitions are not claimed by PI-HW-AMQP-001 and must not be inferred from the implemented subsets:
+
+- exhaustive connection exception choreography and every channel-flow/method-precondition precedence combination;
+- multi-process owner-death races for exclusive queues and consumers, and concurrent declaration/deletion race precedence;
+- allocator-failure injection at maximum fanout and unbounded routing-graph stress;
+- malformed UTF-8 field-table key policy beyond the tested short-string byte/length contract;
+- every overflow/oversize byte-QoS boundary and multi-consumer recover/cancel/close interleaving;
+- WSS frame-loss, reconnect and close-race permutations beyond the live TLS, Origin, frame-stream and browser round-trip suite.
+
+These are explicit qualification exclusions, not silently accepted semantics. The implemented subset remains subject to the exact test and differential evidence in [the requirements matrix](HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md). Unsupported operations/arguments fail closed. The profile makes no persistence, durable-recovery, exactly-once, full AMQP feature-parity or standard-AMQP-over-WebSocket claim.
