@@ -59,34 +59,26 @@ jobs:
         working-directory: src/hyrxmq_web/frontend
         run: npm ci
 
-      - name: Report dependency security advisories
+      - name: Apply compatible dependency security fixes
         working-directory: src/hyrxmq_web/frontend
         run: |
-          npm audit --json > "$RUNNER_TEMP/hyrxmq-npm-audit.json" || true
-          node --input-type=commonjs -e '
-            const fs = require("node:fs");
-            const report = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/hyrxmq-npm-audit.json", "utf8"));
-            const entries = Object.entries(report.vulnerabilities || {});
-            console.log("Dependency advisories:", entries.length);
-            for (const [name, item] of entries) {
-              console.log(JSON.stringify({
-                name,
-                severity: item.severity,
-                direct: item.isDirect,
-                range: item.range,
-                fixAvailable: item.fixAvailable,
-                via: item.via.map(v => typeof v === "string" ? v : ({
-                  name: v.name, title: v.title, url: v.url, range: v.range
-                }))
-              }));
-            }
-          '
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          npm ci
+          npm audit --audit-level=high
 
       - name: Lint and build the management dashboard
         working-directory: src/hyrxmq_web/frontend
         run: |
           npm run lint
           npm run build
+
+      - name: Upload resolved dashboard lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyrxmq-frontend-secure-lock
+          path: src/hyrxmq_web/frontend/package-lock.json
+          if-no-files-found: error
 
   build-and-router-regression:
     name: Build and Router regression
