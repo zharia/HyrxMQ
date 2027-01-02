@@ -714,8 +714,6 @@ struct HyrxMQConfig:
             raise "config: max_unacked must be positive"
         if self.max_auth_failures_per_minute <= 0:
             raise "config: max_auth_failures_per_minute must be positive"
-        if self.storage_checkpoint_records != 0:
-            raise "config: storage_checkpoint_records is unsupported for the in-memory broker"
         if self.wss_tls_mode == "path":
             if len(self.wss_tls_path.strip().bytes()) == 0:
                 raise "config: wss_tls_mode='path' requires a non-empty wss_tls_path (the cert chain PEM)"
