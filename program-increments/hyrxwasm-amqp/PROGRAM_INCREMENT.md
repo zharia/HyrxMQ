@@ -1,7 +1,7 @@
 # HyrxWASM AMQP Semantics and WebSocket Integration
 
 **Programme ID:** PI-HW-AMQP-001  
-**Status:** Active — implementation and qualification in progress  
+**Status:** Closure qualification in progress — implementation is complete for the declared profile; final browser WSS and release gates remain open  
 **Owner:** Hyrx / HyrxMQ engineering  
 **Target component:** `src/hyrx_wasm` and its shared semantic implementation  
 **Normative protocol target:** AMQP 0-9-1, with explicitly selected and documented extensions  
@@ -316,11 +316,11 @@ The programme is complete only when all of the following are true:
 
 At M0, pin the exact specification edition and licence notices in the repository. The links above are discovery references and do not replace the pinned source artefacts.
 
-## 11. Initial programme status
+## 11. Initial programme status (historical baseline)
 
-All milestones are **NOT STARTED** pending M0 baseline verification. Existing HyrxWASM implementation and test evidence is retained as baseline evidence only; it is not retroactively promoted to AMQP semantic conformance.
+At programme commencement, all milestones were **NOT STARTED** pending M0 baseline verification. This section is retained as a historical record only. It is superseded by the implementation log and the current milestone disposition at the end of this document. Existing engine-level evidence was not retroactively promoted to AMQP semantic conformance.
 
-The earlier HyrxWASM assessment and package documentation must be reconciled as part of this programme so they no longer state that AMQP semantics are out of scope. The absence of a TCP client in embedded mode remains a deliberate property, not a gap.
+The earlier conformance assessment and package documentation have since been reconciled. Embedded mode intentionally has no TCP dependency; AMQP semantic functionality remains in scope.
 
 
 ## 12. Execution log and corrected baseline
@@ -353,21 +353,14 @@ The earlier HyrxWASM assessment and package documentation must be reconciled as 
 
 **Milestone disposition:** M0 is IN PROGRESS. M1–M8 remain NOT STARTED. No later milestone is marked complete by virtue of pre-existing broker or benchmark code.
 
-### Current completion accounting
+### Initial completion accounting (historical baseline)
 
-| Milestone | Status | Evidence |
+The following table records the programme commencement state and is superseded by the current authoritative disposition at the end of this document.
+
+| Milestone | Baseline status | Baseline evidence |
 |---|---|---|
-| M0 — Source inventory, normative baseline and architecture decision | IN PROGRESS | Source audit and initial matrix added; normative artefact pinning and exhaustive method traceability remain |
-| M1 — Canonical AMQP message and field-value model | NOT STARTED | Existing native property-byte path is a reuse candidate only |
-| M2 — Exchange, queue and binding semantics | NOT STARTED | Native headers core is a reuse candidate; WASM ABI gap confirmed |
-| M3 — Consumer, delivery, QoS and settlement semantics | NOT STARTED | Existing engine primitives only; AMQP channel scope absent |
-| M4 — Publish outcomes, confirms and transactions | NOT STARTED | No embedded confirms/transactions implementation found |
-| M5 — AMQP operation facade and semantic error contract | NOT STARTED | Current JS facade is engine-level |
-| M6 — Normative conformance and differential qualification | NOT STARTED | Existing tests are not yet normative AMQP oracles |
-| M7 — AMQP 0-9-1 over WebSocket transport | NOT STARTED | Go benchmark transport precedent only |
-| M8 — Documentation, release qualification and handover | NOT STARTED | Documentation is being corrected incrementally |
-
-The PI is not complete. Work must continue in dependency order; no milestone may be closed without its acceptance evidence.
+| M0 | IN PROGRESS | Source audit and initial domain matrix only |
+| M1–M8 | NOT STARTED | No later milestone was closed at programme commencement |
 
 ## Implementation continuation — 2027-01-01
 
@@ -686,3 +679,48 @@ New semantic tests cover recursive exchange-to-exchange routing, cycle rejection
 - Restart/reconnect, multi-client AMQP interoperability and Kubernetes lifecycle qualification passed on the same implementation head.
 
 The previous status block is superseded by this evidence. M0–M7 are implemented and qualified for the declared product profile. M8 is in final documentation/release reconciliation; its last gate is a green fast CI run on the final documentation/error-contract commit. The embedded exclusions (durability/persistence, no-local, arbitrary queue/consumer arguments and atomic transactions) remain explicit and are not represented as full broker equivalence.
+
+
+### 2027-01-02 — live browser consumer and QoS qualification tranche
+
+The Chromium live-WSS test was extended beyond the earlier Basic.Get round trip. It now exercises:
+- Basic.QoS with a one-message prefetch count;
+- Basic.Consume and asynchronous Basic.Deliver;
+- delivery-tag settlement through Basic.Reject(requeue=true);
+- redelivery flag and body verification;
+- Basic.Ack and Basic.Cancel;
+- queue deletion and orderly channel/connection close after the consumer lifecycle.
+
+Commit: `5b935d838be9d0d0f82991d9f998f8a870e2db25`.
+
+**Qualification status:** implementation and test are committed on `main`; no GitHub Actions run is currently associated with this exact commit. This tranche is not counted as passed until the workflow result is inspected. The previous green run on `8052fe3673e55d16b11a42cd3e92ec834cc55b01` does not qualify this subsequent change.
+
+### 2027-01-02 — documentation reconciliation batch
+
+- Replaced the obsolete public AMQP page that claimed HyrxWASM was not an AMQP implementation with the current embedded/remote execution-mode and profile description.
+- Rewrote the conformance assessment to distinguish profile qualification from blanket broker conformance and to cite the exact current evidence.
+- Reconciled errata #2, #6, #18 and #24 with the implemented recover(false), declaration profile, error contract and no-wait behaviour; removed obsolete completion-gate claims.
+- Added the PI status and evidence to the Unreleased changelog.
+- Kept the newer browser consumer/QoS tranche explicitly pending; documentation does not promote it to a pass.
+
+Commits:
+- `27c3415bd0a141e2d041d3e7750d235147fabd79` — public AMQP scope
+- `a4055aaad6eab3cc02559d84aaf07e63e8f8c8b4` — conformance assessment
+- `4d28e27c3800da6b765baea9256cddc2a07ced7e` — errata crosswalk
+- `08fe1ed2e1e6738573f9d25e30a6acbbfd7c93bd` — changelog
+
+### Current authoritative milestone disposition — 2 January 2027
+
+| Milestone | Status | Completion evidence / remaining gate |
+|---|---|---|
+| M0 — source, normative baseline and architecture | COMPLETE | Immutable PDF/XML pin and hashes; 30 errata dispositions; 53-method/122-field inventories; explicit embedded/WSS profile and custom binding decision. |
+| M1 — canonical message and field-value model | COMPLETE FOR PROFILE | Typed values, nested field tables/arrays, all 14 Basic properties, field and content-header codecs; independent boundary/malformed-input vectors and live broker round-trip evidence. |
+| M2 — exchange, queue and binding semantics | COMPLETE FOR PROFILE | Headers/default/direct/fanout/topic routing, exchange graph, alternate exchange, atomic multi-destination routing, lifecycle and failure-state tests. Arbitrary queue/exchange argument tables remain excluded. |
+| M3 — consumers, delivery, QoS and settlement | COMPLETE FOR PROFILE | Channel-scoped tags, get/consume, count/byte QoS, ack/reject/nack/recover, ownership and lifecycle tests. No-local remains excluded. |
+| M4 — returns, confirms and transactions | COMPLETE FOR PROFILE | Mandatory returns and embedded synchronous outcomes; remote confirms and broker-managed transactions. Atomic embedded transactions remain excluded. |
+| M5 — operation facade and error contract | COMPLETE FOR PROFILE | Public embedded/remote APIs, stable structured AMQP errors, reply-code/scope/precedence contract and method traceability. |
+| M6 — normative conformance and differential qualification | QUALIFIED SUBSET | 53 methods/122 fields dispositioned; semantic, codec, state, fuzz, WASM, browser and RabbitMQ differential suites passed on the recorded green head. The differential suite is explicitly a selected profile suite, not exhaustive broker conformance. |
+| M7 — custom AMQP 0-9-1 WebSocket client | QUALIFIED SUBSET; EXTENSION PENDING | Live Node and Chromium connect/publish/get/ack round trips passed on commit `8052fe3`. The new Chromium consume/QoS/requeue tranche is committed as `5b935d8` and awaits CI. |
+| M8 — documentation, release qualification and handover | IN PROGRESS | Public scope, conformance assessment, errata and changelog reconciled. Final exact-head CI, measured HyrxWASM embedded/WSS performance-resource budgets and release handover remain. |
+
+**PI disposition: OPEN.** M0–M5 are complete for the declared profile; M6 and M7 are qualified subsets with the explicitly stated limits; M8 remains open. The PI must not be closed until the new browser WSS test passes on the exact final source head, performance/resource evidence is recorded, and the final handover is complete. Embedded exclusions are product-profile boundaries, not unimplemented required features.
