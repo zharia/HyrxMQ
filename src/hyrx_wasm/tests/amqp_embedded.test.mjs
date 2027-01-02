@@ -777,7 +777,8 @@ test('predeclared exchange deletion fails with AMQP ACCESS_REFUSED and preserves
   assert.throws(() => channel.deleteExchange('amq.direct'), error =>
     error.replyCode === 403 && error.classId === 40 && error.methodId === 20);
   assert.equal(channel.exchangeTypes.get('amq.direct'), 'direct');
-  assert.throws(() => channel.deleteExchange('missing.exchange'), error =>
+  const missingChannel = connection.createChannel();
+  assert.throws(() => missingChannel.deleteExchange('missing.exchange'), error =>
     error.replyCode === 404 && error.classId === 40 && error.methodId === 20);
   connection.close();
 });
