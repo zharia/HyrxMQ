@@ -311,7 +311,7 @@ An administrator can operate, inspect, diagnose, and safely modify the broker th
 - resource exhaustion
 - connection storm tests
 - in-memory resource exhaustion and process-restart boundary tests
-- persistence/storage fault tests are excluded by product scope
+- persistence/storage fault tests were excluded by the 1 January 2027 scope decision; they were reactivated under the corrected 2 January 2027 HyrxMQ persistence mandate and are part of current qualification
 - concurrency tests
 - security review
 
