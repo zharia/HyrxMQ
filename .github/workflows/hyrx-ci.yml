@@ -146,10 +146,10 @@ jobs:
       - name: Verify production authentication rejects implicit/default credentials
         run: bash scripts/production_auth_guard.sh
 
-      - name: Verify broker rejects out-of-scope storage modes before binding
+      - name: Verify supported persistence modes and invalid combinations
         run: bash scripts/storage_mode_fail_closed.sh
 
-      - name: Verify volatile-only configuration contract
+      - name: Verify broker configuration contract
         run: pixi run bash scripts/mojo_rust_link.sh run -I src -I vendor/flare tests/phase7/config_test.mojo
 
       - name: Validate product qualification filter script
