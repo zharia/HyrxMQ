@@ -10,7 +10,7 @@
 
 HyrxWASM is an embedded AMQP-semantic implementation and a remote AMQP 0-9-1 WebSocket client. Embedded mode does not require TCP or a broker process. Remote mode carries the AMQP 0-9-1 byte stream over the custom `hyrx-amqp091` WebSocket binding.
 
-The implementation is **qualified for the declared Hyrx profile**, not certified as a fully conforming AMQP 0-9-1 broker. The distinction is material: profile exclusions are deliberate and fail closed, while implemented subsets are supported only to the extent recorded in the requirements, method and field traceability matrices.
+The implementation substantially covers the declared Hyrx profile, but **qualification is not yet complete**. It is not certified as a fully conforming AMQP 0-9-1 broker. Profile exclusions are deliberate and fail closed; 36 domain-level requirement rows still need independent normative verification, and the expanded live-WSS and performance probes await exact-head CI.
 
 ## 2. Normative baseline and traceability
 
