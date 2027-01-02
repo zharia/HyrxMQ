@@ -243,6 +243,34 @@ static void test_queue(void) {
     ASSERT(indexed->unacked_count == 0);
     hyrx_queue_destroy(indexed);
 
+    // ACK swap-removal must not change logical delivery order used by bulk
+    // consumer cancellation and redelivery.
+    hyrx_queue_t *ordered = hyrx_queue_create("ordered-requeue", 8);
+    ASSERT(ordered != NULL);
+    const uint8_t ordered_payloads[4] = {'a', 'b', 'c', 'd'};
+    for (uint32_t i = 0; i < 4; i++) {
+        hyrx_message_t *ordered_message = hyrx_message_create("ordered", &ordered_payloads[i], 1);
+        ASSERT(ordered_message != NULL && hyrx_queue_enqueue(ordered, ordered_message));
+    }
+    uint64_t ordered_tags[4];
+    for (uint32_t i = 0; i < 4; i++) {
+        ordered_tags[i] = hyrx_queue_dequeue_for_consumer(ordered, 77);
+        ASSERT(ordered_tags[i] == i + 1);
+    }
+    ASSERT(hyrx_queue_acknowledge_for_consumer(ordered, ordered_tags[1], 77));
+    ASSERT(hyrx_queue_requeue_consumer(ordered, 77) == 3);
+    const uint8_t expected_order[3] = {'a', 'c', 'd'};
+    for (uint32_t i = 0; i < 3; i++) {
+        uint64_t redelivered_tag = hyrx_queue_dequeue_for_consumer(ordered, 77);
+        ASSERT(redelivered_tag != 0);
+        uint32_t payload_len = 0;
+        const uint8_t *payload = hyrx_queue_read_payload_for_consumer(ordered, redelivered_tag, 77, &payload_len);
+        ASSERT(payload != NULL && payload_len == 1 && payload[0] == expected_order[i]);
+        ASSERT(hyrx_queue_acknowledge_for_consumer(ordered, redelivered_tag, 77));
+    }
+    ASSERT(ordered->unacked_count == 0);
+    hyrx_queue_destroy(ordered);
+
     hyrx_queue_destroy(q);
 
     // Exhaustion must not wrap the valid delivery-tag range through zero.

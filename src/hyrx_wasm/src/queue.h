@@ -14,6 +14,8 @@ typedef struct {
     hyrx_message_t *msg;
     uint64_t delivery_tag;
     uint64_t consumer_id;
+    uint64_t order_prev_tag;
+    uint64_t order_next_tag;
 } hyrx_unacked_entry_t;
 
 typedef struct {
@@ -36,6 +38,8 @@ typedef struct {
     uint32_t unacked_count;
     hyrx_unacked_index_entry_t *unacked_index;
     uint32_t unacked_index_capacity;
+    uint64_t unacked_head_tag;
+    uint64_t unacked_tail_tag;
 
     uint64_t next_delivery_tag;
 } hyrx_queue_t;
@@ -177,29 +181,29 @@ static inline void hyrx_queue_unacked_index_remove(hyrx_queue_t *q, uint64_t tag
     }
 }
 
-/// Remove one unacked row. Stable removal is reserved for bulk consumer requeue;
-/// ordinary ACK/NACK/discard uses swap-removal and is constant time.
-static inline hyrx_unacked_entry_t hyrx_queue_unacked_remove_at(
-    hyrx_queue_t *q, uint32_t index, int stable
-) {
+/// Remove one unacked row. Physical storage uses swap-removal; logical
+/// delivery-order links are keyed by tags and remain stable.
+static inline hyrx_unacked_entry_t hyrx_queue_unacked_remove_at(hyrx_queue_t *q, uint32_t index) {
     hyrx_unacked_entry_t removed = {0};
     if (!q || index >= q->unacked_count) return removed;
     removed = q->unacked[index];
+    if (removed.order_prev_tag) {
+        int previous = hyrx_queue_unacked_index_lookup(q, removed.order_prev_tag);
+        if (previous >= 0) q->unacked[previous].order_next_tag = removed.order_next_tag;
+    } else q->unacked_head_tag = removed.order_next_tag;
+    if (removed.order_next_tag) {
+        int next = hyrx_queue_unacked_index_lookup(q, removed.order_next_tag);
+        if (next >= 0) q->unacked[next].order_prev_tag = removed.order_prev_tag;
+    } else q->unacked_tail_tag = removed.order_prev_tag;
     hyrx_queue_unacked_index_remove(q, removed.delivery_tag);
     uint32_t last = q->unacked_count - 1;
-    if (stable) {
-        for (uint32_t i = index; i < last; i++) {
-            q->unacked[i] = q->unacked[i + 1];
-            hyrx_queue_unacked_index_update(q, q->unacked[i].delivery_tag, i);
-        }
-    } else if (index != last) {
+    if (index != last) {
         q->unacked[index] = q->unacked[last];
         hyrx_queue_unacked_index_update(q, q->unacked[index].delivery_tag, index);
     }
-    q->unacked[last].msg = NULL;
-    q->unacked[last].delivery_tag = 0;
-    q->unacked[last].consumer_id = 0;
+    q->unacked[last] = (hyrx_unacked_entry_t){0};
     q->unacked_count--;
+    if (q->unacked_count == 0) q->unacked_head_tag = q->unacked_tail_tag = 0;
     return removed;
 }
 
@@ -213,14 +217,28 @@ static inline uint64_t hyrx_queue_dequeue_for_consumer(hyrx_queue_t *q, uint64_t
     if (msg->delivery_count < 0xffffffffu) msg->delivery_count++;
     uint64_t tag = q->next_delivery_tag++;
 
-    q->unacked[q->unacked_count].msg = msg;
-    q->unacked[q->unacked_count].delivery_tag = tag;
-    q->unacked[q->unacked_count].consumer_id = consumer_id;
-    if (!hyrx_queue_unacked_index_insert(q, tag, q->unacked_count)) {
+    uint32_t index = q->unacked_count;
+    q->unacked[index].msg = msg;
+    q->unacked[index].delivery_tag = tag;
+    q->unacked[index].consumer_id = consumer_id;
+    q->unacked[index].order_prev_tag = q->unacked_tail_tag;
+    q->unacked[index].order_next_tag = 0;
+    if (!hyrx_queue_unacked_index_insert(q, tag, index)) {
         q->outbox[q->outbox_count++] = msg;
-        q->unacked[q->unacked_count] = (hyrx_unacked_entry_t){0};
+        q->unacked[index] = (hyrx_unacked_entry_t){0};
         return 0;
     }
+    if (q->unacked_tail_tag) {
+        int previous = hyrx_queue_unacked_index_lookup(q, q->unacked_tail_tag);
+        if (previous < 0) {
+            hyrx_queue_unacked_index_remove(q, tag);
+            q->outbox[q->outbox_count++] = msg;
+            q->unacked[index] = (hyrx_unacked_entry_t){0};
+            return 0;
+        }
+        q->unacked[previous].order_next_tag = tag;
+    } else q->unacked_head_tag = tag;
+    q->unacked_tail_tag = tag;
     q->unacked_count++;
 
     return tag;
@@ -272,7 +290,7 @@ static inline const hyrx_message_t *hyrx_queue_get_message_for_consumer(
 static inline int hyrx_queue_acknowledge_for_consumer(hyrx_queue_t *q, uint64_t delivery_tag, uint64_t consumer_id) {
     int idx = hyrx_queue_find_unacked(q, delivery_tag);
     if (idx < 0 || q->unacked[idx].consumer_id != consumer_id) return 0;
-    hyrx_unacked_entry_t removed = hyrx_queue_unacked_remove_at(q, (uint32_t)idx, 0);
+    hyrx_unacked_entry_t removed = hyrx_queue_unacked_remove_at(q, (uint32_t)idx);
     hyrx_message_destroy(removed.msg);
     return 1;
 }
@@ -313,17 +331,17 @@ static inline int hyrx_queue_reject(hyrx_queue_t *q, uint64_t delivery_tag) {
 static inline uint32_t hyrx_queue_requeue_consumer(hyrx_queue_t *q, uint64_t consumer_id) {
     if (!q || consumer_id == 0) return 0;
     uint32_t requeued = 0;
-    uint32_t i = 0;
-    while (i < q->unacked_count) {
-        if (q->unacked[i].consumer_id != consumer_id) {
-            i++;
-            continue;
+    uint64_t tag = q->unacked_head_tag;
+    while (tag) {
+        int index = hyrx_queue_find_unacked(q, tag);
+        if (index < 0) break;
+        uint64_t next_tag = q->unacked[index].order_next_tag;
+        if (q->unacked[index].consumer_id == consumer_id) {
+            hyrx_unacked_entry_t removed = hyrx_queue_unacked_remove_at(q, (uint32_t)index);
+            q->inbox[q->inbox_count++] = removed.msg;
+            requeued++;
         }
-
-        hyrx_unacked_entry_t removed = hyrx_queue_unacked_remove_at(q, i, 1);
-        q->inbox[q->inbox_count++] = removed.msg;
-        requeued++;
-        // Do not advance i: the next unacked entry shifted into this slot.
+        tag = next_tag;
     }
     return requeued;
 }
