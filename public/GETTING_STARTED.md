@@ -90,7 +90,7 @@ pixi install
 pixi run hyrxmq-listen
 ```
 
-The listener defaults to `127.0.0.1:5673` and persistence is disabled by default. To enable native file persistence, set `HYRXMQ_STORAGE_MODE=file` and `HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq`; for Rust WAL, select `rust-wal`. See [Persistence](../docs/PERSISTENCE.md).
+The listener defaults to `127.0.0.1:5673` and persistence is explicitly disabled by default. Docker Compose mounts a named data volume at `/var/lib/hyrxmq`; to enable native file persistence, set `HYRXMQ_STORAGE_MODE=file`. For Rust WAL, select `rust-wal`. See [Persistence](../docs/PERSISTENCE.md).
 
 ## Current product boundary
 
