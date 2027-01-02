@@ -1,7 +1,7 @@
 # Getting Started
 
 HyrxMQ is an AMQP 0-9-1 broker. The quickest supported deployment is Docker
-Compose. The container runs the dedicated TCP listener with volatile in-memory broker state.
+Compose. The container runs the dedicated TCP listener with persistence disabled by default.
 
 ## Run with Docker Compose
 
@@ -90,7 +90,7 @@ pixi install
 pixi run hyrxmq-listen
 ```
 
-The listener defaults to `127.0.0.1:5673`. It runs with volatile in-memory state; do not set `HYRXMQ_STORAGE_MODE` or `HYRXMQ_STORAGE_PATH`. Non-default storage modes are rejected because persistence is outside product scope.
+The listener defaults to `127.0.0.1:5673` and persistence is disabled by default. To enable native file persistence, set `HYRXMQ_STORAGE_MODE=file` and `HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq`; for Rust WAL, select `rust-wal`. See [Persistence](../docs/PERSISTENCE.md).
 
 ## Current product boundary
 
