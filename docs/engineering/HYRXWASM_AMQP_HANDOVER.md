@@ -1,7 +1,7 @@
 # HyrxWASM AMQP Programme Handover
 
 **Programme:** PI-HW-AMQP-001  
-**Status:** Release qualification remains open; M0–M6 complete for the declared profile, M7 live integration qualified, M8 exact-head CI/performance/handover gate open  
+**Status:** COMPLETE — PI-HW-AMQP-001 is 9/9 milestones (100%) for the declared Hyrx profile. Final main fast CI #1168 and final-head interoperability, lifecycle and restart/reconnect workflows passed.  
 **Package:** `hyrx-wasm` 0.2.0 source-prepared; not published
 
 ## Product contract
@@ -120,3 +120,10 @@ Independent final-head workflows also passed:
 - Restart/reconnect churn #471.
 
 **Disposition: PI-HW-AMQP-001 COMPLETE — 9/9 milestones (100%).** The declared Hyrx AMQP profile is implemented, dispositioned, tested and documented. This is not a claim of blanket AMQP 0-9-1 broker conformance. Embedded persistence, no-local, arbitrary argument-table and atomic transaction exclusions remain explicit. The `hyrx-wasm` 0.2.0 package is source-prepared but unpublished; npm publication remains a separate release-owner action.
+
+
+## Final main-head verification — 2 January 2027
+
+Final main commit `b8a333c4586de693f2f05ec4f346018de8171218` passed [Hyrx fast CI #1168](https://github.com/zharia/HyrxMQ/actions/runs/53235983747), all four jobs successful. Final-head multi-client interoperability #585, Kubernetes lifecycle #483 and restart/reconnect #473 passed. The embedded sample measured 50,675 ops/s at p95 0.036328 ms/op with zero WASM linear-memory growth; WSS measured 1,812 round trips/s at p95 0.673756 ms/op. Both pass the documented guardrails.
+
+**Final disposition: PI-HW-AMQP-001 COMPLETE — 9/9 milestones (100%).** Earlier open-gate entries in this handover are historical snapshots superseded by the final closure records.
