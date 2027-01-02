@@ -92,7 +92,7 @@ claims.
 
 ### PR1 — Persistence and durability (reactivated)
 
-**Disposition: OPEN.** HyrxMQ supports `disabled`, `memory`, `file` and `rust-wal` modes. The default profile is volatile, but the persistent backends are product capabilities and must pass exact-head journal, crash-recovery, checkpoint, disk-failure and persistent-volume qualification. Historical evidence is not a substitute for current runtime-path tests.
+**Disposition: OPEN — core runtime qualification passed; production-volume qualification remains.** HyrxMQ supports `disabled`, `memory`, `file` and `rust-wal` modes. Exact-head qualification #31 passed Rust-WAL durable publish/restart/ordinal continuation, Router checkpoint EIO, WAL fsync EIO, native-file SIGKILL recovery, EACCES and EROFS containment. All-mode startup logging passed in interop #31. Remaining gates are UID/GID 10001 PVC write/restart qualification on the selected Kubernetes storage class, sustained rotation/checkpoint/recovery soak on intended storage, and target-host native-file/Rust-WAL A/B measurements. The default `disabled` profile remains PVC-free.
 
 ### PR2 — Security and isolation
 
@@ -325,8 +325,8 @@ back a release using versioned artefacts and documented procedures.
 - [x] Validate manifests against Kubernetes 1.36.8, 1.37.0 and 1.38.0,  including commit-addressed image, security scans, SBOM, digest enforcement,
   TCP listener probes, resource declaration and termination behaviour ([run #76](https://github.com/zharia/HyrxMQ/actions/runs/53200557257)); no persistent volume is required. The current code/image requalification passed in [Kubernetes run #77](https://github.com/zharia/HyrxMQ/actions/runs/53200557257).
 - [x] Document container filesystem requirements: read-only root filesystem, UID/GID 10001, read-only config/secret inputs, stdout/stderr logging, no writable scratch path, broker-state volume or fsync contract ([filesystem contract](CONTAINER_FILESYSTEM.md); qualified in [Kubernetes run #77](https://github.com/zharia/HyrxMQ/actions/runs/53200557257)).
-- [ ] Qualify fresh install, restart and pod reschedule, confirming that broker state starts empty after process replacement.
-- [x] Broker-state backup/restore is excluded by product scope.
+- [ ] Qualify fresh install, restart and pod reschedule for both state policies: `disabled`/`memory` must restart empty; `file`/`rust-wal` must recover journaled state from the mounted volume and preserve the documented acknowledgement/recovery boundary.
+- [ ] Broker-managed backup/restore tooling is not provided. Before claiming recovery objectives, document and validate a consistent offline snapshot/restore procedure for each enabled backend and the selected volume provider.
 - [x] Define upgrade and downgrade policy for binaries, configuration and protocol compatibility; owner approval of the proposed policy remains a release-authority gate ([upgrade policy](UPGRADE_POLICY.md)).
 - [x] Publish operator runbooks for deployment, health diagnosis, credential rotation, TLS renewal, graceful shutdown and incident recovery ([operations runbook](OPERATIONS_RUNBOOK.md)).
 - [ ] Run a release-candidate qualification against the final published
