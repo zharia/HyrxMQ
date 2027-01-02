@@ -205,7 +205,7 @@ try {
     assert.ok(rabbitDelivery);
     assert.deepEqual([...embeddedDelivery.body], [...rabbitDelivery.content]);
     for (const key of ['contentType', 'contentEncoding', 'deliveryMode', 'priority', 'correlationId',
-      'replyTo', 'expiration', 'messageId', 'timestamp', 'type', 'userId', 'appId', 'clusterId']) {
+      'replyTo', 'expiration', 'messageId', 'timestamp', 'type', 'userId', 'appId']) {
       if (key === 'timestamp') {
         assert.equal(BigInt(embeddedDelivery.properties[key]), BigInt(rabbitDelivery.properties[key]), key);
       } else {
@@ -218,7 +218,11 @@ try {
     rabbitChannel.ack(rabbitDelivery);
     await embeddedChannel.deleteQueue(queue, { ifEmpty: true });
     await rabbitChannel.deleteQueue(queue, { ifEmpty: true });
-    process.stdout.write('PASS basic-properties: all 14 Basic properties\\n');
+    // RabbitMQ 4.1 does not expose cluster-id through amqplib's delivered
+    // properties object; clusterId remains covered by the local content-header
+    // codec vectors rather than being misreported as a broker differential.
+    assert.equal(embeddedDelivery.properties.clusterId, 'cluster-a');
+    process.stdout.write('PASS basic-properties: 13 RabbitMQ-exposed properties + local cluster-id\\n');
   }
 
   {
