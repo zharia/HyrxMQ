@@ -209,9 +209,9 @@ def test_auth_accepts_default_user() raises:
 
 
 def test_confirm_method_class_ids() raises:
-    """Publisher confirms use the AMQP confirm class, not Basic methods."""
-    check(CONFIRM_ACK() == MethodID(85, 80), "confirm.ack is (85,80)")
-    check(CONFIRM_NACK() == MethodID(85, 120), "confirm.nack is (85,120)")
+    """Publisher confirms reuse Basic.Ack/Basic.Nack; only select is Confirm class."""
+    check(CONFIRM_ACK() == MethodID(60, 80), "confirm.ack is (85,80)")
+    check(CONFIRM_NACK() == MethodID(60, 120), "confirm.nack is (85,120)")
 
 
 def test_confirm_acks_every_publish() raises:
@@ -234,14 +234,14 @@ def test_confirm_acks_every_publish() raises:
         "confirm.select-ok is (85,11)",
     )
     check(svc.confirms_enabled(UInt64(7), UInt16(1)), "confirm mode armed")
-    # Publish #1 → ack tag 1, multiple=0. Confirm.Ack frame (85,80) layout:
+    # Publish #1 → ack tag 1, multiple=0. Basic.Ack frame (60,80) layout:
     # type1 chan2 size4 | class/method4 | tag u64 | octet | end1 (len 21).
     var r1 = publish_wire(svc, UInt64(7), UInt16(1), "", "t4.confirm.q", 4)
     check(r1.__bool__(), "confirm-mode publish must ack")
     var w1 = r1.value().copy()
     check(
-        method_id_at(w1, 0) == MethodID(85, 80),
-        "the publisher confirm is confirm.ack (85,80)",
+        method_id_at(w1, 0) == MethodID(60, 80),
+        "the publisher confirm is Basic.Ack (60,80)",
     )
     check(w1[11] == 0 and w1[18] == 1, "confirm ack delivery-tag = 1 (1-based)")
     check(w1[19] == 0, "confirm ack multiple = 0")
@@ -346,13 +346,13 @@ def test_tx_plus_confirm_acks_at_commit() raises:
     # The commit batch = ack(tag1) 21 + ack(tag2) 21 + commit-ok 12 = 54.
     check(len(w) == 54, "2 confirm acks + commit-ok, fixed lengths, in order")
     check(
-        method_id_at(w, 0) == MethodID(85, 80),
-        "FIRST frame is confirm.ack for staged publish 1",
+        method_id_at(w, 0) == MethodID(60, 80),
+        "FIRST frame is Basic.Ack for staged publish 1",
     )
     check(w[11] == 0 and w[18] == 1, "first commit ack delivery-tag = 1")
     check(
-        method_id_at(w, 21) == MethodID(85, 80),
-        "SECOND frame is confirm.ack for staged publish 2",
+        method_id_at(w, 21) == MethodID(60, 80),
+        "SECOND frame is Basic.Ack for staged publish 2",
     )
     check(w[21 + 18] == 2, "second commit ack delivery-tag = 2 (continuing)")
     check(
