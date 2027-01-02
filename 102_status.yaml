@@ -290,8 +290,8 @@ completion_specification:
   completion_percent: 0
   gate_status_counts:
     pass: 0
-    open: 12
-    fail: 1
+    open: 13
+    fail: 0
     blocked: 4
   gates:
     M11-01: open
@@ -302,7 +302,7 @@ completion_specification:
     M11-06: blocked
     M12-01: open
     M12-02: open
-    M12-03: fail
+    M12-03: open
     M13-01: blocked
     M13-02: open
     M13-03: open
@@ -343,6 +343,16 @@ completion_specification:
     M1.3_deployment: [M13-01, M13-02, M13-03, M13-04]
     M1.4_release: [M14-01, M14-02, M14-03, M14-04]
 
+
+    performance_run_68:
+      run: 53294071110
+      source_commit: 727f46dc34a2e154bb277c70a783db7798bab352
+      artifact: 18466349488
+      certification_checks: "10/10 PASS"
+      same_host_comparator: "PASS; baseline R=1.051, current R=1.068, delta=+0.017"
+      one_hour_soak: "PASS; p99 degradation 0.0531% <= 25.0%; RSS growth 0.0%; FD growth 1; 360000 operations; zero errors"
+      applicability: "latest completed diagnostic; source is 34 commits behind current product qualification source"
+      review: program-increments/v0.0.5/reports/M1.2_RUN68_PERFORMANCE_REVIEW.md
   latest_exact_head_crash_matrix_qualification:
     workflow_run: 53302353952
     source_commit: 45e21c87895957abdc0658c2ad621a71415c8ea6
