@@ -103,10 +103,10 @@ jobs:
             -e RABBITMQ_DEFAULT_PASS=password rabbitmq:4-management
           ready=0
           for _ in $(seq 1 120); do
-            if docker exec node-rabbitmq rabbitmq-diagnostics -q ping >/dev/null 2>&1; then ready=1; break; fi
+            if docker exec -u rabbitmq node-rabbitmq rabbitmq-diagnostics -q ping >/dev/null 2>&1; then ready=1; break; fi
             sleep 2
           done
-          test "$ready" -eq 1
+          if [ "$ready" -ne 1 ]; then docker logs --tail=100 node-rabbitmq; exit 1; fi
           python3 -m venv /tmp/amqp-venv
           /tmp/amqp-venv/bin/pip install --disable-pip-version-check 'pika==1.4.4'
           /usr/bin/time -v pixi run bench-fair 2>&1 | tee artifacts/performance/hyrxmq-rabbitmq-matrix.log

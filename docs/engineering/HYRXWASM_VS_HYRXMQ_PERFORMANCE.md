@@ -48,7 +48,7 @@ Additional observations:
 
 ## First-run defect
 
-The native direct benchmark and transport matrix passed. The fan-out copy probe then failed to compile because `benchmarks/fanout_copy.mojo` also omitted the required `HeaderArgs` argument to `HyrxEngine.bind_queue`. The profiling probe and legacy direct benchmark contained the same stale call pattern. These benchmark-only setup defects have been corrected; the next run will exercise the full downstream suite.
+The native direct benchmark, transport matrix, fan-out copy probe and phase profiler passed after correcting stale `HeaderArgs()` arguments in the benchmark harnesses. The paired RabbitMQ matrix failed before the workload started: the readiness check ran `rabbitmq-diagnostics` as root rather than the `rabbitmq` service user, so it could not authenticate with the Erlang cookie. The workflow now runs the readiness check as `rabbitmq` and prints container logs on failure.
 
 ## Final comparative results
 
