@@ -36,7 +36,7 @@ The semantic invariants are well-specified and the core implementation has execu
 | D2: defined lifecycle | **PASS** | inbox→outbox→unacked→ack/reject transitions tested |
 | D3: ack refers to specific delivery | **PASS** | acknowledge(delivery_tag) operates on one entry |
 | D4: duplicate ack deterministic | **PASS** | Returns False, no side effect |
-| D5: rejection defined | **PASS** | Requeues to tail, delivery_count incremented |
+| D5: rejection defined | **IMPLEMENTED; exact-head CI pending** | Priority requeue FIFO precedes normal ready backlog; bulk/disconnect order preserved; delivery_count increments on redelivery. See decision 0008 and phase-2 regression tests. |
 
 **Group verdict: PASS**
 
