@@ -188,3 +188,5 @@ The fixture now writes both required 16-bit fields, and the bounded-dose asserti
 - Extended the live Chromium WSS probe to exercise publisher confirms, mandatory returns, QoS, push delivery, reject/requeue, redelivery and consumer cancellation; extended the live TLS probe to test strict Origin allowlist acceptance and rejection. Exact-head CI #1103 is pending.
 
 - Added separate embedded-WASM and live-WSS AMQP performance probes. CI records throughput, batch p50/p95 latency, WASM linear memory and host heap/RSS deltas; the first baseline run is pending and no unmeasured budget is claimed.
+
+- Expanded the independent RabbitMQ differential harness with headers x-match=any, default-exchange routing, all 14 Basic content properties, mandatory returns and queue purge. The expanded differential run #3 is queued; its result will determine which matrix rows can be promoted from EXISTS_NOT_AMQP_VERIFIED.
