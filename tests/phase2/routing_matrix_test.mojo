@@ -539,9 +539,8 @@ def test_reject_requeues_same_owned_message() raises:
     check(router.acknowledge(cid, d3.value().delivery_tag()), "ack the redelivered copy")
     _assert_empty(router, cid, "after requeue cycle")
 
-def test_failed_enqueue_drops_only_that_copy() raises:
-    """A destination at capacity drops ITS OWN copy; other destinations keep
-    theirs (routed count is the number of accepted copies)."""
+def test_failed_enqueue_rejects_atomic_fanout() raises:
+    """A full destination rejects the whole fan-out; no sibling receives a partial copy."""
     var router = Router()
     router.declare_exchange("f", ExchangeType.fanout())
     router.declare_queue("small", 1)
@@ -549,21 +548,19 @@ def test_failed_enqueue_drops_only_that_copy() raises:
     router.bind_queue("small", "f", "", HeaderArgs())
     router.bind_queue("big", "f", "", HeaderArgs())
     check(router.publish(_msg("k", 0xB1)^, "f") == 2, "first fanout: both queues accept")
-    check(router.publish(_msg("k", 0xB2)^, "f") == 1,
-          "second fanout: full queue silently drops its copy -> routed == 1")
-    check(router.messages_routed() == 3, "counter counts accepted copies only")
+    check(router.publish(_msg("k", 0xB2)^, "f") == -1,
+          "second fanout: full destination rejects the entire publication")
+    check(router.messages_routed() == 2, "counter counts only copies from the accepted publication")
     var cs = router.register_consumer("small", 0)
     var cbig = router.register_consumer("big", 0)
     var first_big = router.consume(cbig)
     check(router.read_payload(cbig, first_big.value().delivery_tag())[0] == 0xB1,
-          "non-full queue kept FIFO with its first copy")
-    var second = router.consume(cbig)
-    check(router.read_payload(cbig, second.value().delivery_tag())[0] == 0xB2,
-          "non-full queue received the second copy")
-    var dropped = router.consume(cs)
-    check(router.read_payload(cs, dropped.value().delivery_tag())[0] == 0xB1,
-          "full queue holds only the first copy; 0xB2 was dropped")
-    _assert_empty(router, cs, "dropped copy is unrecoverable")
+          "big queue retains only the first publication")
+    _assert_empty(router, cbig, "atomic rejection prevents a partial copy in the big queue")
+    var first_small = router.consume(cs)
+    check(router.read_payload(cs, first_small.value().delivery_tag())[0] == 0xB1,
+          "small queue retains the first publication")
+    _assert_empty(router, cs, "atomic rejection leaves no partial copy in the small queue")
 
 def main() raises:
     test_one_pub_one_queue()
@@ -588,5 +585,5 @@ def main() raises:
     test_match_sets_by_type()
     test_headers_exchange_is_a_stub()
     test_reject_requeues_same_owned_message()
-    test_failed_enqueue_drops_only_that_copy()
+    test_failed_enqueue_rejects_atomic_fanout()
     print("ROUTING_MATRIX_TEST=PASS")
