@@ -404,12 +404,12 @@ def test_consumer_disconnect_requeue_priority() raises:
     var replacement = broker.consume_register("disconnect-requeue")
     var a = broker.deliver(replacement).value()
     var b = broker.deliver(replacement).value()
-    var c = broker.deliver(replacement).value()
+    var third_delivery = broker.deliver(replacement).value()
     check(broker.read_payload(replacement, a.delivery_tag())[0] == 0x81,
           "disconnect requeue: A returns first")
     check(broker.read_payload(replacement, b.delivery_tag())[0] == 0x82,
           "disconnect requeue: B returns second")
-    check(broker.read_payload(replacement, c.delivery_tag())[0] == 0x83,
+    check(broker.read_payload(replacement, third_delivery.delivery_tag())[0] == 0x83,
           "disconnect requeue: ready C remains after requeued messages")
     check(broker.redelivered(replacement, a.delivery_tag()),
           "disconnect requeue: A marked redelivered")
