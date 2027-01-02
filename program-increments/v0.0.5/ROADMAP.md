@@ -1,4 +1,4 @@
-> **Normative scope correction (1 January 2027):** HyrxMQ is an in-memory broker. Persistence and durability are outside product scope. M1 and all WAL/storage/recovery work below are historical engineering records, **not active backlog**. The remaining M1.1 disk-failure, target-host A/B and rotation/recovery-soak items are explicitly retired and must not be reported as outstanding, release-blocking or production-blocking. See [Project Mandate](../../docs/PROJECT_MANDATE.md).
+> **Normative scope correction (2 January 2027):** HyrxMQ is a complete broker with supported `disabled`, `memory`, `file` and `rust-wal` modes. Persistence defaults to disabled but remains an operator-selectable capability. HyrxWASM embedded execution alone is in-memory-only. The 1 January volatile-only broker restriction was an architectural conflation and has been superseded. See [Project Mandate](../../docs/PROJECT_MANDATE.md).
 
 # HyrxMQ v0.0.5 Roadmap
 
@@ -20,7 +20,7 @@ substrate.
 - Performance: fastest of HyrxMQ, RabbitMQ 4.x and LavinMQ in a fair same-host
   Docker comparison (overall geomean 1.041 vs 1.244 vs 6.918); fastest in 50 of
   80 throughput cells.
-- Historical persistence experiment: WAL/recovery work was explored in the earlier programme. It is excluded from the HyrxMQ product and is not a capability, requirement or release gate.
+- Persistence: HyrxMQ retains supported native file and Rust WAL backends, plus an in-process memory journal and an explicit disabled mode. Backend-specific recovery/failure tests are product qualification, not historical-only tests.
 - Security: SASL PLAIN, per-user vhost + ACLs, auth rate limiting, OpenSSL-backed
   TLS/mTLS through Flare, and `HYRXMQ_USERS` env. Client-certificate chain
   verification is performed by OpenSSL; HyrxMQ has no custom verifier.
@@ -36,8 +36,7 @@ The active in-scope items below are the outstanding gaps, with the evidence that
 
 ## 1 January 2027 — product-scope enforcement
 
-The scope correction is now being enforced at the runtime and deployment
-boundaries, not merely described in documentation:
+The 1 January volatile-only scope restriction was incorrect for HyrxMQ and is superseded by the complete-broker mandate. The runtime and deployment boundaries now restore explicit persistence selection:
 
 - Dockerfile no longer declares a broker-state volume or sets persistence
   environment variables.
@@ -49,22 +48,12 @@ boundaries, not merely described in documentation:
 - The Pixi listener build now stages `vendor/libflare_tls.so` beside the
   executable. The new multi-client workflow exposed the missing runtime copy
   before any client test could run; the build task was corrected.
-- The broker listener rejects every HYRXMQ_STORAGE_MODE value other than
-  disabled before binding; configuration validation rejects non-volatile
-  storage modes and storage paths.
-- The focused startup guard and configuration regression are wired into fast
-  CI.
-- Fast product qualification filters historical storage, WAL, checkpoint,
-  recovery and SIGKILL-template tests. They remain available as repository
-  history/research, not product acceptance evidence.
-- Kubernetes, getting-started, configuration, deployment and website
-  documentation now describe the volatile-state contract.
+- The listener resolves `disabled`, `memory`, `file` and `rust-wal` from the versioned config and environment; explicit `disabled` overrides suppress inherited WAL/path settings without opening storage.
+- Startup and validation output identify the effective storage mode; structured logs distinguish an in-memory journal from durable persistence.
+- Native file, Rust WAL, crash recovery, checkpoint and disk-failure tests are restored to product qualification. Only process-fixture entry points remain excluded from direct test discovery.
+- Kubernetes defaults to persistence disabled; operators may enable a backend with a persistent volume. Documentation now distinguishes HyrxMQ persistence from HyrxWASM's embedded in-memory-only execution.
 
-**Verification:** startup-mode/path/checkpoint rejection, configuration
-validation, product-qualification filter syntax, Docker image build, production
-authentication, live AMQP identity, process-restart state loss and heartbeat
-qualification passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/runs/53119336407)
-and [fast CI #514](https://github.com/zharia/HyrxMQ/actions/runs/53129977664).
+**Verification:** prior CI evidence covers the historical disabled-only state and does not qualify the restored modes. The exact-head qualification workflow now runs on `main` and includes the previously filtered persistence tests; do not mark this correction validated until the resulting suite and listener-level recovery harnesses pass.
 The complete workflows, including the independent HyrxWASM extended soaks,
 finished successfully. The legacy persistence FFI workflow is manual-only.
 The Pixi runtime-library and stale-volume corrections subsequently passed
