@@ -123,6 +123,8 @@ The first run of the broker settlement harness, qualification #37, exposed the r
 
 **Evidence:** exact-head automated test report plus captured structured startup events for each mode.
 
+**New exact-head harness:** `scripts/storage_startup_failure_harness.sh` now starts all four modes and checks both `storage.mode.selected` and `listener.started` fields (`storage_mode`, `journal_enabled`, `persistence_enabled`). It also requires startup failure for invalid file/WAL path types, inaccessible WAL storage (when running unprivileged), and a corrupted Rust-WAL outer CRC. The harness is wired into qualification run #54 at source `92804c0b262d58ebf58853c7094f43c9a4e858e6`; result pending. M11-01 remains OPEN until that exact-head test passes and its diagnostics are reviewed.
+
 ### M11-02 — Journal semantic equivalence and recovery invariants
 
 **Acceptance**
