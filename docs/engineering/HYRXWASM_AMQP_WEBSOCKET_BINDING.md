@@ -29,6 +29,12 @@ The server MUST:
 
 The client MUST verify that the selected subprotocol is exactly `hyrx-amqp091`. A successful WebSocket upgrade alone does not establish an AMQP connection.
 
+### Origin deployment policy
+
+The listener currently defaults to allow-all Origin handling for compatibility. This is not a production security boundary. Deployments exposed to browsers MUST configure the comma-separated `HYRXMQ_WSS_ORIGIN` allowlist and verify the exact browser Origin values expected for the application. When a non-empty allowlist is configured, requests with absent or unlisted Origin values are rejected with HTTP 403. Origin checks complement TLS and AMQP authentication; they do not replace either.
+
+The live WSS integration probe exercises an allowed Origin and an unlisted Origin against a strict allowlist. Node protocol tests run separately under the default policy because non-browser clients may omit the Origin header.
+
 ## 3. Binary byte-stream mapping
 
 After the WebSocket upgrade, the application data is a raw AMQP 0-9-1 byte stream.
