@@ -30,7 +30,7 @@ substrate.
 - Deployment: Kubernetes manifests validated live on kind (probes, rollout,
   graceful termination exit 0).
 
-The active in-scope items below are the outstanding gaps, with the evidence that motivated each. Historical persistence material above is excluded.
+The active in-scope items below are the outstanding gaps, with the evidence that motivated each. Existing persistence implementation and its backend-specific qualification are in scope under the corrected 2 January mandate.
 
 ---
 
@@ -55,7 +55,7 @@ The 1 January volatile-only scope restriction was incorrect for HyrxMQ and is su
 
 **Verification:** prior CI evidence covers the historical disabled-only state and does not qualify the restored modes. The exact-head qualification workflow now runs on `main` and includes the previously filtered persistence tests; do not mark this correction validated until the resulting suite and listener-level recovery harnesses pass.
 The complete workflows, including the independent HyrxWASM extended soaks,
-finished successfully. The legacy persistence FFI workflow is manual-only.
+finished successfully. Those runs predate the corrected broker persistence policy and do not validate the current runtime selection path.
 The Pixi runtime-library and stale-volume corrections subsequently passed
 [fast CI #521](https://github.com/zharia/HyrxMQ/actions/runs/53131732676)
 and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions/runs/53131732794).
@@ -67,9 +67,9 @@ and the expanded [multi-client run #10](https://github.com/zharia/HyrxMQ/actions
 
 ---
 
-## M1 — Persistence research (retired; historical record only)
+## M1 — Persistence and recovery qualification (reactivated)
 
-**Disposition: excluded from HyrxMQ.** Earlier persistence/WAL research and implementation records remain in repository history and the `docs/engineering/` archive. They are not reproduced as active roadmap tasks here. There are no M1.1 open items: no disk-failure matrix, target-host storage benchmark, rotation/recovery soak, checkpoint scheduling or persistence-adoption decision is required. No future work is authorised by the historical code or records. See [Project Mandate](../../docs/PROJECT_MANDATE.md).
+**Disposition:** the existing `memory`, native `file` and Rust `rust-wal` implementations are supported HyrxMQ backends. The 1 January decision to retire persistence was an architectural error and has been superseded. The present work restores runtime selection and reactivates the backend test suite; it does not claim that historical CI runs qualify the newly restored production path. The exact-head qualification run and listener-level recovery harnesses must pass before this workstream is marked complete. See [Project Mandate](../../docs/PROJECT_MANDATE.md).
 
 ## M2 — Security completion
 
@@ -374,7 +374,7 @@ It defines PR0–PR6, release-blocking versus conditional work, evidence rules
 and the final release decision. The golden path is:
 
 1. PR0 — freeze the product, protocol and deployment contract.
-2. PR1 — retired; persistence/durability qualification is out of scope.
+2. PR1 — reactivated for exact-head persistence-mode, crash-recovery and failure-containment qualification.
 3. PR2 — qualify security, authorization and isolation.
 4. PR3 — complete operational lifecycle and observability.
 5. PR4 — qualify client interoperability and resilience.
@@ -389,11 +389,9 @@ out of scope.
 
 ## v0.0.5 engineering exit criteria
 
-**Status update — 1 January 2027:** M2.1–M2.3 and M3.1–M3.3 remain closed within their stated scopes; M4.3 is implemented and measured on its owning workstream. M5.2 stdout logging, redaction, lifecycle, method and selected broker-operation correlation passed in interop #169. M6.1's advertised four-client feature subset and M6.2 manual reconnect/in-flight redelivery are qualified in run #169; Pika's ten broker-restart cycles passed again in churn #49. The bounded backpressure/failure suite passed in stress #42, including consumer-owner isolation and exact message accounting. Kubernetes #76 passed the 1.36.8/1.37.0/1.38.0 matrix and image/source security scan threshold. M1.1 persistence/storage evidence is retired and excluded. Production PR0–PR6 remain separately gated by the production release path; owner approval, CVE reachability/exception decisions, capacity-envelope approval and published release artefacts remain outstanding. TLS blocked-read process termination is now qualified in [multi-client run #169](https://github.com/zharia/HyrxMQ/actions/runs/53193330767); this is immediate volatile-process exit, not graceful TLS close-notify or queue draining. A versioned configuration file and validation-only listener command are now implemented and wired into fast CI; configuration acceptance, including live-listener port precedence, passed in [fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430); the refined test harness passed in [fast CI #707](https://github.com/zharia/HyrxMQ/actions/runs/53193330768).
+**Status update — 2 January 2027:** M2.1–M2.3 and M3.1–M3.3 remain closed within their stated scopes; M4.3 is implemented and measured on its owning workstream. M5.2 stdout logging, redaction, lifecycle, method and selected broker-operation correlation passed in interop #169. M6.1's advertised four-client feature subset and M6.2 manual reconnect/in-flight redelivery are qualified in run #169; Pika's ten broker-restart cycles passed again in churn #49. The bounded backpressure/failure suite passed in stress #42, including consumer-owner isolation and exact message accounting. Kubernetes #76 passed the 1.36.8/1.37.0/1.38.0 matrix and image/source security scan threshold. Persistence runtime selection and the previously filtered backend tests have been restored; exact-head qualification is running. Production PR0–PR6 remain separately gated by the production release path; owner approval, CVE reachability/exception decisions, capacity-envelope approval and published release artefacts remain outstanding. TLS blocked-read process termination is now qualified in [multi-client run #169](https://github.com/zharia/HyrxMQ/actions/runs/53193330767); this is immediate volatile-process exit, not graceful TLS close-notify or queue draining. A versioned configuration file and validation-only listener command are now implemented and wired into fast CI; configuration acceptance, including live-listener port precedence, passed in [fast CI #706](https://github.com/zharia/HyrxMQ/actions/runs/53192893430); the refined test harness passed in [fast CI #707](https://github.com/zharia/HyrxMQ/actions/runs/53193330768).
 
-- [x] M1.1 persistence/storage qualification — RETIRED as out of scope. This
-  checkbox records scope disposition only; it does not assert that persistence
-  qualification is required or complete. No further persistence work is authorised.
+- [ ] M1.1 persistence/storage qualification — REACTIVATED. Native file and Rust WAL modes, crash recovery, checkpoint lifecycle and disk-failure handling must pass exact-head qualification; prior historical receipts are not substitutes.
 - [x] M2 security and credential/TLS operational boundaries are documented
   and qualified within the stated scope (M2.1–M2.3 evidence above).
 - [x] M3 protocol behaviour remains regression-clean within the supported
@@ -409,7 +407,7 @@ out of scope.
   connection-only in-flight redelivery also passes for all four clients.
   Queue cancellation requeues only the cancelled consumer's deliveries;
   exact multi-consumer isolation passed in stress #42 and fast CI #657.
-- [x] Runtime volatile-only enforcement and product-qualification filtering
+- [x] Explicit HyrxMQ persistence-mode selection and startup observability restored; exact-head qualification pending
   passed in [fast CI #513](https://github.com/zharia/HyrxMQ/actions/runs/53119336407).
 - [x] Every completed M5/M6 item links reproducible evidence; remaining
   work is listed as FAIL or NOT PROVEN, not implied complete.
