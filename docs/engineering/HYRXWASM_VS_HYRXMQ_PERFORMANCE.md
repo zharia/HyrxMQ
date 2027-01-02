@@ -83,3 +83,10 @@ No missing or failed measurement is converted into a performance rating. The fai
 ## ABI 1.7 optimisation status
 
 The implementation reuses per-instance WASM scratch storage, returns delivery payload address and length in one ABI call, makes one owned host copy, removes an avoidable embedded-message snapshot, reduces single ACK/NACK lookup to a direct Map access, avoids disabled byte-prefetch scans, and shares immutable fan-out payload/content-property storage with guarded reference counting. The baseline in this document predates these changes. No post-change throughput delta is claimed until an exact-head benchmark artifact is available.
+
+ 
+## Indexed hot-path structures — implementation added after the baseline
+
+The engine now resolves queue names, exchange names and consumer IDs through fixed-capacity open-addressed hash indexes with tombstones. The indexes are bounded against the existing topology limits (512 name slots per registry; 2,048 consumer-ID slots), and index positions are repaired when the underlying compact arrays shift during deletion. Name entries refer to the stable heap-owned queue/exchange objects, avoiding stale key pointers when the pointer arrays compact.
+
+Unacknowledged delivery tags now use a per-queue hash index sized to at least twice the queue capacity. ACK/NACK/discard swap-remove the physical array entry and repair the moved tag's index instead of shifting all later deliveries. A separate tag-linked logical order chain preserves the original delivery order for consumer cancellation/requeue. This separation is deliberate: O(1) settlement must not change message redelivery order. Regression and state-model tests verify key deletion/reuse, tag lookup, index updates, and order-chain integrity. The exact-head fuzz rerun is the release gate for these changes.

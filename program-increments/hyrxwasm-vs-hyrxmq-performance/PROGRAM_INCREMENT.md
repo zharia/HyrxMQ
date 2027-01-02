@@ -123,3 +123,8 @@ Source changes committed on `main` through ABI 1.7:
 The pre-optimisation diagnostic shows the facade at 101.6k–103.8k ops/s for 64–256 B, versus 548.6k–534.9k for the raw ABI. Those probes are not identical workloads; the difference identifies a measurable JS/ABI layer to optimise, not a 5× claim against an equivalent native engine. The profiler also attributes 92.6% of the 4 KiB native direct cycle to producer-buffer allocation/fill and exposes the old fan-out copy scaling. No post-change improvement is claimed until the new matrix and retained raw artifact pass.
 
 The next close criteria are: full exact-head fast CI (native, ASan/UBSan, fuzz, actual-WASM, package and browser); complete Hyrx/Rabbit paired bridge/host/TCP/UDS matrix; WSS repeat; full broker certification; and the complete 3,600-second soak with resource/accounting checks.
+
+ 
+## Additional bounded index optimisation
+
+The hot path now has fixed-capacity hash indexes for queues, exchanges and consumers, and a per-queue hash index for in-flight delivery tags. Ordinary settlement uses swap-removal, while delivery-tag neighbour links preserve logical order for bulk consumer cancellation and requeue. This avoids linear scans for topology lookup and linear unacked-array shifts for each ACK/NACK. The state and multi-queue reference fuzzers now resolve expected entries by delivery tag and assert the complete logical neighbour chain, rather than assuming the physical slot order. The index implementation is committed; exact-head CI and post-change performance results remain required before milestone acceptance.

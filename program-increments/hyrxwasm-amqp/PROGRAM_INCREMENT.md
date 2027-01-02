@@ -911,3 +911,8 @@ The final main head `b8a333c4586de693f2f05ec4f346018de8171218` passed [Hyrx fast
 The final embedded sample measured 50,675 ops/s, p95 0.036328 ms/op and zero WASM linear-memory growth. The WSS sample measured 1,812 round trips/s, p95 0.673756 ms/op. Both satisfy the documented guardrails. This final-main run confirms the completion documentation and package README correction.
 
 **Authoritative PI disposition: COMPLETE — 9/9 milestones (100%).** Earlier dated entries are retained as the audit trail; their open/pending status statements are historical checkpoints superseded by this closure record.
+
+ 
+## ABI 1.7 internal index implementation
+
+The ABI 1.7 implementation tranche also introduces bounded topology indexes for queues, exchanges and consumers, plus per-queue delivery-tag indexes. Settlement uses swap-removal, and a tag-linked order chain preserves the required order across bulk consumer requeue. Regression coverage exercises middle deletion, index compaction/reuse, mixed-consumer ACKs, cancellation after a middle ACK, and independent model/fuzz checks of the logical order chain. These changes add no public ABI exports.

@@ -439,3 +439,8 @@ The declared Hyrx AMQP profile is complete; this is not blanket AMQP 0-9-1 broke
 The current raw WASM ABI is version 1.7 with 43 exports. The additive `hyrx_payload_ptr(consumerId, deliveryTag, outSizePtr)` returns a borrowed, read-only pointer and its length in one delivery lookup. The pointer is valid only until settlement, queue deletion or engine shutdown. `HyrxEngine.readPayload()` copies it once into an independently owned JavaScript `Uint8Array`, so acknowledgement does not invalidate the returned payload.
 
 The wrapper reuses a per-instance WASM scratch allocation for synchronous marshalling and releases it on shutdown or successful instance replacement. Fan-out clones keep independent message envelopes but share immutable payload and AMQP content-property buffers through reference counting. Pool release never clears or reuses a shared buffer. The public `message()` helper still copies input by default; only the internal synchronous publish path borrows the caller's view for the duration of the call.
+
+ 
+### Bounded topology and delivery indexes
+
+The embedded engine maintains bounded open-addressed indexes for queue names, exchange names and consumer IDs. Unacknowledged deliveries are indexed by delivery tag. ACK/NACK/discard use swap-removal for constant-time physical removal; delivery-tag neighbour links preserve logical delivery order independently, so consumer cancellation and requeue retain FIFO order. Index capacity is bounded by the engine's configured maximum topology/queue sizes; tombstones support safe deletion and key reuse. The native and reference-model tests check index repair and delivery-order invariants.
