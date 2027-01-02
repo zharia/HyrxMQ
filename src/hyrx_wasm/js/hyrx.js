@@ -340,9 +340,30 @@ export class HyrxEngine {
     const exp = this._exports();
     const consumer = this._toUint64(consumerId, 'consumerId');
     const tag = this._toUint64(deliveryTag, 'deliveryTag');
-    const payloadSize = exp.hyrx_payload_size(consumer, tag);
-    if (payloadSize < 0) throw new Error('Invalid or unavailable delivery');
+    return this._readMetadata(exp, consumer, tag, true);
+  }
 
+  // Combined hot-path read: the payload-pointer call validates the outstanding
+  // delivery, so metadata does not need a second payload_size ABI round-trip.
+  readDelivery(consumerId, deliveryTag) {
+    const exp = this._exports();
+    const consumer = this._toUint64(consumerId, 'consumerId');
+    const tag = this._toUint64(deliveryTag, 'deliveryTag');
+    const sizePtr = this._ensureScratch(4);
+    const payloadPtr = exp.hyrx_payload_ptr(consumer, tag, sizePtr);
+    if (!payloadPtr) throw new Error('Invalid or unavailable delivery');
+    const payloadSize = new DataView(exp.memory.buffer).getUint32(sizePtr, true);
+    const body = payloadSize === 0
+      ? EMPTY_BYTES
+      : new Uint8Array(exp.memory.buffer, payloadPtr, payloadSize).slice();
+    const metadata = this._readMetadata(exp, consumer, tag, false);
+    return { body, metadata };
+  }
+
+  _readMetadata(exp, consumer, tag, validatePayload) {
+    if (validatePayload && exp.hyrx_payload_size(consumer, tag) < 0) {
+      throw new Error('Invalid or unavailable delivery');
+    }
     const messageId = BigInt.asUintN(64, exp.hyrx_delivery_message_id(consumer, tag));
     const deliveryCount = exp.hyrx_delivery_count(consumer, tag);
     if (deliveryCount === 0) throw new Error('Invalid or unavailable delivery');
@@ -373,7 +394,7 @@ export class HyrxEngine {
     }
     const contentPropertiesSize = exp.hyrx_delivery_content_properties_size(consumer, tag);
     if (contentPropertiesSize < 0) throw new Error('Invalid or unavailable delivery');
-    let contentProperties = new Uint8Array(0);
+    let contentProperties = EMPTY_BYTES;
     if (contentPropertiesSize > 0) {
       const ptr = this._ensureScratch(contentPropertiesSize);
       const written = exp.hyrx_read_delivery_content_properties(consumer, tag, ptr, contentPropertiesSize);
