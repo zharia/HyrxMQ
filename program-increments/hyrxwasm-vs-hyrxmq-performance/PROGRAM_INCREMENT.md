@@ -60,7 +60,7 @@ Establish a reproducible, multi-dimensional performance profile for HyrxWASM and
 | 7 | Durability and soak | Full broker certification plus 3,600-second soak | Pending |
 | 8 | Analysis and report | Matched tables, ratios, bottleneck attribution, caveats, final SHA and artifacts | Diagnostic bottlenecks and caveats documented; post-change matched tables and final disposition pending |
 
-**Progress:** 1/8 milestones fully accepted (12.5%). 6/8 milestones have diagnostic or implementation evidence but still require exact-head repeat/remaining cells. 1/8 (the full certification + 3,600-second soak milestone) has no acceptance evidence. These are measured milestone dispositions, not an estimate of post-change performance.
+**Progress:** 1/8 milestones fully accepted (12.5%). 6/8 have diagnostic or implementation evidence but still require exact-head repeat/remaining cells. 1/8 (full certification + 3,600-second soak) has no acceptance evidence. The historical baseline comparison used a different CPU, logical-CPU count, RabbitMQ version and HyrxMQ source SHA; the regression gate now marks this as INCONCLUSIVE, while the workflow independently gates on all five broker cells being complete and verified.
 
 ## First-run diagnostic evidence
 

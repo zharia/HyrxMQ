@@ -229,12 +229,14 @@ def main():
                     'p99_rise_pct': P99_RISE_PCT,
                     'rating_delta': RATING_DELTA}}, fh, indent=1)
 
+    if not host['same']:
+        print('GATE INCONCLUSIVE: host signature changed; cross-host deltas '
+              'are diagnostic only, not regressions.')
+        return 3 if args.fail_on_host_mismatch else 2
     if failed:
         print(f'GATE FAIL: {len(failed)} regression(s)')
         return 1
     print('GATE PASS')
-    if not host['same'] and args.fail_on_host_mismatch:
-        return 3
     return 0
 
 

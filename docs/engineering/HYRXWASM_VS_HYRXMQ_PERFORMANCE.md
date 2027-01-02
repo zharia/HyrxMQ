@@ -47,7 +47,7 @@ Reference RabbitMQ over Docker-published TCP measured approximately 6,193, 6,341
 
 **The first Docker-bridge comparison was inconclusive.** Both bridge and host-network throwaway Hyrx cells terminated on first connection because Flare's path resolver tried the relative `build/libflare_tls.so` fallback from the wrong working directory. The listener initially bound successfully, so a TCP port-open probe alone did not detect the later FFI loading failure. The current `main` tip corrects the image by staging the shim at `/opt/hyrx/build/libflare_tls.so` and setting `WORKDIR /opt/hyrx`, so Flare's relative fallback resolves correctly. Workflow run `53249789925` is exercising that correction in both Docker network modes; closure remains pending its broker-matrix result.
 
-The baseline comparison report also flagged drift against a historical run on a different host/runtime. That comparison is inconclusive, not a measured source regression.
+The baseline comparison report flagged 13 apparent regressions, but its host signature changed materially: baseline AMD Ryzen 5 3600 / 12 logical CPUs / RabbitMQ 4.3.5 / HyrxMQ `49df444`; current AMD EPYC 9V74 / 4 logical CPUs / RabbitMQ 4.4.2 / HyrxMQ `96ccde4`. The comparison explicitly states it is not trustworthy. The regression gate now returns INCONCLUSIVE on a host-signature change; the workflow separately requires all five current broker cells to be `OK`. This preserves the deltas for inspection without mislabelling cross-machine variation as a product regression.
 
 ## WSS and browser qualification
 

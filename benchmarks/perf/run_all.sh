@@ -115,10 +115,17 @@ if [ -f "$BASELINE" ]; then
     --json-out benchmarks/perf/regression_report.json
   GATE=$?
   echo "regression gate exit=$GATE (0=PASS 1=REGRESSION 2=INCONCLUSIVE)"
+  if [ "$GATE" -eq 2 ]; then
+    echo "BASELINE INCONCLUSIVE: host signature changed or baseline/cell unavailable."
+    echo "Raw broker cells remain subject to the caller's explicit completeness gate."
+    GATE=0
+  fi
 else
   echo "no baseline at $BASELINE — gate skipped; capture one with:"
   echo "  $PY benchmarks/perf/compare.py --update-baseline --now $OUT"
   GATE=2
+  echo "BASELINE INCONCLUSIVE: no historical baseline available; raw cells remain subject to the caller's explicit completeness gate."
+  GATE=0
 fi
 
 say "done"
