@@ -213,14 +213,9 @@ resources:
   headroom, but it is not a measured production capacity recommendation. PR5
   must still qualify actual RSS/cgroup headroom on the target workload.
 
-## 8. Volatile broker state
+## 8. Persistence and volatile operation
 
-HyrxMQ keeps queues, exchanges, messages and delivery state in process memory.
-There is no supported storage mode, broker-state directory, WAL, checkpoint,
-PVC, backup/restore or restart recovery. Do not add a volume mount or set
-`HYRXMQ_STORAGE_MODE` / `HYRXMQ_STORAGE_PATH`. Any non-default storage mode is rejected
-before the listener binds. A replacement pod starts with empty broker state;
-clients and applications own topology declaration and republishing policy.
+The checked-in deployment defaults to `HYRXMQ_STORAGE_MODE=disabled`, so broker state is volatile and a replacement pod starts empty. Persistence is supported but opt-in: configure `HYRXMQ_STORAGE_MODE=file` or `rust-wal`, set `HYRXMQ_STORAGE_PATH`, and mount a persistent volume at that path. `memory` mode provides an in-process journal without restart durability. The startup log records the effective mode. Do not claim recovery unless the selected backend and volume have passed the corresponding recovery qualification.
 
 ## 9. Scaling
 
@@ -279,8 +274,6 @@ including disabled persistence, missing persistent volume, development
 credentials, storage-backend inconsistency, immutable image provenance and
 resource headroom.
 
-The first production deployment is deliberately bounded to one broker
-replica with volatile in-memory state and no persistent volume. Do not increase
-replicas or infer shared state. Do not configure the admin HTTP port in the
+The checked-in deployment remains configured for persistence-disabled operation until an operator explicitly selects a backend and supplies a persistent volume. Do not increase replicas or infer shared state. Do not configure the admin HTTP port in the
 current single-tier serving binary: it fails startup when that unsupported
 concurrent tier is requested.
