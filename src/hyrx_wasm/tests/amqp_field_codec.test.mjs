@@ -39,9 +39,9 @@ test('nested AMQP field tables use one length prefix at each table level', () =>
   const outer = encodeFieldTable(new Map([['nested', field('table', nested)]]));
   // key length/key/tag, then exactly one nested table length and its entry.
   assert.deepEqual([...outer], [
-    0, 0, 0, 13,
+    0, 0, 0, 17,
     6, 110, 101, 115, 116, 101, 100, 70,
-    0, 0, 0, 4, 2, 111, 107, 116, 1
+    0, 0, 0, 5, 2, 111, 107, 116, 1
   ]);
   const decoded = decodeFieldTable(outer);
   assert.equal(decoded.get('nested').value.get('ok').value, true);
