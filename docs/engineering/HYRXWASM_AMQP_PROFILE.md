@@ -25,7 +25,7 @@ This document distinguishes protocol semantics from the capabilities of each exe
 - Delegates broker-side topology, consumer, settlement, transaction and durability semantics to the connected AMQP 0-9-1 server.
 - The current client authentication mechanism is SASL PLAIN. TLS certificate verification is provided by the browser/runtime WebSocket implementation; the client does not disable certificate validation.
 - The listener's default Origin policy is allow-all for compatibility. Exposed deployments must configure `HYRXMQ_WSS_ORIGIN` with a comma-separated strict allowlist; the live integration probe now verifies both allowed and rejected origins.
-- The live WSS integration probe verifies TLS certificate/hostname rejection, the custom subprotocol upgrade and AMQP 0-9-1 session establishment. On source commit `8052fe3673e55d16b11a42cd3e92ec834cc55b01`, live Node and Chromium clients completed connect, channel open, queue declaration, publish, get, acknowledgement, queue deletion and orderly close. The expanded Chromium probe now also covers publisher confirms, mandatory returns, QoS, asynchronous consume/delivery, reject/requeue, redelivery and cancellation. The strict Origin allowlist probe verifies configured-origin acceptance and unlisted-origin rejection. The exact-head CI result is tracked in the programme and is not yet counted as passed.
+- The live WSS integration probe verifies TLS certificate/hostname rejection, the custom subprotocol upgrade and AMQP 0-9-1 session establishment. Final fast CI #1166 on `febb2e31c661cba3d488f11070cb18e7ece8ae23` passed all four jobs; live WSS integration passed 8/8 probes, including Node and Chromium publish/get/ack, confirms, mandatory returns, QoS, asynchronous consume/delivery, reject/requeue, redelivery, cancellation and strict Origin allowlisting. The browser compatibility matrix passed Chromium, Firefox and WebKit.
 
 ## Embedded capability profile
 
@@ -39,7 +39,7 @@ This document distinguishes protocol semantics from the capabilities of each exe
 | Queue declaration arguments | Unsupported | Non-empty argument tables fail with `NOT_IMPLEMENTED`; no TTL, max-length, dead-letter or arbitrary x-arguments are implied. |
 | Exchange-binding arguments | Unsupported | Non-empty arguments fail closed. |
 | Headers binding arguments | Supported subset | Typed field values and `x-match=all/any` are supported. |
-| Basic properties and typed field tables | Supported subset | The implemented AMQP field-value profile and all Basic properties are represented; remaining normative boundary vectors are tracked in the conformance matrix. |
+| Basic properties and typed field tables | Supported subset | The implemented AMQP field-value profile and Basic properties are represented; all 48 profile requirements are dispositioned in the conformance matrix, with explicit edge exclusions retained. |
 | Mandatory returns and publisher confirms | Supported subset | Returns preserve body/properties; embedded confirms are synchronous outcomes, not network acknowledgements. |
 | Consumer no-ack and exclusive consumers | Supported | No-ack settles on delivery; exclusive ownership is logical-connection scoped. |
 | Consumer `no-local` | Excluded | The embedded engine envelope does not yet carry a trusted publisher logical-connection identity. The operation fails closed rather than pretending to filter messages. |
@@ -69,8 +69,8 @@ This document distinguishes protocol semantics from the capabilities of each exe
 - Durable queue/message storage or crash recovery in embedded mode.
 - RabbitMQ-specific queue arguments beyond the explicitly listed support.
 - Interoperability with AMQP 1.0 WebSocket endpoints.
-- Live browser-to-broker interoperability until a real browser completes the WSS end-to-end suite.
-- Complete conformance until each supported matrix obligation has a passing independent normative oracle and the remaining profile decisions are traceable.
+- Live browser-to-broker interoperability beyond the tested Node/Chromium WSS path and the declared browser compatibility matrix.
+- Blanket AMQP 0-9-1 broker conformance; the declared Hyrx profile is fully dispositioned and qualified, with 48/48 rows classified and zero unverified.
 
 ## Qualification gates
 
