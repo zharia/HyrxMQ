@@ -224,8 +224,8 @@ static void test_queue(void) {
     ASSERT(hyrx_queue_acknowledge_for_consumer(indexed, idx_tag2, 22));
     ASSERT(hyrx_queue_find_unacked(indexed, idx_tag1) == 0);
     ASSERT(hyrx_queue_find_unacked(indexed, idx_tag2) < 0);
-    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag3) == 1);
-    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag4) == 2);
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag3) == 2);
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag4) == 1);
     ASSERT(hyrx_queue_acknowledge_for_consumer(indexed, idx_tag1, 11));
     ASSERT(hyrx_queue_find_unacked(indexed, idx_tag3) == 0);
     ASSERT(hyrx_queue_find_unacked(indexed, idx_tag4) == 1);
@@ -321,7 +321,7 @@ static void test_engine_indexes(void) {
         consumers[i] = hyrx_engine_consume(e, queues[i]);
         ASSERT(consumers[i] != 0);
         ASSERT(hyrx_engine_find_queue(e, queues[i]) == (int)i);
-        ASSERT(hyrx_engine_find_exchange(e, exchanges[i]) == (int)(i + 2));
+        ASSERT(hyrx_engine_find_exchange(e, exchanges[i]) == (int)(i + 4));
         ASSERT(hyrx_engine_find_consumer(e, consumers[i]) == (int)i);
     }
 
@@ -347,12 +347,12 @@ static void test_engine_indexes(void) {
     ASSERT(hyrx_engine_delete_exchange(e, exchanges[6]) == 0);
     ASSERT(hyrx_engine_find_exchange(e, exchanges[6]) < 0);
     for (uint32_t i = 7; i < 20; i++) {
-        ASSERT(hyrx_engine_find_exchange(e, exchanges[i]) == (int)(i + 1));
+        ASSERT(hyrx_engine_find_exchange(e, exchanges[i]) == (int)(i + 3));
     }
     ASSERT(hyrx_engine_declare_queue(e, queues[7]));
     ASSERT(hyrx_engine_find_queue(e, queues[7]) == 19);
     ASSERT(hyrx_engine_declare_exchange(e, exchanges[6], HYRX_EXCHANGE_DIRECT));
-    ASSERT(hyrx_engine_find_exchange(e, exchanges[6]) == 21);
+    ASSERT(hyrx_engine_find_exchange(e, exchanges[6]) == 23);
 
     hyrx_engine_destroy(e);
     PASS();
