@@ -71,7 +71,7 @@ def _resolve_storage_mode(mut cfg: HyrxMQConfig) raises -> Int:
     """Resolve the broker's explicit persistence policy.
 
     HyrxMQ is a complete broker: persistence is supported and opt-in/out is
-    an operator decision. The default remains the historical disabled mode.
+    an operator decision. The default remains explicitly disabled.
     Environment values override the versioned configuration file.
     """
     var configured = getenv("HYRXMQ_STORAGE_MODE", "")
@@ -81,18 +81,27 @@ def _resolve_storage_mode(mut cfg: HyrxMQConfig) raises -> Int:
     if len(storage_path.bytes()) > 0:
         cfg.storage_path = storage_path
     var checkpoint_records = getenv("HYRXMQ_CHECKPOINT_RECORDS", "")
-    if len(checkpoint_records.bytes()) > 0:
-        cfg.storage_checkpoint_records = _int_env_override(
-            "HYRXMQ_CHECKPOINT_RECORDS", cfg.storage_checkpoint_records
-        )
     var segment_bytes = getenv("HYRXMQ_WAL_SEGMENT_BYTES", "")
-    if cfg.storage_mode != "rust-wal":
-        # An explicit disabled/memory override suppresses inherited WAL tuning
-        # as well as the journal itself.
+    if cfg.storage_mode == "disabled" or cfg.storage_mode == "memory":
+        # An explicit volatile override suppresses inherited WAL tuning,
+        # including malformed dormant values; no persistence configuration
+        # is parsed or opened in these modes.
         cfg.storage_checkpoint_records = 0
-    elif len(segment_bytes.bytes()) > 0:
-        if _int_env_override("HYRXMQ_WAL_SEGMENT_BYTES", 67108864) <= 0:
-            raise "main_listen: HYRXMQ_WAL_SEGMENT_BYTES must be positive"
+    elif cfg.storage_mode == "file":
+        if len(checkpoint_records.bytes()) > 0:
+            cfg.storage_checkpoint_records = _int_env_override(
+                "HYRXMQ_CHECKPOINT_RECORDS", cfg.storage_checkpoint_records
+            )
+        if len(segment_bytes.bytes()) > 0:
+            raise "main_listen: HYRXMQ_WAL_SEGMENT_BYTES is only valid with rust-wal storage"
+    elif cfg.storage_mode == "rust-wal":
+        if len(checkpoint_records.bytes()) > 0:
+            cfg.storage_checkpoint_records = _int_env_override(
+                "HYRXMQ_CHECKPOINT_RECORDS", cfg.storage_checkpoint_records
+            )
+        if len(segment_bytes.bytes()) > 0:
+            if _int_env_override("HYRXMQ_WAL_SEGMENT_BYTES", 67108864) <= 0:
+                raise "main_listen: HYRXMQ_WAL_SEGMENT_BYTES must be positive"
     if cfg.storage_mode == "disabled":
         return STORAGE_MODE_DISABLED()
     if cfg.storage_mode == "memory":
@@ -112,8 +121,8 @@ def _attach_storage_journal(mut listener: AMQPListener, mode: Int, storage_path:
 
     disabled = NO storage class at all (zero fs activity — the default tier
     is untouched); memory = the RAM WAL; file = the WAL through the supplied
-    SystemFileSystemOps. Recovery replays ONLY in file mode (a memory-tier
-    restart survives nothing by definition)."""
+    SystemFileSystemOps. Recovery replays file and rust-wal journals; disabled
+    and memory modes are process-local and do not survive a restart."""
     if mode == STORAGE_MODE_DISABLED():
         return
     if mode == STORAGE_MODE_MEMORY():
