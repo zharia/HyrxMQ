@@ -65,7 +65,7 @@ try {
     const consumer = BigInt(engine.consume(queue, 1));
     const exports = engine._exports();
     const allocCString = value => {
-      const encoded = new TextEncoder().encode(value + '\\0');
+      const encoded = new TextEncoder().encode(value + '\0');
       const pointer = exports.hyrx_alloc(encoded.byteLength);
       assert.ok(pointer > 0, 'raw ABI string allocation failed');
       new Uint8Array(exports.memory.buffer, pointer, encoded.byteLength).set(encoded);
