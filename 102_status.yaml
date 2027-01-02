@@ -342,6 +342,19 @@ completion_specification:
     M1.2_performance: [M12-01, M12-02, M12-03]
     M1.3_deployment: [M13-01, M13-02, M13-03, M13-04]
     M1.4_release: [M14-01, M14-02, M14-03, M14-04]
+
+  latest_exact_head_crash_matrix_qualification:
+    workflow_run: 53302353952
+    source_commit: 45e21c87895957abdc0658c2ad621a71415c8ea6
+    conclusion: pending
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53302353952
+    new_steps:
+      checkpoint_publication_process_crash: scripts/checkpoint_process_crash_harness.sh
+      checkpoint_publication_boundaries: 14
+      wal_prefix_reclamation_process_crash: scripts/checkpoint_reclaim_crash_harness.sh
+      wal_reclamation_boundaries: 8
+    gate: M11-04
+    status: open_until_both_steps_pass
   external_dependencies:
     - "Owner-approved first production deployment profile and workload envelope"
     - "Selected target host, storage device/filesystem and Kubernetes storage class"
