@@ -18,6 +18,7 @@
     "js/",
     "dist/",
     "wit/",
+    "LICENSE",
     "README.md",
     "CHANGELOG.md"
   ],
