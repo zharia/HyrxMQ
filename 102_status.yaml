@@ -366,6 +366,24 @@ completion_specification:
     gate: M11-04
     status: open_until_both_steps_pass
 
+
+  requeue_order_defect:
+    detected_in_workflow_run: 53303087984
+    source_commit: e60463e7d57afbe77a2167b4f43d24b30651e099
+    defect: "NACK requeue appended to normal ready inbox; later ready message was delivered before rejected message."
+    fix_commit: 840851e8fca5cf2c897225b6b98461cb6397b93e
+    implementation: "Dedicated priority FIFO for requeued messages; covers single/bulk NACK and consumer teardown."
+    regression_test_commit: b8df9e851934b8093a24bbaf28d88420116f9550
+    core_tests: [test_requeue_priority_and_fifo_order, test_consumer_disconnect_requeue_priority]
+    fast_ci_run: 53304831581
+    full_qualification_run: 53304831673
+    status: pending_exact_head_validation
+  enospc_test_result:
+    workflow_run: 53303087984
+    source_commit: e60463e7d57afbe77a2167b4f43d24b30651e099
+    file_backend: PASS
+    rust_wal_backend: PASS
+    checks: [amqp_541_publish_rejection, broker_health, failed_message_absent_after_restart]
   latest_persistence_test_increment:
     checkpoint_crash_matrix:
       workflow_run: 53302353952
