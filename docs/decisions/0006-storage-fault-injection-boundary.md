@@ -1,4 +1,4 @@
-> **HISTORICAL / NON-NORMATIVE.** This record belongs to an earlier persistence/storage engineering effort. HyrxMQ is now explicitly defined as an in-memory broker; persistence, durability, WALs, disk-backed state, restart recovery and backup/restore are outside product scope and are not current requirements or release gates. This record is retained for engineering provenance only and is subordinate to `docs/PROJECT_MANDATE.md`.
+> **CURRENT ARCHITECTURAL DECISION.** This accepted decision defines the fault-injection boundary for HyrxMQ's supported persistence backends. HyrxMQ persistence is opt-in (`disabled` by default); the generic FileStorage test seam and Linux syscall-level production harnesses remain the required failure-testing layers. Subordinate to `docs/PROJECT_MANDATE.md`.
 
 # ADR-0006: Storage fault injection boundary
 
