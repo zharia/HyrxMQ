@@ -108,11 +108,11 @@ The implemented queue behaviour includes:
 - **FIFO ready order:** enqueue appends to the ready sequence; dequeue claims its head.
 - **Distinct unacknowledged state:** dequeue assigns a delivery tag and moves the message into the queue's unacknowledged collection.
 - **Acknowledgement:** resolves the specific outstanding delivery tag. An unknown or already-resolved tag returns failure and does not resolve another delivery.
-- **Rejection:** removes the outstanding delivery. When requeue is requested, the current implementation places the message at the tail of the ready inbox.
-- **Consumer removal:** outstanding messages are moved back to the ready inbox so they are not stranded under a vanished consumer.
+- **Rejection:** removes the outstanding delivery. When requeue is requested, the original message enters a priority FIFO ahead of the normal ready backlog; bulk NACK and consumer teardown preserve delivery order. The next delivery is marked redelivered.
+- **Consumer removal:** outstanding messages are moved into the priority requeue FIFO in delivery order so they are not stranded under a vanished consumer.
 - **Purge and deletion:** queue lifecycle operations distinguish clearing ready messages from deleting the queue and its outstanding state.
 
-The tail-requeue rule is an implementation detail with compatibility consequences: it differs from RabbitMQ's usual requeue-near-head behaviour. Do not assume identical ordering across brokers.
+This is near-head priority behaviour, not a claim of exact RabbitMQ parity for arbitrary out-of-order settlements. Requeue operations are FIFO among themselves; see [decision 0008](../docs/decisions/0008-amqp-requeue-priority.md).
 
 ## Consumer demand and backpressure
 
