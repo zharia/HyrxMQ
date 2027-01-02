@@ -15,6 +15,9 @@ on:
       - "Dockerfile"
       - "docker-compose.yml"
       - "public/GETTING_STARTED.md"
+      - "docs/engineering/HYRXWASM_AMQP_*.md"
+      - "program-increments/hyrxwasm-amqp/**"
+      - "CHANGELOG.md"
       - ".github/workflows/hyrx-ci.yml"
   pull_request:
     branches: [development]
@@ -29,6 +32,9 @@ on:
       - "Dockerfile"
       - "docker-compose.yml"
       - "public/GETTING_STARTED.md"
+      - "docs/engineering/HYRXWASM_AMQP_*.md"
+      - "program-increments/hyrxwasm-amqp/**"
+      - "CHANGELOG.md"
       - ".github/workflows/hyrx-ci.yml"
   workflow_dispatch:
 
