@@ -126,3 +126,5 @@ The current supported/excluded surface is defined by [HYRXWASM_AMQP_PROFILE.md](
 The recent semantic CI run exposed a stale typed-longstr assertion, non-idempotent publisher-confirm wait behaviour and a mock-broker frame-ordering failure. The first two have been corrected; the third now has explicit mock-server frame capture for diagnosis. The later runs were cancelled by subsequent pushes before completion. No green semantic-suite result is claimed for the current source head.
 
 Current qualification still requires a stable green CI run on the exact final commit, executable normative obligations for all in-scope methods/fields, an automated RabbitMQ differential suite, and a real browser-to-live-WSS workflow. See the PI status table in [PROGRAM_INCREMENT.md](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md).
+
+The live broker's `connection.start` properties table exposed a nested field-table framing defect. The codec fix and exact wire vector are committed; the next uncancelled CI run must requalify the full AMQP WSS session before this gate can be closed.
