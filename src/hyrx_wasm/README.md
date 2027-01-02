@@ -408,3 +408,13 @@ Changes to the PI-HW-AMQP-001 programme record, HyrxWASM AMQP engineering eviden
 ### 2027-01-02 — latest CI failure and correction
 
 Fast CI #1163 failed in one semantic-model test because its fixture called nonexistent `client.createChannel()`. The client exposes `openChannel(channelId)`. The fixture now calls `client.openChannel(1)` in commit [074a8f33](https://github.com/zharia/HyrxMQ/commit/074a8f33dac009d5e0cc8079d9a19179dde3a11e). This is a test-only correction; no production transport or security policy changed. The correction has not yet been run by Actions; manually dispatch `Hyrx fast CI` on this exact main commit before treating release qualification as complete. The multi-client, restart/reconnect and Kubernetes lifecycle workflows passed on the parent commit.
+
+### 2027-01-02 — authoritative PI-HW-AMQP-001 qualification status
+
+The Basic.Get-Empty reserved-field test defect is fixed in [074a8f33](https://github.com/zharia/HyrxMQ/commit/074a8f33dac009d5e0cc8079d9a19179dde3a11e). It now uses the supported `client.openChannel(1)` API. This is a test-only correction; production code and WSS security policy are unchanged.
+
+Fast CI [#1164](https://github.com/zharia/HyrxMQ/actions/runs/53233771615) and [#1165](https://github.com/zharia/HyrxMQ/actions/runs/53233817543) passed all four jobs. Native/module qualification passed 80/80 canonical tests, native regression, ASan/UBSan, six seeded fuzz campaigns, package dry-run, actual-WASM smoke, 250,000-cycle soak and bounded memory exhaustion/recovery. Chromium, Firefox and WebKit compatibility passed. Broker-image and Build/Router regression passed, including live WSS integration 8/8 in each run.
+
+Multi-client interoperability #581/#582, Kubernetes lifecycle #479/#480 and restart/reconnect #470 passed. Embedded performance repeats measured 51,306 and 48,889 ops/s with zero WASM linear-memory growth; WSS repeats measured 2,380 and 2,780 round trips/s. The initial embedded baseline was not representative of current runner samples; the performance record documents the source comparison and recalibrated provisional guardrails.
+
+The implementation and substantive qualification gates are complete for the declared Hyrx profile. The final remaining step is one green fast-CI run covering this documentation update. The package remains source-prepared at 0.2.0 and unpublished; publication is a separate release-owner action.
