@@ -57,3 +57,10 @@ All new limits have safe defaults. Key environment variables:
 - No breaking changes to AMQP protocol behavior
 - New config keys are optional (safe defaults)
 - ACLs default to full permissions (backward compatible)
+
+
+## HyrxWASM AMQP profile — PI-HW-AMQP-001
+
+**Engineering qualification: complete.** The declared embedded AMQP profile and Hyrx-specific AMQP 0-9-1 WSS client passed final fast CI #1166 on documentation head `febb2e31c661cba3d488f11070cb18e7ece8ae23`. The 80/80 semantic tests, native and sanitizer suites, six fuzz campaigns, actual-WASM soak, bounded-memory exhaustion/recovery, browser compatibility, broker/Router regression and live WSS 8/8 probes passed. Multi-client interoperability, Kubernetes lifecycle and restart/reconnect qualification passed on the same final head.
+
+The profile remains deliberately bounded: embedded persistence/durable recovery, no-local, arbitrary queue/exchange argument tables and atomic transactions are excluded. This is not blanket AMQP 0-9-1 broker conformance. The `hyrx-wasm` 0.2.0 package is source-prepared but not published; package publication requires separate release-owner approval.
