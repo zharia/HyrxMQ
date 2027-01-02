@@ -786,17 +786,18 @@ The live WSS integration step also passed in #1109; its detailed metric line is 
 
 ### 2027-01-02 — publisher-confirm wire conformance correction
 
-The live WSS probe exposed a real protocol defect: the broker emitted Basic.Ack/Basic.Nack (class 60) for publisher confirms. AMQP 0-9-1 publisher confirms are Confirm.Ack/Confirm.Nack (class 85). The remote client correctly waited for class 85, so the browser confirmation timed out.
+The live WSS probe exposed a client/server interoperability defect: the broker emitted Basic.Ack/Basic.Nack (class 60), while the remote client incorrectly waited for non-existent Confirm.Ack/Confirm.Nack methods in class 85. The normative AMQP 0-9-1 reference defines Confirm.Select and Confirm.Select-Ok only; publisher confirmations are sent using Basic.Ack (60,80) and Basic.Nack (60,120).
 
 Corrected:
-- added `CONFIRM_ACK = (85,80)` and `CONFIRM_NACK = (85,120)` method constants;
-- changed successful and rejected publisher-confirm frames to use the confirm class, while retaining Basic.Ack/Basic.Nack for consumer settlement;
-- corrected the phase-7 protocol-completeness tests and added explicit confirm-class constant assertions;
-- corrected the WSS probe so ordinary Node/Chromium runs use the default Origin policy and strict allowlist acceptance/rejection is tested only after restarting a separate strict-policy broker.
+- removed the invalid Confirm.Ack/Confirm.Nack method constants;
+- retained Confirm.Select (85,10) and Confirm.Select-Ok (85,11) as the complete Confirm-class method set;
+- changed the remote client asynchronous dispatcher and confirm waiter to consume Basic.Ack/Basic.Nack (class 60);
+- aligned broker publisher-confirm emission and phase-7 wire assertions with Basic.Ack/Basic.Nack;
+- changed the Node-only TLS probe to IPv4 loopback to avoid localhost IPv6 resolution against an IPv4-only listener.
 
-Commits: `06f08fe5e1ecdc0e3faa43e57e19ede00f539656`, `a0cd5257ebca3c82dc483b67989f020e9adb27d5`, `af5dd3d517a7610a189e765ce416175f6f50b04e`, `1ccee4b14240ce4b2b51c49098637bb633ecd613`, `6b287a9b06d2fca9ffe8744e2414ad35b19a89df`, `033e5a29071ebd89b24a66c18df101372446e9b9`.
+The protocol distinction is recorded against the pinned AMQP 0-9-1 baseline in the method traceability and conformance documents.
 
-Validation: fast CI #1118 is pending; RabbitMQ differential #7 is running. The earlier #1109 run exposed this wire-method defect and is not considered a passing WSS confirmation qualification.
+Validation: RabbitMQ semantic differential run #7 passed. Fast CI #1127 is the current source qualification run; its exact-head result remains pending.
 
 
 ### M6 differential qualification update — RabbitMQ run #7
