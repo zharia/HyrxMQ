@@ -204,7 +204,7 @@ def main():
         ok, detail = run_hyrxwasm_client()
         if not ok and log_path and os.path.exists(log_path):
             with open(log_path, encoding="utf-8", errors="replace") as fh:
-                detail += "\\nBROKER LOG TAIL:\\n" + fh.read()[-6000:]
+                detail += "\nBROKER LOG TAIL:\n" + fh.read()[-6000:]
         record("HyrxWASM JavaScript client completes AMQP 0-9-1 publish/get/ack over live WSS", ok, detail)
         return 0 if table() else 1
     finally:
