@@ -130,7 +130,7 @@ The next close criteria are: full exact-head fast CI (native, ASan/UBSan, fuzz, 
  
 ## Additional bounded index optimisation
 
-The hot path now has fixed-capacity hash indexes for queues, exchanges and consumers, and a per-queue hash index for in-flight delivery tags. Ordinary settlement uses swap-removal, while delivery-tag neighbour links preserve logical order for bulk consumer cancellation and requeue. This avoids linear scans for topology lookup and linear unacked-array shifts for each ACK/NACK. The state and multi-queue reference fuzzers now resolve expected entries by delivery tag and assert the complete logical neighbour chain, rather than assuming the physical slot order. The index implementation is committed; exact-head CI and post-change performance results remain required before milestone acceptance.
+The hot path now has fixed-capacity hash indexes for queues, exchanges and consumers, and a per-queue hash index for in-flight delivery tags. Ordinary settlement uses swap-removal, while delivery-tag neighbour links preserve logical order for bulk consumer cancellation and requeue. This avoids linear scans for topology lookup and linear unacked-array shifts for each ACK/NACK. The state and multi-queue reference fuzzers now resolve expected entries by delivery tag and assert the complete logical neighbour chain, rather than assuming the physical slot order. The index implementation is committed and has subsequent exact-head validation: fast CI #1208, multi-client #620, Kubernetes #518, restart/reconnect #508 and full profile #43 all passed their defined gates.
 
 
 ## Final measured results — 2 January 2027

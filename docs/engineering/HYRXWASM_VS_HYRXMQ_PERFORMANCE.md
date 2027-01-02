@@ -191,16 +191,17 @@ A missing required check now produces `INCOMPLETE`, and the certification
 command exits non-zero for every result other than a full `PASS`. TLS startup
 child logs are retained as `results/tls-startup-*.log`. Automated tests cover
 the test-only TLS policy, fail-closed verdict and persistent startup log.
-The profile workflow also captures the immediate parent of the first
-HyrxWASM performance-optimisation commit (commit `160166f`), source
-`0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a` and compares it with current
-source on the same host and RabbitMQ/Pika runtime. It overlays identical
-current benchmark harness, cell helper, UDS client, runner and rating code
-into the historical worktree; only target broker source/build context differs.
-The comparison now requires all five cells, six throughput payload sizes with
-five repetitions each, and the 256-byte p99 latency sample per cell. Missing
-data returns INCONCLUSIVE (exit 2), not PASS. Exact-head results are recorded
-in PI-HW-PERF-001 after the workflow completes.
+The profile workflow captures the immediate parent of the first HyrxWASM
+performance-optimisation commit (commit `160166f`), source
+`0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`, and compares it with the
+optimised source on the same host and RabbitMQ/Pika runtime. It overlays
+identical current benchmark harness, cell helper, UDS client, runner and
+rating code into the historical worktree; only target broker source/build
+context differs. The comparison requires five cells, six payload sizes,
+five repetitions, verified bodies, 256-byte p99 probes and matched host
+identity. Run #43 met the complete contract: both captures had zero strict
+completeness issues, no host mismatch, and all 28 Hyrx-gated rows passed.
+The rating gate passed at R 0.983 -> 0.955 (delta -0.028, limit +/-0.10).
 
 
 ## AMQP/TCP TLS certification evidence — run #39

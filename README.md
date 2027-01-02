@@ -452,15 +452,14 @@ maximum 60% overhead and minimum 0.50 throughput ratio. TLS is explicitly
 server-authenticated for this disposable benchmark process; production mTLS
 defaults remain unchanged. See the [certification report and artifact](https://github.com/zharia/HyrxMQ/actions/runs/53273903310).
 
-Run #39 was superseded during the separate one-hour soak, so it does **not**
-qualify a fresh 3,600-second stability run for the later HyrxWASM fast path.
-Its old same-host comparison also used the earlier baseline revision and is
-not a valid before/after result. The performance workflow now uses the
-immediate pre-optimisation revision `0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`
-(the parent of the first optimisation commit `160166f`), identical current
-benchmark scripts on both revisions, and an expanded machine/runtime
-signature. A clean rerun is still required for the same-host regression
-verdict and one-hour soak.
+Run #39 was superseded during its one-hour soak and its old same-host result
+was invalidated by an incomplete historical Docker TCP baseline. Those
+outstanding conditions were subsequently closed by run #43: 3,600-second
+soak PASS and a complete same-runner comparison against the immediate
+pre-optimisation revision `0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`.
+Both captures pass the strict completeness/body/host checks with zero issues;
+the non-regression gate passes at R 0.983 -> 0.955 (delta -0.028, limit
++/-0.10). See run #43 and artifact 18461690204 above.
 
 The web dashboard is now part of fast CI. Its dependency lockfile was
 security-updated and persisted after successful validation: Vite **8.4.6**,
