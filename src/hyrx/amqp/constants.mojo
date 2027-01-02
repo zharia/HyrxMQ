@@ -204,6 +204,13 @@ def CONFIRM_SELECT() -> MethodID:
 def CONFIRM_SELECT_OK() -> MethodID:
     return MethodID(85, 11)
 
+# Publisher-confirm acknowledgements are confirm-class methods, not Basic.Ack.
+def CONFIRM_ACK() -> MethodID:
+    return MethodID(85, 80)
+
+def CONFIRM_NACK() -> MethodID:
+    return MethodID(85, 120)
+
 # Tx class (90)
 def TX_SELECT() -> MethodID:
     return MethodID(90, 10)
