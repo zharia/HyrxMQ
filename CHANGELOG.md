@@ -194,3 +194,5 @@ The fixture now writes both required 16-bit fields, and the bounded-dose asserti
 - Corrected publisher-confirm wire semantics: publisher confirmations use Basic.Ack (60,80) / Basic.Nack (60,120); Confirm class 85 contains only Select/Select-Ok. The remote client now dispatches the Basic methods correctly. Added protocol wire-frame tests.
 
 - RabbitMQ differential run #7 passed expanded routing, headers all/any, default exchange, 13 broker-exposed Basic properties, mandatory return and purge scenarios. The requirements matrix now records 20 implemented subsets and 25 requirements still awaiting normative verification.
+
+- RabbitMQ differential run #8 passed prefetch-count 1, asynchronous Basic.Deliver, acknowledgement, reject/requeue, redelivered flag and consumer cancellation. The matrix now records 26 implemented subsets and 19 requirements still awaiting normative verification.
