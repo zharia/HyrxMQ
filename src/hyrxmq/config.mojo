@@ -659,10 +659,7 @@ struct HyrxMQConfig:
         # default; persistent backends require an explicit path.
         if self.storage_mode != "disabled" and self.storage_mode != "memory" and self.storage_mode != "file" and self.storage_mode != "rust-wal":
             raise "config: invalid storage_mode (disabled|memory|file|rust-wal)"
-        if self.storage_mode == "disabled" or self.storage_mode == "memory":
-            if len(self.storage_path.strip().bytes()) != 0:
-                raise "config: storage_path is only valid for file or rust-wal storage"
-        elif len(self.storage_path.strip().bytes()) == 0:
+        if (self.storage_mode == "file" or self.storage_mode == "rust-wal") and len(self.storage_path.strip().bytes()) == 0:
             raise "config: file and rust-wal storage require storage_path"
         if self.storage_checkpoint_records < 0:
             raise "config: storage_checkpoint_records must not be negative"
