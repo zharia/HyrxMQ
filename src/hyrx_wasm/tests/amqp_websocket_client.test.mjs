@@ -590,6 +590,7 @@ test('WebSocket client rejects a non-empty Basic.Get-Empty reserved field', asyn
   class InvalidReservedBrokerSocket extends BrokerSocket {
     constructor(url, protocols) { super(url, protocols, { getEmpty: true, getEmptyReserved: 'legacy-cluster' }); }
   }
+  assert.throws(() => new AMQPWebSocketTransport('ws://localhost/amqp', { WebSocketImpl: InvalidReservedBrokerSocket }), /requires wss/);
   const transport = new AMQPWebSocketTransport('ws://localhost/amqp', { WebSocketImpl: InvalidReservedBrokerSocket, allowInsecureLocalhost: true });
   const client = new AMQPWebSocketClient(transport, { username: 'u', password: 'p' });
   const opening = client.connect();
