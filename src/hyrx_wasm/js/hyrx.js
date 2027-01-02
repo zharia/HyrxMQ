@@ -14,6 +14,7 @@
 ///   }
 
 const UTF8_ENCODER = new TextEncoder();
+const EMPTY_BYTES = new Uint8Array(0);
 
 export class HyrxEngine {
   constructor() {
@@ -481,6 +482,19 @@ export class HyrxEngine {
   _encodeMetadata(metadata = {}) {
     if (metadata === null || typeof metadata !== 'object' || Array.isArray(metadata)) {
       throw new TypeError('metadata must be an object');
+    }
+    // Most embedded publishes carry no application headers/message ID. Avoid
+    // allocating a Map, entries array and encoded-header buffer in that case.
+    if (metadata.messageId == null && metadata.headers == null) {
+      const rawProperties = metadata.contentProperties ?? EMPTY_BYTES;
+      let contentPropertiesBytes;
+      if (rawProperties instanceof Uint8Array) contentPropertiesBytes = rawProperties;
+      else if (rawProperties instanceof ArrayBuffer) contentPropertiesBytes = new Uint8Array(rawProperties);
+      else if (ArrayBuffer.isView(rawProperties)) {
+        contentPropertiesBytes = new Uint8Array(rawProperties.buffer, rawProperties.byteOffset, rawProperties.byteLength);
+      } else throw new TypeError('metadata.contentProperties must be binary');
+      if (contentPropertiesBytes.length > 1024 * 1024) throw new RangeError('content properties exceed the 1 MiB HyrxWASM limit');
+      return { messageId: 0n, headerBytes: EMPTY_BYTES, contentPropertiesBytes };
     }
     const messageId = this._toUint64(metadata.messageId ?? 0n, 'messageId');
     const rawHeaders = metadata.headers ?? new Map();

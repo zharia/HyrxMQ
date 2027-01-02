@@ -44,6 +44,17 @@ test('Basic content properties round-trip strings, field tables, numeric flags a
   assert.equal(decoded.properties.reserved, '');
 });
 
+test('empty Basic content headers decode compactly from offset views', () => {
+  const bytes = encodeBasicContentHeader({}, 0x0102030405060708n);
+  assert.equal(bytes.byteLength, 14);
+  const padded = new Uint8Array(16);
+  padded.set(bytes, 1);
+  const decoded = decodeBasicContentHeader(padded.subarray(1, 15));
+  assert.equal(decoded.bodySize, 0x0102030405060708n);
+  assert.deepEqual(decoded.properties, {});
+  assert.equal(Object.isFrozen(decoded.properties), true);
+});
+
 test('Basic content header rejects wrong class, nonzero weight, continuation flags and truncation', () => {
   const base = encodeBasicContentHeader({}, 0n);
   const wrongClass = base.slice(); wrongClass[1] = 61;

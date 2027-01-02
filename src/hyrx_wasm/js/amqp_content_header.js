@@ -8,6 +8,7 @@ const PROPERTY_ORDER = [
   'correlationId', 'replyTo', 'expiration', 'messageId', 'timestamp',
   'type', 'userId', 'appId', 'reserved'
 ];
+const EMPTY_BASIC_PROPERTIES = basicProperties();
 const PROPERTY_BITS = Object.freeze(Object.fromEntries(
   PROPERTY_ORDER.map((name, index) => [name, 1 << (15 - index)])
 ));
@@ -74,6 +75,17 @@ export function encodeBasicContentHeader(properties = {}, bodySize = 0n) {
 /** Decode and validate an AMQP 0-9-1 Basic class content header payload. */
 export function decodeBasicContentHeader(input) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  if (bytes.byteLength === 14) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (view.getUint16(0, false) === 60 &&
+        view.getUint16(2, false) === 0 &&
+        view.getUint16(12, false) === 0) {
+      return Object.freeze({
+        bodySize: view.getBigUint64(4, false),
+        properties: EMPTY_BASIC_PROPERTIES
+      });
+    }
+  }
   const reader = new Reader(bytes);
   const classId = reader.u16();
   const weight = reader.u16();

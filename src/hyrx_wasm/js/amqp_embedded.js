@@ -332,6 +332,14 @@ export class AMQPEmbeddedChannel {
     this.headersBindings = connection.headersBindings;
     this.confirmMode = false;
     this.publishSequence = 0n;
+    // Reused for common default-exchange publishes. The engine copies this
+    // content header into WASM memory synchronously before returning.
+    this._emptyContentHeader = new Uint8Array(14);
+    this._emptyContentHeaderView = new DataView(this._emptyContentHeader.buffer);
+    this._emptyContentHeaderView.setUint16(0, 60, false);
+    this._emptyContentHeaderView.setUint16(2, 0, false);
+    this._emptyContentHeaderView.setUint16(12, 0, false);
+    this._emptyContentHeaderMetadata = { contentProperties: this._emptyContentHeader };
   }
 
   declareExchange(name, type = 'direct', options = {}) {
@@ -641,8 +649,35 @@ export class AMQPEmbeddedChannel {
     return this._operation(() => {
       if (typeof mandatory !== 'boolean' || typeof immediate !== 'boolean') this._fail(AMQP_REPLY.SYNTAX_ERROR, 'mandatory and immediate must be boolean', 60, 40);
       if (immediate) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'The deprecated immediate publish flag is not supported', 60, 40);
-      // The engine copies the supplied bytes synchronously before this operation returns.
-      // Skip message()'s general-purpose snapshot here; the public helper still copies by default.
+      // Hot path for the common default-exchange, empty-properties publish.
+      // Every non-default property or AMQP option remains on the full validator path.
+      if (exchange === '' && mandatory === false && immediate === false &&
+          properties !== null && typeof properties === 'object' &&
+          !Array.isArray(properties) && Object.keys(properties).length === 0 &&
+          typeof routingKey === 'string' &&
+          (body instanceof ArrayBuffer || ArrayBuffer.isView(body))) {
+        const bodySize = body.byteLength;
+        if (bodySize > 16 * 1024 * 1024) {
+          throw new RangeError('payload exceeds the 16 MiB HyrxWASM limit');
+        }
+        this._emptyContentHeaderView.setBigUint64(4, BigInt(bodySize), false);
+        if (this.engine.hasQueue(routingKey)) this._assertQueueAccess(routingKey, 60, 40);
+        const count = this.engine.publishToQueue(
+          routingKey, body, routingKey, this._emptyContentHeaderMetadata
+        );
+        if (count === 0 && typeof this.engine.getLastError === 'function') {
+          const failure = this.engine.getLastError();
+          if (failure?.name === 'CAPACITY_EXCEEDED' || failure?.name === 'ALLOCATION_FAILED') {
+            this._fail(AMQP_REPLY.RESOURCE_ERROR, 'Queue publish could not reserve message capacity', 60, 40);
+          }
+        }
+        const confirm = this.confirmMode
+          ? Object.freeze({ sequence: ++this.publishSequence, ack: true })
+          : null;
+        return Object.freeze({ routed: count, returned: null, confirm });
+      }
+      // The engine copies supplied bytes synchronously; the general helper
+      // retains all validation and property-normalisation semantics.
       const canonical = message({ body, properties, routingKey, exchange }, { copyBody: false });
       if (exchange !== '' && !this.exchangeTypes.has(exchange) && !this.engine.hasExchange(exchange)) {
         this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${exchange} does not exist`, 60, 40);

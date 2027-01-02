@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AMQPEmbeddedConnection } from '../js/amqp_embedded.js';
+import { decodeBasicContentHeader } from '../js/amqp_content_header.js';
 import { field } from '../js/amqp_semantics.js';
 
 function fakeEngine() {
@@ -96,6 +97,27 @@ test('embedded queue.purge removes ready messages and reports the purged count',
   connection.close();
 });
 
+
+test('default-exchange binary publish uses the empty Basic header and confirm sequence', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareQueue('fast-default-route');
+  const payload = new Uint8Array([1, 2]);
+  channel.confirmSelect();
+  const first = channel.publish('', 'fast-default-route', payload);
+  const second = channel.publish('', 'fast-default-route', payload);
+  assert.deepEqual(first, { routed: 1, returned: null, confirm: { sequence: 1n, ack: true } });
+  assert.deepEqual(second, { routed: 1, returned: null, confirm: { sequence: 2n, ack: true } });
+  const consumer = channel.consume('fast-default-route', { prefetch: 1 });
+  const delivery = channel.nextDelivery(consumer.consumerTag);
+  assert.ok(delivery);
+  const content = decodeBasicContentHeader(delivery.metadata.contentProperties);
+  assert.equal(content.bodySize, 2n);
+  assert.deepEqual(content.properties, {});
+  assert.equal(channel.acknowledge(delivery.deliveryTag), true);
+  connection.close();
+});
 
 test('embedded default exchange is publish-only', () => {
   const connection = new AMQPEmbeddedConnection(fakeEngine());
