@@ -28,3 +28,10 @@ The WebSocket client supports broker-managed transactions and the applicable rem
 The programme of record is [PI-HW-AMQP-001](../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md). The normative source, errata interpretation, 53-method/122-field traceability, error contract and current test evidence are linked from the [conformance assessment](../docs/engineering/HYRXWASM_AMQP_CONFORMANCE.md).
 
 Passing a selected compatibility profile does not establish blanket AMQP 0-9-1 broker conformance. In-scope features must be backed by independent semantic tests and the declared profile exclusions must remain visible. HyrxWASM is not an AMQP 1.0 implementation.
+
+
+## Final qualification status — 2 January 2027
+
+PI-HW-AMQP-001 is complete for the declared Hyrx profile (9/9 milestones). Final fast CI #1166 passed all four jobs on the final documentation head; the 80/80 semantic suite, native/sanitizer/fuzz suites, actual-WASM soak and memory-exhaustion tests, browser compatibility and 8/8 live WSS probes passed. Multi-client interoperability, Kubernetes lifecycle and restart/reconnect workflows also passed on the final documentation head.
+
+The requirements matrix records 48/48 dispositions (45 implemented subsets, 2 profile decisions, 1 exclusion, 0 unverified). This does not claim blanket AMQP 0-9-1 broker conformance. Embedded persistence, no-local, arbitrary argument-table and atomic transaction exclusions remain explicit. The `hyrx-wasm` 0.2.0 package is source-prepared and unpublished; publication is a separate release-owner decision.
