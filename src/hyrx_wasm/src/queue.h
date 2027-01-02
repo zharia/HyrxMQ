@@ -299,7 +299,7 @@ static inline int hyrx_queue_acknowledge_for_consumer(hyrx_queue_t *q, uint64_t 
 static inline int hyrx_queue_reject_for_consumer(hyrx_queue_t *q, uint64_t delivery_tag, uint64_t consumer_id) {
     int idx = hyrx_queue_find_unacked(q, delivery_tag);
     if (idx < 0 || q->unacked[idx].consumer_id != consumer_id) return 0;
-    hyrx_unacked_entry_t removed = hyrx_queue_unacked_remove_at(q, (uint32_t)idx, 0);
+    hyrx_unacked_entry_t removed = hyrx_queue_unacked_remove_at(q, (uint32_t)idx);
     // Requeue to inbox. Message ordering is governed by the ready FIFO, not the
     // internal order of the unacked table.
     q->inbox[q->inbox_count++] = removed.msg;
@@ -310,7 +310,7 @@ static inline int hyrx_queue_reject_for_consumer(hyrx_queue_t *q, uint64_t deliv
 static inline int hyrx_queue_discard_for_consumer(hyrx_queue_t *q, uint64_t delivery_tag, uint64_t consumer_id) {
     int idx = hyrx_queue_find_unacked(q, delivery_tag);
     if (idx < 0 || q->unacked[idx].consumer_id != consumer_id) return 0;
-    hyrx_unacked_entry_t removed = hyrx_queue_unacked_remove_at(q, (uint32_t)idx, 0);
+    hyrx_unacked_entry_t removed = hyrx_queue_unacked_remove_at(q, (uint32_t)idx);
     hyrx_message_destroy(removed.msg);
     return 1;
 }
