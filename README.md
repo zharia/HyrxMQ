@@ -241,6 +241,7 @@ soak stage. The last fully completed multi-payload comparison remains the
 ## Current development status (v0.0.5)
 
 - **Baseline:** v0.0.4 is signed off. The v0.0.5 work-in-progress is tracked in the roadmap below; CI evidence is linked per completed milestone.
+- **Latest fast CI:** [run #1206](https://github.com/zharia/HyrxMQ/actions/runs/53281781741) passed all five jobs (dashboard build, browser compatibility, broker image, Router regression and native/WASM build).
 - **External interop:** Pika, Node `amqplib`, RabbitMQ Java and Go
   `amqp091-go` pass the advertised first-release feature subset, including
   publish/consume/get/ack, QoS/prefetch, multiple consumers, nack/reject
@@ -249,13 +250,14 @@ soak stage. The last fully completed multi-payload comparison remains the
   connection loss. See the
   [M6.1 client matrix report](program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md)
   and [machine-readable feature matrix](program-increments/v0.0.5/reports/interop_client_feature_matrix.json).
+  The latest live qualification is [multi-client run #618](https://github.com/zharia/HyrxMQ/actions/runs/53281781768), which passed Pika, Node, Java and Go lifecycle/recovery checks.
 - **Restart/reconnect:** Pika passed ten broker-replacement cycles; Node,
   Java and Go each passed three. All four clients also passed connection-only
   loss with unacknowledged delivery redelivery. Automatic client-library
   recovery, concurrent-publisher global ordering and ambiguous-ack
   idempotence remain NOT PROVEN and are not advertised. See the
   [M6.2 report](program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md)
-  and [multi-client run #169](https://github.com/zharia/HyrxMQ/actions/runs/53193330767).
+  and latest [restart/reconnect run #506](https://github.com/zharia/HyrxMQ/actions/runs/53281781819).
 - **TCP TLS/mTLS:** TLS 1.3 and AMQP over TLS are qualified. OpenSSL-backed
   verification rejects missing and untrusted client certificates. Explicit
   expired client/server certificate rejection passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523). HyrxMQ
@@ -280,7 +282,8 @@ soak stage. The last fully completed multi-payload comparison remains the
 - **Product state model:** messages and broker topology are volatile and exist only for the running process. Persistence, WAL/journal storage, checkpointing and restart recovery are explicitly outside product scope; legacy persistence experiments are not supported product features.
 - **Performance:** see the benchmark dashboard above for separate Hyrx Core and HyrxMQ results, methodology and limitations.
 - **Kubernetes:** manifests validated live on kind (probes, rollout,
-  graceful termination exit 0)
+  graceful termination exit 0) on all three supported kind versions in
+  [lifecycle run #516](https://github.com/zharia/HyrxMQ/actions/runs/53281781772).
 
 Canonical engineering state: `CHANGELOG.md`, `RELEASE_NOTES.md` and
 `program-increments/v0.0.4/reports/V0.0.4_SIGNOFF.md`.
