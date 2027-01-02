@@ -1,9 +1,9 @@
-# HyrxMQ standalone AMQP 0-9-1 broker with volatile in-memory state.
+# HyrxMQ standalone AMQP 0-9-1 broker. Persistence is explicitly disabled by default.
 #
-# Start:   docker compose up -d --build
-# Logs:    docker compose logs -f hyrxmq
-# Stop:    docker compose down
-# Broker messages and topology are lost when the process stops.
+# Volatile: docker compose up -d --build
+# Durable:  HYRXMQ_STORAGE_MODE=file docker compose up -d --build
+# Logs:     docker compose logs -f hyrxmq
+# Stop:     docker compose down
 
 services:
   hyrxmq:
@@ -14,9 +14,13 @@ services:
     environment:
       HYRXMQ_HOST: 0.0.0.0
       HYRXMQ_PORT: 5673
+      HYRXMQ_STORAGE_MODE: ${HYRXMQ_STORAGE_MODE:-disabled}
+      HYRXMQ_STORAGE_PATH: ${HYRXMQ_STORAGE_PATH:-/var/lib/hyrxmq}
       # Supply HYRXMQ_USERS in the host environment for non-default credentials.
       HYRXMQ_USERS: ${HYRXMQ_USERS:-}
     restart: unless-stopped
+    volumes:
+      - hyrxmq-data:/var/lib/hyrxmq
     healthcheck:
       test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/5673"]
       interval: 10s
@@ -24,3 +28,6 @@ services:
       start_period: 10s
       retries: 3
 
+
+volumes:
+  hyrxmq-data:
