@@ -1,8 +1,9 @@
 # PI-HW-PERF-001 — HyrxWASM vs HyrxMQ performance profile
 
-**Status:** IMPLEMENTATION AND DIAGNOSTIC BASELINE COMPLETE; EXACT-HEAD QUALIFICATION OPEN — the embedded/native measurements are captured and bottlenecks have been isolated. The optimisation tranche is implemented on `main`; the Docker broker readiness correction and post-change throughput, broker certification and 3,600-second soak remain acceptance gates.
-**Current source:** `a118b8c4b9f052276c303823c4e0d80a91f07684` (HyrxWASM ABI 1.7, 43 exports).
-**Latest diagnostic profile:** [run #15](https://github.com/zharia/HyrxMQ/actions/runs/53249789925); Docker bridge Hyrx TCP handshake still failed with EOF, so later certification and soak were skipped.
+**Status:** POST-OPTIMISATION PROFILE COMPLETE; 7/8 milestones accepted (87.5%). The exact-head fast CI, interoperability, Kubernetes/restart qualification, paired broker matrix and one-hour soak passed. One certification subtest remains open: AMQP/TCP TLS overhead was skipped because its TLS broker process exited at startup.
+**Measured source:** `1702fad69325ca99a955b9e14a5a887494a5b03d` (HyrxWASM ABI 1.7, 43 exports).
+**Final performance profile:** [run #30](https://github.com/zharia/HyrxMQ/actions/runs/53254443396); [raw artifact](https://github.com/zharia/HyrxMQ/actions/runs/53254443396/artifacts/18452508107).
+**Final profile execution:** [run #30](https://github.com/zharia/HyrxMQ/actions/runs/53254443396), 21/21 steps passed. The earlier Docker-bridge EOF/readiness defect is resolved; all five broker matrix cells now pass with body verification.
 **Baseline source:** `844b86c6033c242de79135be67ecd2a3d2deddd0`.
 **Execution:** `.github/workflows/performance-profile.yml`; raw evidence retained as a GitHub Actions artifact.
 
@@ -51,16 +52,17 @@ Establish a reproducible, multi-dimensional performance profile for HyrxWASM and
 
 | # | Milestone | Acceptance evidence | Current status |
 |---:|---|---|---|
-| 1 | Scope and comparison contract | This PI defines workload layers and comparability | Complete |
-| 2 | HyrxWASM embedded matrix | Actual-WASM raw ABI + AMQP facade for five sizes and fan-out 1/4/16/64 | Diagnostic baseline captured; scratch reuse, one-copy payload read and fan-out buffer sharing implemented; exact-head repeat pending |
-| 3 | HyrxMQ native matrix | Interleaved direct benchmark and transport matrix for matching sizes | Native direct plus TCP/UDS host matrix captured; Docker bridge cell still fails; exact-head repeat pending |
-| 4 | Broker matrix | HyrxMQ/RabbitMQ paired run, six payload sizes and four transport cells | Partial only: RabbitMQ, native TCP/UDS and Hyrx host-network cells captured; Docker bridge handshake EOF makes paired matrix inconclusive. Non-connecting readiness probe implemented; exact-head repeat pending |
-| 5 | Resource profile | WASM/heap/RSS, broker memory, environment capture | WASM size/init/memory and runtime environment captured; broker RSS and sustained resource drift pending |
-| 6 | WSS profile | Live TLS/WSS client probe and recorded latency/throughput | Diagnostic WSS and 8/8 browser round-trip evidence captured before ABI 1.7; post-change repeat pending |
-| 7 | Durability and soak | Full broker certification plus 3,600-second soak | Pending |
-| 8 | Analysis and report | Matched tables, ratios, bottleneck attribution, caveats, final SHA and artifacts | Diagnostic bottlenecks and caveats documented; post-change matched tables and final disposition pending |
+| 1 | Scope and comparison contract | Workload layers and comparability contract documented | Complete |
+| 2 | HyrxWASM embedded matrix | Actual-WASM raw ABI + AMQP facade for five payload sizes and fan-out 1/4/16/64; exact-head artifact retained | Complete |
+| 3 | HyrxMQ native matrix | Native direct benchmark plus TCP/UDS transport matrix captured | Complete |
+| 4 | Broker matrix | Five cells explicitly OK; five repetitions for each payload; all bodies verified; fair-pair R and confidence interval reported | Complete; historical cross-host baseline delta is inconclusive |
+| 5 | Resource profile | WASM memory, module size/init, process RSS and one-hour broker resource samples retained | Complete |
+| 6 | WSS profile | Live TLS/WSS client, trust/hostname rejection, Origin checks and Chromium round trip; 8/8 checks | Complete |
+| 7 | Durability and soak | Plaintext broker certification 8/8 thresholds and 3,600-second soak pass; separate AMQP/TCP TLS-overhead subtest skipped on TLS broker startup rc=1 | Partial — TLS-overhead subtest outstanding |
+| 8 | Analysis and report | Exact-head raw artifact, matched tables, ratio/CI, host-mismatch interpretation and outstanding work documented | Complete |
 
-**Progress:** 1/8 milestones fully accepted (12.5%). 6/8 have diagnostic or implementation evidence but still require exact-head repeat/remaining cells. 1/8 (full certification + 3,600-second soak) has no acceptance evidence. The historical baseline comparison used a different CPU, logical-CPU count, RabbitMQ version and HyrxMQ source SHA; the regression gate now marks this as INCONCLUSIVE, while the workflow independently gates on all five broker cells being complete and verified.
+**Progress:** 7/8 milestones accepted (87.5%); 1/8 is partial solely because AMQP/TCP TLS-overhead certification did not run. The 3,600-second soak, plaintext certification, paired broker matrix and WSS checks all passed. The historical rating comparison is INCONCLUSIVE, not a regression, because baseline/current host signatures differ.
+
 
 ## First-run diagnostic evidence
 
@@ -128,3 +130,32 @@ The next close criteria are: full exact-head fast CI (native, ASan/UBSan, fuzz, 
 ## Additional bounded index optimisation
 
 The hot path now has fixed-capacity hash indexes for queues, exchanges and consumers, and a per-queue hash index for in-flight delivery tags. Ordinary settlement uses swap-removal, while delivery-tag neighbour links preserve logical order for bulk consumer cancellation and requeue. This avoids linear scans for topology lookup and linear unacked-array shifts for each ACK/NACK. The state and multi-queue reference fuzzers now resolve expected entries by delivery tag and assert the complete logical neighbour chain, rather than assuming the physical slot order. The index implementation is committed; exact-head CI and post-change performance results remain required before milestone acceptance.
+
+
+## Final measured results — 2 January 2027
+
+Exact source SHA: `1702fad69325ca99a955b9e14a5a887494a5b03d`; performance workflow [#30](https://github.com/zharia/HyrxMQ/actions/runs/53254443396); raw artifact [18452508107](https://github.com/zharia/HyrxMQ/actions/runs/53254443396/artifacts/18452508107). Environment: AMD EPYC 9V45, four logical CPUs, Linux 7.0.0-1024-azure, Node 24.24.0, Python 3.14.4, Mojo 1.0.0, RabbitMQ 4.4.2 and Pika 1.4.4.
+
+**HyrxWASM raw ABI / AMQP facade (ops/s):**
+
+| Payload | Raw ABI | AMQP facade | Facade p50 |
+|---:|---:|---:|---:|
+| 64 B | 287,448 | 122,109 | 7.652 µs |
+| 256 B | 306,014 | 117,774 | 7.812 µs |
+| 1 KiB | 294,502 | 113,351 | 8.162 µs |
+| 4 KiB | 267,825 | 103,378 | 8.914 µs |
+| 64 KiB | 54,133 | 35,521 | 23.154 µs |
+
+The facade remains 1.52–2.60× slower than raw ABI depending on payload size. Per-sample WASM linear-memory growth was zero. The generated module is 54,944 bytes and instantiate+initialise measured 153.538 ms.
+
+**HyrxMQ native direct engine (cycles/s):** 64 B 1,888,511; 256 B 1,417,451; 1 KiB 673,838; 4 KiB 218,738; 64 KiB 14,746. p50 cycle latency ranged from 371–411 ns. This in-process Mojo benchmark is not semantically identical to the JS/WASM facade.
+
+**Fair Docker-published TCP comparison:** five repetitions per payload, all delivered bodies verified. HyrxMQ/RabbitMQ median throughput was 6,640/6,023 (64 B), 6,461/6,051 (256 B), 6,342/6,118 (1 KiB), 6,545/6,321 (4 KiB), 6,058/5,814 (16 KiB) and 4,245/4,076 (64 KiB). Geometric throughput factor 1.054, p50 latency factor 0.985, combined `R=1.020` with rep-aligned 95% CI [1.014, 1.023]. Hyrx was about 2% ahead overall on this closed-loop single-connection benchmark; its 256 B p50 was 214.2 µs versus RabbitMQ 211.0 µs.
+
+**Certification and soak:** plaintext certification passed all eight thresholds; 1 KiB 11,743.9 msg/s, 64 KiB 6,771.1 msg/s, 1 MiB 722.6 msg/s. The one-hour soak processed 360,000 operations at 100/s with zero errors, RSS growth 0%, FD growth 1, and p99 degradation -0.56%. AMQP/TCP TLS-overhead remained skipped because the TLS broker process exited with rc=1.
+
+**WSS:** 8/8 checks passed; HyrxWASM completed 100 live TLS/WSS publish/get/ack round trips at 3,535 ops/s, p50 0.291 ms, p95 0.359 ms.
+
+**Exact-head CI:** Fast CI #1189 (4/4 jobs, 94 successful steps); interoperability #606 (35/35); Kubernetes lifecycle #504 (v1.36.8 15 passed/1 expected skip, v1.37.0 15 passed/1 expected skip, v1.38.0 16/16); restart/reconnect #494 (12/12); performance profile #30 (21/21).
+
+**Comparison warning:** the comparison script printed the historical score delta as `REGRESSION`, but returned exit 2 / INCONCLUSIVE because the host changed from Ryzen 5 3600/12 logical CPUs/RabbitMQ 4.3.5 to EPYC 9V45/4 logical CPUs/RabbitMQ 4.4.2. No cross-host source-regression claim is justified. A same-host historical baseline is still needed.

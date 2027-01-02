@@ -90,3 +90,90 @@ The implementation reuses per-instance WASM scratch storage, returns delivery pa
 The engine now resolves queue names, exchange names and consumer IDs through fixed-capacity open-addressed hash indexes with tombstones. The indexes are bounded against the existing topology limits (512 name slots per registry; 2,048 consumer-ID slots), and index positions are repaired when the underlying compact arrays shift during deletion. Name entries refer to the stable heap-owned queue/exchange objects, avoiding stale key pointers when the pointer arrays compact.
 
 Unacknowledged delivery tags now use a per-queue hash index sized to at least twice the queue capacity. ACK/NACK/discard swap-remove the physical array entry and repair the moved tag's index instead of shifting all later deliveries. A separate tag-linked logical order chain preserves the original delivery order for consumer cancellation/requeue. This separation is deliberate: O(1) settlement must not change message redelivery order. Regression and state-model tests verify key deletion/reuse, tag lookup, index updates, and order-chain integrity. The exact-head fuzz rerun is the release gate for these changes.
+
+
+## Final exact-head results — 2 January 2027
+
+**Measured source:** `1702fad69325ca99a955b9e14a5a887494a5b03d`  
+**Performance profile:** [run #30](https://github.com/zharia/HyrxMQ/actions/runs/53254443396) — 21/21 steps passed.  
+**Raw evidence:** [artifact 18452508107](https://github.com/zharia/HyrxMQ/actions/runs/53254443396/artifacts/18452508107).  
+**Environment:** AMD EPYC 9V45, four logical CPUs, Linux 7.0.0-1024-azure, Node 24.24.0, Python 3.14.4, Mojo 1.0.0, RabbitMQ 4.4.2, Pika 1.4.4.
+
+### HyrxWASM embedded throughput
+
+| Payload | Preallocated raw ABI ops/s | AMQP facade ops/s | Facade p50 | Facade p95 |
+|---:|---:|---:|---:|---:|
+| 64 B | 287,448 | 122,109 | 7.652 µs | 11.758 µs |
+| 256 B | 306,014 | 117,774 | 7.812 µs | 14.361 µs |
+| 1 KiB | 294,502 | 113,351 | 8.162 µs | 14.712 µs |
+| 4 KiB | 267,825 | 103,378 | 8.914 µs | 15.664 µs |
+| 64 KiB | 54,133 | 35,521 | 23.154 µs | 42.133 µs |
+
+The wrapper/facade path is still about 2.35–2.60× slower than the raw ABI at 64 B–4 KiB, and 1.52× slower at 64 KiB. This is the remaining embedded overhead to optimise. The earlier run measured a 5.1–5.3× small-message gap, but it ran on an Intel Xeon 6975P-C rather than this AMD host; the ratio contraction is useful diagnostic evidence, not a machine-controlled speedup claim. WASM linear memory did not grow during any individual payload-size sample. The module is 54,944 bytes; instantiate plus initialisation took 153.538 ms.
+
+### Native HyrxMQ direct-engine benchmark
+
+| Payload | Cycles/s | p50 cycle latency |
+|---:|---:|---:|
+| 64 B | 1,888,511 | 371 ns |
+| 256 B | 1,417,451 | 380 ns |
+| 1 KiB | 673,838 | 380 ns |
+| 4 KiB | 218,738 | 371 ns |
+| 64 KiB | 14,746 | 411 ns |
+
+These are native Mojo in-process publish/consume/ack cycles. They are not directly equivalent to the WASM facade cycle, which includes JavaScript AMQP semantics and host-side delivery materialisation.
+
+### Fan-out after shared-buffer implementation
+
+256 B payload, 1,000 measured publications per cell:
+
+| Destinations | Messages/s | Deliveries/s | p50 |
+|---:|---:|---:|---:|
+| 1 | 110,858 | 110,858 | 8.102 µs |
+| 4 | 42,995 | 171,982 | 20.640 µs |
+| 16 | 12,258 | 196,122 | 71.577 µs |
+| 64 | 3,197 | 204,610 | 284.214 µs |
+
+The shared-buffer fan-out path is operational and measured. Per-message rate still falls as destinations increase, while total delivery rate rises; 64-way fan-out is not constant-cost.
+
+### HyrxMQ vs RabbitMQ — fair Docker-published TCP pair
+
+Five repetitions per payload, same Pika client and Docker-published bridge path; all bodies verified:
+
+| Payload | RabbitMQ msgs/s | HyrxMQ msgs/s | Hyrx throughput ratio |
+|---:|---:|---:|---:|
+| 64 B | 6,023 | 6,640 | 1.102× |
+| 256 B | 6,051 | 6,461 | 1.068× |
+| 1 KiB | 6,118 | 6,342 | 1.037× |
+| 4 KiB | 6,321 | 6,545 | 1.035× |
+| 16 KiB | 5,814 | 6,058 | 1.042× |
+| 64 KiB | 4,076 | 4,245 | 1.042× |
+
+The fair-pair geometric throughput factor was 1.054; the p50-latency factor was 0.985 (at 256 B, RabbitMQ p50 211.0 µs vs HyrxMQ 214.2 µs). The combined performance rating was **R = 1.020**, with rep-aligned 95% CI **[1.014, 1.023]**. Thus HyrxMQ was modestly ahead overall on this closed-loop, single-connection workload: a 5.4% geometric throughput advantage was partly offset by 1.5% worse p50 latency. This is not an open-loop producer, concurrent-client, durable-ack or production-capacity result.
+
+Other Hyrx transports (median msgs/s, 64 B through 64 KiB): Docker host-network TCP 9,335 / 9,216 / 9,057 / 8,610 / 7,729 / 5,281; native loopback TCP 11,615 / 11,572 / 11,735 / 11,115 / 10,088 / 6,611; UDS 14,925 / 15,047 / 14,663 / 14,380 / 13,071 / 8,293.
+
+The historical regression comparison printed `R 1.442 -> 1.020`, but the comparator correctly returned **INCONCLUSIVE (exit 2)** because the host signature changed: baseline AMD Ryzen 5 3600/12 logical CPUs/RabbitMQ 4.3.5 versus current AMD EPYC 9V45/4 logical CPUs/RabbitMQ 4.4.2. The apparent cross-host rating regression is not evidence of a source regression. A trustworthy historical delta requires a new baseline and repeat on the same host signature.
+
+### Broker certification, soak and WSS
+
+- Plaintext broker certification: **PASS**. Throughput was 11,743.9 msg/s at 1 KiB, 6,771.1 msg/s at 64 KiB and 722.6 msg/s at 1 MiB. Corresponding p99 latencies were 0.1258 ms, 0.1890 ms and 1.6198 ms. Memory probe measured 160 bytes/message.
+- One-hour broker soak: **PASS**, 3,600 seconds, 721 samples, 360,000 operations at 100 operations/s, 1 KiB payload, zero errors, broker alive at end. RSS remained 176,000 KiB (0.0% growth); file descriptors 8 at start/end (maximum 9); p99 changed from 0.2263 ms in the first half to 0.2251 ms in the second (-0.56%).
+- Live TLS/WSS: **8/8 PASS**. The HyrxWASM client completed 100 publish/get/ack round trips at 3,535 ops/s (256 B; p50 0.291 ms, p95 0.359 ms). Certificate trust/hostname rejection, TLS 1.3 upgrade and Origin allowlist checks passed; Chromium also completed the live WSS round trip.
+- **Outstanding TLS qualification:** the separate AMQP-over-TLS/TCP broker process exited with `rc=1`, so the certification harness skipped the TLS-overhead comparison. The WSS TLS results above are a different listener/configuration and do not substitute for that missing AMQP/TCP measurement.
+
+### Exact-head CI disposition
+
+On the measured source SHA, all workflow runs completed successfully:
+- Fast CI #1189: 4/4 jobs green — broker image 16/16, browser compatibility 11/11, Router/regression 40/40, native/WASM 27/27.
+- Multi-client interoperability #606: 35/35.
+- Kubernetes lifecycle #504: v1.36.8 15 passed/1 expected image-build skip; v1.37.0 15 passed/1 expected image-build skip; v1.38.0 16/16.
+- Restart/reconnect churn #494: 12/12.
+- Performance profile #30: 21/21.
+
+### Remaining work
+
+1. Diagnose why the standalone AMQP/TCP TLS broker process exits with `rc=1`, then rerun and record the TLS throughput overhead. WSS TLS qualification has passed but is not a substitute.
+2. Capture a historical fair-broker baseline on the same host signature as a future run, then rerun `compare.py` to obtain a meaningful regression delta.
+3. Further reduce the remaining 1.5–2.6× AMQP-facade/raw-ABI throughput gap; the current numbers quantify, but do not eliminate, that overhead.
+
