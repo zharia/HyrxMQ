@@ -233,8 +233,9 @@ recovery materialisation, and filesystem durability remain separate obligations.
 - Delete is a separate terminal lifecycle operation that clears ready and
   unacknowledged state.
 - Drop-head removes only the oldest ready message.
-- The native reject operation is modelled as tail requeue, matching the current
-  Core queue's documented behaviour.
+- The native reject operation is modelled as near-head priority requeue. The model
+  proves single-message prepend and bulk-batch order preservation; implementation
+  refinement is tracked by decision 0008 and the exact-head queue regression suite.
 
 ### Transport flow control — `Hyrx.Core.FlowControl`
 
