@@ -143,3 +143,24 @@ The live WSS probe passed 8/8 probes in both #1164 and #1165.
 | Node RSS delta | +10,919,936 bytes | +11,583,488 bytes |
 
 Both samples exceed the existing 1,471 round trips/s floor and remain below the 0.8063 ms/op p95, 2.5 MB heap and 24 MB RSS limits.
+
+
+## 7. Final documentation-head repeat — fast CI #1166
+
+[Fast CI #1166](https://github.com/zharia/HyrxMQ/actions/runs/53235128979) passed all four jobs on final documentation head `febb2e31c661cba3d488f11070cb18e7ece8ae23`.
+
+| Metric | #1166 |
+|---|---:|
+| Embedded throughput | 53,678 ops/s |
+| Embedded batch p50 | 0.014856 ms/op |
+| Embedded batch p95 | 0.031285 ms/op |
+| WASM linear-memory delta | 0 bytes |
+| Node heap delta | +967,992 bytes |
+| Node RSS delta | +3,657,728 bytes |
+| WSS throughput | 2,242 round trips/s |
+| WSS batch p50 | 0.441424 ms/op |
+| WSS batch p95 | 0.539201 ms/op |
+| WSS heap delta | +1,173,040 bytes |
+| WSS RSS delta | +11,890,688 bytes |
+
+The third embedded sample passes the recalibrated thresholds (≥ 40,078 ops/s; p95 ≤ 0.04830 ms/op; zero WASM linear-memory growth). Across #1164–#1166, embedded throughput is 51,306 / 48,889 / 53,678 ops/s and p95 is 0.035554 / 0.044941 / 0.031285 ms/op. All three pass the recalibrated guardrails. The third WSS sample also passes the unchanged WSS thresholds.
