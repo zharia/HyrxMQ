@@ -355,6 +355,29 @@ completion_specification:
       wal_reclamation_boundaries: 8
     gate: M11-04
     status: open_until_both_steps_pass
+
+  latest_persistence_test_increment:
+    checkpoint_crash_matrix:
+      workflow_run: 53302353952
+      source_commit: 45e21c87895957abdc0658c2ad621a71415c8ea6
+      persistence_job_conclusion: success
+      checkpoint_publication_boundaries: "14/14 PASS"
+      wal_reclamation_boundaries: "8/8 PASS"
+      evidence: "CHECKPOINT_PROCESS_CRASH=PASS; CHECKPOINT_RECLAIM_CRASH=PASS; every case recovered through a fresh reader process"
+      overall_workflow: in_progress_at_last_check
+    durable_delivery_recovery:
+      harness: scripts/persistence_delivery_recovery_harness.sh
+      scope: [file, rust-wal]
+      assertions: [durable_ack, nack_requeue, redelivered_flag, ordering, forced_restart_recovery, no_duplicate]
+      workflow_run: 53303087984
+      status: pending_no_jobs_at_last_check
+    enospc_containment:
+      injector: scripts/enospc_failure_inject.c
+      harness: scripts/enospc_failure_harness.sh
+      scope: [file, rust-wal]
+      assertions: [publish_rejected, broker_remains_healthy, failed_message_absent_after_restart]
+      workflow_run: 53303087984
+      status: pending_no_jobs_at_last_check
   external_dependencies:
     - "Owner-approved first production deployment profile and workload envelope"
     - "Selected target host, storage device/filesystem and Kubernetes storage class"
