@@ -59,9 +59,7 @@ The WSS integration step passed 8/8 probes in fast CI #1141. Recorded output fro
 
 ## 3. Regression budget policy
 
-Do not infer production throughput or latency from a single hosted-runner observation. Once both mode baselines are recorded, use separate mode-specific regression gates and retain workload, runtime and runner metadata. Do not compare embedded operations/s with WSS round trips/s as though they were the same unit of work.
-
-No fixed regression threshold is approved in this document yet; a threshold must be calibrated against repeat runs and CI variance rather than invented from one sample.
+Use separate mode-specific regression gates and retain workload, runtime and runner metadata. Do not compare embedded operations/s with WSS round trips/s as though they were the same unit of work. The initial guardrails in section 4 are provisional engineering regression thresholds, not production capacity commitments. The next exact-head CI run supplies a repeat sample; recalibrate if runner variance makes the thresholds unstable.
 
 
 ## 4. Initial regression guardrails
