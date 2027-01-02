@@ -891,15 +891,19 @@ struct AMQPConnServing[Conn: AMQPConn]:
         var conn_id = self._conns[slot].value().conn_id()
         var method_channel = frame.value().channel
         var resp = self._service._handle_frame_owned(conn_id, frame.take())
+        var response_bytes = 0
+        if resp.__bool__():
+            response_bytes = len(resp.value())
         if method_number > 0:
-            # Connection-scoped protocol trace, DEBUG-only: connection ID is
-            # the correlation key shared with accept/close lifecycle records.
-            # INFO remains the production default to avoid per-method log tax.
+            # Connection-scoped protocol trace, DEBUG-only: include the
+            # synchronous reply size so a stalled handshake distinguishes
+            # service dispatch from transport write/flush failures.
             emit_log(
                 "DEBUG", "amqp", "amqp.method.dispatched",
                 "\"channel\":" + String(method_channel)
                 + ",\"class_id\":" + String(method_class)
-                + ",\"method_id\":" + String(method_number),
+                + ",\"method_id\":" + String(method_number)
+                + ",\"response_bytes\":" + String(response_bytes),
                 String(conn_id),
             )
         if is_tune_ok:
