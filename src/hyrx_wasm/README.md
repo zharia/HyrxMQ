@@ -42,7 +42,7 @@ The evidence is scenario-specific and finite. It supports the tested behaviour a
 
 - The raw engine ABI exposes direct, fanout and topic routing primitives. The AMQP semantic facade additionally implements headers-exchange routing with typed x-match binding arguments in JavaScript over the same engine queues; the ABI does not expose a general arbitrary binding-argument table.
 - The WIT file is a Component Model interface proposal only; it is not used to generate the raw WASM artifact. The operative raw ABI is declared in `src/hyrx_wasm/src/hyrx_wasm.h` and reports ABI version 1.5 at runtime.
-- The low-level legacy metadata API retains caller-supplied 64-bit message IDs and up to 16 UTF-8 string headers. The separate AMQP semantic envelope supports all 14 Basic content properties and a typed RabbitMQ field-table profile; do not confuse the legacy metadata limit with the semantic API.
+- The low-level legacy metadata API retains caller-supplied 64-bit message IDs and up to 16 UTF-8 string headers. The separate AMQP semantic envelope supports 13 active Basic content properties plus the reserved empty field and a typed RabbitMQ field-table profile; do not confuse the legacy metadata limit with the semantic API.
 - Fan-out is all-or-nothing for the bounded destination set; the 64-destination ceiling fails closed rather than silently truncating. Topic wildcard matching is bounded by protocol field sizes.
 - Consumer ownership is enforced for payload and metadata reads as well as ACK/reject. Cancelling a consumer requeues its outstanding deliveries in their original relative order, behind messages already waiting.
 - The JavaScript facade accepts safe integer Numbers or BigInts for 64-bit identifiers and preserves BigInt results above the safe Number range. Unsafe Number inputs are rejected.
@@ -97,7 +97,7 @@ const metadata = engine.readMetadata(consumerId, tag);
 
 Message IDs are caller-supplied unsigned 64-bit values. Header keys and values are UTF-8 strings; at most 16 headers are supported, with 127-byte key and 255-byte value limits. `readMetadata` returns the message ID as a BigInt, a saturating `deliveryCount`, and headers as a Map. The ID is application-supplied and is not checked for uniqueness; an `idempotency-key` header is just a header. Duplicate publishes and re-deliveries are possible, so business-level idempotency must be enforced by the consumer at its durable transaction boundary. Consumer IDs and delivery tags are returned as Numbers while safely representable, and as BigInts above JavaScript's safe-integer range; either representation may be passed back to the API.
 
-ABI 1.3 added opaque Basic content-header bytes to the message envelope; ABI 1.4 added queue purge; ABI 1.5 added discard settlement; ABI 1.6 added atomic multi-queue publication. The JavaScript facade encodes and decodes all 14 Basic properties and typed field-table headers, and the WASM message clone/read path preserves those bytes. Headers exchanges, mandatory returns, synchronous embedded publisher outcomes, channel-scoped delivery, basic.get, byte/count QoS, recover and reject/nack requeue/discard are implemented in the declared embedded subset. Embedded atomic transactions, no-local consumers and arbitrary queue/exchange argument tables remain explicit profile exclusions; complete normative method equivalence is not claimed.
+ABI 1.3 added opaque Basic content-header bytes to the message envelope; ABI 1.4 added queue purge; ABI 1.5 added discard settlement; ABI 1.6 added atomic multi-queue publication. The JavaScript facade encodes and decodes 13 active Basic properties plus the reserved empty field and typed field-table headers, and the WASM message clone/read path preserves those bytes. Headers exchanges, mandatory returns, synchronous embedded publisher outcomes, channel-scoped delivery, basic.get, byte/count QoS, recover and reject/nack requeue/discard are implemented in the declared embedded subset. Embedded atomic transactions, no-local consumers and arbitrary queue/exchange argument tables remain explicit profile exclusions; complete normative method equivalence is not claimed.
 ## Consumer flow control
 
 `consume(queueName)` retains the historical prefetch of 256. Supply an explicit bound when the workload requires tighter or looser in-flight limits:
@@ -355,7 +355,7 @@ The package exports:
 - hyrx-wasm/amqp — typed AMQP field values/tables, Basic properties, message envelope validation, reply errors and capability declarations.
 - hyrx-wasm/amqp/field-codec — AMQP field-table and field-array codec using the documented RabbitMQ interoperability field-tag profile.
 - hyrx-wasm/amqp/embedded — offline in-process AMQP operation facade over HyrxEngine.
-- hyrx-wasm/amqp/content-header — Basic class content-header codec for all 14 Basic properties.
+- hyrx-wasm/amqp/content-header — Basic class content-header codec for 13 active Basic properties plus the reserved empty field.
 - hyrx-wasm/amqp/frame-codec — AMQP 0-9-1 protocol header, frame codec and incremental parser.
 - hyrx-wasm/amqp/websocket — custom Hyrx AMQP 0-9-1 WebSocket binding binary WebSocket transport and heartbeat-capable frame stream.
 - hyrx-wasm/amqp/websocket-client — AMQP 0-9-1 connection/channel client over the frame stream.
