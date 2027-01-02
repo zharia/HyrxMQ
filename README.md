@@ -185,6 +185,34 @@ interpretation, see [the component map](docs/COMPONENTS.md),
 [PI-HW-PERF-001](program-increments/hyrxwasm-vs-hyrxmq-performance/PROGRAM_INCREMENT.md),
 and the [benchmark methodology](benchmarks/perf/README.md).
 
+### Post-profile implementation and exact-head verification — 2 January 2027
+
+The performance table above remains the measured result for source
+`1702fad69325ca99a955b9e14a5a887494a5b03d`; it must not be represented as a
+measurement of later optimisations. Subsequent code revision
+`5b58a86c4d184835c2f53859b81327aa2b550af7` adds a guarded fast path for
+binary publishes to the default exchange with empty Basic properties,
+reuses the canonical 14-byte AMQP Basic header, avoids empty-header temporary
+allocations, and adds parity tests. It also contains the TLS certification
+repair, fail-closed incomplete state and same-host comparator corrections.
+
+Exact-head tests for `5b58a86` passed: HyrxWASM/AMQP Node suite **83/83**;
+WASM smoke **50,000/50,000** and **250,000/250,000** cycles; Chromium,
+Firefox and WebKit compatibility **11/11**; fast CI **94/94 steps** across
+four jobs; semantic differential passed; restart/reconnect **12/12**;
+multi-client interoperability passed; and Kubernetes lifecycle passed on
+v1.36.8, v1.37.0 and v1.38.0 (one expected kind node-image build skip on
+v1.36.8 and v1.37.0). The 10,000-operation, 256-byte embedded AMQP probe
+reported 61,086 operations/s, p50 15.768 µs and p95 23.799 µs with no WASM
+linear-memory growth. These are smoke/probe figures, not yet a replacement
+for the full comparative profile above.
+
+The new full profile, including AMQP/TCP TLS overhead and the same-runner
+historical comparison, is running against the current documentation/workflow
+revision [#39](https://github.com/zharia/HyrxMQ/actions/runs/53273903310).
+Its result is not yet available. The historical table above therefore remains
+the last completed full comparative measurement.
+
 ## Current development status (v0.0.5)
 
 - **Baseline:** v0.0.4 is signed off. The v0.0.5 work-in-progress is tracked in the roadmap below; CI evidence is linked per completed milestone.
