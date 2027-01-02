@@ -284,12 +284,66 @@ completion_specification:
   path: docs/engineering/HYRXMQ_COMPLETION_SPEC_2027-01.md
   status: active
   created_commit: 609b0b63e6c270ff683756110dcd776f61bf07ed
+  last_reconciled_commit: 7fbaa8b130e11d370ebe04f4afba8e5dc602b0cf
   mandatory_gate_count: 17
   completed_gate_count: 0
   completion_percent: 0
-  note: "Initial tracking baseline; existing implementation and historical CI evidence are recorded in the specification but do not close exact-head/target-environment gates."
+  gate_status_counts:
+    pass: 0
+    open: 12
+    fail: 1
+    blocked: 4
+  gates:
+    M11-01: open
+    M11-02: open
+    M11-03: open
+    M11-04: open
+    M11-05: blocked
+    M11-06: blocked
+    M12-01: open
+    M12-02: open
+    M12-03: fail
+    M13-01: blocked
+    M13-02: open
+    M13-03: open
+    M13-04: open
+    M14-01: open
+    M14-02: open
+    M14-03: open
+    M14-04: blocked
+  evidence:
+    current_product_source_commit: 5373748d380f08efd29861d5d2d909102324d6b2
+    fast_ci:
+      run: 53297306316
+      jobs: 5
+      steps: 105
+      conclusion: success
+    product_qualification:
+      run: 53297306295
+      jobs: 7
+      steps: 60
+      conclusion: success
+    client_interoperability:
+      run: 53297306265
+      steps: 35
+      conclusion: success
+    performance_run_48:
+      run: 53282527558
+      source_commit: 713e2c65f9152b3b0c5ab2dfaccc07135082efed
+      artifact: 18463439305
+      certification_checks: "10/10 PASS"
+      same_host_comparator: "PASS; baseline R=1.045, current R=1.040, delta=-0.005"
+      one_hour_soak: "FAIL; p99 degradation 25.2722% > 25.0%; RSS growth 0.0%; FD growth 1; 360000 operations; zero errors"
+      attempt_2: "pending; zero jobs allocated at last check"
+      applicability: "diagnostic only; source is 120 commits behind current product qualification source"
+      review: program-increments/v0.0.5/reports/M1.2_RUN48_PERFORMANCE_REVIEW.md
   workstreams:
     M1.1_persistence: [M11-01, M11-02, M11-03, M11-04, M11-05, M11-06]
     M1.2_performance: [M12-01, M12-02, M12-03]
     M1.3_deployment: [M13-01, M13-02, M13-03, M13-04]
     M1.4_release: [M14-01, M14-02, M14-03, M14-04]
+  external_dependencies:
+    - "Owner-approved first production deployment profile and workload envelope"
+    - "Selected target host, storage device/filesystem and Kubernetes storage class"
+    - "Access window for target-host persistence benchmark and 24-hour storage soak"
+  note: "Gate completion counts only fully satisfied mandatory acceptance criteria. Historical or stale-revision evidence is not promoted to current-source PASS."
