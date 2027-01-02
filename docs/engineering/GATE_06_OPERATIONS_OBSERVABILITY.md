@@ -1,6 +1,6 @@
 # GATE_06_OPERATIONS_OBSERVABILITY.md
 
-**Reconciled:** 1 January 2027  
+**Reconciled:** 2 January 2027  
 **Historical assessment baseline:** 11 September 2026  
 **Assessor:** Source review and current CI evidence
 
@@ -135,7 +135,7 @@ not a promise of a TLS close handshake.
 ## 6. Regression evidence
 
 - Fast CI [run #670](https://github.com/zharia/HyrxMQ/actions/runs/53187279273) compiled the listener and passed the non-zero metrics exporter regression; its later Router test failed on the then-current, subsequently corrected FIFO test count. A full rerun is required before recording an overall fast-CI PASS.
-  broker/Router regressions, authentication guard, volatile-only startup,
+  broker/Router regressions, authentication guard, explicit storage-mode startup (disabled by default),
   credential-file rotation, TCP TLS/mTLS, WSS TLS, metrics and logging,
   ACL/vhost authorization, authentication rate limiting, AMQP frame,
   field-table, stateful-method and end-to-end service fuzz tests; native
