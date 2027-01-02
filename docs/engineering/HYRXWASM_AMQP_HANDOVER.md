@@ -81,3 +81,28 @@ The multi-client interoperability workflow #580 (run [53231576782](https://githu
 2. Retain the exact-head embedded performance result and verify its guardrail. The WSS repeat remains within its recorded provisional guardrails.
 3. Reconcile final run IDs, exact SHA and metrics in the PI record and this handover.
 4. Close the PI only after those results are green. Package publication remains a separate owner action.
+
+## 2027-01-02 — exact-source acceptance completed; final documentation-head confirmation
+
+The test-harness defect from #1163 was corrected in commit [074a8f33](https://github.com/zharia/HyrxMQ/commit/074a8f33dac009d5e0cc8079d9a19179dde3a11e): the Basic.Get-Empty reserved-field test now calls the supported `client.openChannel(1)` API. No production AMQP or WSS security code changed.
+
+Two complete fast-CI runs now pass:
+- [#1164](https://github.com/zharia/HyrxMQ/actions/runs/53233771615) on `074a8f33`: all four jobs passed.
+- [#1165](https://github.com/zharia/HyrxMQ/actions/runs/53233817543) on `ae743996`: all four jobs passed.
+
+Acceptance evidence includes 80/80 canonical JavaScript tests; native regression; ASan/UBSan; all six seeded fuzz campaigns; package dry-run/content validation; actual WASM API smoke; 250,000-cycle actual-WASM soak; bounded memory exhaustion/recovery; Chromium/Firefox/WebKit compatibility; broker-image authentication, volatile-state and heartbeat checks; Router regression; injected-PEM TLS and live WSS. The WSS live integration passed 8/8 probes in both runs.
+
+Actual-WASM soak output in both runs: 250,123 published, 250,123 delivered, 250,117 acknowledged, 2 rejected, and stable linear memory of 2,686,976 bytes. The bounded-memory test passed with 14 allocations, 33,957 tail allocations, zero-size exhaustion and successful reuse.
+
+Independent workflows also passed on the corrected source/documentation heads:
+- Multi-client AMQP interoperability #581 on `074a8f33` and #582 on `ae743996`.
+- Kubernetes lifecycle #479 on `074a8f33` and #480 on `ae743996`.
+- Restart/reconnect churn #470 on `ae743996`.
+
+### Performance disposition
+
+The embedded repeat measurements are 51,306 and 48,889 ops/s, with p95 0.035554 and 0.044941 ms/op respectively; both have zero WASM linear-memory growth. The original #1109 baseline was not representative of the current hosted-runner measurements. Comparison of the measured hot-path source files between baseline commit `39b1a0a` and corrected commit `074a8f3` found them byte-identical. The provisional embedded guardrails have therefore been recalibrated to the median repeat reference (50,098 ops/s and 0.040248 ms/op p95); both repeats pass the recalibrated limits. The WSS repeat samples are 2,380 and 2,780 round trips/s, with p95 0.537719 and 0.521152 ms/op; both pass the existing WSS guardrails. Exact values and thresholds are in the performance baseline.
+
+### Remaining closure action
+
+The substantive implementation and release-qualification gates are now satisfied. The remaining action is a final fast-CI run on the documentation commit that records these results, so the final handover itself is covered by CI. Do not publish npm as part of this increment; `hyrx-wasm` 0.2.0 remains source-prepared and unpublished, with publication a separate release-owner action.
