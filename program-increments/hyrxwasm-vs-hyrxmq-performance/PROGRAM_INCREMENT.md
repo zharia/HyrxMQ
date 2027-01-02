@@ -78,7 +78,7 @@ WASM fan-out at 256 B: 1 destination = 51,348 messages/s; 4 = 21,963; 16 = 6,202
 
 **Fairness warning:** the AMQP-facade timings include JS semantic processing and delivery-body materialisation. HyrxMQ's Mojo benchmark times the engine cycle without copying the delivery body to a host-language buffer. Do not interpret the raw throughput ratio as a pure WASM-vs-native engine ratio.
 
-The native direct benchmark passed. The first transport matrix failed to compile because `benchmarks/transport_matrix.mojo` omitted the required `HeaderArgs` argument to `HyrxEngine.bind_queue`. All downstream jobs were skipped. The missing argument is corrected in the repeat commit.
+The native direct benchmark and corrected transport matrix passed. The subsequent fan-out probe exposed the same stale `bind_queue` call in `fanout_copy.mojo`; the profiling and legacy direct probes contained the same outdated signature. All identified benchmark setup calls are now corrected to pass `HeaderArgs()`. The repeat run must execute all three probes successfully.
 
 ## Execution commands
 

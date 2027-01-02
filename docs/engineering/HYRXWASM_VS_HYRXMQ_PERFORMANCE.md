@@ -48,7 +48,7 @@ Additional observations:
 
 ## First-run defect
 
-The native direct benchmark passed. The transport matrix failed to compile because `benchmarks/transport_matrix.mojo` omitted the required `HeaderArgs` argument to `HyrxEngine.bind_queue`. All downstream transport, broker, soak and WSS steps were skipped. The transport setup and raw-WASM comparison are corrected in the repeat commit.
+The native direct benchmark and transport matrix passed. The fan-out copy probe then failed to compile because `benchmarks/fanout_copy.mojo` also omitted the required `HeaderArgs` argument to `HyrxEngine.bind_queue`. The profiling probe and legacy direct benchmark contained the same stale call pattern. These benchmark-only setup defects have been corrected; the next run will exercise the full downstream suite.
 
 ## Final comparative results
 

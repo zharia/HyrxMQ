@@ -28,7 +28,7 @@ from std.collections import List, Dict
 
 from hyrx.core.buffer import Buffer
 from hyrx.core.message import Message, MessageID, Envelope
-from hyrx.core.exchange import ExchangeType
+from hyrx.core.exchange import ExchangeType, HeaderArgs
 from hyrx.embedded.api import HyrxEngine, HyrxConfig
 
 from direct_benchmark import format_ns
@@ -44,7 +44,7 @@ def phase_probe(payload: Int, cycles: Int, warmup: Int) raises:
     var engine = HyrxEngine(HyrxConfig(1_000_000, 4096, 64)^)
     _ = engine.declare_exchange("bench", ExchangeType.direct())
     _ = engine.declare_queue("bench_q")
-    _ = engine.bind_queue("bench_q", "bench", "bench.key")
+    _ = engine.bind_queue("bench_q", "bench", "bench.key", HeaderArgs())
     var cid = engine.consume("bench_q", 0)
 
     var a_alloc = 0.0
