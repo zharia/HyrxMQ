@@ -1,32 +1,100 @@
-# React + TypeScript + Vite
+# HyrxMQ web dashboard frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+This directory contains the React 19, TypeScript, Vite and MUI single-page
+management dashboard served by the Mojo web service in
+[`../hyrxmq_web.mojo`](../hyrxmq_web.mojo). It is a presentation layer over
+the embedded HyrxMQ broker; it does not implement message routing, queue
+storage, AMQP protocol handling or broker authority.
 
-Currently, two official plugins are available:
+## What it displays
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The dashboard polls the same-origin read-only HTTP API every five seconds:
 
-## React Compiler
+| View | Data |
+|---|---|
+| Overview | Liveness, readiness, node identity, broker counters and buffer-pool statistics |
+| Exchanges | Declared exchange names, exchange type and binding count |
+| Queues | Declared queue names, depth and consumer count |
+| Endpoints | Browser-visible HTTP management address and configured AMQP listener port/transport |
+| Connections | Aggregate active/refused connection counters |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The web service currently exposes `GET /health`, `GET /ready`,
+`GET /stats`, `GET /queues` and `GET /exchanges`. The Connections view
+intentionally shows aggregate counters only: the backend does not yet expose
+per-connection remote addresses, channel counts or individual lifecycle state.
+The Endpoints view distinguishes the browser-visible HTTP address from the
+AMQP listener port; the latter is not an HTTP port.
 
-## Expanding the Oxlint configuration
+This interface is observational. There is currently no configuration editor,
+message browser/publisher, Prometheus endpoint or per-connection inspection
+API. The older static page under `../www/` is a separate legacy asset and is
+not the React dashboard served by the current Mojo entry point.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+## Architecture
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+- `src/main.tsx` mounts the React application.
+- `src/App.tsx` applies the MUI theme and dashboard shell.
+- `src/Dashboard.tsx` owns the five views, polling lifecycle and display
+  components.
+- `src/api.ts` defines the typed read-only HTTP client and response shapes.
+- `src/theme.ts` defines the dark Hyrx palette and MUI component overrides.
+- `dist/` is the generated build output; the Mojo `FileServer` serves it.
+  Do not edit generated output by hand.
+
+The backend embeds a real `HyrxMQBroker` and starts the AMQP listener on
+`HYRXMQ_PORT` (default `5673`). The HTTP management service binds to
+`HYRXMQ_WEB_PORT` (default `8080`). Both use `HYRXMQ_HOST` (default
+`127.0.0.1`) as their bind host. The web service can remain available in
+web-only mode if the AMQP listener cannot bind; the UI must not infer that
+AMQP is live merely because the HTTP dashboard is serving.
+
+## Build and run
+
+From the repository root:
+
+```bash
+# Complete product build: frontend bundle + native Mojo web service.
+pixi run hyrxmq-web
+
+# Run the Mojo entry point through Pixi's JIT execution path.
+pixi run hyrxmq-web-run
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+For frontend-only work:
+
+```bash
+cd src/hyrxmq_web/frontend
+npm ci
+npm run dev
+npm run build
+npm run lint
+npm run preview
+```
+
+The production build is written to `dist/`. The root Pixi task runs
+`npm run build` before compiling `src/hyrxmq_web/hyrxmq_web.mojo` into
+`build/hyrxmq-web`.
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---:|---|
+| `HYRXMQ_HOST` | `127.0.0.1` | Bind address for the web service and embedded AMQP listener |
+| `HYRXMQ_WEB_PORT` | `8080` | HTTP management service port |
+| `HYRXMQ_PORT` | `5673` | Embedded AMQP listener port |
+| `HYRXMQ_USERS` | built-in development user | Operator-supplied broker user configuration |
+
+The API is same-origin; deployments behind a reverse proxy should preserve
+the management service's path routing and use the externally visible origin.
+
+## Boundaries and references
+
+- Parent application definition: [`../101_definition.md`](../101_definition.md)
+- Mojo HTTP/API and embedded-broker implementation:
+  [`../hyrxmq_web.mojo`](../hyrxmq_web.mojo)
+- Source-wide component map: [`../../../docs/COMPONENTS.md`](../../../docs/COMPONENTS.md)
+- Product contract: [`../../../docs/PROJECT_MANDATE.md`](../../../docs/PROJECT_MANDATE.md)
+
+The dashboard must remain a view of broker state, not a second source of
+messaging truth. Extend its types from the API contract, and do not present
+sample or hard-coded values as live broker observations.

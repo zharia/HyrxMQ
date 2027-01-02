@@ -6,18 +6,48 @@ name: hyrxmq-web
 parent: SDP-PROJ-HYRXMQ
 status: implemented
 definition_status: adopted
-last_updated: 2026-09-12
-milestones: []
+last_updated: 2027-01-02
+milestones:
+  - "Read-only live broker dashboard and GET API documented"
+  - "Placeholder endpoint/connection rows removed from dashboard"
 
 source_topology:
-  - path: src/hyrxmq-web/main.mojo
-    role: web_entrypoint
+  - path: src/hyrxmq_web/hyrxmq_web.mojo
+    role: http_service_and_embedded_broker_entrypoint
+  - path: src/hyrxmq_web/frontend/src/main.tsx
+    role: react_dashboard_entrypoint
+  - path: src/hyrxmq_web/frontend/src/Dashboard.tsx
+    role: dashboard_views_and_refresh
+  - path: src/hyrxmq_web/frontend/src/api.ts
+    role: typed_read_only_api_client
 
 entrypoints:
-  - source: src/hyrxmq-web/main.mojo
+  - source: src/hyrxmq_web/hyrxmq_web.mojo
     artifact: build/hyrxmq-web
     lifecycle: web-server
-    built_by: manual
+    built_by: pixi_task_hyrxmq-web
+  - source: src/hyrxmq_web/frontend/src/main.tsx
+    artifact: src/hyrxmq_web/frontend/dist/
+    lifecycle: static_spa_bundle
+    built_by: npm_run_build
+
+runtime:
+  http_port_env: HYRXMQ_WEB_PORT
+  http_port_default: 8080
+  amqp_port_env: HYRXMQ_PORT
+  amqp_port_default: 5673
+  bind_host_env: HYRXMQ_HOST
+  bind_host_default: 127.0.0.1
+  users_env: HYRXMQ_USERS
+
+api:
+  read_only_get:
+    - /health
+    - /ready
+    - /stats
+    - /queues
+    - /exchanges
+  refresh_interval_seconds: 5
 
 dependencies:
   internal:
@@ -25,6 +55,17 @@ dependencies:
       relation: DEPENDS_ON
     - entity_id: SDP-APP-HYRXMQ
       relation: DEPENDS_ON
-  external: []
+  external:
+    - React
+    - TypeScript
+    - Vite
+    - Material UI
+    - vendored Flare HTTP/TLS networking
 
-unknowns:
+limitations:
+  - "No mutating configuration/administration API"
+  - "No message inspection/publishing UI"
+  - "No Prometheus metrics endpoint in this web service"
+  - "Per-connection detail is not exposed; aggregate counters only"
+
+unknowns: []

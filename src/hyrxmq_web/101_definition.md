@@ -1,23 +1,33 @@
-# Application hyrxmq-web
+# Application: hyrxmq-web
 
 ## Purpose
 
-HyrxMQ web interface: a browser-based management console for the HyrxMQ broker.
-Provides a web UI for monitoring, configuration, and message inspection.
+`hyrxmq-web` is the browser-based management and observability surface for
+HyrxMQ. The Mojo HTTP service embeds a real `HyrxMQBroker`, starts the AMQP
+listener, and serves the built React dashboard. The dashboard reads live broker
+health, queue, exchange, counter and buffer-pool state from the same process.
 
-## Scope
+## Implemented scope
 
-Inside the Application:
-- Web server surface (HTTP/TLS)
-- API endpoints for broker status, queue monitoring, message publishing
-- Administration UI
-- Configuration editor
-- Real-time metrics visualization
+- HTTP management server and static React dashboard.
+- Read-only GET endpoints: `/health`, `/ready`, `/stats`, `/queues`
+  and `/exchanges`.
+- Liveness/readiness responses derived from the embedded broker's readiness.
+- Queue depth/consumer counts and exchange type/binding counts.
+- Aggregate broker counters and pool statistics.
+- Embedded broker/AMQP listener startup and web-only fallback if the AMQP
+  listener cannot bind.
+- Browser dashboard auto-refresh at five-second intervals.
 
-Outside the Application:
-- The HyrxMQ broker itself (hyrxmq)
-- The Hyrx engine (hyrx)
-- Simulation, agent, or game concepts
+## Explicit current limitations
+
+- No configuration editor or mutating administration API.
+- No message browser or browser-side message publisher.
+- No Prometheus `/metrics` endpoint in this web service.
+- No per-connection remote-address/channel detail endpoint; only aggregate
+  active/refused connection counters are exposed.
+- The dashboard is observational and must not define or duplicate broker
+  messaging semantics.
 
 ## Identity
 
@@ -27,55 +37,60 @@ Outside the Application:
 | Name | `hyrxmq-web` |
 | Type | Application |
 | Parent | `SDP-PROJ-HYRXMQ` |
-| Source root | `runtime/HyrxMQ/src/hyrxmq-web` |
-| Version source | `src/hyrxmq-web/version.mojo` → `0.1.0-dev` |
+| Source root | `src/hyrxmq_web/` |
+| Mojo entry point | `src/hyrxmq_web/hyrxmq_web.mojo` |
+| Frontend root | `src/hyrxmq_web/frontend/` |
+| Production artifact | `build/hyrxmq-web` |
 
-Classification: **Application** — buildable web interface with entry point.
+Classification: **Application** — a buildable HTTP service with an embedded
+broker, listener lifecycle and static browser dashboard.
 
-## Entry Points
+## Entry points and build
 
 | Entry | Artifact | Behaviour |
 |---|---|---|
-| `src/hyrxmq-web/main.mojo` | `build/hyrxmq-web` | Web server entry point; serves HTTP UI and API |
+| `src/hyrxmq_web/hyrxmq_web.mojo` | `build/hyrxmq-web` | Starts embedded broker and AMQP listener; binds HTTP service and serves API/static dashboard. |
+| `src/hyrxmq_web/frontend/src/main.tsx` | `frontend/dist/` bundle | React application entry point. |
 
-Build task: manual (not in pixi.toml — served as static binary or container image).
+Canonical Pixi tasks:
 
-## Key Concepts
+- `pixi run hyrxmq-web` — build frontend, compile the native Mojo service and link shutdown support.
+- `pixi run hyrxmq-web-run` — run the Mojo entry point through Pixi's JIT path.
 
-- **Web UI** — browser management console for broker state
-- **API** — RESTful endpoints for status/control
-- **TLS** — optional HTTPS termination
-- **Metrics** — Prometheus-compatible export from broker status
-- **Self-check** — in-process health probe
+Frontend package scripts are documented in `frontend/README.md`.
 
-## Dependencies
+## Runtime configuration
 
-- `SDP-APP-HYRX` — Hyrx engine (embedded API, journal)
-- `SDP-APP-HYRXMQ` — HyrxMQ broker (AMQP service)
-- `vendor/flare` — transport (for any WebSocket transport)
-- OpenSSL (conda-forge) — TLS if HTTPS enabled
+| Variable | Default | Meaning |
+|---|---:|---|
+| `HYRXMQ_HOST` | `127.0.0.1` | Bind host for the embedded AMQP listener and HTTP server. |
+| `HYRXMQ_WEB_PORT` | `8080` | HTTP management port. |
+| `HYRXMQ_PORT` | `5673` | Embedded AMQP listener port. |
+| `HYRXMQ_USERS` | built-in development user | Operator-supplied user configuration. |
 
-Dependency direction: `hyrxmq-web` depends on `hyrx` and `hyrxmq`; neither `hyrx/` nor `hyrxmq/` may import `hyrxmq-web`.
+## Dependencies and direction
+
+- Hyrx Core and embedded broker implementation provide the authoritative
+  state and messaging semantics.
+- HyrxMQ AMQP service/listener provides broker protocol serving.
+- `vendor/flare` supplies the HTTP/TLS networking implementation.
+
+Dependency direction: `hyrxmq-web` may depend on `hyrx` and `hyrxmq`;
+neither Core nor the broker may depend on this presentation application.
 
 ## Invariants
 
-- INV-SDP-HYRXMQ-WEB-001: HyrxMQ web UI must not bind to a port already in use by hyrxmq-listen (port conflict avoidance). (`docs/ARCHITECTURE.md:118-120`)
-- INV-SDP-HYRXMQ-WEB-002: Web UI TLS cert/key must match broker TLS config if TLS is enabled shared termination. (`docs/ARCHITECTURE.md:61-83`)
-- INV-SDP-HYRXMQ-WEB-003: Web UI must not redefine Hyrx or HyrxMQ semantics; it only presents a view. (`docs/ARCHITECTURE.md:118-120`)
+- The dashboard presents broker state; it does not recreate routing, queue or
+  delivery logic.
+- Liveness/readiness derives from the embedded broker's actual readiness.
+- The HTTP management listener and AMQP listener have separate ports.
+- AMQP listener failure must not be represented as AMQP availability merely
+  because the HTTP dashboard remains reachable.
+- The UI must not display synthetic connection rows or confuse AMQP and HTTP
+  port values.
 
-## Relationships
+## Source map
 
-- `SDP-PROJ-HYRXMQ` CONTAINS `SDP-APP-HYRXMQ-WEB`
-- `SDP-APP-HYRXMQ-WEB` DEPENDS_ON `SDP-APP-HYRX`
-- `SDP-APP-HYRXMQ-WEB` DEPENDS_ON `SDP-APP-HYRXMQ`
-- `SDP-APP-HYRXMQ-WEB` REFERENCES `docs/HYRXMQ_PRODUCT.md`
-
-## Unknowns
-
-- `UNK-HYRXMQ-xxx` — Web UI routing semantics (to be resolved in later increment)
-
-## Change History
-
-| Version | Date | Change |
-|---|---|---|
-| 0.1.0 | 2026-09-12 | Initial application identity under SDP-ADOPT-HYRXMQ-0001. |
+See [`docs/COMPONENTS.md`](../../docs/COMPONENTS.md) for the full repository
+component map and [`docs/PROJECT_MANDATE.md`](../../docs/PROJECT_MANDATE.md)
+for the normative product scope.

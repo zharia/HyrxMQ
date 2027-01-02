@@ -189,7 +189,9 @@ export default function Dashboard() {
   const healthOk = health === "ok";
   const readyOk = ready === "ready";
   const activeQueues = stats?.active_queues ?? 0;
-  const port = stats?.port ?? 8080;
+  const browserHost = window.location.hostname;
+  const browserPort = window.location.port ||
+    (window.location.protocol === "https:" ? "443" : "80");
   const pool = stats?.pool_stats;
 
   return (
@@ -430,7 +432,9 @@ export default function Dashboard() {
                     { method: "GET", path: "/", desc: "This dashboard" },
                     { method: "GET", path: "/health", desc: "Liveness probe (k8s)" },
                     { method: "GET", path: "/ready", desc: "Readiness probe (k8s)" },
-                    { method: "GET", path: "/stats", desc: "Broker identity JSON" },
+                    { method: "GET", path: "/stats", desc: "Broker metrics and pool statistics" },
+                    { method: "GET", path: "/queues", desc: "Queue names, depth and consumer count" },
+                    { method: "GET", path: "/exchanges", desc: "Exchange names, type and binding count" },
                   ].map((ep) => (
                     <Box
                       key={ep.path}
@@ -525,8 +529,16 @@ export default function Dashboard() {
                   Transport Endpoints
                 </Typography>
                 <DataTable
-                  columns={["Transport", "Address", "Port", "Status"]}
-                  rows={[["HTTP", "127.0.0.1", port, "Active"]]}
+                  columns={["Service", "Browser-visible host", "Port", "State / transport"]}
+                  rows={[
+                    ["HTTP management API", browserHost, browserPort, "Serving this dashboard"],
+                    [
+                      "AMQP broker",
+                      "Bind host not exposed by status API",
+                      stats?.port ?? "Unavailable",
+                      `${stats?.transport ?? "Unknown"}; listener state not exposed`,
+                    ],
+                  ]}
                 />
               </CardContent>
             </Card>
@@ -541,10 +553,23 @@ export default function Dashboard() {
                 <Typography variant="h6" sx={{ mb: 2, color: "text.secondary" }}>
                   Connections
                 </Typography>
-                <DataTable
-                  columns={["Remote Addr", "Transport", "State", "Channels"]}
-                  rows={[["127.0.0.1:54321", "TCP", "Open", 1]]}
-                />
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" }, gap: 2, mb: 2 }}>
+                  <MetricCard title="Active connections" icon={<RouterIcon sx={{ color: "success.main" }} />}>
+                    <Typography variant="h4" sx={{ fontFamily: "monospace" }}>
+                      {stats?.active_connections?.toLocaleString() ?? "…"}
+                    </Typography>
+                  </MetricCard>
+                  <MetricCard title="Refused connections" icon={<HealthAndSafetyIcon sx={{ color: "warning.main" }} />}>
+                    <Typography variant="h4" sx={{ fontFamily: "monospace" }}>
+                      {stats?.refused_connections?.toLocaleString() ?? "…"}
+                    </Typography>
+                  </MetricCard>
+                </Box>
+                <Alert severity="info">
+                  The current broker status API exposes aggregate connection counters,
+                  not per-connection remote addresses, transport state or channel
+                  counts. Individual connection rows are therefore not displayed.
+                </Alert>
               </CardContent>
             </Card>
           </Box>
