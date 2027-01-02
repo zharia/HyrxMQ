@@ -70,7 +70,12 @@ static int check_model(const hyrx_engine_t *engine, const reference_model_t *mod
 
     for (uint32_t i = 0; i < model->unacked_count; i++) {
         const model_delivery_t *expected = &model->unacked[i];
-        const hyrx_unacked_entry_t *actual = &queue->unacked[i];
+        // The production queue now swap-removes physical slots for O(1)
+        // settlement. The reference model tracks logical delivery order, so
+        // resolve each expected tag through the queue's public tag index.
+        int actual_index = hyrx_queue_find_unacked(queue, expected->tag);
+        if (actual_index < 0) return 0;
+        const hyrx_unacked_entry_t *actual = &queue->unacked[actual_index];
         if (actual->delivery_tag != expected->tag ||
             actual->consumer_id != expected->consumer_id ||
             !actual->msg || actual->msg->message_id != expected->message.id ||
