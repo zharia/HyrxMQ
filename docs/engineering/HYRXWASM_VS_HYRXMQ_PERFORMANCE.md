@@ -272,11 +272,14 @@ A separate clean-worktree defect was fixed in
 UDS readiness probe. The WSS tail similarly has an explicit canonical listener
 build and runs the probe only when that build succeeds.
 
-Run #43 was already active under the former cancellation policy when commit
-20da956 landed. Corrected run
-[#44](https://github.com/zharia/HyrxMQ/actions/runs/53278407586) is queued
-under the non-cancelling policy. No full performance result or soak is
-claimed from cancelled runs #41 or #42.
+Run #43 was already active when commit 20da956 landed. It has since
+completed the paired broker matrix and initial baseline step and remains in
+the fresh certification/3,600-second soak stage. Its comparison is provisional
+because it used the pre-hardening comparator. Strict comparator runs #45–#47
+were superseded while pending by later hardening commits; final strict-gate
+run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) is queued
+against commit `713e2c6`. Runs #41/#42 remain cancelled and are not acceptance
+evidence.
 
 ### Partial exact-head measurement — run #41
 
