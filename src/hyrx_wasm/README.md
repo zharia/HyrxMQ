@@ -545,24 +545,19 @@ Facade/raw measured ratios were 2.04–2.25×; each individual sample recorded
 zero WASM linear-memory growth. The 256 B fan-out probe measured 97,212,
 46,028, 13,803 and 3,400 messages/s at 1, 4, 16 and 64 destinations.
 
-The WSS probe passed 8/8 checks and completed 100 256 B cycles at 2,438 ops/s
-(p50 0.404 ms, p95 0.537 ms), including a Chromium browser round trip. These
-results are not directly comparable with the previous EPYC runner's WSS or
-embedded numbers. The broker matrix retained four `OK` cells but no completed
-UDS cell; the full paired matrix, historical source comparison and fresh
-one-hour soak are still required before accepting the overall performance
-increment.
+The WSS probe in this partial run passed 8/8 checks and completed 100
+256 B cycles at 2,438 ops/s (p50 0.404 ms, p95 0.537 ms), including a Chromium
+browser round trip. These numbers are retained as partial historical evidence;
+the completed five-cell paired matrix, same-runner comparison and fresh soak
+are in run #43, documented in the final profile section below.
 
 
-The initial baseline stage in run #43 completed, but used the previous
-comparator and is provisional: a subset with INCONCLUSIVE rows could still
-return exit 0. Commit [d0bb824](https://github.com/zharia/HyrxMQ/commit/d0bb82464b8a5a5b8a2e6f840e678769966b731b)
-adds strict completeness validation. Run #45
-(https://github.com/zharia/HyrxMQ/actions/runs/53280919581) is queued to
-validate the full historical/current capture. The new rule requires all five
-broker cells, six throughput sizes with five repetitions each and the single
-256-byte p99 latency sample per cell. The fresh one-hour soak in run #43 is
-separate evidence and remains in progress.
+The first baseline stage in run #43 used the preceding comparator
+version. The saved baseline/current captures have since been rechecked against
+the strict comparator's full rules: five broker cells, six throughput sizes
+with five repetitions, body verification, the single 256-byte p99 probe and
+required host/source identity fields. Both captures have zero strict
+completeness issues. The run #43 one-hour soak also completed successfully.
 
 
 The strict post-optimisation broker comparison requires complete throughput
