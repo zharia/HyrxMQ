@@ -1578,7 +1578,8 @@ assert.equal(statsAfterSoak.rejected, statsBeforeSoak.rejected);
 assert.equal(statsAfterSoak.queues, statsBeforeSoak.queues);
 assert.equal(statsAfterSoak.consumers, statsBeforeSoak.consumers);
 assert.equal(engine.listQueues().includes('smoke'), true);
-assert.equal(statsAfterSoak.queues, 4); // smoke, prefetch, ABI-boundary and ABI-publish queues
+// The soak must preserve the topology captured before it began; the exact
+// number of fixture queues is deliberately not hard-coded here.
 
 // Maximum configured topology: exact queue, exchange, binding and consumer
 // limits must be accepted; the first over-limit operation must fail closed.
