@@ -238,12 +238,13 @@ rows were INCONCLUSIVE. Commit
 adds strict coverage validation for all five cells, six throughput sizes with
 five repetitions each, and the 256-byte p99 latency sample per cell. Strict
 run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) is
-queued against the final strict comparator commit `713e2c6`; runs #45–#47
-were superseded while pending. Run #43 has since completed its paired
-comparison, TLS certification, one-hour soak and WSS steps. The stored #43
-captures were rechecked against the final strict completeness rules with
-zero issues. Run #48 is an additional formal CI check, not an outstanding
-soak or data requirement.
+running against the final strict comparator commit `713e2c6`; runs #45–#47
+were superseded while pending. Run #48 has now completed its paired matrix and
+strict same-runner comparison step successfully; the independent certification/
+soak step is running. Run #43 has already completed the full profile, including
+its one-hour soak and WSS steps. Its saved captures were independently
+rechecked against the final strict completeness rules with zero issues. Run
+#48 is additional confirmation, not an outstanding acceptance requirement.
 
 
 ## Partial exact-head fast-path measurement — run #41
@@ -288,4 +289,4 @@ revision. Governor is compared when present but may be empty on hosted runners.
 - **Milestone 6 — WSS:** 8/8 checks pass; 100-cycle 256-byte remote round-trip at 3,565 ops/s, p50 0.224 ms, p95 0.428 ms, with browser and trust-policy checks.
 - **Milestone 2 — HyrxWASM:** ABI 1.7 raw/facade performance and fan-out measured for all five payload sizes; no per-sample WASM linear-memory growth.
 
-The formal strict-comparator workflow [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) was still executing its independent comparison at the time of this record. It is supplementary: run #43's completed captures have been rechecked against the same current strict rules with zero issues. The PI is **8/8 milestones accepted (100%)**. Further facade-cost and broker-parity optimisation is follow-on work, not an unclosed acceptance gate.
+The formal strict-comparator workflow [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) has passed its independent paired-capture and strict same-runner comparison step; its subsequent certification/soak step is still running. It is supplementary: run #43's completed captures already pass the same strict rules with zero issues. The PI is **8/8 milestones accepted (100%)**. Further facade-cost and broker-parity optimisation is follow-on work, not an unclosed acceptance gate.

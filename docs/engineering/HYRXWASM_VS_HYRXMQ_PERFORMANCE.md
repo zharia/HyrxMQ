@@ -274,14 +274,15 @@ UDS readiness probe. The WSS tail similarly has an explicit canonical listener
 build and runs the probe only when that build succeeds.
 
 Run #43 was already active when commit 20da956 landed. It has since
-completed the paired broker matrix and initial baseline step and remains in
-the fresh certification/3,600-second soak stage. Its comparison is provisional
-because it used the pre-hardening comparator. Strict comparator runs #45–#47
-were superseded while pending by later hardening commits; final strict-gate
-run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) has
-completed its paired matrix and strict same-runner comparison steps
-successfully; its independent certification/soak stage is still running.
-Runs #41/#42 remain cancelled and are not acceptance evidence.
+completed all 24 steps, including the paired broker matrix, strict-complete
+same-runner capture, 10/10 certification, 3,600-second soak and WSS 8/8.
+Its first rating report used the pre-hardening comparator, but the saved
+baseline/current JSON captures were independently checked against the final
+strict validator with zero issues and no host mismatch. Strict-gate runs
+#45–#47 were superseded while pending. Run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558)
+has now completed its own strict comparison step successfully; its separate
+certification/soak stage is still running. Runs #41/#42 remain cancelled and
+are not acceptance evidence.
 
 ### Partial exact-head measurement — run #41
 
