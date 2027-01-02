@@ -316,3 +316,10 @@ Do not replace missing evidence with assumptions.
 ## Semantics-preserving remediation
 
 The current defect and hardening programme is documented in [the Hyrx Core Semantics-Preserving Defect Remediation Plan](docs/engineering/SEMANTICS_PRESERVING_REMEDIATION_PLAN.md). It preserves owned-message delivery, queue/ack ownership, fan-out isolation and the protocol-independent Core boundary. Producer-visible ownership, error results, queue deletion and ordering require explicit decisions and compatibility tests.
+
+
+## HyrxWASM AMQP profile qualification
+
+**PI-HW-AMQP-001 is complete (9/9 milestones).** Final fast CI [#1166](https://github.com/zharia/HyrxMQ/actions/runs/53235128979) passed all four jobs on the final documentation head. The qualification includes 80/80 canonical semantic tests, native regression, ASan/UBSan, six seeded fuzz campaigns, actual-WASM 250,000-cycle soak and bounded memory exhaustion/recovery, Chromium/Firefox/WebKit compatibility, broker-image qualification, Build/Router regression and 8/8 live WSS probes. Final-head multi-client interoperability #583, Kubernetes lifecycle #481 and restart/reconnect #471 also passed.
+
+The 48-row declared profile is fully dispositioned (45 implemented subsets, 2 profile decisions, 1 explicit exclusion, 0 unverified). This is not a claim of blanket AMQP 0-9-1 broker conformance. Embedded persistence, no-local, arbitrary argument-table and atomic transaction exclusions remain explicit. See [the PI record](program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md), [conformance assessment](docs/engineering/HYRXWASM_AMQP_CONFORMANCE.md), [performance evidence](docs/engineering/HYRXWASM_AMQP_PERFORMANCE_BASELINE.md) and [public profile](public/AMQP_0_9_1.md). The `hyrx-wasm` 0.2.0 package remains source-prepared and unpublished pending separate release-owner approval.
