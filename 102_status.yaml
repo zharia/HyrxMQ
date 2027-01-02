@@ -376,10 +376,13 @@ completion_specification:
     regression_test_commit: b8df9e851934b8093a24bbaf28d88420116f9550
     core_tests: [test_requeue_priority_and_fifo_order, test_consumer_disconnect_requeue_priority]
     fast_ci_run: 53304831581
-    full_qualification_run: 53305336829
-    core_phase_0_2: PASS
-    persistence_job_run_40: PASS
-    status: full_qualification_42_running
+    full_qualification_run: 53306211726
+    previous_qualification_run_42: FAIL_phase_9_parse_error_only
+    run_42_passed_jobs: [phase_0_2_core, phase_3_5_transports, phase_6_8_amqp, persistence_e2e, integration_fuzz_performance_unit, hyrxwasm_soak]
+    run_42_failed_job: phase_9_10_protocol_security_lifecycle
+    run_42_failure: tests/phase10/correctness_matrix_test.mojo_parse_error_at_local_identifier_c
+    fix_commit: 64a015c566a253d46559ec042e362615577b8345
+    status: qualification_48_running_exact_source_dd91
   enospc_test_result:
     workflow_run: 53303087984
     source_commit: e60463e7d57afbe77a2167b4f43d24b30651e099
@@ -399,15 +402,15 @@ completion_specification:
       harness: scripts/persistence_delivery_recovery_harness.sh
       scope: [file, rust-wal]
       assertions: [durable_ack, nack_requeue, redelivered_flag, ordering, forced_restart_recovery, no_duplicate]
-      workflow_run: 53303087984
-      status: pending_no_jobs_at_last_check
+      workflow_run: 53305336829
+      status: PASS_both_backends
     enospc_containment:
       injector: scripts/enospc_failure_inject.c
       harness: scripts/enospc_failure_harness.sh
       scope: [file, rust-wal]
       assertions: [publish_rejected, broker_remains_healthy, failed_message_absent_after_restart]
-      workflow_run: 53303087984
-      status: pending_no_jobs_at_last_check
+      workflow_run: 53305336829
+      status: PASS_both_backends
 
   repeated_checkpoint_reclamation_soak:
     binary: rust/hyrxmq-persistence-ffi/src/bin/checkpoint_cycle_soak.rs
@@ -421,8 +424,8 @@ completion_specification:
       - transient_segments_at_most_two_after_next_append
       - global_ordinal_continuity_after_every_reopen
     workflow_commit: 13a28d57b85a016c7b56354fc4696568163a447b
-    exact_head_qualification_run: pending
-    status: open_until_pass
+    exact_head_qualification_run: 53306211726
+    status: running
   external_dependencies:
     - "Owner-approved first production deployment profile and workload envelope"
     - "Selected target host, storage device/filesystem and Kubernetes storage class"
