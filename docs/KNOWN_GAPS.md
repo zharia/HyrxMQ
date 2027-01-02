@@ -34,7 +34,7 @@ security/lifecycle qualification remained active at this documentation update.
 [Four-client interoperability #31](https://github.com/zharia/HyrxMQ/actions/runs/53297306265)
 passed logging correlation, active-peer shutdown, Node/Java/Go and Pika
 AMQP/mTLS and large-body/consumer-push suites; broker-replacement reconnect
-and in-flight redelivery stages remained active. Do not treat either active
+and in-flight redelivery stages passed. Do not treat either active
 workflow as green until its final job conclusion is successful.
 
 The persistence E2E exact-head receipt includes Rust-WAL durable publish and
