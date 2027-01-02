@@ -283,7 +283,7 @@ The following is a starting-point matrix, not a universal prescription. It delib
 | Independent local processes | Unix-domain socket path | Process isolation without remote networking |
 | Services across hosts | Qualified Hyrx network transport | Explicit network boundary |
 | Existing AMQP 0-9-1 clients | HyrxMQ | Established client ecosystem |
-| Durable business workflow | Application-owned durable ledger plus HyrxMQ volatile messaging | Keep business state outside the broker |
+| Durable business workflow | HyrxMQ `file`/`rust-wal` mode where broker restart recovery is required, plus an application-owned durable ledger for business transactions | Keep domain state, transaction boundaries and idempotency in the application; broker persistence protects broker delivery state, not business completion |
 | Agent or simulation internals | Embedded Core first | Keep domain logic outside the messaging substrate |
 | Deadline-critical control loop | Dedicated real-time mechanism | Messaging is not a hard real-time guarantee |
 
