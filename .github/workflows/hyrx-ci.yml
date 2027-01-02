@@ -49,16 +49,42 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: src/hyrxmq_web/frontend/package-lock.json
 
-      - name: Install, lint and build the management dashboard
+      - name: Install locked dashboard dependencies
+        working-directory: src/hyrxmq_web/frontend
+        run: npm ci
+
+      - name: Report dependency security advisories
         working-directory: src/hyrxmq_web/frontend
         run: |
-          npm ci
+          npm audit --json > "$RUNNER_TEMP/hyrxmq-npm-audit.json" || true
+          node --input-type=commonjs -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/hyrxmq-npm-audit.json", "utf8"));
+            const entries = Object.entries(report.vulnerabilities || {});
+            console.log("Dependency advisories:", entries.length);
+            for (const [name, item] of entries) {
+              console.log(JSON.stringify({
+                name,
+                severity: item.severity,
+                direct: item.isDirect,
+                range: item.range,
+                fixAvailable: item.fixAvailable,
+                via: item.via.map(v => typeof v === "string" ? v : ({
+                  name: v.name, title: v.title, url: v.url, range: v.range
+                }))
+              }));
+            }
+          '
+
+      - name: Lint and build the management dashboard
+        working-directory: src/hyrxmq_web/frontend
+        run: |
           npm run lint
           npm run build
 
