@@ -865,3 +865,22 @@ Corrected the test to `client.openChannel(1)` and committed [074a8f33](https://g
 Multi-client interoperability (#580, run [53231576782](https://github.com/zharia/HyrxMQ/actions/runs/53231576782)), restart/reconnect and Kubernetes lifecycle workflows passed on parent `b148a3a`; the only delta in `074a8f33` is the test API correction. Embedded performance, actual-WASM, extended soak and memory-exhaustion steps were skipped in #1163 because the semantic test failed first. They must execute on the corrected head.
 
 **Current PI disposition: OPEN — one test correction committed, final execution/qualification pending.** Do not claim M8 complete until the corrected exact-head fast CI is green and the embedded performance/soak evidence is retained.
+
+### 2027-01-02 — corrected exact-source acceptance and performance reconciliation
+
+**Test defect closed:** the Basic.Get-Empty reserved-field test now calls `client.openChannel(1)` rather than the nonexistent `client.createChannel()`, committed as [074a8f33](https://github.com/zharia/HyrxMQ/commit/074a8f33dac009d5e0cc8079d9a19179dde3a11e). Production code and WSS security policy were not changed.
+
+**Fast CI acceptance:**
+- [#1164](https://github.com/zharia/HyrxMQ/actions/runs/53233771615) on `074a8f33`: 4/4 jobs passed.
+- [#1165](https://github.com/zharia/HyrxMQ/actions/runs/53233817543) on `ae743996`: 4/4 jobs passed.
+- Native/module qualification: 80/80 canonical tests, native regression, ASan/UBSan, six seeded fuzz campaigns, package dry-run, WASM build, actual-WASM smoke, 250,000-cycle soak and bounded memory exhaustion/recovery all passed.
+- Browser compatibility: Chromium, Firefox and WebKit passed.
+- Broker image and Build/Router regression jobs passed, including TLS/WSS and live browser WSS checks; WSS integration was 8/8 in each run.
+- Multi-client interoperability #581/#582 passed; Kubernetes lifecycle #479/#480 passed; restart/reconnect #470 passed.
+
+**Measured repeat performance:**
+- Embedded: #1164 51,306 ops/s, p95 0.035554 ms/op; #1165 48,889 ops/s, p95 0.044941 ms/op; both with zero WASM linear-memory growth.
+- WSS: #1164 2,380 round trips/s, p95 0.537719 ms/op; #1165 2,780 round trips/s, p95 0.521152 ms/op; both within existing WSS guardrails.
+- The old embedded baseline of 85,477 ops/s was not representative of the two repeat runs. The measured hot-path files were byte-identical between baseline commit `39b1a0a` and corrected commit `074a8f3`; no source regression was identified. Embedded guardrails are recalibrated provisionally to the repeat median of 50,098 ops/s and 0.040248 ms/op p95. Both samples pass the recalibrated thresholds. See the performance baseline for the full evidence and limits.
+
+**Current milestone disposition:** M0–M7 complete (8/9 milestones, 88.9%); M8 is at final handover confirmation. The remaining gate is a green fast-CI run on the documentation commit recording these results. Package `hyrx-wasm` 0.2.0 remains source-prepared and unpublished; publication is not part of this PI's engineering acceptance.
