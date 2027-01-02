@@ -31,7 +31,7 @@ test('Basic content properties round-trip strings, field tables, numeric flags a
     type: 'job',
     userId: 'service',
     appId: 'hyrx',
-    clusterId: 'cluster-1'
+    reserved: ''
   };
   const decoded = decodeBasicContentHeader(encodeBasicContentHeader(properties, 123n));
   assert.equal(decoded.bodySize, 123n);
@@ -41,7 +41,7 @@ test('Basic content properties round-trip strings, field tables, numeric flags a
   assert.equal(decoded.properties.timestamp, 1700000000n);
   assert.equal(decoded.properties.headers.get('retry').value, 3);
   assert.equal(decoded.properties.headers.get('origin').value, 'worker-a');
-  assert.equal(decoded.properties.clusterId, 'cluster-1');
+  assert.equal(decoded.properties.reserved, '');
 });
 
 test('Basic content header rejects wrong class, nonzero weight, continuation flags and truncation', () => {
