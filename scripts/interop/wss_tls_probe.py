@@ -32,7 +32,7 @@ def start_wss_broker():
         "HYRXMQ_WSS_TLS_KEY": "",
         "HYRXMQ_WSS_TLS_CERT_PEM": CERT_PEM,
         "HYRXMQ_WSS_TLS_KEY_PEM": KEY_PEM,
-        "HYRXMQ_WSS_ORIGIN": "",
+        "HYRXMQ_WSS_ORIGIN": "https://localhost,http://127.0.0.1:8765",
         "HYRXMQ_TLS_ENABLED": "false",
         "HYRXMQ_STORAGE_MODE": "disabled",
         "HYRXMQ_ADMIN_HTTP": "0",
@@ -104,7 +104,7 @@ def plaintext_rejected():
     return not response.startswith(b"HTTP/1.1 101"), repr(response[:100])
 
 
-def websocket_upgrade(context):
+def websocket_upgrade(context, origin="https://localhost"):
     raw = socket.create_connection((HOST, PORT), timeout=5)
     with context.wrap_socket(raw, server_hostname="localhost") as tls:
         tls.settimeout(5)
@@ -117,7 +117,7 @@ def websocket_upgrade(context):
             + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
             + "Sec-WebSocket-Version: 13\r\n"
             + "Sec-WebSocket-Protocol: hyrx-amqp091\r\n"
-            + "Origin: https://localhost\r\n"
+            + ("Origin: %s\r\n" % origin)
             + "\r\n"
         ).encode("ascii")
         tls.sendall(request)
@@ -220,6 +220,16 @@ def main():
             ok = False
             detail = "%s: %s" % (type(exc).__name__, exc)
         record("trusted localhost TLS completes Hyrx AMQP 0-9-1 WebSocket upgrade", ok, detail)
+
+        try:
+            _, denied_response = websocket_upgrade(trusted, "https://untrusted.invalid")
+            denied = b"HTTP/1.1 403" in denied_response and b"101 Switching Protocols" not in denied_response
+            denied_detail = "response=%r" % denied_response.split(b"\\r\\n", 1)[0]
+        except Exception as exc:
+            denied = False
+            denied_detail = "%s: %s" % (type(exc).__name__, exc)
+        record("strict WSS Origin allowlist rejects an unlisted browser origin", denied, denied_detail)
+
 
         ok, detail = run_hyrxwasm_client()
         if not ok and log_path and os.path.exists(log_path):
