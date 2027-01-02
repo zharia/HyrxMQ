@@ -131,7 +131,7 @@ The matrix contains 48 domain-level requirement rows. Current dispositions:
 | `PROFILE_DECISION` | 2 | Explicit product-profile restrictions. |
 | `EXCLUDED` | 1 | Outside the volatile embedded product contract. |
 
-The 53-method and 122-field inventories are fully dispositioned, but this does not automatically close the 0 domain-level normative-verification rows. M6 remains open until each in-scope row is backed by an independent oracle or a traceable profile decision, and the external differential suite covers the declared compatibility surface.
+The 53-method and 122-field inventories are fully dispositioned. M6 is complete for the declared profile: zero domain-level rows remain unverified, with 45 implemented subsets, 2 explicit profile decisions and 1 exclusion. The external RabbitMQ differential runs #7, #8, #10 and #16 cover the declared compatibility surface; broader equivalence is not claimed.
 
 
 ## Performance instrumentation
@@ -140,4 +140,4 @@ Two reproducible CI probes now report the modes separately:
 - Embedded WASM: 10,000 publish/deliver/ack operations, 256-byte payload, throughput, batch p50/p95, WASM linear memory and host heap/RSS deltas.
 - Remote WSS: 100 sequential publish/get/ack round trips, 256-byte payload, throughput, batch p50/p95 and host heap/RSS deltas.
 
-The probes are measurement instrumentation, not pre-approved performance budgets. The first exact-head CI run must provide the baseline before a budget can be set without inventing a target.
+Initial mode-specific guardrails are documented in [HYRXWASM_AMQP_PERFORMANCE_BASELINE.md](HYRXWASM_AMQP_PERFORMANCE_BASELINE.md). The WSS repeat sample in CI #1148 passed; the embedded repeat sample is pending in exact-head CI #1151.
