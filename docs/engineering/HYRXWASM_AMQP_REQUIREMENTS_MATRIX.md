@@ -63,17 +63,17 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 
 | Domain | Requirement | Status | Current implementation / evidence | Remaining acceptance work |
 |---|---|---|---|---|
-| Consumer | Basic.consume/cancel | EXISTS_NOT_AMQP_VERIFIED | Generated or caller-supplied tags, cancel, broker-initiated basic.cancel event handling; channel-local tags are removed after cancellation | Full no-wait and broker-cancel lifecycle vectors |
+| Consumer | Basic.consume/cancel | IMPLEMENTED_SUBSET | Generated or caller-supplied tags, cancel, broker-initiated basic.cancel event handling; channel-local tags are removed after cancellation | RabbitMQ differential verifies push delivery and consumer cancellation; no-wait and broker-cancel race vectors remain |  |
 | Consumer | No-ack | EXISTS_NOT_AMQP_VERIFIED | Embedded no-ack consume/get auto-settles; WebSocket flags implemented | Broker differential proof |
 | Consumer | Exclusive consumer | EXISTS_NOT_AMQP_VERIFIED | Ownership enforced across logical connections | Connection owner-death and error-precedence tests |
 | Consumer | No-local | PROFILE_DECISION | Embedded profile excludes no-local because publisher logical-connection identity is not yet carried in the canonical engine envelope; it fails closed. The WSS client can encode the protocol bit but no server-side semantic claim is made | Revisit only with a publisher-identity envelope extension and tests |
 | Delivery | Basic.get | EXISTS_NOT_AMQP_VERIFIED | Embedded and WebSocket synchronous get; get-empty returns no message | Full broker vectors and error paths |
-| Delivery | Redelivered flag | EXISTS_NOT_AMQP_VERIFIED | Embedded deliveryCount projection and WebSocket get/deliver bit decoding | Requeue/redelivery end-to-end broker proof |
-| QoS | Prefetch count per consumer/channel | EXISTS_NOT_AMQP_VERIFIED | Per-consumer and channel-global count limits; zero means unlimited | Normative scope/ordering vectors |
+| Delivery | Redelivered flag | IMPLEMENTED_SUBSET | Embedded deliveryCount projection and WebSocket get/deliver bit decoding | RabbitMQ differential verifies reject/requeue and the redelivered flag on both embedded and broker deliveries |  |
+| QoS | Prefetch count per consumer/channel | IMPLEMENTED_SUBSET | Per-consumer and channel-global count limits; zero means unlimited | RabbitMQ differential verifies per-consumer prefetch=1 flow control and release after acknowledgement; channel-global ordering vectors remain |  |
 | QoS | Prefetch size in octets | EXISTS_NOT_AMQP_VERIFIED | Embedded per-consumer and channel-global byte budgets are tracked against outstanding deliveries; zero is unlimited | Normative boundary/oversize vectors and broker differential proof |
-| Settlement | Basic.ack single/multiple | EXISTS_NOT_AMQP_VERIFIED | Channel-scoped tags, multi-ack and delivery-tag zero (= all outstanding) | Cross-channel and stale-tag vectors |
-| Settlement | Basic.reject requeue/discard | EXISTS_NOT_AMQP_VERIFIED | ABI 1.5 `hyrx_discard` plus native requeue path | Dead-letter exchange routing and broker proof |
-| Settlement | Basic.nack requeue/discard | EXISTS_NOT_AMQP_VERIFIED | RabbitMQ extension, multiple and delivery-tag zero supported | Dead-letter exchange routing and broker proof |
+| Settlement | Basic.ack single/multiple | IMPLEMENTED_SUBSET | Channel-scoped tags, multi-ack and delivery-tag zero (= all outstanding) | RabbitMQ differential verifies single-tag acknowledgement; multi-ack, tag-zero and stale/cross-channel vectors remain |  |
+| Settlement | Basic.reject requeue/discard | IMPLEMENTED_SUBSET | ABI 1.5 `hyrx_discard` plus native requeue path | RabbitMQ differential verifies reject/requeue and redelivery; discard/dead-letter routing partitions remain |  |
+| Settlement | Basic.nack requeue/discard | IMPLEMENTED_SUBSET | RabbitMQ extension, multiple and delivery-tag zero supported | RabbitMQ differential verifies RabbitMQ Basic.Nack requeue/redelivery; multiple, discard and dead-letter partitions remain |  |
 | Settlement | Basic.recover | EXISTS_NOT_AMQP_VERIFIED | `requeue=true` requeues; `requeue=false` redelivers to the original registered consumer with a new channel tag. Outstanding Basic.Get deliveries are requeued because no consumer recipient exists | Normative multi-consumer and close/cancel interleaving vectors |
 
 ## WebSocket transport and conformance
@@ -126,12 +126,12 @@ The matrix contains 48 domain-level requirement rows. Current dispositions:
 
 | Status | Rows | Meaning |
 |---|---:|---|
-| `EXISTS_NOT_AMQP_VERIFIED` | 25 | Implementation and targeted tests exist, but the complete independent AMQP oracle/differential obligation remains open. |
-| `IMPLEMENTED_SUBSET` | 20 | The declared subset has targeted AMQP semantic evidence; broader protocol equivalence is not implied. |
+| `EXISTS_NOT_AMQP_VERIFIED` | 19 | Implementation and targeted tests exist, but the complete independent AMQP oracle/differential obligation remains open. |
+| `IMPLEMENTED_SUBSET` | 26 | The declared subset has targeted AMQP semantic evidence; broader protocol equivalence is not implied. |
 | `PROFILE_DECISION` | 2 | Explicit product-profile restrictions. |
 | `EXCLUDED` | 1 | Outside the volatile embedded product contract. |
 
-The 53-method and 122-field inventories are fully dispositioned, but this does not automatically close the 25 domain-level normative-verification rows. M6 remains open until each in-scope row is backed by an independent oracle or a traceable profile decision, and the external differential suite covers the declared compatibility surface.
+The 53-method and 122-field inventories are fully dispositioned, but this does not automatically close the 19 domain-level normative-verification rows. M6 remains open until each in-scope row is backed by an independent oracle or a traceable profile decision, and the external differential suite covers the declared compatibility surface.
 
 
 ## Performance instrumentation
