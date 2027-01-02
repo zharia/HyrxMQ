@@ -48,7 +48,7 @@ Additional observations:
 
 ## First-run defect
 
-The native direct benchmark, transport matrix, fan-out copy probe and phase profiler passed after correcting stale `HeaderArgs()` arguments in the benchmark harnesses. The paired RabbitMQ matrix failed before the workload started: the readiness check ran `rabbitmq-diagnostics` as root rather than the `rabbitmq` service user, so it could not authenticate with the Erlang cookie. The workflow now runs the readiness check as `rabbitmq` and prints container logs on failure.
+The native direct benchmark, transport matrix, fan-out copy probe and phase profiler passed after correcting stale `HeaderArgs()` arguments in the benchmark harnesses. The RabbitMQ readiness probe was corrected to run as the `rabbitmq` service user. The next failure was in `benchmarks/perf/run_all.sh`: it built `main_listen.mojo` without the shutdown-signal shim. The harness now invokes the canonical `pixi run hyrxmq-listen` task, which links the required shutdown shim and TLS runtime library.
 
 ## Final comparative results
 

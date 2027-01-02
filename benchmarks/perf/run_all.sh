@@ -9,7 +9,7 @@
 #                   starts, stops, restarts or reconfigures it), stale
 #                   hyrx-bench containers/images are cleaned, and the pika
 #                   AF_UNIX patch is self-tested.
-#   1. build      — build/hyrxmq-listen (the listen-mode binary).
+#   1. build      — build/hyrxmq-listen via the canonical Pixi task (includes TLS and shutdown shims).
 #   2. measure    — benchmarks/perf/harness.py, one process, one connection per
 #                   broker at a time, sequential: 4 cells x payloads + latency
 #                   + floors  ->  benchmarks/perf/results.json. The
@@ -95,8 +95,7 @@ kill $PROBE_PID 2>/dev/null; wait $PROBE_PID 2>/dev/null
 rm -f "$UDS_PROBE"
 
 say "1. build hyrxmq-listen"
-pixi run bash scripts/mojo_rust_link.sh build -I src -I vendor/flare src/hyrxmq/main_listen.mojo \
-  -o build/hyrxmq-listen || die "mojo build failed"
+pixi run hyrxmq-listen || die "hyrxmq-listen build task failed"
 
 say "2..4. measure + rate + gate"
 "$PY" benchmarks/perf/harness.py --cells "$CELLS" --payloads "$PAYLOADS" \

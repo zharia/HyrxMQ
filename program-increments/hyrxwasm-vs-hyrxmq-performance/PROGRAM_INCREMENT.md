@@ -78,7 +78,7 @@ WASM fan-out at 256 B: 1 destination = 51,348 messages/s; 4 = 21,963; 16 = 6,202
 
 **Fairness warning:** the AMQP-facade timings include JS semantic processing and delivery-body materialisation. HyrxMQ's Mojo benchmark times the engine cycle without copying the delivery body to a host-language buffer. Do not interpret the raw throughput ratio as a pure WASM-vs-native engine ratio.
 
-The native direct benchmark, transport matrix, fan-out copy probe and phase profiler all passed after the stale `HeaderArgs()` calls were corrected. The paired RabbitMQ matrix then failed in its container readiness probe: `rabbitmq-diagnostics` was invoked as root, which does not share the broker user's Erlang cookie. The workflow now runs the diagnostic as `rabbitmq` and emits container logs if readiness still fails.
+The native direct benchmark, transport matrix, fan-out copy probe, phase profiler and persistence A/B all passed. RabbitMQ readiness was corrected to run diagnostics as the `rabbitmq` service user. The next failure was in `benchmarks/perf/run_all.sh`: its listen-broker build omitted the shutdown-signal shim. The harness now uses the canonical `pixi run hyrxmq-listen` task, which links the required shim and TLS runtime library.
 
 ## Execution commands
 
