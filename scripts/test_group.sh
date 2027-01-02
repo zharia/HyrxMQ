@@ -43,8 +43,10 @@ failed_files=()
 for file in "${files[@]}"; do
     if [ "${HYRX_PRODUCT_QUALIFICATION:-0}" = "1" ]; then
         case "$file" in
-            tests/phase8/storage_test.mojo|tests/phase10/checkpoint_codec_test.mojo|tests/phase10/checkpoint_process_crash_reader.mojo|tests/phase10/checkpoint_process_crash_writer.mojo|tests/phase10/checkpoint_wal_lifecycle_test.mojo|tests/phase10/disk_failure_test.mojo|tests/phase10/persistence_crash_test.mojo|tests/phase10/sigkill_test.mojo|tests/phase10/router_checkpoint_filesystem_failure_test.mojo|tests/phase10/rust_wal_journal_test.mojo|tests/phase10/rust_wal_no_checkpoint_test.mojo|tests/phase10/rust_wal_sync_failure_test.mojo|tests/phase10/wal_compaction_test.mojo|tests/phase10/wal_hardening_test.mojo)
-                printf 'SKIP  %s (historical persistence research; outside product scope)\n' "$file"
+            # These are process entry-point fixtures launched by the parent
+            # crash/recovery tests, not standalone test programs.
+            tests/phase10/checkpoint_process_crash_reader.mojo|tests/phase10/checkpoint_process_crash_writer.mojo)
+                printf 'SKIP  %s (process fixture; launched by its parent test)\\n' "$file"
                 skip=$((skip + 1))
                 continue
                 ;;
