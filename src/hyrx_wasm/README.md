@@ -569,3 +569,11 @@ The strict post-optimisation broker comparison requires complete throughput
 repetitions, `all_verified=true` for every measured payload, and the 256-byte
 p99 latency probe for every broker cell. This prevents a body-integrity defect
 from being hidden by an otherwise plausible operations/second figure.
+
+
+The final strict comparison gate is in
+[run #48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558), queued
+against comparator commit `713e2c6`. It checks the five broker cells, six
+throughput sizes and five repetitions, body verification, the single 256-byte
+p99 latency probe, and the host/source identity fields. The earlier pending
+strict-gate attempts #45–#47 were superseded by later completeness changes.

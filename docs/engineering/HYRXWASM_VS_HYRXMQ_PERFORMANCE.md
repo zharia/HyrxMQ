@@ -333,9 +333,12 @@ the actual harness (latency is collected at 256 B only, not at all six sizes).
 The regression tests explicitly cover missing cells, sizes, repetitions and
 latency probes.
 
-Strict-gate performance run [#45](https://github.com/zharia/HyrxMQ/actions/runs/53280919581)
-was queued against commit d0bb824. Run #43 remains in the one-hour soak stage;
-its pre-hardening comparison is not counted as strict-gate acceptance.
+Strict-gate run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558)
+is queued against commit `713e2c6`, which adds required host-identity
+presence after the metric/body checks. Runs #45–#47 were superseded while
+pending by later strict-gate commits. Run #43 remains in the certification/
+one-hour soak stage; its pre-hardening comparison is not counted as strict-
+gate acceptance.
 
 
 ### Body-integrity gate
@@ -353,3 +356,13 @@ machine/runtime identity fields used by the host comparator: CPU model/count,
 architecture, kernel, Python, Pika version, RabbitMQ version/image and source
 revision. CPU governor is compared when supplied but is not mandatory because
 hosted runners may expose an empty governor value.
+
+
+The latest strict-gate attempt is
+[run #48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) against
+commit `713e2c6`. Its capture validation requires core host identity and
+code revision on both sides, all broker/payload measurements, body integrity
+and the 256-byte latency sample. The earlier pending attempts #45–#47 were
+superseded by subsequent comparator hardening and are not acceptance evidence.
+Run #43 is still in the fresh certification/soak stage; its older comparator
+step remains provisional.

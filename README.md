@@ -231,10 +231,12 @@ were INCONCLUSIVE. The strict comparator is committed in
 [d0bb824](https://github.com/zharia/HyrxMQ/commit/d0bb82464b8a5a5b8a2e6f840e678769966b731b);
 it requires all five cells, six throughput sizes with five repetitions each,
 and a 256-byte p99 latency sample per cell, and returns exit 2 for missing
-data. Strict-gate run [#45](https://github.com/zharia/HyrxMQ/actions/runs/53280919581)
-is queued. Pending run #44 was superseded and is not acceptance evidence.
-The last fully completed multi-payload comparison remains the `1702fad`
-profile until strict baseline validation and the fresh soak complete.
+data. Strict-gate run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558)
+is queued on commit `713e2c6`; it includes the final body-verification and
+host-identity requirements. Runs #45–#47 were superseded while pending and
+are not acceptance evidence. Run #43 is still in the fresh certification/
+soak stage. The last fully completed multi-payload comparison remains the
+`1702fad` profile until the strict baseline validation and fresh soak pass.
 
 ## Current development status (v0.0.5)
 

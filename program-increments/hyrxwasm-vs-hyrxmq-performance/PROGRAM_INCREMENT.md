@@ -236,9 +236,11 @@ rows were INCONCLUSIVE. Commit
 [d0bb824](https://github.com/zharia/HyrxMQ/commit/d0bb82464b8a5a5b8a2e6f840e678769966b731b)
 adds strict coverage validation for all five cells, six throughput sizes with
 five repetitions each, and the 256-byte p99 latency sample per cell. Strict
-run [#45](https://github.com/zharia/HyrxMQ/actions/runs/53280919581) is queued;
-run #44 was superseded while pending. Remaining acceptance evidence is the
-strict same-runner comparison and a fresh successful one-hour soak.
+run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) is
+queued against the final strict comparator commit `713e2c6`; runs #45–#47
+were superseded while pending. Run #43 remains in the fresh one-hour
+certification/soak stage. Remaining acceptance evidence is strict same-runner
+comparison and a fresh successful soak.
 
 
 ## Partial exact-head fast-path measurement — run #41
