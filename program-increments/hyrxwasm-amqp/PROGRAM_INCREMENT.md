@@ -483,7 +483,7 @@ M0 remains IN PROGRESS only for the complete method/field implementation disposi
 
 ### M1 ABI 1.3 — Basic content-property preservation
 
-The WASM message object now owns an opaque Basic content-header byte block. Queue and fanout clones preserve it; new ABI 1.3 publish exports accept it; delivery size/read exports return it; the JavaScript facade encodes/decodes Basic properties and typed field-table headers. The content-header codec covers all 14 Basic properties and validates class ID, weight, flags, body size, strings and nested headers. The 1 MiB bound is enforced before message creation.
+The WASM message object now owns an opaque Basic content-header byte block. Queue and fanout clones preserve it; new ABI 1.3 publish exports accept it; delivery size/read exports return it; the JavaScript facade encodes/decodes Basic properties and typed field-table headers. The content-header codec covers 13 active Basic properties plus the reserved empty field and validates class ID, weight, flags, body size, strings and nested headers. The 1 MiB bound is enforced before message creation.
 
 Native tests now verify message-property clone ownership, byte-exact delivery, NULL/undersized output-buffer no-write behaviour, and allocation-failure rollback for direct and exchange-routed publish with property buffers. The actual-WASM smoke verifies Basic-property decode, invalid-delivery sentinels, the size cap and atomic rejection. ABI 1.3 has 39 exports; the export matrix has been extended accordingly.
 
@@ -714,7 +714,7 @@ Commits:
 | Milestone | Status | Completion evidence / remaining gate |
 |---|---|---|
 | M0 — source, normative baseline and architecture | COMPLETE | Immutable PDF/XML pin and hashes; 30 errata dispositions; 53-method/122-field inventories; explicit embedded/WSS profile and custom binding decision. |
-| M1 — canonical message and field-value model | COMPLETE FOR PROFILE | Typed values, nested field tables/arrays, all 14 Basic properties, field and content-header codecs; independent boundary/malformed-input vectors and live broker round-trip evidence. |
+| M1 — canonical message and field-value model | COMPLETE FOR PROFILE | Typed values, nested field tables/arrays, 13 active Basic properties plus the reserved empty field, field and content-header codecs; independent boundary/malformed-input vectors and live broker round-trip evidence. |
 | M2 — exchange, queue and binding semantics | COMPLETE FOR PROFILE | Headers/default/direct/fanout/topic routing, exchange graph, alternate exchange, atomic multi-destination routing, lifecycle and failure-state tests. Arbitrary queue/exchange argument tables remain excluded. |
 | M3 — consumers, delivery, QoS and settlement | COMPLETE FOR PROFILE | Channel-scoped tags, get/consume, count/byte QoS, ack/reject/nack/recover, ownership and lifecycle tests. No-local remains excluded. |
 | M4 — returns, confirms and transactions | COMPLETE FOR PROFILE | Mandatory returns and embedded synchronous outcomes; remote confirms and broker-managed transactions. Atomic embedded transactions remain excluded. |
@@ -802,7 +802,7 @@ Validation: RabbitMQ semantic differential run #7 passed. Fast CI #1127 is the c
 
 ### M6 differential qualification update — RabbitMQ run #7
 
-The expanded independent differential suite passed in [RabbitMQ differential run #7](https://github.com/zharia/HyrxMQ/actions/runs/53227873023). In addition to the earlier direct/fanout/topic/headers and delivery checks, the run verified headers `x-match=any`, default-exchange queue-name routing, 13 RabbitMQ-exposed Basic properties, mandatory return reply code/body and queue purge count. The AMQP `cluster-id` property remains covered by the local content-header codec vector because RabbitMQ 4.1's amqplib delivery object does not expose it.
+The expanded independent differential suite passed in [RabbitMQ differential run #7](https://github.com/zharia/HyrxMQ/actions/runs/53227873023). In addition to the earlier direct/fanout/topic/headers and delivery checks, the run verified headers `x-match=any`, default-exchange queue-name routing, 13 RabbitMQ-exposed Basic properties, mandatory return reply code/body and queue purge count. The reserved Basic property is constrained to the empty string by local content-header vectors; the differential normalizes amqplib's legacy `clusterId` API to that empty reserved slot.
 
 The requirements matrix now records 20 `IMPLEMENTED_SUBSET` rows and 25 `EXISTS_NOT_AMQP_VERIFIED` rows (plus 2 profile decisions and 1 exclusion). M6 remains open; the remaining 25 rows require their stated normative boundary vectors and/or differential proof.
 
