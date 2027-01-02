@@ -85,6 +85,31 @@ async function waitForHttp() {
           throw new Error('Browser WSS field-table header mismatch');
         }
         channel.acknowledge(delivery.deliveryTag);
+
+        // Exercise the asynchronous consumer path and negotiated QoS over the
+        // live browser socket, not merely the synchronous Basic.Get path.
+        await channel.qos({ prefetchCount: 1, global: false });
+        const consumerTag = await channel.consume(config.queue, { noAck: false });
+        const consumedBody = config.body + ':consumer';
+        channel.publish('', config.queue, new TextEncoder().encode(consumedBody));
+        const pushed = await channel.nextDelivery();
+        if (pushed.consumerTag !== consumerTag) {
+          throw new Error('Basic.Deliver consumer tag mismatch');
+        }
+        if (new TextDecoder().decode(pushed.body) !== consumedBody) {
+          throw new Error('Basic.Deliver body mismatch');
+        }
+        channel.reject(pushed.deliveryTag, true);
+        const redelivered = await channel.nextDelivery();
+        if (!redelivered.redelivered) {
+          throw new Error('Basic.Reject requeue did not set redelivered');
+        }
+        if (new TextDecoder().decode(redelivered.body) !== consumedBody) {
+          throw new Error('Redelivered body mismatch');
+        }
+        channel.acknowledge(redelivered.deliveryTag);
+        await channel.cancel(consumerTag);
+
         const deleted = await channel.deleteQueue(config.queue, { ifEmpty: true });
         await channel.close();
         channel = undefined;
