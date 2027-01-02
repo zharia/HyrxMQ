@@ -179,14 +179,112 @@ def run_case(
     return records
 
 
+def run_storage_mode_probe(
+    binary: Path,
+    root: Path,
+    mode: str,
+    journal_enabled: bool,
+    persistence_enabled: bool,
+) -> None:
+    port = free_port()
+    storage_path = root / f"{mode}.wal" if mode == "file" else root / mode
+    env = os.environ.copy()
+    env.update(
+        HYRXMQ_HOST="127.0.0.1",
+        HYRXMQ_PORT=str(port),
+        HYRXMQ_LOG_LEVEL="INFO",
+        HYRXMQ_STORAGE_MODE=mode,
+        HYRXMQ_STORAGE_PATH=str(storage_path),
+        HYRXMQ_USERS="logging-probe:probe-secret",
+    )
+    env.pop("HYRXMQ_CHECKPOINT_RECORDS", None)
+    env.pop("HYRXMQ_WAL_SEGMENT_BYTES", None)
+    if mode in ("disabled", "memory"):
+        # Prove that explicit volatile modes ignore dormant, malformed WAL
+        # tuning instead of accidentally parsing or opening it.
+        env["HYRXMQ_CHECKPOINT_RECORDS"] = "not-an-integer"
+        env["HYRXMQ_WAL_SEGMENT_BYTES"] = "not-an-integer"
+    elif mode == "rust-wal":
+        env["HYRXMQ_CHECKPOINT_RECORDS"] = "2"
+        env["HYRXMQ_WAL_SEGMENT_BYTES"] = "1048576"
+
+    proc = subprocess.Popen(
+        [str(binary.resolve())],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    connection = None
+    try:
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                break
+            try:
+                connection = pika.BlockingConnection(pika.ConnectionParameters(
+                    host="127.0.0.1",
+                    port=port,
+                    credentials=pika.PlainCredentials("logging-probe", "probe-secret"),
+                    heartbeat=0,
+                    connection_attempts=1,
+                    socket_timeout=2,
+                ))
+                break
+            except Exception:
+                time.sleep(0.1)
+        if connection is None:
+            raise TimeoutError(f"{mode} storage mode did not accept an AMQP connection")
+        connection.close()
+        connection = None
+    finally:
+        if connection is not None:
+            try:
+                connection.close()
+            except Exception:
+                pass
+        if proc.poll() is None:
+            proc.send_signal(signal.SIGTERM)
+        output, _ = proc.communicate(timeout=8)
+
+    records = []
+    for line in output.splitlines():
+        if line.startswith("{"):
+            try:
+                records.append(json.loads(line))
+            except json.JSONDecodeError as exc:
+                raise AssertionError(f"invalid {mode} startup log: {line!r}") from exc
+
+    for event in ("storage.mode.selected", "listener.started"):
+        matching = [record for record in records if record.get("message") == event]
+        assert len(matching) == 1, f"{mode}: expected one {event}; output={output!r}"
+        fields = matching[0].get("fields", {})
+        assert fields.get("storage_mode") == mode, (
+            f"{mode}: {event} reports wrong storage mode: {fields}"
+        )
+        assert fields.get("journal_enabled") is journal_enabled, (
+            f"{mode}: {event} reports wrong journal_enabled: {fields}"
+        )
+        assert fields.get("persistence_enabled") is persistence_enabled, (
+            f"{mode}: {event} reports wrong persistence_enabled: {fields}"
+        )
+    assert "probe-secret" not in output, f"{mode}: credentials leaked into logs"
+    print(f"storage_mode_startup_{mode}=PASS")
+
+
 def main() -> int:
     binary = Path(os.environ.get("HYRXMQ_LISTEN_BIN", "build/hyrxmq-listen"))
     if not binary.is_file():
         raise FileNotFoundError(binary)
-    with tempfile.TemporaryDirectory(prefix="hyrxmq-logging-"):
+    with tempfile.TemporaryDirectory(prefix="hyrxmq-logging-") as temp:
+        root = Path(temp)
         run_case(binary, "INFO", True, False)
         run_case(binary, "DEBUG", True, True)
         run_case(binary, "WARN", False, False)
+        run_storage_mode_probe(binary, root, "disabled", False, False)
+        run_storage_mode_probe(binary, root, "memory", True, False)
+        run_storage_mode_probe(binary, root, "file", True, True)
+        run_storage_mode_probe(binary, root, "rust-wal", True, True)
     print("RUNTIME_STRUCTURED_LOGGING=PASS")
     print("connection_correlation=PASS")
     print("protocol_method_correlation=PASS")
