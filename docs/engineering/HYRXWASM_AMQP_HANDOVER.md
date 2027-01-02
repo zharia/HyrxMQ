@@ -61,3 +61,23 @@ The embedded engine remains the semantic authority for in-process mode. Remote W
 ## Support and exclusions
 
 Unsupported methods and arguments fail closed. Embedded exclusions include persistence/durable recovery, no-local, arbitrary queue/exchange-binding argument tables and atomic transactions. Alternate SASL mechanisms and broader AMQP broker parity are not claimed. Exhaustive owner-death races, allocator-fault fanout permutations and WSS frame-loss/reconnect races are residual robustness work outside the declared profile.
+
+### 2027-01-02 — latest exact-head failure diagnosis and correction
+
+Fast CI #1163 (run [53231576776](https://github.com/zharia/HyrxMQ/actions/runs/53231576776), source `b148a3a16ae93a9bffd6a323d4f418432bbececc`) completed with the following result:
+- Chromium/Firefox/WebKit compatibility: passed.
+- Build ephemeral broker image: passed.
+- Build and Router regression: passed.
+- Native/module build: failed only in the canonical AMQP semantic model test stage. Native regression, ASan/UBSan, all six fuzz campaigns, raw WASM build, package-content validation and JS syntax checks passed before that stage.
+- The failing test was `WebSocket client rejects a non-empty Basic.Get-Empty reserved field` at `src/hyrx_wasm/tests/amqp_websocket_client.test.mjs:599`. It called `client.createChannel()`, which is not part of the client API. The supported method is `client.openChannel(channelId)`.
+
+Corrected the fixture to call `client.openChannel(1)` and committed directly to `main` as [074a8f33](https://github.com/zharia/HyrxMQ/commit/074a8f33dac009d5e0cc8079d9a19179dde3a11e). No production code or security policy was changed. The fix is committed but is **not yet CI-qualified**: the GitHub Actions run list has not returned a run for this commit. The connector used to make the commit did not produce a new push-triggered workflow run, and no workflow-dispatch action is exposed in the available GitHub controls. An owner-triggered `Hyrx fast CI` workflow dispatch is therefore required to execute acceptance on `074a8f33`.
+
+The multi-client interoperability workflow #580 (run [53231576782](https://github.com/zharia/HyrxMQ/actions/runs/53231576782)) passed on parent commit `b148a3a16ae93a9bffd6a323d4f418432bbececc`; the restart/reconnect and Kubernetes lifecycle workflows on that same parent also passed. The only intervening change is the test-only API correction above, but exact-head acceptance remains pending.
+
+## Updated closure gates
+
+1. Dispatch `Hyrx fast CI` on `main` at `074a8f33dac009d5e0cc8079d9a19179dde3a11e` and require all four jobs to pass, including the formerly failing 80-test native/module suite and the embedded performance/actual-WASM/soak steps that were skipped after the previous test failure.
+2. Retain the exact-head embedded performance result and verify its guardrail. The WSS repeat remains within its recorded provisional guardrails.
+3. Reconcile final run IDs, exact SHA and metrics in the PI record and this handover.
+4. Close the PI only after those results are green. Package publication remains a separate owner action.
