@@ -186,10 +186,13 @@ export class AMQPEmbeddedConnection {
 
   _deleteQueueInternal(name) {
     if (!this.engine.hasQueue(name)) return false;
-    this.engine.deleteQueue(name);
+    // Unregister every engine-side consumer before deleting the queue. Merely
+    // removing facade bookkeeping leaves orphaned engine consumers which can
+    // retain queue state and violate accounting invariants.
     for (const channel of this.shared.channels) {
       for (const [tag, consumer] of [...channel.consumers]) {
         if (consumer.queue !== name) continue;
+        this.engine.unregisterConsumer(consumer.id);
         channel.consumers.delete(tag);
         const active = this.queueConsumers.get(name);
         active?.delete(consumer.owner);
@@ -197,10 +200,15 @@ export class AMQPEmbeddedConnection {
       }
       for (const [tag, item] of [...channel.pendingDeliveries]) {
         if (item.queue !== name) continue;
+        if (item.autoCancel) {
+          this.engine.unregisterConsumer(item.consumerId);
+          channel.temporaryConsumers.delete(item.consumerId);
+        }
         channel.pendingDeliveries.delete(tag);
-        if (item.autoCancel) channel.temporaryConsumers.delete(item.consumerId);
       }
+      channel.redeliveryQueue = channel.redeliveryQueue.filter(item => item.queue !== name);
     }
+    this.engine.deleteQueue(name);
     this.queueConsumers.delete(name);
     this.exclusiveConsumers.delete(name);
     this.queueMetadata.delete(name);
