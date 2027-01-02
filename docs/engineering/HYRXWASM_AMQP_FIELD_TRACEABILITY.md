@@ -142,7 +142,7 @@ Status meanings:
 2. AMQP short strings are length-prefixed in octets, not JavaScript code units. Field-specific UTF-8 rules and the 255-octet bound apply.
 3. AMQP long strings and field-table byte arrays remain binary when not valid UTF-8.
 4. Field tables and arrays use the pinned RabbitMQ interoperability tag profile; do not silently substitute the incompatible XML type-tag spelling.
-5. Content headers are not method fields. The Basic class content-header codec separately covers all 14 Basic properties, class id, weight, body size and property flags.
+5. Content headers are not method fields. The Basic class content-header codec separately covers all 13 active Basic properties plus the reserved field constrained to empty, class id, weight, body size and property flags.
 6. A field appearing in this inventory does not imply the corresponding method is supported in both embedded and WebSocket modes. See the method disposition and the requirements matrix.
 
 ## Remaining field qualification
