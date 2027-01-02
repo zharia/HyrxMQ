@@ -12,6 +12,7 @@ typedef struct {
     uint8_t *data;
     uint32_t size;
     uint32_t capacity;
+    uint32_t ref_count; // single-threaded shared ownership for immutable message buffers
     int pool_class;  // -1 = not pooled
 } hyrx_buffer_t;
 
@@ -23,13 +24,26 @@ static inline hyrx_buffer_t *hyrx_buffer_create(uint32_t capacity) {
     if (!buf->data) { free(buf); return NULL; }
     buf->size = 0;
     buf->capacity = capacity;
+    buf->ref_count = 1;
     buf->pool_class = -1;
     return buf;
 }
 
-/// Destroy a buffer and free its memory.
+/// Retain a buffer for another immutable message owner. Returns 0 on overflow/invalid.
+static inline int hyrx_buffer_retain(hyrx_buffer_t *buf) {
+    if (!buf || buf->ref_count == 0 || buf->ref_count == 0xffffffffu) return 0;
+    buf->ref_count++;
+    return 1;
+}
+
+/// Release one owner and free the buffer when the final reference is gone.
 static inline void hyrx_buffer_destroy(hyrx_buffer_t *buf) {
     if (!buf) return;
+    if (buf->ref_count > 1) {
+        buf->ref_count--;
+        return;
+    }
+    buf->ref_count = 0;
     free(buf->data);
     free(buf);
 }

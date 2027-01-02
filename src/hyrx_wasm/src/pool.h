@@ -105,6 +105,13 @@ static inline void hyrx_pool_release(hyrx_pool_t *pool, hyrx_buffer_t *buf) {
         return;
     }
     uint32_t c = (uint32_t)buf->pool_class;
+    // A shared buffer is still visible to another message owner. Drop the
+    // pool's reference instead of clearing/recycling storage that is live.
+    if (buf->ref_count != 1) {
+        if (pool->in_use > 0) pool->in_use--;
+        hyrx_buffer_destroy(buf);
+        return;
+    }
     hyrx_buffer_clear(buf);
     if (pool->in_use > 0) pool->in_use--;
     if (pool->free_count[c] < 256) {

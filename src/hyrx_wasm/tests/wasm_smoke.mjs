@@ -11,7 +11,7 @@ globalThis.fetch = async () => new Response(wasmBytes, { status: 200 });
 const engine = new HyrxEngine();
 assert.equal(await engine.init(32, 'hyrx-wasm-smoke'), true);
 assert.equal(engine.ready, true);
-assert.equal(engine._exports().hyrx_abi_version(), 0x00010006);
+assert.equal(engine._exports().hyrx_abi_version(), 0x00010007);
 assert.equal(engine.getLastError().name, 'NONE');
 
 // A failed replacement artifact must not destroy the currently working instance.
@@ -47,7 +47,11 @@ assert.equal(recoveryEngine.ready, false);
 WebAssembly.instantiate = realInstantiate;
 
 assert.equal(await recoveryEngine.init(32, 'initial-load-recovery'), true);
+recoveryEngine._writeString('retained-scratch', () => true);
+assert.ok(recoveryEngine._scratchPtr > 0);
 recoveryEngine.shutdown();
+assert.equal(recoveryEngine._scratchPtr, 0, 'shutdown must release retained scratch memory');
+assert.equal(recoveryEngine._scratchCapacity, 0);
 recoveryEngine.shutdown();
 assert.equal(recoveryEngine.ready, false);
 assert.equal(await recoveryEngine.init(32, 'repeated-reinitialisation'), true);
@@ -89,10 +93,21 @@ assert.equal(engine.getLastError().name, 'NO_MESSAGE');
 assert.equal(engine.publishToQueue('small', new TextEncoder().encode('hello'), 'smoke'), 1);
 const firstTag = engine.nextMessage(consumer);
 assert.equal(firstTag, 1);
-assert.deepEqual(Buffer.from(engine.readPayload(consumer, firstTag)), Buffer.from('hello'));
+const firstSnapshot = engine.readPayload(consumer, firstTag);
+assert.deepEqual(Buffer.from(firstSnapshot), Buffer.from('hello'));
+const initialScratchPtr = engine._scratchPtr;
+const initialScratchCapacity = engine._scratchCapacity;
+assert.ok(initialScratchPtr > 0 && initialScratchCapacity >= 1);
+assert.equal(engine._writeString('scratch-reuse', ptr => ptr), initialScratchPtr,
+  'small synchronous string operations must reuse the retained WASM scratch allocation');
 assert.throws(() => engine.acknowledge(consumer, Number.MAX_SAFE_INTEGER + 1), /safe integer/);
 assert.throws(() => engine.reject(consumer, Number.MAX_SAFE_INTEGER + 1), /safe integer/);
 assert.equal(engine.acknowledge(BigInt(consumer), BigInt(firstTag)), 1);
+assert.equal(engine._writeString('x'.repeat(initialScratchCapacity + 32), () => true), true);
+assert.ok(engine._scratchCapacity > initialScratchCapacity,
+  'scratch storage must grow when an operation exceeds its retained capacity');
+assert.equal(Buffer.from(firstSnapshot).toString(), 'hello',
+  'readPayload must return an owned snapshot that survives settlement and scratch reuse');
 assert.equal(engine.nextMessage(consumer), 0);
 
 // Headers-exchange routing uses an atomic multi-queue publish ABI.
@@ -246,7 +261,7 @@ const withRawStrings = (values, callback) => {
 };
 
 // ABI-01: scalar status, declaration, lookup and topology lifecycle exports.
-assert.equal(wasmExports.hyrx_abi_version(), 0x00010006);
+assert.equal(wasmExports.hyrx_abi_version(), 0x00010007);
 assert.equal(wasmExports.hyrx_last_error(), 0);
 assert.equal(wasmExports.hyrx_clear_error(), undefined);
 assert.equal(wasmExports.hyrx_last_error(), 0);
@@ -551,6 +566,15 @@ assert.equal(engine.publishToQueue('abi-boundary.key', new Uint8Array([0x42, 0x4
 const abiTag = engine.nextMessage(abiConsumer);
 assert.ok(abiTag > 0);
 assert.equal(wasmExports.hyrx_payload_size(BigInt(abiConsumer), BigInt(abiTag)), 2);
+const payloadSizeOutput = wasmExports.hyrx_alloc(4);
+assert.ok(payloadSizeOutput > 0);
+const borrowedPayloadPointer = wasmExports.hyrx_payload_ptr(BigInt(abiConsumer), BigInt(abiTag), payloadSizeOutput);
+assert.ok(borrowedPayloadPointer > 0);
+assert.equal(new DataView(wasmExports.memory.buffer).getUint32(payloadSizeOutput, true), 2);
+assert.deepEqual([...new Uint8Array(wasmExports.memory.buffer, borrowedPayloadPointer, 2)], [0x42, 0x43]);
+wasmExports.hyrx_free(payloadSizeOutput);
+assert.equal(wasmExports.hyrx_payload_ptr(BigInt(abiConsumer), BigInt(abiTag), 0), 0);
+assert.equal(wasmExports.hyrx_last_error(), 2, 'NULL out_size must be rejected');
 assert.equal(wasmExports.hyrx_read_payload(BigInt(abiConsumer), BigInt(abiTag), 0, 2), 0);
 assert.equal(wasmExports.hyrx_last_error(), 2); // NULL output with a valid non-empty delivery
 assert.equal(wasmExports.hyrx_delivery_message_id(BigInt(abiConsumer), BigInt(abiTag)), 79n);
@@ -593,6 +617,11 @@ wasmExports.hyrx_free(abiPropertyPointer);
 // sentinel and set INVALID_DELIVERY without disturbing the live delivery.
 assert.equal(wasmExports.hyrx_payload_size(BigInt(abiConsumer), 0n), -1);
 assert.equal(wasmExports.hyrx_last_error(), 8);
+const invalidPayloadSizeOutput = wasmExports.hyrx_alloc(4);
+assert.ok(invalidPayloadSizeOutput > 0);
+assert.equal(wasmExports.hyrx_payload_ptr(BigInt(abiConsumer), 0n, invalidPayloadSizeOutput), 0);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+wasmExports.hyrx_free(invalidPayloadSizeOutput);
 assert.equal(wasmExports.hyrx_delivery_message_id(BigInt(abiConsumer), 0n), 0n);
 assert.equal(wasmExports.hyrx_last_error(), 8);
 assert.equal(wasmExports.hyrx_delivery_count(BigInt(abiConsumer), 0n), 0);
@@ -612,6 +641,11 @@ assert.equal(wasmExports.hyrx_last_error(), 8);
 // neither payload nor metadata inspection may leak the owned message.
 assert.equal(wasmExports.hyrx_payload_size(0xffffffffffffffffn, BigInt(abiTag)), -1);
 assert.equal(wasmExports.hyrx_last_error(), 8);
+const unknownPayloadSizeOutput = wasmExports.hyrx_alloc(4);
+assert.ok(unknownPayloadSizeOutput > 0);
+assert.equal(wasmExports.hyrx_payload_ptr(0xffffffffffffffffn, BigInt(abiTag), unknownPayloadSizeOutput), 0);
+assert.equal(wasmExports.hyrx_last_error(), 8);
+wasmExports.hyrx_free(unknownPayloadSizeOutput);
 assert.equal(wasmExports.hyrx_read_payload(0xffffffffffffffffn, BigInt(abiTag), 0, 0), 0);
 assert.equal(wasmExports.hyrx_last_error(), 8);
 assert.equal(wasmExports.hyrx_delivery_message_id(0xffffffffffffffffn, BigInt(abiTag)), 0n);
@@ -1806,6 +1840,14 @@ const embedded = new AMQPEmbeddedConnection(atomicEngine);
 const embeddedChannel = embedded.createChannel();
 embeddedChannel.declareQueue('headers-atomic-a');
 embeddedChannel.declareQueue('headers-atomic-b');
+// Embedded publish borrows the caller's typed-array view only for the
+// synchronous ABI call; the queued message must own its bytes on return.
+const callerOwnedBody = new Uint8Array([0x41, 0x42, 0x43]);
+assert.equal(embeddedChannel.publish('', 'headers-atomic-a', callerOwnedBody).routed, 1);
+callerOwnedBody.fill(0);
+const copyDelivery = embeddedChannel.get('headers-atomic-a');
+assert.deepEqual([...copyDelivery.body], [0x41, 0x42, 0x43]);
+assert.equal(copyDelivery.acknowledge(), true);
 embeddedChannel.declareQueue('stale-metadata', { durable: true });
 embeddedChannel.declareExchange('headers-atomic', 'headers');
 const headerBinding = new Map([['x-match', field('longstr', 'all')], ['x-tenant', field('longstr', 'a')]]);

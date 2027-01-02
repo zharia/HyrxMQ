@@ -1,59 +1,79 @@
 # HyrxWASM vs HyrxMQ — performance profile
 
-**Status:** First diagnostic run captured; repeat qualification pending.
-**Primary execution:** [Performance profile workflow #2](https://github.com/zharia/HyrxMQ/actions/runs/53244721138), source `86700c1741cc7be54ed5e8ef20fae335c940f4e7`.
-**First-run artifact:** [Raw measurements and environment](https://github.com/zharia/HyrxMQ/actions/runs/53244721138/artifacts/18444192721).
+**Status:** Diagnostic profile #13 completed; optimisation tranche implemented; post-change performance and broker/soak qualification pending.
+**Current verification:** [Performance profile run 15](https://github.com/zharia/HyrxMQ/actions/runs/53249789925), source `0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`. The broker matrix is running against the Docker working-directory correction; no pass is claimed before completion.
+**Diagnostic execution:** [Performance profile workflow #13](https://github.com/zharia/HyrxMQ/actions/runs/53248760430), source `6a0ad20a2205d93579016fe7f2ad98dfbc2e3e94`.
+**Diagnostic artifact:** [Raw measurements and environment](https://github.com/zharia/HyrxMQ/actions/runs/53248760430/artifacts/18445164293).
 
-## Existing baselines (historical context only)
+## Diagnostic environment
 
-### HyrxWASM
+Intel Xeon 6975P-C, four logical CPUs, Linux 7.0.0-1021-aws, Node 22, Python 3.14.4, Pika 1.4.4, RabbitMQ 4.4.2. The environment differs from the first diagnostic run; cross-run deltas are therefore not a controlled regression comparison.
 
-| Profile | Workload | Throughput | p95 | Memory |
-|---|---|---:|---:|---|
-| Embedded WASM | 256 B publish/deliver/ack | 50,675 ops/s | 0.036328 ms/op | 0 B WASM linear-memory growth |
-| Remote WSS | 256 B publish/get/ack | 1,812 round trips/s | 0.673756 ms/op | +1.22 MB heap; +11.66 MB RSS |
+## HyrxWASM embedded measurements
 
-### HyrxMQ
+| Payload | Raw ABI cycles/s | Raw ABI p50 | AMQP facade cycles/s | Facade p50 | Facade p95 |
+|---:|---:|---:|---:|---:|---:|
+| 64 B | 548,618 | 1.668 µs | 101,550 | 7.642 µs | 20.220 µs |
+| 256 B | 534,880 | 1.734 µs | 103,797 | 7.676 µs | 19.709 µs |
+| 1 KiB | 461,402 | 2.077 µs | 94,812 | 8.489 µs | 21.016 µs |
+| 4 KiB | 286,240 | 3.398 µs | 70,669 | 11.493 µs | 25.706 µs |
+| 64 KiB | 32,754 | 29.814 µs | 12,215 | 66.094 µs | 116.693 µs |
 
-The repository contains interleaved native in-process, transport, fan-out/copy, phase profiling, broker A/B, certification/soak and historical 80-cell three-broker suites.
+The raw ABI test preallocates its buffers outside the timed loop. The AMQP facade test includes semantic validation, envelope/content-header encoding, WASM marshalling, delivery materialisation and settlement. It is not a pure engine-to-engine comparison. The raw ABI is roughly 5.1–5.3× the facade rate at 64–256 B in this run, exposing a material wrapper/marshalling cost. WASM linear memory did not grow during any measured payload-size sample. The artefact was 41,349 bytes; instantiate plus initialisation took 95.109 ms.
 
-## First diagnostic run
+### Fan-out
 
-Environment: AMD EPYC 7763, four logical CPUs, Linux 7.0.0-1024-azure, Node 24.24.0, Mojo 1.0.0.
-
-| Payload | WASM AMQP facade ops/s | WASM facade p50 | HyrxMQ native ops/s | Native p50 |
-|---:|---:|---:|---:|---:|
-| 64 B | 63,857 | 12.093 µs | 1,073,115 | 662 ns |
-| 256 B | 70,243 | 11.992 µs | 709,520 | 691 ns |
-| 1 KiB | 59,961 | 14.496 µs | 310,232 | 691 ns |
-| 4 KiB | 48,121 | 18.405 µs | 96,386 | 691 ns |
-| 64 KiB | 9,200 | 97.002 µs | 6,485 | 741 ns |
-
-WASM fan-out, 256 B payload:
+256 B payload, embedded AMQP facade:
 
 | Destinations | Messages/s | Deliveries/s | p50 |
 |---:|---:|---:|---:|
-| 1 | 51,348 | 51,348 | 0.015579 ms |
-| 4 | 21,963 | 87,852 | 0.041637 ms |
-| 16 | 6,202 | 99,236 | 0.150371 ms |
-| 64 | 1,212 | 77,563 | 0.783543 ms |
+| 1 | 75,540 | 75,540 | 9.275 µs |
+| 4 | 30,954 | 123,817 | 24.465 µs |
+| 16 | 9,397 | 150,356 | 94.740 µs |
+| 64 | 1,751 | 112,066 | 541.789 µs |
 
-Additional observations:
-- WASM artifact: 41,349 bytes.
-- Module instantiate + initialise: 176.420 ms.
-- WASM linear-memory growth during each payload-size sample: 0 bytes.
-- Final WASM linear memory after fan-out tests: 4,128,768 bytes.
+The diagnostic fan-out run predates the optimisation below: each destination previously received a full payload and content-properties copy. The new clone path shares those immutable buffers with checked reference counting while keeping independent envelope metadata. The pre-change fan-out rates are historical baseline data; post-change scaling must be remeasured before claiming an improvement.
 
-**Fairness warning:** the AMQP facade path includes JS semantic processing and delivery-body materialisation. The HyrxMQ Mojo direct path does not copy delivery bodies to a host-language buffer. The first table is diagnostic only, not a pure engine comparison. A preallocated raw-WASM-ABI benchmark has been added for the repeat run. Its first implementation used the direct-queue export, which bypassed the exchange-routing work in the native benchmark; the raw probe has therefore been corrected to publish through a direct exchange and binding before any raw-WASM/native ratio is reported.
+## Native engine diagnostic
 
-## First-run defect
+The Mojo direct-engine loop reported 1,626,308, 1,105,914, 474,900, 144,400 and 9,600 cycles/s at 64 B, 256 B, 1 KiB, 4 KiB and 64 KiB respectively. Its latency probe excludes some payload-copy costs and the harness does not have identical semantics to the JS facade, so these figures are contextual, not a headline ratio.
 
-The native direct benchmark, transport matrix, fan-out copy probe and phase profiler passed after correcting stale `HeaderArgs()` arguments in the benchmark harnesses. The `channel_max` inclusive-boundary defect is corrected. The broker matrix's native TCP and UDS cells then ran; the Docker bridge and host-network cells failed because the throwaway image omitted transitive dependencies of dynamically loaded `libflare_tls.so`. The image builder now copies those dependencies and retains container logs on failure. The JS WSS client completed 100 round trips at 3,547/s (256 B, p50 0.288 ms, p95 0.338 ms; heap +2.45 MB, RSS +3.28 MB). The Chromium probe failed because Playwright was absent from this workflow; pinned Playwright 1.66.1 and Chromium installation are now added.
+The phase profiler attributes most large-payload time to producer-buffer allocation/fill: 6.442 µs or 92.6% of the 4 KiB profiled cycle. At 64 B, the measured split was allocation 20.6%, routing 34.8%, delivery 26.3%, acknowledgement 18.3%. Fan-out marginal destination clones were measured separately. The persistence FFI A/B probe was approximately 96.5% of the native Mojo baseline for its sync-and-directory-fsync workload; persistence FFI is not the identified throughput bottleneck for this broker profile.
 
-## Final comparative results
+## Transport and broker matrix
 
-Pending successful repeat workflow. This section will contain the matched raw-WASM/native results, transport and broker matrices, WSS results, resource profile, soak verdict and exact source SHA. No missing measurement will be inferred.
+Reference RabbitMQ over Docker-published TCP measured approximately 6,193, 6,341, 6,104, 6,224, 5,515 and 3,512 messages/s at payload sizes 64 B through 64 KiB. Hyrx native TCP measured approximately 10,630, 10,412, 10,192, 9,538, 8,821 and 5,797 messages/s; Hyrx UDS measured 11,796, 11,390, 11,407, 10,596 and 9,534 messages/s (the 64 KiB UDS sample is recorded in the raw artifact).
 
-## Interpretation
+**The first Docker-bridge comparison was inconclusive.** Both bridge and host-network throwaway Hyrx cells terminated on first connection because Flare's path resolver tried the relative `build/libflare_tls.so` fallback from the wrong working directory. The listener initially bound successfully, so a TCP port-open probe alone did not detect the later FFI loading failure. The current `main` tip corrects the image by staging the shim at `/opt/hyrx/build/libflare_tls.so` and setting `WORKDIR /opt/hyrx`, so Flare's relative fallback resolves correctly. Workflow run `53249789925` is exercising that correction in both Docker network modes; closure remains pending its broker-matrix result.
 
-Do not infer that a broker is slower than an embedded engine from raw messages/s. The broker includes network, protocol negotiation, scheduling, concurrency and optionally durability. The embedded engine omits those costs. Useful comparisons are (a) matched raw in-process engine cycles and (b) remote transport overhead measured against the same broker and host.
+The baseline comparison report also flagged drift against a historical run on a different host/runtime. That comparison is inconclusive, not a measured source regression.
+
+## WSS and browser qualification
+
+The live WSS probe completed 100 publish/get/ack round trips over TLS at 3,369 ops/s for 256 B, with p50 0.320 ms and p95 0.351 ms. Chromium completed the AMQP publish/get/ack flow over the live WSS endpoint, and the full browser probe reported 8/8 checks passed. These are networked WSS results, not embedded-engine rates.
+
+## Implemented optimisation tranche
+
+The current patch addresses measured JS/ABI overhead while preserving the public API's owned-payload semantics:
+
+1. Reuse a per-instance WASM scratch allocation across synchronous input/output marshalling instead of allocating/freeing it for every publish, metadata read, stats query, and string call. Growth replaces the scratch block only when the requested capacity exceeds the retained capacity; shutdown and successful instance replacement release it through the correct instance allocator.
+2. Add ABI 1.7 `hyrx_payload_ptr()`, a borrowed, read-only pointer valid only while the delivery remains outstanding. The JS facade copies directly from the engine-owned WASM payload into one independent JS `Uint8Array`; it no longer asks C to copy into a temporary WASM buffer and then copies that temporary buffer into JS.
+3. Keep the public `message()` helper's defensive body snapshot as its default, but let the synchronous embedded-channel publish path borrow the caller's view during the call. The engine takes its own copy before returning, so no caller-owned view is retained. Reuse one module-level `TextEncoder` and avoid an unnecessary copy of already-binary AMQP content-property input before the synchronous WASM copy.
+4. Avoid the default-off byte-prefetch scans in `nextDelivery()`, count pending deliveries without allocating intermediate arrays, and provide O(1) Map lookup for single ACK/NACK settlements instead of spreading/filtering the entire pending-delivery map.
+5. Share immutable payload and AMQP content-property buffers between fan-out clones with reference counting; envelope headers and routing identity remain independently owned. The native C test asserts shared references and release on replacement/destruction.
+6. Correct the broker benchmark container's Flare FFI lookup by staging `libflare_tls.so` beneath `/opt/hyrx/build` and setting the image working directory to `/opt/hyrx`; the current comparative run checks both Docker networking modes.
+
+These changes are implementation claims only until the follow-up workflow verifies the new ABI, ownership rules, runtime image and throughput.
+
+## Outstanding acceptance gates
+
+| Gate | Diagnostic result | Required closure evidence |
+|---|---|---|
+| Actual-WASM smoke + ABI ownership | Prior ABI 1.6 suite passed; ABI 1.7 requires rerun | Actual WASM smoke, native tests, ASan/UBSan, fuzz and browser client tests pass with ABI 1.7 |
+| Facade throughput | 101.6k–103.8k ops/s at 64–256 B before optimisation | Re-run the same matrix; retain raw JSON and report delta by payload |
+| Fair RabbitMQ/Hyrx TCP comparison | Inconclusive because Docker Hyrx cells crashed on Flare FFI resolution | Both Docker bridge and host-network cells return `OK`; complete all five broker cells |
+| Full broker certification | Not run after matrix failure | Certification suite passes |
+| One-hour soak | Skipped after matrix failure | Full 3,600-second soak passes with accounting and memory invariants |
+| WSS/browser | 8/8 passed before the ABI 1.7 change | Rerun 8/8 after the ABI and JS marshalling changes |
+
+No missing or failed measurement is converted into a performance rating. The fair engine comparison, one-hour soak and post-change resource profile remain release gates.

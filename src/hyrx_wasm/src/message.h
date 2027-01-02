@@ -52,28 +52,31 @@ static inline hyrx_message_t *hyrx_message_create(
     return msg;
 }
 
-/// Clone the complete message envelope and payload for independent routing.
+/// Clone the message envelope while sharing immutable payload/property buffers.
+/// Buffer references are released independently by each message owner.
 static inline hyrx_message_t *hyrx_message_clone(const hyrx_message_t *source) {
     if (!source || !source->payload) return NULL;
-    hyrx_message_t *copy = hyrx_message_create(
-        source->routing_key, source->payload->data, source->payload->size
-    );
+    hyrx_message_t *copy = (hyrx_message_t *)calloc(1, sizeof(hyrx_message_t));
     if (!copy) return NULL;
+    memcpy(copy->routing_key, source->routing_key, sizeof(copy->routing_key));
+    memcpy(copy->headers, source->headers, sizeof(copy->headers));
     copy->header_count = source->header_count;
-    memcpy(copy->headers, source->headers, sizeof(source->headers));
-    if (source->content_properties && source->content_properties->size > 0) {
-        copy->content_properties = hyrx_buffer_create(source->content_properties->size);
-        if (!copy->content_properties ||
-            hyrx_buffer_fill(copy->content_properties, source->content_properties->data,
-                source->content_properties->size) != source->content_properties->size) {
-            if (copy->content_properties) hyrx_buffer_destroy(copy->content_properties);
-            if (copy->payload) hyrx_buffer_destroy(copy->payload);
+    copy->message_id = source->message_id;
+    copy->delivery_count = 0;
+
+    copy->payload = source->payload;
+    if (!hyrx_buffer_retain(copy->payload)) {
+        free(copy);
+        return NULL;
+    }
+    if (source->content_properties) {
+        if (!hyrx_buffer_retain(source->content_properties)) {
+            hyrx_buffer_destroy(copy->payload);
             free(copy);
             return NULL;
         }
+        copy->content_properties = source->content_properties;
     }
-    copy->message_id = source->message_id;
-    copy->delivery_count = 0;
     return copy;
 }
 

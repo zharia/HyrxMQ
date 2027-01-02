@@ -129,14 +129,17 @@ export function basicProperties(input = {}) {
 }
 
 /** Canonical in-memory AMQP message. Body is copied to prevent alias mutation. */
-export function message({ body, properties = {}, routingKey = '', exchange = '' } = {}) {
+export function message({ body, properties = {}, routingKey = '', exchange = '' } = {},
+  { copyBody = true } = {}) {
+  if (typeof copyBody !== 'boolean') throw new TypeError('copyBody must be a boolean');
   if (!(body instanceof ArrayBuffer) && !ArrayBuffer.isView(body) && typeof body !== 'string') {
     throw new TypeError('message body must be a string, ArrayBuffer, or typed-array view');
   }
-  const bytes = typeof body === 'string' ? encoder.encode(body) :
+  const bodyBytes = typeof body === 'string' ? encoder.encode(body) :
     new Uint8Array(body instanceof ArrayBuffer ? body : body.buffer,
       body instanceof ArrayBuffer ? 0 : body.byteOffset,
-      body instanceof ArrayBuffer ? body.byteLength : body.byteLength).slice();
+      body instanceof ArrayBuffer ? body.byteLength : body.byteLength);
+  const bytes = copyBody && typeof body !== 'string' ? bodyBytes.slice() : bodyBytes;
   return Object.freeze({
     body: bytes,
     properties: basicProperties(properties),

@@ -490,6 +490,21 @@ uint32_t hyrx_payload_size(uint64_t consumer_id, uint64_t delivery_tag) {
     return payload_len;
 }
 
+/// Return a borrowed payload pointer and its length in one delivery lookup.
+/// The pointer remains valid only until settlement, queue deletion or shutdown.
+/// The trusted host must copy the bytes before acknowledging the delivery.
+uint32_t hyrx_payload_ptr(uint64_t consumer_id, uint64_t delivery_tag, uint32_t *out_size) {
+    if (!out_size) { hyrx_set_error(HYRX_WASM_ERROR_INVALID_ARGUMENT); return 0; }
+    *out_size = 0;
+    if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0; }
+    uint32_t payload_len = 0;
+    const uint8_t *data = hyrx_engine_read_payload(g_engine, consumer_id, delivery_tag, &payload_len);
+    if (!data) { hyrx_set_error(HYRX_WASM_ERROR_INVALID_DELIVERY); return 0; }
+    *out_size = payload_len;
+    hyrx_set_error(HYRX_WASM_ERROR_NONE);
+    return (uint32_t)(uintptr_t)data;
+}
+
 /// Read payload. Returns byte count written to out_buf, or 0.
 uint32_t hyrx_read_payload(uint64_t consumer_id, uint64_t delivery_tag, uint8_t *out_buf, uint32_t buf_len) {
     if (!g_engine) { hyrx_set_error(HYRX_WASM_ERROR_NOT_INITIALIZED); return 0; }

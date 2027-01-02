@@ -5,7 +5,7 @@
 #ifndef HYRX_WASM_H
 #define HYRX_WASM_H
 #include "freestanding.h"
-#define HYRX_WASM_ABI_VERSION 0x00010006u
+#define HYRX_WASM_ABI_VERSION 0x00010007u
 typedef enum {
     HYRX_WASM_ERROR_NONE = 0,
     HYRX_WASM_ERROR_NOT_INITIALIZED = 1,
@@ -54,6 +54,7 @@ uint64_t hyrx_consume(const char *queue_name);
 uint64_t hyrx_consume_with_prefetch(const char *queue_name, uint32_t prefetch);
 uint64_t hyrx_next_message(uint64_t consumer_id);
 uint32_t hyrx_payload_size(uint64_t consumer_id, uint64_t delivery_tag);
+uint32_t hyrx_payload_ptr(uint64_t consumer_id, uint64_t delivery_tag, uint32_t *out_size);
 uint32_t hyrx_read_payload(uint64_t consumer_id, uint64_t delivery_tag, uint8_t *out_buf, uint32_t buf_len);
 uint64_t hyrx_delivery_message_id(uint64_t consumer_id, uint64_t delivery_tag);
 uint32_t hyrx_delivery_count(uint64_t consumer_id, uint64_t delivery_tag);

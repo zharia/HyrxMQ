@@ -80,6 +80,20 @@ static void test_pool(void) {
     ASSERT(s.reuses == 1); // b2 came from free list
 
     hyrx_pool_release(pool, b2);
+
+    // A pool must drop its own reference, not recycle a buffer which remains
+    // visible to another message owner.
+    hyrx_buffer_t *shared = hyrx_pool_acquire(pool, 128);
+    ASSERT(shared != NULL);
+    ASSERT(hyrx_buffer_retain(shared));
+    ASSERT(shared->ref_count == 2);
+    hyrx_pool_release(pool, shared);
+    ASSERT(shared->ref_count == 1);
+    ASSERT(hyrx_pool_stats(pool).in_use == 0);
+    hyrx_buffer_t *fresh = hyrx_pool_acquire(pool, 128);
+    ASSERT(fresh != NULL && fresh != shared);
+    hyrx_pool_release(pool, fresh);
+    hyrx_buffer_destroy(shared);
     hyrx_pool_destroy(pool);
     PASS();
 }
@@ -106,6 +120,10 @@ static void test_message(void) {
     ASSERT(hyrx_message_content_properties_size(msg) == sizeof(property_bytes));
     hyrx_message_t *clone = hyrx_message_clone(msg);
     ASSERT(clone != NULL);
+    ASSERT(clone->payload == msg->payload);
+    ASSERT(msg->payload->ref_count == 2);
+    ASSERT(clone->content_properties == msg->content_properties);
+    ASSERT(msg->content_properties->ref_count == 2);
     uint32_t property_len = 0;
     const uint8_t *cloned_properties = hyrx_message_content_properties(clone, &property_len);
     ASSERT(property_len == sizeof(property_bytes));
@@ -113,9 +131,23 @@ static void test_message(void) {
     ASSERT(hyrx_message_set_content_properties(msg, NULL, 0) == 0);
     ASSERT(hyrx_message_content_properties_size(msg) == 0);
     ASSERT(hyrx_message_content_properties_size(clone) == sizeof(property_bytes));
+    ASSERT(clone->content_properties->ref_count == 1);
     hyrx_message_destroy(clone);
+    ASSERT(msg->payload->ref_count == 1);
 
     hyrx_message_destroy(msg);
+
+    // A clone retains the immutable payload after the original envelope dies.
+    hyrx_message_t *owner = hyrx_message_create("shared-owner", data, sizeof(data));
+    ASSERT(owner != NULL);
+    hyrx_message_t *survivor = hyrx_message_clone(owner);
+    ASSERT(survivor != NULL);
+    hyrx_message_destroy(owner);
+    payload = hyrx_message_payload(survivor, &len);
+    ASSERT(len == sizeof(data));
+    ASSERT(memcmp(payload, data, sizeof(data)) == 0);
+    ASSERT(survivor->payload->ref_count == 1);
+    hyrx_message_destroy(survivor);
 
     hyrx_message_t *empty = hyrx_message_create("empty", NULL, 0);
     ASSERT(empty != NULL);

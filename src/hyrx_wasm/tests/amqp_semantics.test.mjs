@@ -55,6 +55,19 @@ test('canonical messages defensively copy body bytes', () => {
   assert.throws(() => message({ body: 42 }), TypeError);
 });
 
+test('internal synchronous message construction can borrow a body view without changing the safe public default', () => {
+  const source = new Uint8Array([4, 5, 6]);
+  const borrowed = message({ body: source }, { copyBody: false });
+  assert.equal(borrowed.body.buffer, source.buffer);
+  assert.equal(borrowed.body.byteOffset, source.byteOffset);
+  source[0] = 9;
+  assert.deepEqual([...borrowed.body], [9, 5, 6]);
+  const snapshot = message({ body: source });
+  source[0] = 1;
+  assert.deepEqual([...snapshot.body], [9, 5, 6]);
+  assert.throws(() => message({ body: source }, { copyBody: 'false' }), TypeError);
+});
+
 test('AMQP errors preserve reply and scope metadata', () => {
   const error = new AMQPError(AMQP_REPLY.NOT_FOUND, 'queue not found', 50, 10);
   assert.equal(error.replyCode, 404);

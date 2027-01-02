@@ -641,7 +641,9 @@ export class AMQPEmbeddedChannel {
     return this._operation(() => {
       if (typeof mandatory !== 'boolean' || typeof immediate !== 'boolean') this._fail(AMQP_REPLY.SYNTAX_ERROR, 'mandatory and immediate must be boolean', 60, 40);
       if (immediate) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'The deprecated immediate publish flag is not supported', 60, 40);
-      const canonical = message({ body, properties, routingKey, exchange });
+      // The engine copies the supplied bytes synchronously before this operation returns.
+      // Skip message()'s general-purpose snapshot here; the public helper still copies by default.
+      const canonical = message({ body, properties, routingKey, exchange }, { copyBody: false });
       if (exchange !== '' && !this.exchangeTypes.has(exchange) && !this.engine.hasExchange(exchange)) {
         this._fail(AMQP_REPLY.NOT_FOUND, `Exchange ${exchange} does not exist`, 60, 40);
       }
@@ -724,8 +726,15 @@ export class AMQPEmbeddedChannel {
     return this._operation(() => {
       const consumer = this.consumers.get(consumerTag);
       if (!consumer) this._fail(AMQP_REPLY.NOT_FOUND, `Consumer ${consumerTag} does not exist`, 60, 60);
-      const consumerOutstanding = [...this.pendingDeliveries.values()].filter(item => item.consumerTag === consumerTag).length +
-        this.redeliveryQueue.filter(item => item.consumerTag === consumerTag).length;
+      let consumerOutstanding = 0;
+      if (this.pendingDeliveries.size || this.redeliveryQueue.length) {
+        for (const item of this.pendingDeliveries.values()) {
+          if (item.consumerTag === consumerTag) consumerOutstanding++;
+        }
+        for (const item of this.redeliveryQueue) {
+          if (item.consumerTag === consumerTag) consumerOutstanding++;
+        }
+      }
       if ((consumer.prefetch > 0 && consumerOutstanding >= consumer.prefetch) ||
           (this.globalPrefetchCount > 0 && this.pendingDeliveries.size + this.redeliveryQueue.length >= this.globalPrefetchCount)) return null;
 
@@ -751,12 +760,14 @@ export class AMQPEmbeddedChannel {
         this._fail(AMQP_REPLY.INTERNAL_ERROR, 'Stored AMQP body-size property does not match payload length', 60, 0);
       }
       const deliveryTag = this.nextDeliveryTag++;
-      const consumerBytes = this._outstandingBytes(consumerTag);
-      const globalBytes = this._outstandingBytes();
-      if (!consumer.noAck && !prior && ((consumer.prefetchSize > 0 && consumerBytes > 0 && consumerBytes + bodySize > consumer.prefetchSize) ||
-          (this.globalPrefetchSize > 0 && globalBytes > 0 && globalBytes + bodySize > this.globalPrefetchSize))) {
-        if (!this.engine.reject(consumer.id, engineTag)) this._fail(AMQP_REPLY.INTERNAL_ERROR, 'QoS size deferral could not requeue the message', 60, 80);
-        return null;
+      if (!consumer.noAck && !prior && (consumer.prefetchSize > 0 || this.globalPrefetchSize > 0)) {
+        const consumerBytes = consumer.prefetchSize > 0 ? this._outstandingBytes(consumerTag) : 0;
+        const globalBytes = this.globalPrefetchSize > 0 ? this._outstandingBytes() : 0;
+        if ((consumer.prefetchSize > 0 && consumerBytes > 0 && consumerBytes + bodySize > consumer.prefetchSize) ||
+            (this.globalPrefetchSize > 0 && globalBytes > 0 && globalBytes + bodySize > this.globalPrefetchSize)) {
+          if (!this.engine.reject(consumer.id, engineTag)) this._fail(AMQP_REPLY.INTERNAL_ERROR, 'QoS size deferral could not requeue the message', 60, 80);
+          return null;
+        }
       }
       if (consumer.noAck) {
         if (!this.engine.acknowledge(consumer.id, engineTag)) {
@@ -832,8 +843,20 @@ export class AMQPEmbeddedChannel {
       const deliveryTag = BigInt(consumerTag ? deliveryTagOrOptions : consumerTagOrDeliveryTag);
       const options = consumerTag ? maybeOptions : deliveryTagOrOptions;
       const multiple = options?.multiple === true;
+      if (!multiple) {
+        const item = this.pendingDeliveries.get(deliveryTag);
+        if (!item || (consumerTag && item.consumerTag !== consumerTag)) {
+          this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Delivery tag is not outstanding on this channel', 60, 80);
+        }
+        if (!this.engine.acknowledge(item.consumerId, item.engineTag)) {
+          this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Engine rejected an outstanding delivery acknowledgement', 60, 80);
+        }
+        this.pendingDeliveries.delete(deliveryTag);
+        this._finishAutoCancel(item);
+        return true;
+      }
       const targets = [...this.pendingDeliveries.entries()]
-        .filter(([tag, item]) => (multiple ? (deliveryTag === 0n || tag <= deliveryTag) : tag === deliveryTag) &&
+        .filter(([tag, item]) => (deliveryTag === 0n || tag <= deliveryTag) &&
           (!consumerTag || item.consumerTag === consumerTag));
       if (!targets.length) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Delivery tag is not outstanding on this channel', 60, 80);
       for (const [tag, item] of targets) {
@@ -872,8 +895,19 @@ export class AMQPEmbeddedChannel {
     return this._operation(() => {
       if (typeof requeue !== 'boolean') this._fail(AMQP_REPLY.SYNTAX_ERROR, 'requeue must be boolean', 60, 120);
       const target = BigInt(deliveryTag);
+      if (!multiple) {
+        const item = this.pendingDeliveries.get(target);
+        if (!item) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Delivery tag is not outstanding on this channel', 60, 120);
+        const settled = requeue
+          ? this.engine.reject(item.consumerId, item.engineTag)
+          : this.engine.discard(item.consumerId, item.engineTag);
+        if (!settled) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Engine rejected a negative acknowledgement', 60, 120);
+        this.pendingDeliveries.delete(target);
+        this._finishAutoCancel(item);
+        return true;
+      }
       const targets = [...this.pendingDeliveries.entries()]
-        .filter(([tag]) => multiple ? (target === 0n || tag <= target) : tag === target);
+        .filter(([tag]) => target === 0n || tag <= target);
       if (!targets.length) this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'Delivery tag is not outstanding on this channel', 60, 120);
       for (const [tag, item] of targets) {
         const settled = requeue
