@@ -25,8 +25,9 @@ struct QueueConfig:
 
     0017 T3: the AMQP declare-argument semantics are carried HERE in the
     queue's own config (single semantics authority). All of them are
-    in-memory flags/limits — durable is FLAG ONLY (no disk persistence;
-    milestone 0018 owns real storage)."""
+    in-memory flags/limits — durable marks topology eligible for journal
+    persistence when a disk-backed MessageJournal is selected. With
+    disabled/memory storage the queue remains process-local."""
 
     var _capacity: Int
     var _durable: Bool
