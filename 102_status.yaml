@@ -412,6 +412,17 @@ completion_specification:
       workflow_run: 53305336829
       status: PASS_both_backends
 
+
+  directory_sync_failure:
+    fixture: rust/hyrxmq-persistence-ffi/src/bin/directory_sync_failure.rs
+    injector: scripts/directory_sync_failure_inject.c
+    harness: scripts/directory_sync_failure_harness.sh
+    injected_boundary: WAL_parent_directory_fsync_during_prefix_reclamation
+    expected: FFI_reclamation_returns_EIO
+    wired_commit: dd91c2e90e8361a62a77420aa1bca9c246a91f69
+    qualification_run: 53306211726
+    status: running
+
   repeated_checkpoint_reclamation_soak:
     binary: rust/hyrxmq-persistence-ffi/src/bin/checkpoint_cycle_soak.rs
     harness: scripts/checkpoint_cycle_soak_harness.sh
