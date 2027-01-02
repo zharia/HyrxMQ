@@ -10,9 +10,10 @@ function fakeEngine() {
   let nextConsumer = 1;
   let nextDelivery = 1;
   const deliveries = new Map();
+  const publishCalls = new Map();
   let contentProperties = new Uint8Array(0);
   return {
-    ready: true, queues, exchanges, consumers, deliveries,
+    ready: true, queues, exchanges, consumers, deliveries, publishCalls,
     hasQueue: n => queues.has(n), hasExchange: n => exchanges.has(n),
     declareQueue: n => (queues.add(n), true),
     declareExchange: n => (exchanges.add(n), true),
@@ -21,7 +22,11 @@ function fakeEngine() {
     deleteExchange: n => exchanges.delete(n) ? 0 : -1,
     getQueueDepth: () => 0,
     publish: (_routingKey, _body, _exchange, metadata = {}) => (contentProperties = metadata.contentProperties?.slice() ?? new Uint8Array(0), 1),
-    publishToQueue: (_routingKey, _body, _queue, metadata = {}) => (contentProperties = metadata.contentProperties?.slice() ?? new Uint8Array(0), 1),
+    publishToQueue: (_routingKey, _body, queue, metadata = {}) => {
+      publishCalls.set(queue, (publishCalls.get(queue) ?? 0) + 1);
+      contentProperties = metadata.contentProperties?.slice() ?? new Uint8Array(0);
+      return 1;
+    },
     publishToQueues(routingKey, body, names, metadata = {}) {
       if (!names.every(name => queues.has(name))) return 0;
       for (const name of names) this.publishToQueue(routingKey, body, name, metadata);
@@ -725,4 +730,40 @@ test('embedded AMQP error contract preserves reply scope and failing method iden
     'host-language value validation is not a broker channel exception');
   connection.close();
   expectError(() => connection.createChannel(), 320, 0, 0, 'connection');
+});
+
+
+test('fanout routing deduplicates bindings and commits the full destination set', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  const exchange = 'fanout-conformance';
+  channel.declareExchange(exchange, 'fanout');
+  const queues = Array.from({ length: 64 }, (_, index) => `fanout-q-${index}`);
+  for (const queue of queues) {
+    channel.declareQueue(queue);
+    channel.bindQueue(queue, exchange, '');
+  }
+  // A repeated binding to the same queue must not create a duplicate route.
+  channel.bindQueue(queues[0], exchange, '');
+  const result = channel.publish(exchange, 'ignored', new Uint8Array([1, 2, 3]));
+  assert.equal(result.routed, queues.length);
+  for (const queue of queues) assert.equal(engine.publishCalls.get(queue), 1, queue);
+  connection.close();
+});
+
+test('multi-queue publish preflights every destination before mutating any queue', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  channel.declareExchange('atomic-fanout', 'fanout');
+  channel.declareQueue('atomic-a');
+  channel.declareQueue('atomic-b');
+  channel.bindQueue('atomic-a', 'atomic-fanout', '');
+  channel.bindQueue('atomic-b', 'atomic-fanout', '');
+  engine.queues.delete('atomic-b');
+  const result = channel.publish('atomic-fanout', '', new Uint8Array([7]));
+  assert.equal(result.routed, 0);
+  assert.equal(engine.publishCalls.get('atomic-a') ?? 0, 0);
+  connection.close();
 });
