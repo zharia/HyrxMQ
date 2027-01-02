@@ -175,15 +175,20 @@ export default function Dashboard() {
       setExchanges(e);
       setLastUpdate(new Date());
       setError(null);
-    } catch (e) {
+    } catch {
       setError("Failed to connect to HyrxMQ backend");
     }
   }, []);
 
   useEffect(() => {
-    load();
-    const id = setInterval(load, 5000);
-    return () => clearInterval(id);
+    // Defer the initial async refresh beyond effect execution. The timer is
+    // also cancelled on unmount, avoiding a stale first refresh.
+    const initialRefresh = window.setTimeout(() => void load(), 0);
+    const id = window.setInterval(() => void load(), 5000);
+    return () => {
+      window.clearTimeout(initialRefresh);
+      window.clearInterval(id);
+    };
   }, [load]);
 
   const healthOk = health === "ok";
