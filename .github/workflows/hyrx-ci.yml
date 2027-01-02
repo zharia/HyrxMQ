@@ -42,6 +42,8 @@ concurrency:
 jobs:
   hyrxmq-web-ui-build:
     name: HyrxMQ web dashboard build
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -71,6 +73,19 @@ jobs:
         run: |
           npm run lint
           npm run build
+
+      - name: Commit verified security lockfile updates
+        if: success() && github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          if git diff --quiet -- src/hyrxmq_web/frontend/package-lock.json; then
+            echo "The committed lockfile already contains all compatible security fixes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/hyrxmq_web/frontend/package-lock.json
+          git commit -m "Update frontend lockfile security advisories"
+          git push origin HEAD:main
 
       - name: Upload resolved dashboard lockfile
         if: always()
