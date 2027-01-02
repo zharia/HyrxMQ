@@ -194,8 +194,6 @@ from hyrx.amqp.constants import (
     FRAME_HEARTBEAT,
     CONFIRM_SELECT,
     CONFIRM_SELECT_OK,
-    CONFIRM_ACK,
-    CONFIRM_NACK,
     TX_SELECT,
     TX_SELECT_OK,
     TX_COMMIT,
@@ -2645,7 +2643,7 @@ struct AMQPService:
         # ---- 0017 T4: confirm.select (85,10) — RabbitMQ extension ----
         # Spec args (extension): nowait (bit). Arms confirm mode on the
         # channel: every subsequent completed basic.publish is acknowledged
-        # with confirm.ack (85,80) carrying a 1-based per-channel tag
+        # with basic.ack (60,80) carrying a 1-based per-channel tag
         # ack-id, multiple=0, AFTER the route (see _execute_publish).
         if mid == CONFIRM_SELECT():
             var csbits = reader.read_octet()
@@ -3934,7 +3932,7 @@ struct AMQPService:
              key; otherwise through the exchange),
           3. composes basic.return (60,50) 312 FIRST for a mandatory=1
              unroutable publish (echoing the publisher's own stored header),
-          4. THEN issues the publisher-confirm ack (confirm.ack 85,80,
+          4. THEN issues the publisher-confirm ack (basic.ack 85,80,
              delivery-tag = 1-based per-channel confirm counter, multiple=0)
              AFTER the route — the router's publish returned — including for
              a fan-out to ZERO queues (empty fanout = handled → still acked)
@@ -4008,7 +4006,7 @@ struct AMQPService:
             self._queue_rejections += 1
 
             # RESOURCE_ERROR (506) is connection-level. For a publisher in
-            # confirm mode, report this one publication with confirm.nack and
+            # confirm mode, report this one publication with basic.nack and
             # keep unrelated channels on the connection usable.
             var rejected_tag = self._confirm_next_tag(conn_id, chan)
             if rejected_tag.__bool__():
@@ -4017,8 +4015,8 @@ struct AMQPService:
                 nack_args.append(0)  # bit field: multiple=0, requeue=0
                 var nack_frame = AMQPFrameCodec.encode_method_frame(
                     chan,
-                    CONFIRM_NACK().class_id,
-                    CONFIRM_NACK().method_id,
+                    BASIC_NACK().class_id,
+                    BASIC_NACK().method_id,
                     nack_args^,
                 )
                 _concat(out, nack_frame^)
@@ -4057,7 +4055,7 @@ struct AMQPService:
                 prop_flags, echo_props^,
             )
             _concat(out, retf^)
-        # Publisher-confirm Confirm.Ack (0017 T4): AFTER the route (routed >= 0 = the
+        # Publisher-confirm Basic.Ack (0017 T4): AFTER the route (routed >= 0 = the
         # router accepted the publish; empty fanout still acks). The ack-id
         # counter is per channel and 1-based.
         var ctag = self._confirm_next_tag(conn_id, chan)
@@ -4067,8 +4065,8 @@ struct AMQPService:
             cargs.append(0)  # multiple=0: single-tag ack per publish
             var ackf = AMQPFrameCodec.encode_method_frame(
                 chan,
-                CONFIRM_ACK().class_id,
-                CONFIRM_ACK().method_id,
+                BASIC_ACK().class_id,
+                BASIC_ACK().method_id,
                 cargs^,
             )
             _concat(out, ackf^)
