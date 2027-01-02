@@ -782,3 +782,18 @@ The latest exact-head fast CI run [1109](https://github.com/zharia/HyrxMQ/action
 The embedded WASM probe passed: 10,000 publish/deliver/ack operations with 256-byte payloads in 116.991 ms (85,477 operations/s), batch p50 0.008622 ms/op, p95 0.020094 ms/op, and zero WebAssembly linear-memory growth (1,310,720 bytes before and after). Node heap delta was +794,080 bytes and RSS delta +3,063,808 bytes. The reproducible workload and caveats are recorded in [HYRXWASM_AMQP_PERFORMANCE_BASELINE.md](../../docs/engineering/HYRXWASM_AMQP_PERFORMANCE_BASELINE.md).
 
 The live WSS integration step also passed in #1109; its detailed metric line is still awaiting the completed job log. No performance regression thresholds are claimed until both modes are recorded and CI variance is assessed.
+
+
+### 2027-01-02 — publisher-confirm wire conformance correction
+
+The live WSS probe exposed a real protocol defect: the broker emitted Basic.Ack/Basic.Nack (class 60) for publisher confirms. AMQP 0-9-1 publisher confirms are Confirm.Ack/Confirm.Nack (class 85). The remote client correctly waited for class 85, so the browser confirmation timed out.
+
+Corrected:
+- added `CONFIRM_ACK = (85,80)` and `CONFIRM_NACK = (85,120)` method constants;
+- changed successful and rejected publisher-confirm frames to use the confirm class, while retaining Basic.Ack/Basic.Nack for consumer settlement;
+- corrected the phase-7 protocol-completeness tests and added explicit confirm-class constant assertions;
+- corrected the WSS probe so ordinary Node/Chromium runs use the default Origin policy and strict allowlist acceptance/rejection is tested only after restarting a separate strict-policy broker.
+
+Commits: `06f08fe5e1ecdc0e3faa43e57e19ede00f539656`, `a0cd5257ebca3c82dc483b67989f020e9adb27d5`, `af5dd3d517a7610a189e765ce416175f6f50b04e`, `1ccee4b14240ce4b2b51c49098637bb633ecd613`, `6b287a9b06d2fca9ffe8744e2414ad35b19a89df`, `033e5a29071ebd89b24a66c18df101372446e9b9`.
+
+Validation: fast CI #1118 is pending; RabbitMQ differential #7 is running. The earlier #1109 run exposed this wire-method defect and is not considered a passing WSS confirmation qualification.
