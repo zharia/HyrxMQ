@@ -192,3 +192,5 @@ The fixture now writes both required 16-bit fields, and the bounded-dose asserti
 - Expanded the independent RabbitMQ differential harness with headers x-match=any, default-exchange routing, all 14 Basic content properties, mandatory returns and queue purge. The expanded differential run #3 is queued; its result will determine which matrix rows can be promoted from EXISTS_NOT_AMQP_VERIFIED.
 
 - Corrected publisher-confirm wire semantics: publisher confirmations now emit Confirm.Ack (85,80) / Confirm.Nack (85,120), not Basic.Ack/Basic.Nack. Added protocol constant and wire-frame tests; exact-head CI #1118 and RabbitMQ differential #7 are pending/running.
+
+- RabbitMQ differential run #7 passed expanded routing, headers all/any, default exchange, 13 broker-exposed Basic properties, mandatory return and purge scenarios. The requirements matrix now records 20 implemented subsets and 25 requirements still awaiting normative verification.
