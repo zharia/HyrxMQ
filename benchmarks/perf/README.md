@@ -149,3 +149,27 @@ the local AF_UNIX preflight. This ordering is required for clean historical
 worktrees: they do not inherit the current worktree's untracked `build/`
 directory. A baseline run must not quietly lose its UDS cell merely because
 the helper attempted to launch a binary before building it.
+
+
+## Latest TLS and regression-comparison qualification
+
+The TLS startup correction has passed the dedicated AMQP/TCP measurement.
+Run #39, source `675ba22d52782486e15a71037353e66e92ab6a04`, passed 10/10
+certification checks. At 1 KiB, plaintext measured 10,790.0 msg/s and TLS
+9,730.0 msg/s, equivalent to 9.82% overhead and a TLS/plaintext throughput
+ratio of 0.9018. The broker's mutual-TLS production default is not weakened;
+the harness explicitly selects server-authenticated TLS in its test child.
+
+Do not use run #39's same-host score: its old baseline
+`844b86c6033c242de79135be67ecd2a3d2deddd0` failed a Docker TCP cell with
+`channel_max exceeded`, making the aggregate comparison INCONCLUSIVE. The
+current workflow uses `0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`, immediately
+before the first optimisation commit `160166f`. It overlays identical
+current measurement scripts and verifies machine/runtime identity, while
+preserving the pre-optimisation broker build inputs. A completed run against
+this corrected baseline is still required before stating any regression or
+improvement factor.
+
+Run #39 was superseded during the one-hour soak. Its 10/10 TLS/plaintext
+certification pass is valid; it does not prove a fresh 3,600-second soak for
+the later optimisation revision.

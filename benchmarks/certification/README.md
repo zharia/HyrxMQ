@@ -143,3 +143,21 @@ The certification runner builds an absent listener using the canonical
 `libflare_tls.so` and compiles the bounded-shutdown shim before linking the
 listener binary. A bare Mojo compile omits required runtime/linker inputs and
 is not an equivalent broker build.
+
+
+## Recorded AMQP/TCP TLS result
+
+The corrected server-authenticated TLS measurement passed on 2 January 2027
+in [performance profile run #39](https://github.com/zharia/HyrxMQ/actions/runs/53273903310),
+source `675ba22d52782486e15a71037353e66e92ab6a04`: **10/10 certification
+checks passed**. For the 1 KiB workload, plaintext throughput was 10,790.0
+messages/s and TLS throughput 9,730.0 messages/s. That is 9.82% throughput
+overhead and a 0.9018 TLS/plaintext throughput ratio, inside the configured
+60% maximum overhead and 0.50 minimum ratio. The server-authenticated test
+mode is set only in the spawned benchmark broker; production mutual-TLS
+defaults are unchanged.
+
+Run #39 was cancelled during the separate one-hour soak. This does not
+invalidate the completed TLS certification, but it means the new fast-path
+revision still needs a full 3,600-second soak before its stability gate is
+accepted.

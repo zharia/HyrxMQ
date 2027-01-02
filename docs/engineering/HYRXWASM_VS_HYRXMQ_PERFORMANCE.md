@@ -198,3 +198,50 @@ source on the same host and RabbitMQ/Pika runtime. It overlays identical
 current benchmark harness, cell helper, UDS client, runner and rating code
 into the historical worktree; only target broker source/build context differs.
 Exact-head results are recorded in PI-HW-PERF-001 after the workflow completes.
+
+
+## AMQP/TCP TLS certification evidence — run #39
+
+The initial TLS startup defect is resolved and empirically verified. The
+broker's secure default `tls_verify_peer=true` requires mutual TLS. The
+performance client has no client certificate, so the certification harness
+now selects server-authenticated TLS with
+`HYRXMQ_TLS_VERIFY_PEER=false` **only in the disposable benchmark child
+process**. The production mTLS default and validation path are unchanged.
+
+On source `675ba22d52782486e15a71037353e66e92ab6a04` (descendant of
+HyrxWASM hot-path optimisation `5b58a86`), [performance profile run #39](https://github.com/zharia/HyrxMQ/actions/runs/53273903310)
+reported **10/10 threshold checks passing**. The 1 KiB workload measured
+10,790.0 messages/s plaintext and 9,730.0 messages/s over TLS:
+
+- TLS throughput ratio: **0.9018**.
+- TLS throughput overhead: **9.82%**.
+- Configured acceptance: ratio at least 0.50 and overhead no greater than 60%.
+
+This run was superseded during the independent 3,600-second soak. Therefore
+the TLS cell is accepted, but run #39 does not constitute a completed fresh
+one-hour soak for the newer HyrxWASM optimisation. The previous run #30 soak
+passed on its earlier source revision; it must not be silently attributed to
+the later fast path.
+
+The earlier same-host comparison in run #39 used baseline
+`844b86c6033c242de79135be67ecd2a3d2deddd0`. That historical broker did not
+complete all Docker-published TCP cells (RabbitMQ reported channel maximum
+exceeded), so the same-host rating was INCONCLUSIVE and is not used as a
+regression verdict. The workflow baseline has since been corrected to
+`0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`, the immediate parent of the
+first optimisation commit `160166f`. The new comparison overlays the same
+current benchmark harness, helpers, UDS client, runner and rating code into
+the historical worktree while retaining historical broker source/build
+inputs. It also checks CPU model/count, architecture, kernel, governor,
+Python, Pika and RabbitMQ version/image; source revision is reported
+separately. A completed run against that corrected baseline remains required.
+
+## Separate frontend qualification
+
+The dashboard's npm dependency lockfile was updated by the CI job only after
+compatible npm audit fixes, clean installation, audit, lint and build passed.
+The resulting lock includes Vite 8.4.6 and source-map-js 1.3.0; the high-severity
+audit gate reported zero vulnerabilities. Dashboard lint is clean, and the
+production TypeScript/Vite build passes. See the frontend README for build,
+API and product-scope details.

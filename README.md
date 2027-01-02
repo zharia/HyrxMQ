@@ -408,3 +408,34 @@ The 48-row declared profile is fully dispositioned (45 implemented subsets, 2 pr
 
 
 Final-main confirmation: commit `b8a333c4586de693f2f05ec4f346018de8171218` passed Hyrx fast CI #1168, multi-client interoperability #585, Kubernetes lifecycle #483 and restart/reconnect #473. PI-HW-AMQP-001 remains complete at 9/9 milestones; the package is source-prepared and unpublished.
+
+
+### AMQP/TCP TLS certification and frontend closure — 2 January 2027
+
+The corrected AMQP/TCP TLS certification has now been measured on source
+`675ba22d52782486e15a71037353e66e92ab6a04`, which includes the guarded
+HyrxWASM publish optimisation from `5b58a86`. Performance profile run
+[#39](https://github.com/zharia/HyrxMQ/actions/runs/53273903310) recorded
+**10/10 certification checks passing**. For 1 KiB messages, plaintext
+throughput was 10,790.0 msg/s and TLS throughput 9,730.0 msg/s: **9.82% TLS
+overhead**, throughput ratio **0.9018**. Both are inside the configured
+maximum 60% overhead and minimum 0.50 throughput ratio. TLS is explicitly
+server-authenticated for this disposable benchmark process; production mTLS
+defaults remain unchanged. See the [certification report and artifact](https://github.com/zharia/HyrxMQ/actions/runs/53273903310).
+
+Run #39 was superseded during the separate one-hour soak, so it does **not**
+qualify a fresh 3,600-second stability run for the later HyrxWASM fast path.
+Its old same-host comparison also used the earlier baseline revision and is
+not a valid before/after result. The performance workflow now uses the
+immediate pre-optimisation revision `0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`
+(the parent of the first optimisation commit `160166f`), identical current
+benchmark scripts on both revisions, and an expanded machine/runtime
+signature. A clean rerun is still required for the same-host regression
+verdict and one-hour soak.
+
+The web dashboard is now part of fast CI. Its dependency lockfile was
+security-updated and persisted after successful validation: Vite **8.4.6**,
+`source-map-js` **1.3.0**, `npm audit --audit-level=high` **0 vulnerabilities**,
+Oxlint **0 warnings / 0 errors**, and TypeScript/Vite production build passed.
+The dashboard now distinguishes the HTTP management address from the AMQP
+listener port and no longer fabricates per-connection rows or channel counts.

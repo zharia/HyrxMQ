@@ -98,3 +98,17 @@ the management service's path routing and use the externally visible origin.
 The dashboard must remain a view of broker state, not a second source of
 messaging truth. Extend its types from the API contract, and do not present
 sample or hard-coded values as live broker observations.
+
+
+## Dependency security and CI
+
+The committed lockfile was updated by the dashboard CI job after
+`npm audit fix --package-lock-only`, `npm ci`, the high-severity audit gate,
+lint and production build all succeeded. The audited versions are Vite 8.4.6
+and source-map-js 1.3.0; the job reported zero vulnerabilities. The unused
+`react-router-dom` dependency and its orphaned lock entries were removed.
+
+The fast-CI dashboard job is responsible for reproducible dependency
+installation, security audit, Oxlint and TypeScript/Vite production build.
+The workflow persists a generated lockfile update only after the audit,
+lint and build steps pass.

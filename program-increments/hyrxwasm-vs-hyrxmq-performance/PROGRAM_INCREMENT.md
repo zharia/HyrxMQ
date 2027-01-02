@@ -182,3 +182,25 @@ differs. Source SHA is reported separately from host identity. Machine/runtime
 identity includes CPU, logical CPU count, architecture, kernel, governor,
 Python, Pika and RabbitMQ version/image. Exact numeric deltas are not asserted
 until the workflow completes.
+
+
+## Updated acceptance evidence — 2 January 2027
+
+The AMQP/TCP TLS certification issue is no longer an open defect. On source
+`675ba22d52782486e15a71037353e66e92ab6a04`, run #39 passed **10/10
+certification checks**: 1 KiB plaintext 10,790.0 msg/s; TLS 9,730.0 msg/s;
+TLS overhead **9.82%**; TLS/plaintext throughput ratio **0.9018**. The test
+uses server-authenticated TLS only for its disposable child process; the
+production mutual-TLS default remains unchanged. Evidence:
+https://github.com/zharia/HyrxMQ/actions/runs/53273903310
+
+Run #39 was cancelled during the independent one-hour soak. The older same-
+host result from that run is INCONCLUSIVE because it used baseline
+`844b86c6033c242de79135be67ecd2a3d2deddd0`, whose Docker TCP baseline cell
+failed at the broker's channel maximum. The baseline was corrected to
+`0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`, the immediate parent of the
+first optimisation commit `160166f`. Current benchmark code is overlaid into
+the historical worktree; a completed comparison and one-hour soak remain
+outstanding. Accordingly the PI retains **7/8 accepted milestones (87.5%)**;
+the final profile/stability milestone is not accepted until both measurements
+complete and are reviewed.
