@@ -9,6 +9,7 @@
 # drifted from the spec.
 
 from hyrx.amqp.constants import *
+from hyrx.amqp.constants import CONFIRM_ACK, CONFIRM_NACK
 
 
 from hyrx.testing import check
