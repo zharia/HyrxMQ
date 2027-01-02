@@ -42,7 +42,7 @@ Correct the defects and operational gaps recorded in the ownership/memory, routi
 | D5/D6: unknown tag returns empty snapshot and errors are inconsistent | Define error taxonomy; distinguish valid empty payload from missing delivery; migrate through compatibility wrappers |
 | D7: queue deletion discards pending/unacked messages despite drain documentation | Define deletion modes and explicit drain result; specify adapter mapping |
 | D8: consumer unregister may strand unacked messages | Verify current implementation; apply intended requeue policy with order and delivery-count tests |
-| D9: reject requeues to tail rather than AMQP-compatible near-head | Decide Core ordering separately from AMQP compatibility; do not silently rewrite FIFO semantics |
+| D9: reject requeues to tail rather than AMQP-compatible near-head | RESOLVED BY DECISION 0008: native Core uses a dedicated priority FIFO; exact-head tests and broker recovery qualification are mandatory before release |
 | D10: headers exchange is a stub | Specify all/any, typing and absent-header behaviour before enabling |
 | D11: durable flag is dead/discarded | Remove unsupported claim or define and implement a separate durability contract |
 | Implicit resource-limit outcomes | Define reject/backpressure/block policy per limit; preserve existing defaults until approved |
