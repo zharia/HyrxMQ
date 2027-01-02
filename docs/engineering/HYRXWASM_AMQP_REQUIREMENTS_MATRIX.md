@@ -80,13 +80,13 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 
 | Domain | Requirement | Status | Current implementation / evidence | Remaining acceptance work |
 |---|---|---|---|---|
-| Transport | Custom AMQP 0-9-1 WebSocket binding | EXISTS_NOT_AMQP_VERIFIED | Broker WSS listener and JS client negotiate `hyrx-amqp091`; live injected-TLS integration probe performs publish/get/ack through the real WSS listener | Real browser-to-live-WSS interoperability and deployment Origin policy |
+| Transport | Custom AMQP 0-9-1 WebSocket binding | EXISTS_NOT_AMQP_VERIFIED | Broker WSS listener and JS client negotiate `hyrx-amqp091`; live injected-TLS probe verifies TLS identity and WebSocket 101 upgrade; full AMQP handshake/publish/get/ack is pending nested-table codec requalification | Real browser-to-live-WSS interoperability and deployment Origin policy |
 | Transport | Arbitrary WebSocket message chunking | PARTIAL | JS parser tests split frames across messages and combine multiple frames in one message; WSS server accumulates payload bytes | Live server-side partial/multiple-message integration suite |
 | Transport | Heartbeats and close mapping | PARTIAL | AMQP heartbeat send/monitor; connection/channel close acknowledgement and scoped errors | Live timeout/close and TLS-loss qualification |
 | Transport | Per-channel asynchronous event dispatch | EXISTS_NOT_AMQP_VERIFIED | Separate per-channel event queues/predicates for Basic deliver/return/cancel/ack/nack | Additional async method classes and stress interleavings |
 | Conformance | Normative method/field vectors | PARTIAL | Source inventory, codec vectors, native/raw ABI/actual-WASM tests | Full obligation-by-obligation executable coverage |
 | Conformance | Broker differential suite | PARTIAL | Pinned RabbitMQ 4.3.5 Pika lifecycle reference baseline exists; it validates broker behaviour but is not yet an automated embedded-vs-RabbitMQ differential suite | Add and run semantic differential vectors for overlapping supported operations |
-| Conformance | Browser/WSS interoperability | PARTIAL | Live Node.js client completes a publish/get/ack round trip over injected-TLS WSS; Chromium/Firefox/WebKit embedded compatibility job exists | Join a real browser client to the live WSS listener and exercise the same workflow |
+| Conformance | Browser/WSS interoperability | PARTIAL | Live Node.js probe verifies TLS and WebSocket upgrade; AMQP handshake currently pending nested field-table fix requalification. Chromium/Firefox/WebKit embedded compatibility job exists | Join a real browser client to the live WSS listener and exercise the same workflow |
 
 ## Product boundary
 
@@ -108,3 +108,5 @@ Delivery semantics now include byte-based prefetch budgets at consumer/channel s
 Remote WebSocket exchange.bind/unbind methods are implemented. Non-empty queue declaration arguments and non-empty exchange-binding arguments remain unsupported in the embedded profile and fail closed. The exact current supported/excluded surface is defined in [HYRXWASM_AMQP_PROFILE.md](HYRXWASM_AMQP_PROFILE.md).
 
 Qualification remains outstanding for the full normative vector set, external broker differential matrix and real browser-to-live-WSS workflow. No blanket AMQP conformance claim is made.
+
+The live WSS probe found that the nested field-table decoder rejected the broker's `connection.start` server-properties table. The codec has been corrected and has an exact nested-table wire vector; do not count the live AMQP round trip as passing until the next CI run confirms it.
