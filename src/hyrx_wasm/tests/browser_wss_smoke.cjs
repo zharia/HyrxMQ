@@ -63,6 +63,8 @@ async function waitForHttp() {
       try {
         await client.connect();
         channel = await client.openChannel(1);
+        await channel.confirmSelect();
+        await channel.declareExchange(config.exchange, 'direct');
         await channel.declareQueue(config.queue, {
           exclusive: true,
           autoDelete: true
@@ -76,6 +78,7 @@ async function waitForHttp() {
           }
         });
         if (!published.sent) throw new Error('Basic.Publish was not sent');
+        await channel.waitForConfirm(published.sequence);
         const delivery = await channel.get(config.queue);
         if (!delivery) throw new Error('Basic.Get returned no message');
         if (new TextDecoder().decode(delivery.body) !== config.body) {
@@ -86,12 +89,26 @@ async function waitForHttp() {
         }
         channel.acknowledge(delivery.deliveryTag);
 
+        // Verify mandatory return content is delivered before the corresponding
+        // publisher confirmation and retains the original body.
+        const returnedBody = config.body + ':unroutable';
+        const returnedPublish = channel.publish(
+          config.exchange, 'no-binding', new TextEncoder().encode(returnedBody),
+          { mandatory: true }
+        );
+        await channel.waitForConfirm(returnedPublish.sequence);
+        const returned = await channel.nextReturn();
+        if (returned.replyCode !== 312 || new TextDecoder().decode(returned.body) !== returnedBody) {
+          throw new Error('Mandatory basic.return did not preserve reply/body');
+        }
+
         // Exercise the asynchronous consumer path and negotiated QoS over the
         // live browser socket, not merely the synchronous Basic.Get path.
         await channel.qos({ prefetchCount: 1, global: false });
         const consumerTag = await channel.consume(config.queue, { noAck: false });
         const consumedBody = config.body + ':consumer';
-        channel.publish('', config.queue, new TextEncoder().encode(consumedBody));
+        const consumerPublish = channel.publish('', config.queue, new TextEncoder().encode(consumedBody));
+        await channel.waitForConfirm(consumerPublish.sequence);
         const pushed = await channel.nextDelivery();
         if (pushed.consumerTag !== consumerTag) {
           throw new Error('Basic.Deliver consumer tag mismatch');
@@ -111,6 +128,7 @@ async function waitForHttp() {
         await channel.cancel(consumerTag);
 
         const deleted = await channel.deleteQueue(config.queue, { ifEmpty: true });
+        await channel.deleteExchange(config.exchange);
         await channel.close();
         channel = undefined;
         await client.close();
