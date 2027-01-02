@@ -215,7 +215,7 @@ resources:
 
 ## 8. Persistence and volatile operation
 
-The checked-in ConfigMap explicitly sets `HYRXMQ_STORAGE_MODE=disabled` and a dormant `HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq`, so broker state is volatile and a replacement pod starts empty. Persistence is supported but opt-in: configure `HYRXMQ_STORAGE_MODE=file` or `rust-wal` and mount a persistent volume at the configured path. The pod security context sets `fsGroup: 10001` so a suitably provisioned volume can be writable by the broker. `memory` mode provides an in-process journal without restart durability. The startup log records the effective mode. Do not claim recovery unless the selected backend and volume have passed the corresponding recovery qualification.
+The checked-in ConfigMap explicitly sets `HYRXMQ_STORAGE_MODE=disabled` and a dormant `HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq/broker.wal for `file`, or `/var/lib/hyrxmq/wal` for `rust-wal``, so broker state is volatile and a replacement pod starts empty. Persistence is supported but opt-in: configure `HYRXMQ_STORAGE_MODE=file` or `rust-wal` and mount a persistent volume at the configured path. The pod security context sets `fsGroup: 10001` so a suitably provisioned volume can be writable by the broker. `memory` mode provides an in-process journal without restart durability. The startup log records the effective mode. Do not claim recovery unless the selected backend and volume have passed the corresponding recovery qualification.
 
 ## 9. Scaling
 
