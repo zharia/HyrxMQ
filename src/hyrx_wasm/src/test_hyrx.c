@@ -245,12 +245,14 @@ static void test_engine_batch_publish(void) {
     ASSERT(e->messages_published == published_before);
     ASSERT(hyrx_engine_purge_queue(e, "batch-b") == 1);
 
-    // Fail every clone-allocation boundary. No destination may be mutated.
+    // Each of the two destination clones allocates one envelope; payload and
+    // properties are retained by reference. Fail both allocation boundaries.
     published_before = e->messages_published;
-    for (long fail_after = 0; fail_after < 10; fail_after++) {
+    for (long fail_after = 0; fail_after < 2; fail_after++) {
         hyrx_test_allocator_fail_after(fail_after);
-        ASSERT(hyrx_engine_publish_to_queues(e, msg, destinations, 2) == 0);
+        uint32_t result = hyrx_engine_publish_to_queues(e, msg, destinations, 2);
         hyrx_test_allocator_reset();
+        ASSERT(result == 0);
         ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "batch-a")]) == 0);
         ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "batch-b")]) == 0);
         ASSERT(e->messages_published == published_before);
@@ -896,9 +898,9 @@ static void test_wasm_abi_allocation_failure(void) {
     uint64_t live_consumer = hyrx_consume_with_prefetch("abi-alloc-queue", 1);
     ASSERT(live_consumer != 0);
 
-    // Message construction, property-buffer ownership and queue cloning allocate
-    // eight objects in total. Fail every raw-ABI allocation position.
-    for (long fail_after = 0; fail_after < 8; fail_after++) {
+    // Message construction, payload/property buffers and the single queue clone
+    // allocate six objects; the clone retains immutable buffers by reference.
+    for (long fail_after = 0; fail_after < 6; fail_after++) {
         ASSERT(hyrx_publish_to_queue_with_envelope(
             "baseline", payload, sizeof(payload), "abi-alloc-queue",
             0x1111111111111111ULL, headers, sizeof(headers), content_properties, sizeof(content_properties)
@@ -945,11 +947,11 @@ static void test_wasm_abi_allocation_failure(void) {
     }
     ASSERT(hyrx_unregister_consumer(live_consumer) == 1);
 
-    // Repeat through exchange routing with a live in-flight delivery.
-    // The content-property copy and every routed clone allocation must roll back.
+    // Repeat through exchange routing with a live in-flight delivery. The
+    // message/property buffers plus one routed envelope allocate six objects.
     live_consumer = hyrx_consume_with_prefetch("abi-alloc-queue", 1);
     ASSERT(live_consumer != 0);
-    for (long fail_after = 0; fail_after < 8; fail_after++) {
+    for (long fail_after = 0; fail_after < 6; fail_after++) {
         ASSERT(hyrx_publish_with_envelope(
             "alloc.route", payload, sizeof(payload), "abi-alloc-direct",
             0x2222222222222222ULL, headers, sizeof(headers), content_properties, sizeof(content_properties)
@@ -1260,8 +1262,8 @@ static void test_allocation_failure_rollback(void) {
     ASSERT(!hyrx_engine_has_exchange(e, "fault-exchange"));
     ASSERT(hyrx_engine_declare_exchange(e, "fault-exchange", HYRX_EXCHANGE_DIRECT));
 
-    // Fan-out publish must be atomic when any allocation in either message
-    // clone fails. Each clone allocates its message, buffer and payload.
+    // Fan-out publish must be atomic when either clone envelope allocation
+    // fails. Both clones retain the original immutable buffers by reference.
     ASSERT(hyrx_engine_declare_queue(e, "fanout-a"));
     ASSERT(hyrx_engine_declare_queue(e, "fanout-b"));
     ASSERT(hyrx_engine_declare_exchange(e, "fanout-fault", HYRX_EXCHANGE_FANOUT));
@@ -1274,10 +1276,11 @@ static void test_allocation_failure_rollback(void) {
     ASSERT(hyrx_message_set_header(message, "idempotency-key", "allocation-failure") == 0);
     const uint8_t message_properties[] = {0x00, 0x3c, 0x00, 0x00, 0x00, 0x00};
     ASSERT(hyrx_message_set_content_properties(message, message_properties, sizeof(message_properties)) == 0);
-    for (long fail_after = 0; fail_after < 8; fail_after++) {
+    for (long fail_after = 0; fail_after < 2; fail_after++) {
         hyrx_test_allocator_fail_after(fail_after);
-        ASSERT(hyrx_engine_publish(e, message, "fanout-fault") == 0);
+        uint32_t result = hyrx_engine_publish(e, message, "fanout-fault");
         hyrx_test_allocator_reset();
+        ASSERT(result == 0);
         ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "fanout-a")]) == 0);
         ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "fanout-b")]) == 0);
         ASSERT(e->messages_published == 0);
@@ -1290,10 +1293,11 @@ static void test_allocation_failure_rollback(void) {
     // when any allocation in the message clone fails.
     ASSERT(hyrx_engine_declare_queue(e, "single-fault"));
     uint64_t published_before_single = e->messages_published;
-    for (long fail_after = 0; fail_after < 4; fail_after++) {
+    for (long fail_after = 0; fail_after < 1; fail_after++) {
         hyrx_test_allocator_fail_after(fail_after);
-        ASSERT(hyrx_engine_publish_to_queue(e, message, "single-fault") == 0);
+        uint32_t result = hyrx_engine_publish_to_queue(e, message, "single-fault");
         hyrx_test_allocator_reset();
+        ASSERT(result == 0);
         ASSERT(hyrx_queue_total(e->queues[hyrx_engine_find_queue(e, "single-fault")]) == 0);
         ASSERT(e->messages_published == published_before_single);
     }
