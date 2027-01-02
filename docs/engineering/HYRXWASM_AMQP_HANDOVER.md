@@ -106,3 +106,17 @@ The embedded repeat measurements are 51,306 and 48,889 ops/s, with p95 0.035554 
 ### Remaining closure action
 
 The substantive implementation and release-qualification gates are now satisfied. The remaining action is a final fast-CI run on the documentation commit that records these results, so the final handover itself is covered by CI. Do not publish npm as part of this increment; `hyrx-wasm` 0.2.0 remains source-prepared and unpublished, with publication a separate release-owner action.
+
+
+## 2027-01-02 — PI-HW-AMQP-001 final closure
+
+The final documentation head `febb2e31c661cba3d488f11070cb18e7ece8ae23` passed [Hyrx fast CI #1166](https://github.com/zharia/HyrxMQ/actions/runs/53235128979), all four jobs successful. The final source and documentation checks are therefore green together.
+
+The final-head embedded sample measured 53,678 ops/s, p95 0.031285 ms/op, zero WASM linear-memory growth; WSS measured 2,242 round trips/s, p95 0.539201 ms/op. Both satisfy the documented provisional guardrails. The 250,000-cycle actual-WASM soak and bounded-memory exhaustion/recovery passed again.
+
+Independent final-head workflows also passed:
+- Multi-client interoperability #583.
+- Kubernetes lifecycle #481.
+- Restart/reconnect churn #471.
+
+**Disposition: PI-HW-AMQP-001 COMPLETE — 9/9 milestones (100%).** The declared Hyrx AMQP profile is implemented, dispositioned, tested and documented. This is not a claim of blanket AMQP 0-9-1 broker conformance. Embedded persistence, no-local, arbitrary argument-table and atomic transaction exclusions remain explicit. The `hyrx-wasm` 0.2.0 package is source-prepared but unpublished; npm publication remains a separate release-owner action.
