@@ -1,4 +1,4 @@
-> **Scope authority:** HyrxMQ is an in-memory broker. Persistence, durable messaging, WALs, disk storage, restart recovery, backup/restore and persistent volumes are explicitly outside product scope. They are not release gates. This document is subordinate to [the project mandate](PROJECT_MANDATE.md).
+> **Scope authority:** HyrxMQ is a complete broker with selectable persistence. Persistence defaults to disabled, but supported storage modes and their recovery guarantees are part of the product qualification. HyrxWASM embedded execution remains in-memory-only. This document is subordinate to [the project mandate](PROJECT_MANDATE.md).
 
 # HyrxMQ production release path
 
@@ -20,7 +20,7 @@ its exit evidence must be recorded and reviewed.
 1. **Correctness before optimisation.** In-memory delivery, acknowledgement,
    ordering, lifecycle and resource semantics outrank benchmark scores.
 2. **Fail closed.** Invalid protocol, security and runtime configuration must
-   be visible failures; no persistence or durability barrier is part of this contract.
+   be visible failures; persistence mode and durability barriers must be explicit, backend-specific and tested.
 3. **One golden path.** The supported production configuration must be
    reproducible from documented configuration, deployment artefacts and
    automated qualification.
