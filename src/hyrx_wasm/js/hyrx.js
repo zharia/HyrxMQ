@@ -139,7 +139,7 @@ export class HyrxEngine {
   purgeQueue(name) {
     return this._writeString(name, (ptr) => {
       const count = this._exports().hyrx_purge_queue(ptr);
-      if (count === 0xffffffff) throw new Error('Queue does not exist or could not be purged');
+      if (count < 0) throw new Error('Queue does not exist or could not be purged');
       return count;
     });
   }
