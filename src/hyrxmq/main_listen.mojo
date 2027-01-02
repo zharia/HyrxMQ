@@ -506,6 +506,7 @@ def _run_wss_maybe(var cfg: HyrxMQConfig, storage_mode: Int) raises -> Bool:
         "\"transport\":\"wss\",\"port\":" + String(wlistener.port())
         + ",\"storage_mode\":\"" + storage_label + "\""
         + ",\"journal_enabled\":" + journal_enabled_json
+        + ",\"journal_enabled\":" + journal_enabled_json
         + ",\"persistence_enabled\":" + storage_enabled_json,
         "process",
     )
@@ -532,8 +533,11 @@ def main() raises:
     var storage_mode = _resolve_storage_mode(cfg)
     var storage_label = cfg.storage_mode
     var storage_path = cfg.storage_path.copy()
+    var journal_enabled_json = "false"
     var storage_enabled_json = "false"
     if storage_mode != STORAGE_MODE_DISABLED():
+        journal_enabled_json = "true"
+    if storage_mode == STORAGE_MODE_FILE() or storage_mode == STORAGE_MODE_RUST_WAL():
         storage_enabled_json = "true"
     if tls_on:
         if not install_shutdown_signal_handler_exit():
@@ -569,6 +573,7 @@ def main() raises:
         emit_log(
             "INFO", "listener", "listener.started",
             "\"transport\":\"uds\",\"storage_mode\":\"" + storage_label + "\""
+            + ",\"journal_enabled\":" + journal_enabled_json
             + ",\"persistence_enabled\":" + storage_enabled_json,
             "process",
         )
