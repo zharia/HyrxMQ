@@ -130,6 +130,127 @@ try {
     embeddedHeaders,
     rabbitHeaders: { region: 'eu', format: 'json' }
   });
+
+  await compareScenario({
+    name: 'headers-any',
+    type: 'headers',
+    route: '',
+    bindings: [{
+      queue: `${prefix}.headers.any.q`,
+      pattern: '',
+      embeddedArguments: new Map([
+        ['x-match', field('longstr', 'any')],
+        ['region', field('longstr', 'eu')],
+        ['format', field('longstr', 'json')]
+      ]),
+      rabbitArguments: { 'x-match': 'any', region: 'eu', format: 'json' }
+    }],
+    embeddedHeaders: new Map([['format', field('longstr', 'json')]]),
+    rabbitHeaders: { format: 'json' }
+  });
+
+  {
+    const queue = `${prefix}.default.q`;
+    const payload = new TextEncoder().encode('default-exchange-payload');
+    embeddedChannel.declareQueue(queue);
+    await rabbitChannel.assertQueue(queue, { durable: false, exclusive: false, autoDelete: false });
+    assert.equal(embeddedChannel.publish('', queue, payload).routed, 1);
+    rabbitChannel.publish('', queue, Buffer.from(payload));
+    await rabbitChannel.waitForConfirms();
+    const embeddedDelivery = embeddedChannel.get(queue);
+    const rabbitDelivery = await rabbitChannel.get(queue, { noAck: false });
+    assert.ok(embeddedDelivery);
+    assert.ok(rabbitDelivery);
+    assert.deepEqual([...embeddedDelivery.body], [...rabbitDelivery.content]);
+    embeddedDelivery.acknowledge();
+    rabbitChannel.ack(rabbitDelivery);
+    assert.equal(embeddedChannel.deleteQueue(queue, { ifEmpty: true }).messageCount, 0);
+    assert.equal((await rabbitChannel.deleteQueue(queue, { ifEmpty: true })).messageCount, 0);
+    process.stdout.write('PASS default-exchange: queue-name routing\\n');
+  }
+
+  {
+    const queue = `${prefix}.properties.q`;
+    const payload = new TextEncoder().encode('all-basic-properties');
+    const headers = new Map([
+      ['attempt', field('uint8', 3)],
+      ['region', field('longstr', 'eu-west')]
+    ]);
+    const properties = {
+      contentType: 'application/json',
+      contentEncoding: 'utf-8',
+      headers,
+      deliveryMode: 2,
+      priority: 5,
+      correlationId: 'corr-17',
+      replyTo: 'reply.queue',
+      expiration: '60000',
+      messageId: 'msg-17',
+      timestamp: 1700000000,
+      type: 'invoice.created',
+      userId: 'hyrx-ci',
+      appId: 'hyrxwasm-differential',
+      clusterId: 'cluster-a'
+    };
+    embeddedChannel.declareQueue(queue);
+    await rabbitChannel.assertQueue(queue, { durable: false, exclusive: false, autoDelete: false });
+    embeddedChannel.publish('', queue, payload, { properties });
+    rabbitChannel.publish('', queue, Buffer.from(payload), {
+      ...properties, headers: { attempt: 3, region: 'eu-west' }
+    });
+    await rabbitChannel.waitForConfirms();
+    const embeddedDelivery = embeddedChannel.get(queue);
+    const rabbitDelivery = await rabbitChannel.get(queue, { noAck: false });
+    assert.ok(embeddedDelivery);
+    assert.ok(rabbitDelivery);
+    assert.deepEqual([...embeddedDelivery.body], [...rabbitDelivery.content]);
+    for (const key of ['contentType', 'contentEncoding', 'deliveryMode', 'priority', 'correlationId',
+      'replyTo', 'expiration', 'messageId', 'timestamp', 'type', 'userId', 'appId', 'clusterId']) {
+      assert.equal(embeddedDelivery.properties[key], rabbitDelivery.properties[key], key);
+    }
+    assert.equal(embeddedDelivery.properties.headers.get('attempt')?.value, rabbitDelivery.properties.headers.attempt);
+    assert.equal(embeddedDelivery.properties.headers.get('region')?.value, rabbitDelivery.properties.headers.region);
+    embeddedDelivery.acknowledge();
+    rabbitChannel.ack(rabbitDelivery);
+    await embeddedChannel.deleteQueue(queue, { ifEmpty: true });
+    await rabbitChannel.deleteQueue(queue, { ifEmpty: true });
+    process.stdout.write('PASS basic-properties: all 14 Basic properties\\n');
+  }
+
+  {
+    const exchange = `${prefix}.mandatory`;
+    const payload = new TextEncoder().encode('mandatory-return-payload');
+    embeddedChannel.declareExchange(exchange, 'direct');
+    await rabbitChannel.assertExchange(exchange, 'direct', { durable: false, autoDelete: false });
+    const embeddedResult = embeddedChannel.publish(exchange, 'no-binding', payload, { mandatory: true });
+    const rabbitReturnPromise = new Promise(resolve => rabbitChannel.once('return', resolve));
+    rabbitChannel.publish(exchange, 'no-binding', Buffer.from(payload), { mandatory: true });
+    await rabbitChannel.waitForConfirms();
+    const rabbitReturn = await rabbitReturnPromise;
+    assert.equal(embeddedResult.returned.replyCode, rabbitReturn.fields.replyCode);
+    assert.deepEqual([...embeddedResult.returned.body], [...rabbitReturn.content]);
+    await embeddedChannel.deleteExchange(exchange);
+    await rabbitChannel.deleteExchange(exchange);
+    process.stdout.write('PASS mandatory-return: reply code and body\\n');
+  }
+
+  {
+    const queue = `${prefix}.purge.q`;
+    embeddedChannel.declareQueue(queue);
+    await rabbitChannel.assertQueue(queue, { durable: false, exclusive: false, autoDelete: false });
+    for (let i = 0; i < 3; i++) {
+      embeddedChannel.publish('', queue, new Uint8Array([i]));
+      rabbitChannel.publish('', queue, Buffer.from([i]));
+    }
+    await rabbitChannel.waitForConfirms();
+    const embeddedPurged = embeddedChannel.purgeQueue(queue).messageCount;
+    const rabbitPurged = (await rabbitChannel.purgeQueue(queue)).messageCount;
+    assert.equal(embeddedPurged, rabbitPurged);
+    await embeddedChannel.deleteQueue(queue);
+    await rabbitChannel.deleteQueue(queue);
+    process.stdout.write(`PASS queue-purge: ${embeddedPurged} ready messages\\n`);
+  }
+
   process.stdout.write('HYRXWASM_RABBITMQ_DIFFERENTIAL=PASS\\n');
 } finally {
   try { await rabbitChannel.close(); } catch {}
