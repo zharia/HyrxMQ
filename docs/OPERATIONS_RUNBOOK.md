@@ -1,21 +1,20 @@
 # HyrxMQ operator runbook
 
-**Status:** operational procedure for the single-replica, volatile AMQP TCP
-deployment profile. This runbook does not confer production approval or
-capacity certification.
+**Status:** operational procedure for the single-replica AMQP TCP deployment profile. Persistence is disabled by default; disk-backed modes require an explicitly mounted writable path. This runbook does not confer production approval or capacity certification.
 
 ## 1. Product contract
 
-HyrxMQ is one independent broker process with volatile in-memory state.
-Queues, exchanges, messages, consumers and unacknowledged deliveries are lost
-when that process terminates or is replaced. There is no broker-state backup,
-restore, replication or restart recovery. Clients must redeclare topology and
-republish application state after a process replacement.
+HyrxMQ is one independent broker process with selectable persistence: `disabled`
+(default), `memory`, `file` and `rust-wal`. In disabled/memory modes,
+queues, exchanges, messages, consumers and unacknowledged deliveries are lost
+when that process terminates. File and Rust WAL modes recover journaled state
+from the configured path; backup/restore, replication and cross-node failover
+remain separate operational capabilities and are not implied by persistence.
 
 The container filesystem contract is documented separately in
-[CONTAINER_FILESYSTEM.md](CONTAINER_FILESYSTEM.md): read-only root filesystem,
-read-only configuration/secret inputs, stdout/stderr logs and no broker-state
-volume or writable scratch path.
+[CONTAINER_FILESYSTEM.md](CONTAINER_FILESYSTEM.md): the default profile uses a
+read-only root filesystem and no broker-state volume. Disk-backed modes require
+a writable volume mounted at `HYRXMQ_STORAGE_PATH` and owned by UID/GID 10001.
 
 The supported first-deployment shape is one Linux amd64 pod, one replica,
 AMQP TCP on 5672, SASL PLAIN authentication, and no in-process admin HTTP.
@@ -56,7 +55,7 @@ docker stop hyrxmq
 docker start hyrxmq
 ```
 
-A restart creates an empty broker. It does not restore messages or topology.
+A restart creates an empty broker in `disabled`/`memory` modes. In `file`/`rust-wal` modes, the broker replays journaled state from the configured path and mounted volume.
 
 ## 3. Kubernetes deployment
 
@@ -72,7 +71,9 @@ kubectl -n hyrxmq create secret generic hyrxmq-credentials \
 ```
 
 The checked-in WSS TLS Secret is optional and not part of the first-release
-AMQP-only profile. Do not place private keys in a ConfigMap.
+AMQP-only profile. Do not place private keys in a ConfigMap. The default
+ConfigMap explicitly selects `disabled`; to enable `file` or `rust-wal`, update
+the mode and mount a persistent volume at `/var/lib/hyrxmq`.
 
 Render the deployment against an actual, published immutable OCI digest:
 
