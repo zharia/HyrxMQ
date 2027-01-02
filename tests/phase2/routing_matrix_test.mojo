@@ -527,16 +527,19 @@ def test_reject_requeues_same_owned_message() raises:
     check(router.reject(cid, d1.value().delivery_tag()) == False,
           "reject of a resolved tag returns False (no double requeue)")
 
-    # REPORTED ordering deviation: the requeued message goes to the TAIL of
-    # the pending set, so 0xA2 is delivered first (RabbitMQ requeues near the
-    # head). delivery_count becomes 2 on the redelivered copy.
+    # AMQP requeue places the rejected delivery ahead of messages that were
+    # still ready. Its delivery counter advances and the original message is
+    # returned without copying or rebuilding its payload.
     var d2 = router.consume(cid)
-    check(router.read_payload(cid, d2.value().delivery_tag())[0] == 0xA2,
-          "requeued message goes to the TAIL (observed)")
+    check(router.read_payload(cid, d2.value().delivery_tag())[0] == 0xA1,
+          "requeued message is returned ahead of ready messages")
+    check(router.queue_redelivery(cid, d2.value().delivery_tag()),
+          "requeued message carries the redelivered flag")
     var d3 = router.consume(cid)
-    check(router.read_payload(cid, d3.value().delivery_tag())[0] == 0xA1,
-          "requeued message is redelivered last")
-    check(router.acknowledge(cid, d3.value().delivery_tag()), "ack the redelivered copy")
+    check(router.read_payload(cid, d3.value().delivery_tag())[0] == 0xA2,
+          "ready message follows the requeued delivery")
+    check(router.acknowledge(cid, d2.value().delivery_tag()), "ack the redelivered copy")
+    check(router.acknowledge(cid, d3.value().delivery_tag()), "ack the previously ready copy")
     _assert_empty(router, cid, "after requeue cycle")
 
 def test_failed_enqueue_rejects_atomic_fanout() raises:
