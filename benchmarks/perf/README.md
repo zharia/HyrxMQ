@@ -125,8 +125,10 @@ therefore the authoritative qualification candidate; a cancelled older run
 must not be reported as evidence for the current source. This policy prevents
 a long soak on an obsolete revision from blocking current acceptance.
 
-The performance-profile workflow captures the pre-optimisation source
-`844b86c6033c242de79135be67ecd2a3d2deddd0` on the same runner, reuses the
+The performance-profile workflow captures the immediate parent of the first
+HyrxWASM performance-optimisation commit (commit `160166f`) as its
+pre-optimisation source:
+`0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a` on the same runner, reuses the
 same RabbitMQ service and Pika runtime, and overlays the identical current
 benchmark harness, cell helper, UDS client, runner and rating code into the
 historical worktree. Only target broker source/build context differs. It

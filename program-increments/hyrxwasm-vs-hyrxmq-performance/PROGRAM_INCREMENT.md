@@ -4,7 +4,7 @@
 **Measured source:** `1702fad69325ca99a955b9e14a5a887494a5b03d` (HyrxWASM ABI 1.7, 43 exports).
 **Final performance profile:** [run #30](https://github.com/zharia/HyrxMQ/actions/runs/53254443396); [raw artifact](https://github.com/zharia/HyrxMQ/actions/runs/53254443396/artifacts/18452508107).
 **Final profile execution:** [run #30](https://github.com/zharia/HyrxMQ/actions/runs/53254443396), 21/21 steps passed. The earlier Docker-bridge EOF/readiness defect is resolved; all five broker matrix cells now pass with body verification.
-**Baseline source:** `844b86c6033c242de79135be67ecd2a3d2deddd0`.
+**Baseline source:** `0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`.
 **Execution:** `.github/workflows/performance-profile.yml`; raw evidence retained as a GitHub Actions artifact.
 
 ## Objective
@@ -173,8 +173,8 @@ certification `INCOMPLETE` and produce a non-zero exit. TLS startup output is
 retained in the certification results directory.
 
 The performance workflow now includes regression tests for certification and
-comparator semantics, then checks pre-optimisation source
-`844b86c6033c242de79135be67ecd2a3d2deddd0` on the same runner and against
+comparator semantics, then checks the immediate parent of the first HyrxWASM performance-optimisation
+commit (`160166f`), source `0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a` on the same runner and against
 the same RabbitMQ/Pika runtime as the current source. It overlays the exact
 same current benchmark harness, cell helper, UDS client, runner and rating
 code into the historical worktree; only target broker source/build context

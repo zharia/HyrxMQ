@@ -142,7 +142,7 @@ jobs:
           BENCH_CELLS: "rabbit-tcp,hyrx-tcp-docker,hyrx-tcp-hostnet,hyrx-tcp-native,hyrx-uds"
         run: |
           set -euo pipefail
-          baseline_sha=844b86c6033c242de79135be67ecd2a3d2deddd0
+          baseline_sha=0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a
           baseline_dir=/tmp/hyrxmq-pre-optimisation
           cleanup_baseline() {
             git worktree remove --force "$baseline_dir" 2>/dev/null || true

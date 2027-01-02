@@ -191,8 +191,9 @@ A missing required check now produces `INCOMPLETE`, and the certification
 command exits non-zero for every result other than a full `PASS`. TLS startup
 child logs are retained as `results/tls-startup-*.log`. Automated tests cover
 the test-only TLS policy, fail-closed verdict and persistent startup log.
-The profile workflow also captures pre-optimisation source
-`844b86c6033c242de79135be67ecd2a3d2deddd0` and compares it with current
+The profile workflow also captures the immediate parent of the first
+HyrxWASM performance-optimisation commit (commit `160166f`), source
+`0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a` and compares it with current
 source on the same host and RabbitMQ/Pika runtime. It overlays identical
 current benchmark harness, cell helper, UDS client, runner and rating code
 into the historical worktree; only target broker source/build context differs.
