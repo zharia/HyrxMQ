@@ -6,7 +6,7 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 const PROPERTY_ORDER = [
   'contentType', 'contentEncoding', 'headers', 'deliveryMode', 'priority',
   'correlationId', 'replyTo', 'expiration', 'messageId', 'timestamp',
-  'type', 'userId', 'appId', 'clusterId'
+  'type', 'userId', 'appId', 'reserved'
 ];
 const PROPERTY_BITS = Object.freeze(Object.fromEntries(
   PROPERTY_ORDER.map((name, index) => [name, 1 << (15 - index)])
