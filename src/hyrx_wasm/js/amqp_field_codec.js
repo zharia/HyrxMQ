@@ -150,7 +150,16 @@ export function decodeFieldTable(input) {
 /** Encode an AMQP field array (uint32 byte length followed by typed values). */
 export function encodeFieldArray(values) {
   if (!Array.isArray(values)) throw new TypeError('field array requires an array');
-  const body = new Writer(); for (const item of values) encodeValue(body, item);
+  const body = new Writer();
+  for (const item of values) {
+    if (!item || typeof item.type !== 'string' || !Object.hasOwn(item, 'value')) {
+      throw new TypeError('field array entries must be typed AMQP field values');
+    }
+    // Field tables pass through fieldTable(), which canonicalises every value.
+    // Arrays need the same range/type validation before DataView can silently
+    // coerce an out-of-range JavaScript number into a narrower wire integer.
+    encodeValue(body, field(item.type, item.value));
+  }
   const out = new Writer(); out.longstr(body.result()); return out.result();
 }
 

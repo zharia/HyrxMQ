@@ -5,6 +5,11 @@ import { encodeFieldTable, decodeFieldTable, encodeFieldArray, decodeFieldArray 
 
 test('field-table wire codec round-trips AMQP scalar and compound types', () => {
   const source = fieldTable({
+    signedByte: field('int8', -128),
+    unsignedByte: field('uint8', 255),
+    unsignedShort: field('uint16', 65535),
+    signedLong: field('int64', -(1n << 63n)),
+    singlePrecision: field('float32', 1.25),
     signed: field('int32', -2147483648),
     shortSigned: field('int16', -32768),
     unsigned: field('uint32', 0xffffffff),
@@ -19,6 +24,11 @@ test('field-table wire codec round-trips AMQP scalar and compound types', () => 
     nested: field('table', fieldTable({ ok: field('bool', true) }))
   });
   const decoded = decodeFieldTable(encodeFieldTable(source));
+  assert.equal(decoded.get('signedByte').value, -128);
+  assert.equal(decoded.get('unsignedByte').value, 255);
+  assert.equal(decoded.get('unsignedShort').value, 65535);
+  assert.equal(decoded.get('signedLong').value, -(1n << 63n));
+  assert.equal(decoded.get('singlePrecision').value, 1.25);
   assert.equal(decoded.get('signed').value, -2147483648);
   assert.equal(decoded.get('shortSigned').value, -32768);
   assert.equal(decoded.get('unsigned').value, 0xffffffff);
@@ -62,6 +72,16 @@ test('field arrays round-trip and reject unknown or malformed types', () => {
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 3, 1, 97, 0xff])), /Unknown AMQP field type/);
   assert.throws(() => decodeFieldTable(new Uint8Array([0, 0, 0, 6, 1, 120, 83, 0, 0, 0])), /Truncated/);
   assert.equal(decodeFieldTable(new Uint8Array([0, 0, 0, 10, 7, 98, 97, 100, 45, 107, 101, 121, 116, 1])).get('bad-key').value, true);
+});
+
+
+test('field-array encoding validates types and integer ranges before wire coercion', () => {
+  assert.throws(() => encodeFieldArray([{ type: 'uint8', value: 256 }]), RangeError);
+  assert.throws(() => encodeFieldArray([{ type: 'int8', value: 1.5 }]), RangeError);
+  assert.throws(() => encodeFieldArray([{ type: 'bool', value: 1 }]), TypeError);
+  assert.throws(() => encodeFieldArray([{ type: 'unknown', value: 1 }]), TypeError);
+  assert.throws(() => encodeFieldArray([{ type: 'uint8' }]), TypeError);
+  assert.throws(() => encodeFieldArray([{ type: 'array', value: [{ type: 'uint16', value: 65536 }] }]), RangeError);
 });
 
 test('RabbitMQ field tags use signed short s, signed long l, and long-string S', () => {

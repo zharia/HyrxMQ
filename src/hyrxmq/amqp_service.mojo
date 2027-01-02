@@ -334,11 +334,11 @@ def BASIC_PUBLISH_BIT_MANDATORY() -> UInt8:
 # queue.delete bit-packed flags (one octet), low-first in spec order:
 # if-empty=1, if-unused=2, no-wait=4.
 def QUEUE_DELETE_BIT_EMPTY() -> UInt8:
-    return 1
+    return 2
 
 
 def QUEUE_DELETE_BIT_UNUSED() -> UInt8:
-    return 2
+    return 1
 
 
 def QUEUE_DELETE_BIT_NO_WAIT() -> UInt8:
@@ -3061,7 +3061,7 @@ struct AMQPService:
         # ---- queue.delete (50,40) ----
         if mid == QUEUE_DELETE():
             # Spec args: reserved-1(short) + queue(shortstr) + bits
-            # [if-empty=1, if-unused=2, no-wait=4]. queue.delete-ok (50,41):
+            # [if-unused=1, if-empty=2, no-wait=4]. queue.delete-ok (50,41):
             # message-count (long) = REMOVED messages (ready + unacked).
             # Consumers registered on the queue are unregistered by
             # the router (their unacked are deleted with the queue; there is
