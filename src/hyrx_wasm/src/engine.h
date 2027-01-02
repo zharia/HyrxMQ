@@ -14,6 +14,194 @@
 #define HYRX_ENGINE_MAX_EXCHANGES 256
 #define HYRX_ENGINE_MAX_CONSUMERS 1024
 #define HYRX_ENGINE_MAX_NAME 128
+#define HYRX_ENGINE_QUEUE_INDEX_CAPACITY 512
+#define HYRX_ENGINE_EXCHANGE_INDEX_CAPACITY 512
+#define HYRX_ENGINE_CONSUMER_INDEX_CAPACITY 2048
+#define HYRX_ENGINE_INDEX_TOMBSTONE UINT32_MAX
+
+typedef struct {
+    const char *name; // points into the owned queue/exchange object
+    uint32_t index_plus_one; // 0 = empty; UINT32_MAX = tombstone
+} hyrx_engine_name_index_t;
+
+typedef struct {
+    uint64_t id;
+    uint32_t index_plus_one; // 0 = empty; UINT32_MAX = tombstone
+} hyrx_engine_id_index_t;
+
+static inline uint32_t hyrx_engine_hash_name(const char *name) {
+    uint32_t hash = 2166136261u;
+    if (!name) return hash;
+    for (const unsigned char *p = (const unsigned char *)name; *p; p++) {
+        hash ^= *p;
+        hash *= 16777619u;
+    }
+    return hash;
+}
+
+static inline uint32_t hyrx_engine_hash_id(uint64_t id) {
+    id ^= id >> 30;
+    id *= 0xbf58476d1ce4e5b9ULL;
+    id ^= id >> 27;
+    id *= 0x94d049bb133111ebULL;
+    id ^= id >> 31;
+    return (uint32_t)id;
+}
+
+static inline int hyrx_engine_name_index_find(
+    const hyrx_engine_name_index_t *table, uint32_t capacity, const char *name
+) {
+    if (!table || !capacity || !name) return -1;
+    uint32_t mask = capacity - 1;
+    uint32_t slot = hyrx_engine_hash_name(name) & mask;
+    for (uint32_t probe = 0; probe < capacity; probe++) {
+        const hyrx_engine_name_index_t *entry = &table[slot];
+        if (entry->index_plus_one == 0) return -1;
+        if (entry->index_plus_one != HYRX_ENGINE_INDEX_TOMBSTONE &&
+            strcmp(entry->name, name) == 0) return (int)(entry->index_plus_one - 1);
+        slot = (slot + 1) & mask;
+    }
+    return -1;
+}
+
+static inline int hyrx_engine_name_index_insert(
+    hyrx_engine_name_index_t *table, uint32_t capacity, const char *name, uint32_t index
+) {
+    if (!table || !capacity || !name || index >= HYRX_ENGINE_INDEX_TOMBSTONE - 1) return 0;
+    uint32_t mask = capacity - 1;
+    uint32_t slot = hyrx_engine_hash_name(name) & mask;
+    uint32_t tombstone = UINT32_MAX;
+    for (uint32_t probe = 0; probe < capacity; probe++) {
+        hyrx_engine_name_index_t *entry = &table[slot];
+        if (entry->index_plus_one == HYRX_ENGINE_INDEX_TOMBSTONE && tombstone == UINT32_MAX) tombstone = slot;
+        if (entry->index_plus_one == 0) {
+            if (tombstone != UINT32_MAX) entry = &table[tombstone];
+            entry->name = name;
+            entry->index_plus_one = index + 1;
+            return 1;
+        }
+        if (entry->index_plus_one != HYRX_ENGINE_INDEX_TOMBSTONE && strcmp(entry->name, name) == 0) return 0;
+        slot = (slot + 1) & mask;
+    }
+    if (tombstone != UINT32_MAX) {
+        hyrx_engine_name_index_t *entry = &table[tombstone];
+        entry->name = name;
+        entry->index_plus_one = index + 1;
+        return 1;
+    }
+    return 0;
+}
+
+static inline void hyrx_engine_name_index_remove(
+    hyrx_engine_name_index_t *table, uint32_t capacity, const char *name
+) {
+    if (!table || !capacity || !name) return;
+    uint32_t mask = capacity - 1;
+    uint32_t slot = hyrx_engine_hash_name(name) & mask;
+    for (uint32_t probe = 0; probe < capacity; probe++) {
+        hyrx_engine_name_index_t *entry = &table[slot];
+        if (entry->index_plus_one == 0) return;
+        if (entry->index_plus_one != HYRX_ENGINE_INDEX_TOMBSTONE && strcmp(entry->name, name) == 0) {
+            entry->index_plus_one = HYRX_ENGINE_INDEX_TOMBSTONE;
+            return;
+        }
+        slot = (slot + 1) & mask;
+    }
+}
+
+static inline void hyrx_engine_name_index_update(
+    hyrx_engine_name_index_t *table, uint32_t capacity, const char *name, uint32_t index
+) {
+    if (!table || !capacity || !name) return;
+    uint32_t mask = capacity - 1;
+    uint32_t slot = hyrx_engine_hash_name(name) & mask;
+    for (uint32_t probe = 0; probe < capacity; probe++) {
+        hyrx_engine_name_index_t *entry = &table[slot];
+        if (entry->index_plus_one == 0) return;
+        if (entry->index_plus_one != HYRX_ENGINE_INDEX_TOMBSTONE && strcmp(entry->name, name) == 0) {
+            entry->index_plus_one = index + 1;
+            return;
+        }
+        slot = (slot + 1) & mask;
+    }
+}
+
+static inline int hyrx_engine_id_index_find(
+    const hyrx_engine_id_index_t *table, uint32_t capacity, uint64_t id
+) {
+    if (!table || !capacity || id == 0) return -1;
+    uint32_t mask = capacity - 1;
+    uint32_t slot = hyrx_engine_hash_id(id) & mask;
+    for (uint32_t probe = 0; probe < capacity; probe++) {
+        const hyrx_engine_id_index_t *entry = &table[slot];
+        if (entry->index_plus_one == 0) return -1;
+        if (entry->index_plus_one != HYRX_ENGINE_INDEX_TOMBSTONE && entry->id == id)
+            return (int)(entry->index_plus_one - 1);
+        slot = (slot + 1) & mask;
+    }
+    return -1;
+}
+
+static inline int hyrx_engine_id_index_insert(
+    hyrx_engine_id_index_t *table, uint32_t capacity, uint64_t id, uint32_t index
+) {
+    if (!table || !capacity || id == 0 || index >= HYRX_ENGINE_INDEX_TOMBSTONE - 1) return 0;
+    uint32_t mask = capacity - 1;
+    uint32_t slot = hyrx_engine_hash_id(id) & mask;
+    uint32_t tombstone = UINT32_MAX;
+    for (uint32_t probe = 0; probe < capacity; probe++) {
+        hyrx_engine_id_index_t *entry = &table[slot];
+        if (entry->index_plus_one == HYRX_ENGINE_INDEX_TOMBSTONE && tombstone == UINT32_MAX) tombstone = slot;
+        if (entry->index_plus_one == 0) {
+            if (tombstone != UINT32_MAX) entry = &table[tombstone];
+            entry->id = id;
+            entry->index_plus_one = index + 1;
+            return 1;
+        }
+        if (entry->index_plus_one != HYRX_ENGINE_INDEX_TOMBSTONE && entry->id == id) return 0;
+        slot = (slot + 1) & mask;
+    }
+    if (tombstone != UINT32_MAX) {
+        table[tombstone].id = id;
+        table[tombstone].index_plus_one = index + 1;
+        return 1;
+    }
+    return 0;
+}
+
+static inline void hyrx_engine_id_index_remove(
+    hyrx_engine_id_index_t *table, uint32_t capacity, uint64_t id
+) {
+    if (!table || !capacity || id == 0) return;
+    uint32_t mask = capacity - 1;
+    uint32_t slot = hyrx_engine_hash_id(id) & mask;
+    for (uint32_t probe = 0; probe < capacity; probe++) {
+        hyrx_engine_id_index_t *entry = &table[slot];
+        if (entry->index_plus_one == 0) return;
+        if (entry->index_plus_one != HYRX_ENGINE_INDEX_TOMBSTONE && entry->id == id) {
+            entry->index_plus_one = HYRX_ENGINE_INDEX_TOMBSTONE;
+            return;
+        }
+        slot = (slot + 1) & mask;
+    }
+}
+
+static inline void hyrx_engine_id_index_update(
+    hyrx_engine_id_index_t *table, uint32_t capacity, uint64_t id, uint32_t index
+) {
+    if (!table || !capacity || id == 0) return;
+    uint32_t mask = capacity - 1;
+    uint32_t slot = hyrx_engine_hash_id(id) & mask;
+    for (uint32_t probe = 0; probe < capacity; probe++) {
+        hyrx_engine_id_index_t *entry = &table[slot];
+        if (entry->index_plus_one == 0) return;
+        if (entry->index_plus_one != HYRX_ENGINE_INDEX_TOMBSTONE && entry->id == id) {
+            entry->index_plus_one = index + 1;
+            return;
+        }
+        slot = (slot + 1) & mask;
+    }
+}
 
 typedef struct {
     uint64_t id;
@@ -34,12 +222,15 @@ typedef struct {
 typedef struct {
     hyrx_queue_t *queues[HYRX_ENGINE_MAX_QUEUES];
     uint32_t queue_count;
+    hyrx_engine_name_index_t queue_index[HYRX_ENGINE_QUEUE_INDEX_CAPACITY];
 
     hyrx_exchange_t *exchanges[HYRX_ENGINE_MAX_EXCHANGES];
     uint32_t exchange_count;
+    hyrx_engine_name_index_t exchange_index[HYRX_ENGINE_EXCHANGE_INDEX_CAPACITY];
 
     hyrx_consumer_t consumers[HYRX_ENGINE_MAX_CONSUMERS];
     uint32_t consumer_count;
+    hyrx_engine_id_index_t consumer_index[HYRX_ENGINE_CONSUMER_INDEX_CAPACITY];
     uint64_t next_consumer_id;
 
     hyrx_pool_t *pool;
@@ -58,26 +249,23 @@ static inline void hyrx_engine_destroy(hyrx_engine_t *e);
 
 static inline int hyrx_engine_find_exchange(const hyrx_engine_t *e, const char *name) {
     if (!e || !name) return -1;
-    for (uint32_t i = 0; i < e->exchange_count; i++) {
-        if (strcmp(e->exchanges[i]->name, name) == 0) return (int)i;
-    }
-    return -1;
+    int index = hyrx_engine_name_index_find(e->exchange_index, HYRX_ENGINE_EXCHANGE_INDEX_CAPACITY, name);
+    if (index < 0 || (uint32_t)index >= e->exchange_count) return -1;
+    return strcmp(e->exchanges[index]->name, name) == 0 ? index : -1;
 }
 
 static inline int hyrx_engine_find_queue(const hyrx_engine_t *e, const char *name) {
     if (!e || !name) return -1;
-    for (uint32_t i = 0; i < e->queue_count; i++) {
-        if (strcmp(e->queues[i]->name, name) == 0) return (int)i;
-    }
-    return -1;
+    int index = hyrx_engine_name_index_find(e->queue_index, HYRX_ENGINE_QUEUE_INDEX_CAPACITY, name);
+    if (index < 0 || (uint32_t)index >= e->queue_count) return -1;
+    return strcmp(e->queues[index]->name, name) == 0 ? index : -1;
 }
 
 static inline int hyrx_engine_find_consumer(const hyrx_engine_t *e, uint64_t consumer_id) {
     if (!e || consumer_id == 0) return -1;
-    for (uint32_t i = 0; i < e->consumer_count; i++) {
-        if (e->consumers[i].id == consumer_id) return (int)i;
-    }
-    return -1;
+    int index = hyrx_engine_id_index_find(e->consumer_index, HYRX_ENGINE_CONSUMER_INDEX_CAPACITY, consumer_id);
+    if (index < 0 || (uint32_t)index >= e->consumer_count) return -1;
+    return e->consumers[index].id == consumer_id ? index : -1;
 }
 
 // ---- Topology ----
@@ -88,6 +276,11 @@ static inline int hyrx_engine_declare_exchange(hyrx_engine_t *e, const char *nam
     if (hyrx_engine_find_exchange(e, name) >= 0) return 0;
     hyrx_exchange_t *exchange = hyrx_exchange_create(name, type);
     if (!exchange) return 0;
+    uint32_t index = e->exchange_count;
+    if (!hyrx_engine_name_index_insert(e->exchange_index, HYRX_ENGINE_EXCHANGE_INDEX_CAPACITY, exchange->name, index)) {
+        hyrx_exchange_destroy(exchange);
+        return 0;
+    }
     e->exchanges[e->exchange_count++] = exchange;
     return 1;
 }
@@ -97,6 +290,11 @@ static inline int hyrx_engine_declare_queue(hyrx_engine_t *e, const char *name) 
     if (hyrx_engine_find_queue(e, name) >= 0) return 0;
     hyrx_queue_t *queue = hyrx_queue_create(name, e->default_queue_capacity);
     if (!queue) return 0;
+    uint32_t index = e->queue_count;
+    if (!hyrx_engine_name_index_insert(e->queue_index, HYRX_ENGINE_QUEUE_INDEX_CAPACITY, queue->name, index)) {
+        hyrx_queue_destroy(queue);
+        return 0;
+    }
     e->queues[e->queue_count++] = queue;
     return 1;
 }
@@ -149,18 +347,25 @@ static inline int hyrx_engine_delete_queue(hyrx_engine_t *e, const char *name) {
     uint32_t consumer = 0;
     while (consumer < e->consumer_count) {
         if (strcmp(e->consumers[consumer].queue_name, name) == 0) {
+            uint64_t removed_id = e->consumers[consumer].id;
+            hyrx_engine_id_index_remove(e->consumer_index, HYRX_ENGINE_CONSUMER_INDEX_CAPACITY, removed_id);
             for (uint32_t j = consumer; j < e->consumer_count - 1; j++) {
                 e->consumers[j] = e->consumers[j + 1];
+                hyrx_engine_id_index_update(e->consumer_index, HYRX_ENGINE_CONSUMER_INDEX_CAPACITY,
+                    e->consumers[j].id, j);
             }
             e->consumer_count--;
+            e->consumers[e->consumer_count] = (hyrx_consumer_t){0};
         } else {
             consumer++;
         }
     }
 
+    hyrx_engine_name_index_remove(e->queue_index, HYRX_ENGINE_QUEUE_INDEX_CAPACITY, name);
     hyrx_queue_destroy(e->queues[idx]);
     for (uint32_t i = (uint32_t)idx; i < e->queue_count - 1; i++) {
         e->queues[i] = e->queues[i + 1];
+        hyrx_engine_name_index_update(e->queue_index, HYRX_ENGINE_QUEUE_INDEX_CAPACITY, e->queues[i]->name, i);
     }
     e->queue_count--;
     e->queues[e->queue_count] = NULL;
@@ -171,9 +376,11 @@ static inline int hyrx_engine_delete_exchange(hyrx_engine_t *e, const char *name
     if (!e || !name) return -1;
     int idx = hyrx_engine_find_exchange(e, name);
     if (idx < 0) return -1;
+    hyrx_engine_name_index_remove(e->exchange_index, HYRX_ENGINE_EXCHANGE_INDEX_CAPACITY, name);
     hyrx_exchange_destroy(e->exchanges[idx]);
     for (uint32_t i = (uint32_t)idx; i < e->exchange_count - 1; i++) {
         e->exchanges[i] = e->exchanges[i + 1];
+        hyrx_engine_name_index_update(e->exchange_index, HYRX_ENGINE_EXCHANGE_INDEX_CAPACITY, e->exchanges[i]->name, i);
     }
     e->exchange_count--;
     e->exchanges[e->exchange_count] = NULL;
@@ -352,11 +559,18 @@ static inline uint64_t hyrx_engine_consume(hyrx_engine_t *e, const char *queue_n
     if (!e || e->consumer_count >= HYRX_ENGINE_MAX_CONSUMERS || e->next_consumer_id == 0) return 0;
     if (hyrx_engine_find_queue(e, queue_name) < 0) return 0;
 
-    hyrx_consumer_t *c = &e->consumers[e->consumer_count++];
-    c->id = e->next_consumer_id++;
+    uint32_t index = e->consumer_count;
+    hyrx_consumer_t *c = &e->consumers[index];
+    c->id = e->next_consumer_id;
     strncpy(c->queue_name, queue_name, sizeof(c->queue_name) - 1);
     c->prefetch = 256;
     c->outstanding = 0;
+    if (!hyrx_engine_id_index_insert(e->consumer_index, HYRX_ENGINE_CONSUMER_INDEX_CAPACITY, c->id, index)) {
+        *c = (hyrx_consumer_t){0};
+        return 0;
+    }
+    e->consumer_count++;
+    e->next_consumer_id++;
     return c->id;
 }
 
@@ -439,10 +653,14 @@ static inline int hyrx_engine_unregister_consumer(hyrx_engine_t *e, uint64_t con
     if (c_idx < 0) return 0;
     int q_idx = hyrx_engine_find_queue(e, e->consumers[c_idx].queue_name);
     if (q_idx >= 0) hyrx_queue_requeue_consumer(e->queues[q_idx], consumer_id);
+    hyrx_engine_id_index_remove(e->consumer_index, HYRX_ENGINE_CONSUMER_INDEX_CAPACITY, consumer_id);
     for (uint32_t i = (uint32_t)c_idx; i < e->consumer_count - 1; i++) {
         e->consumers[i] = e->consumers[i + 1];
+        hyrx_engine_id_index_update(e->consumer_index, HYRX_ENGINE_CONSUMER_INDEX_CAPACITY,
+            e->consumers[i].id, i);
     }
     e->consumer_count--;
+    e->consumers[e->consumer_count] = (hyrx_consumer_t){0};
     return 1;
 }
 

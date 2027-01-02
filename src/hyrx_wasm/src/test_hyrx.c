@@ -204,6 +204,45 @@ static void test_queue(void) {
     ASSERT(hyrx_queue_total(q) == 0);
     ASSERT(hyrx_queue_find_unacked(q, tag3) < 0);
 
+    // Delivery-tag index: single settlement swap-removes one entry and
+    // updates the moved entry's index without shifting the rest of the array.
+    hyrx_queue_t *indexed = hyrx_queue_create("indexed-q", 16);
+    ASSERT(indexed != NULL);
+    for (uint32_t i = 0; i < 4; i++) {
+        char body[2] = {(char)('a' + i), 0};
+        ASSERT(hyrx_queue_enqueue(indexed, hyrx_message_create("idx", (const uint8_t *)body, 1)));
+    }
+    uint64_t idx_tag1 = hyrx_queue_dequeue_for_consumer(indexed, 11);
+    uint64_t idx_tag2 = hyrx_queue_dequeue_for_consumer(indexed, 22);
+    uint64_t idx_tag3 = hyrx_queue_dequeue_for_consumer(indexed, 11);
+    uint64_t idx_tag4 = hyrx_queue_dequeue_for_consumer(indexed, 22);
+    ASSERT(idx_tag1 == 1 && idx_tag2 == 2 && idx_tag3 == 3 && idx_tag4 == 4);
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag1) == 0);
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag2) == 1);
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag3) == 2);
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag4) == 3);
+    ASSERT(hyrx_queue_acknowledge_for_consumer(indexed, idx_tag2, 22));
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag1) == 0);
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag2) < 0);
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag3) == 1);
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag4) == 2);
+    ASSERT(hyrx_queue_acknowledge_for_consumer(indexed, idx_tag1, 11));
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag3) == 0);
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag4) == 1);
+    ASSERT(hyrx_queue_requeue_consumer(indexed, 11) == 1);
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag4) == 0);
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag3) < 0);
+    ASSERT(hyrx_queue_depth(indexed) == 1);
+    // Requeue preserves delivery order and owner indexes for the other consumer.
+    uint64_t redelivery = hyrx_queue_dequeue(indexed);
+    ASSERT(redelivery == 5);
+    ASSERT(hyrx_queue_find_unacked(indexed, idx_tag4) == 0);
+    ASSERT(hyrx_queue_find_unacked(indexed, redelivery) == 1);
+    ASSERT(hyrx_queue_acknowledge_for_consumer(indexed, idx_tag4, 22));
+    ASSERT(hyrx_queue_acknowledge(indexed, redelivery));
+    ASSERT(indexed->unacked_count == 0);
+    hyrx_queue_destroy(indexed);
+
     hyrx_queue_destroy(q);
 
     // Exhaustion must not wrap the valid delivery-tag range through zero.
@@ -263,6 +302,59 @@ static void test_engine_batch_publish(void) {
     hyrx_message_destroy(msg);
     hyrx_engine_destroy(e);
     hyrx_test_allocator_reset();
+    PASS();
+}
+
+static void test_engine_indexes(void) {
+    TEST("engine: bounded name and consumer hash indexes survive deletion/reuse");
+    hyrx_engine_t *e = hyrx_engine_create();
+    ASSERT(e != NULL);
+    char queues[20][32];
+    char exchanges[20][32];
+    uint64_t consumers[20] = {0};
+
+    for (uint32_t i = 0; i < 20; i++) {
+        snprintf(queues[i], sizeof(queues[i]), "index-queue-%02u", i);
+        snprintf(exchanges[i], sizeof(exchanges[i]), "index-exchange-%02u", i);
+        ASSERT(hyrx_engine_declare_queue(e, queues[i]));
+        ASSERT(hyrx_engine_declare_exchange(e, exchanges[i], HYRX_EXCHANGE_DIRECT));
+        consumers[i] = hyrx_engine_consume(e, queues[i]);
+        ASSERT(consumers[i] != 0);
+        ASSERT(hyrx_engine_find_queue(e, queues[i]) == (int)i);
+        ASSERT(hyrx_engine_find_exchange(e, exchanges[i]) == (int)(i + 2));
+        ASSERT(hyrx_engine_find_consumer(e, consumers[i]) == (int)i);
+    }
+
+    // Deleting a middle queue removes its consumers and repairs every shifted index.
+    ASSERT(hyrx_engine_delete_queue(e, queues[7]) == 0);
+    ASSERT(hyrx_engine_find_queue(e, queues[7]) < 0);
+    ASSERT(hyrx_engine_find_consumer(e, consumers[7]) < 0);
+    for (uint32_t i = 8; i < 20; i++) {
+        ASSERT(hyrx_engine_find_queue(e, queues[i]) == (int)(i - 1));
+        ASSERT(hyrx_engine_find_consumer(e, consumers[i]) == (int)(i - 1));
+    }
+
+    // Explicit consumer removal repairs the consumer map after stable compaction.
+    ASSERT(hyrx_engine_unregister_consumer(e, consumers[2]));
+    ASSERT(hyrx_engine_find_consumer(e, consumers[2]) < 0);
+    for (uint32_t i = 3; i < 20; i++) {
+        if (i == 7) continue;
+        uint32_t expected = i - 1 - (i > 7 ? 1 : 0);
+        ASSERT(hyrx_engine_find_consumer(e, consumers[i]) == (int)expected);
+    }
+
+    // Exchange deletion and same-name reuse must not leave stale hash entries.
+    ASSERT(hyrx_engine_delete_exchange(e, exchanges[6]) == 0);
+    ASSERT(hyrx_engine_find_exchange(e, exchanges[6]) < 0);
+    for (uint32_t i = 7; i < 20; i++) {
+        ASSERT(hyrx_engine_find_exchange(e, exchanges[i]) == (int)(i + 1));
+    }
+    ASSERT(hyrx_engine_declare_queue(e, queues[7]));
+    ASSERT(hyrx_engine_find_queue(e, queues[7]) == 19);
+    ASSERT(hyrx_engine_declare_exchange(e, exchanges[6], HYRX_EXCHANGE_DIRECT));
+    ASSERT(hyrx_engine_find_exchange(e, exchanges[6]) == 21);
+
+    hyrx_engine_destroy(e);
     PASS();
 }
 
@@ -1380,6 +1472,7 @@ int main(void) {
     test_exchange();
     test_topic_matcher_differential();
     test_engine();
+    test_engine_indexes();
     test_engine_discard();
     test_engine_batch_publish();
     test_engine_consumer_lifecycle();

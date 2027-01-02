@@ -17,6 +17,11 @@ typedef struct {
 } hyrx_unacked_entry_t;
 
 typedef struct {
+    uint64_t delivery_tag;
+    uint32_t index_plus_one; // 0 = empty; UINT32_MAX = tombstone; otherwise index + 1
+} hyrx_unacked_index_entry_t;
+
+typedef struct {
     char name[128];
     uint32_t capacity;
 
@@ -29,6 +34,8 @@ typedef struct {
 
     hyrx_unacked_entry_t *unacked;
     uint32_t unacked_count;
+    hyrx_unacked_index_entry_t *unacked_index;
+    uint32_t unacked_index_capacity;
 
     uint64_t next_delivery_tag;
 } hyrx_queue_t;
@@ -46,10 +53,15 @@ static inline hyrx_queue_t *hyrx_queue_create(const char *name, uint32_t capacit
     q->inbox = (hyrx_message_t **)calloc(actual_capacity, sizeof(hyrx_message_t *));
     q->outbox = (hyrx_message_t **)calloc(actual_capacity, sizeof(hyrx_message_t *));
     q->unacked = (hyrx_unacked_entry_t *)calloc(actual_capacity, sizeof(hyrx_unacked_entry_t));
-    if (!q->inbox || !q->outbox || !q->unacked) {
+    uint32_t index_capacity = 16;
+    while (index_capacity < actual_capacity * 2u) index_capacity <<= 1;
+    q->unacked_index = (hyrx_unacked_index_entry_t *)calloc(index_capacity, sizeof(hyrx_unacked_index_entry_t));
+    q->unacked_index_capacity = index_capacity;
+    if (!q->inbox || !q->outbox || !q->unacked || !q->unacked_index) {
         free(q->inbox);
         free(q->outbox);
         free(q->unacked);
+        free(q->unacked_index);
         free(q);
         return NULL;
     }
@@ -66,6 +78,7 @@ static inline void hyrx_queue_destroy(hyrx_queue_t *q) {
     free(q->inbox);
     free(q->outbox);
     free(q->unacked);
+    free(q->unacked_index);
     free(q);
 }
 
@@ -89,6 +102,107 @@ static inline int hyrx_queue_enqueue(hyrx_queue_t *q, hyrx_message_t *msg) {
     return 1;
 }
 
+static inline uint32_t hyrx_queue_hash_delivery_tag(uint64_t tag, uint32_t mask) {
+    tag ^= tag >> 30;
+    tag *= 0xbf58476d1ce4e5b9ULL;
+    tag ^= tag >> 27;
+    tag *= 0x94d049bb133111ebULL;
+    tag ^= tag >> 31;
+    return (uint32_t)tag & mask;
+}
+
+static inline int hyrx_queue_unacked_index_find_slot(
+    const hyrx_queue_t *q, uint64_t tag, uint32_t *out_slot
+) {
+    if (!q || !out_slot || tag == 0 || !q->unacked_index || q->unacked_index_capacity == 0) return 0;
+    uint32_t mask = q->unacked_index_capacity - 1;
+    uint32_t slot = hyrx_queue_hash_delivery_tag(tag, mask);
+    for (uint32_t probe = 0; probe < q->unacked_index_capacity; probe++) {
+        const hyrx_unacked_index_entry_t *entry = &q->unacked_index[slot];
+        if (entry->index_plus_one == 0) { *out_slot = slot; return 1; }
+        if (entry->index_plus_one != UINT32_MAX && entry->delivery_tag == tag) {
+            *out_slot = slot;
+            return 2;
+        }
+        slot = (slot + 1) & mask;
+    }
+    return 0;
+}
+
+static inline int hyrx_queue_unacked_index_insert(hyrx_queue_t *q, uint64_t tag, uint32_t index) {
+    if (!q || tag == 0 || index == UINT32_MAX) return 0;
+    uint32_t mask = q->unacked_index_capacity - 1;
+    uint32_t slot = hyrx_queue_hash_delivery_tag(tag, mask);
+    uint32_t tombstone = UINT32_MAX;
+    for (uint32_t probe = 0; probe < q->unacked_index_capacity; probe++) {
+        hyrx_unacked_index_entry_t *entry = &q->unacked_index[slot];
+        if (entry->index_plus_one == UINT32_MAX && tombstone == UINT32_MAX) tombstone = slot;
+        if (entry->index_plus_one == 0) {
+            if (tombstone != UINT32_MAX) entry = &q->unacked_index[tombstone];
+            entry->delivery_tag = tag;
+            entry->index_plus_one = index + 1;
+            return 1;
+        }
+        if (entry->index_plus_one != UINT32_MAX && entry->delivery_tag == tag) return 0;
+        slot = (slot + 1) & mask;
+    }
+    if (tombstone != UINT32_MAX) {
+        hyrx_unacked_index_entry_t *entry = &q->unacked_index[tombstone];
+        entry->delivery_tag = tag;
+        entry->index_plus_one = index + 1;
+        return 1;
+    }
+    return 0;
+}
+
+static inline int hyrx_queue_unacked_index_lookup(const hyrx_queue_t *q, uint64_t tag) {
+    uint32_t slot = 0;
+    if (hyrx_queue_unacked_index_find_slot(q, tag, &slot) != 2) return -1;
+    uint32_t index_plus_one = q->unacked_index[slot].index_plus_one;
+    if (index_plus_one == 0 || index_plus_one == UINT32_MAX) return -1;
+    uint32_t index = index_plus_one - 1;
+    if (index >= q->unacked_count || q->unacked[index].delivery_tag != tag) return -1;
+    return (int)index;
+}
+
+static inline void hyrx_queue_unacked_index_update(hyrx_queue_t *q, uint64_t tag, uint32_t index) {
+    uint32_t slot = 0;
+    if (hyrx_queue_unacked_index_find_slot(q, tag, &slot) == 2) q->unacked_index[slot].index_plus_one = index + 1;
+}
+
+static inline void hyrx_queue_unacked_index_remove(hyrx_queue_t *q, uint64_t tag) {
+    uint32_t slot = 0;
+    if (hyrx_queue_unacked_index_find_slot(q, tag, &slot) == 2) {
+        q->unacked_index[slot].index_plus_one = UINT32_MAX;
+    }
+}
+
+/// Remove one unacked row. Stable removal is reserved for bulk consumer requeue;
+/// ordinary ACK/NACK/discard uses swap-removal and is constant time.
+static inline hyrx_unacked_entry_t hyrx_queue_unacked_remove_at(
+    hyrx_queue_t *q, uint32_t index, int stable
+) {
+    hyrx_unacked_entry_t removed = {0};
+    if (!q || index >= q->unacked_count) return removed;
+    removed = q->unacked[index];
+    hyrx_queue_unacked_index_remove(q, removed.delivery_tag);
+    uint32_t last = q->unacked_count - 1;
+    if (stable) {
+        for (uint32_t i = index; i < last; i++) {
+            q->unacked[i] = q->unacked[i + 1];
+            hyrx_queue_unacked_index_update(q, q->unacked[i].delivery_tag, i);
+        }
+    } else if (index != last) {
+        q->unacked[index] = q->unacked[last];
+        hyrx_queue_unacked_index_update(q, q->unacked[index].delivery_tag, index);
+    }
+    q->unacked[last].msg = NULL;
+    q->unacked[last].delivery_tag = 0;
+    q->unacked[last].consumer_id = 0;
+    q->unacked_count--;
+    return removed;
+}
+
 /// Dequeue next message (move to unacked). Returns delivery tag, or 0 if empty.
 static inline uint64_t hyrx_queue_dequeue_for_consumer(hyrx_queue_t *q, uint64_t consumer_id) {
     if (!q || q->next_delivery_tag == 0) return 0; // Exhausted without reusing the no-delivery sentinel.
@@ -102,6 +216,11 @@ static inline uint64_t hyrx_queue_dequeue_for_consumer(hyrx_queue_t *q, uint64_t
     q->unacked[q->unacked_count].msg = msg;
     q->unacked[q->unacked_count].delivery_tag = tag;
     q->unacked[q->unacked_count].consumer_id = consumer_id;
+    if (!hyrx_queue_unacked_index_insert(q, tag, q->unacked_count)) {
+        q->outbox[q->outbox_count++] = msg;
+        q->unacked[q->unacked_count] = (hyrx_unacked_entry_t){0};
+        return 0;
+    }
     q->unacked_count++;
 
     return tag;
@@ -114,11 +233,7 @@ static inline uint64_t hyrx_queue_dequeue(hyrx_queue_t *q) {
 
 /// Find unacked index by delivery tag. Returns -1 if not found.
 static inline int hyrx_queue_find_unacked(const hyrx_queue_t *q, uint64_t tag) {
-    if (!q) return -1;
-    for (uint32_t i = 0; i < q->unacked_count; i++) {
-        if (q->unacked[i].delivery_tag == tag) return (int)i;
-    }
-    return -1;
+    return hyrx_queue_unacked_index_lookup(q, tag);
 }
 
 /// Read payload of an unacked message.
@@ -157,12 +272,8 @@ static inline const hyrx_message_t *hyrx_queue_get_message_for_consumer(
 static inline int hyrx_queue_acknowledge_for_consumer(hyrx_queue_t *q, uint64_t delivery_tag, uint64_t consumer_id) {
     int idx = hyrx_queue_find_unacked(q, delivery_tag);
     if (idx < 0 || q->unacked[idx].consumer_id != consumer_id) return 0;
-    hyrx_message_destroy(q->unacked[idx].msg);
-    // Shift remaining entries.
-    for (uint32_t i = (uint32_t)idx; i < q->unacked_count - 1; i++) {
-        q->unacked[i] = q->unacked[i + 1];
-    }
-    q->unacked_count--;
+    hyrx_unacked_entry_t removed = hyrx_queue_unacked_remove_at(q, (uint32_t)idx, 0);
+    hyrx_message_destroy(removed.msg);
     return 1;
 }
 
@@ -170,14 +281,10 @@ static inline int hyrx_queue_acknowledge_for_consumer(hyrx_queue_t *q, uint64_t 
 static inline int hyrx_queue_reject_for_consumer(hyrx_queue_t *q, uint64_t delivery_tag, uint64_t consumer_id) {
     int idx = hyrx_queue_find_unacked(q, delivery_tag);
     if (idx < 0 || q->unacked[idx].consumer_id != consumer_id) return 0;
-    hyrx_message_t *msg = q->unacked[idx].msg;
-    // Shift unacked.
-    for (uint32_t i = (uint32_t)idx; i < q->unacked_count - 1; i++) {
-        q->unacked[i] = q->unacked[i + 1];
-    }
-    q->unacked_count--;
-    // Requeue to inbox.
-    q->inbox[q->inbox_count++] = msg;
+    hyrx_unacked_entry_t removed = hyrx_queue_unacked_remove_at(q, (uint32_t)idx, 0);
+    // Requeue to inbox. Message ordering is governed by the ready FIFO, not the
+    // internal order of the unacked table.
+    q->inbox[q->inbox_count++] = removed.msg;
     return 1;
 }
 
@@ -185,9 +292,8 @@ static inline int hyrx_queue_reject_for_consumer(hyrx_queue_t *q, uint64_t deliv
 static inline int hyrx_queue_discard_for_consumer(hyrx_queue_t *q, uint64_t delivery_tag, uint64_t consumer_id) {
     int idx = hyrx_queue_find_unacked(q, delivery_tag);
     if (idx < 0 || q->unacked[idx].consumer_id != consumer_id) return 0;
-    hyrx_message_destroy(q->unacked[idx].msg);
-    for (uint32_t i = (uint32_t)idx; i < q->unacked_count - 1; i++) q->unacked[i] = q->unacked[i + 1];
-    q->unacked_count--;
+    hyrx_unacked_entry_t removed = hyrx_queue_unacked_remove_at(q, (uint32_t)idx, 0);
+    hyrx_message_destroy(removed.msg);
     return 1;
 }
 
@@ -214,12 +320,8 @@ static inline uint32_t hyrx_queue_requeue_consumer(hyrx_queue_t *q, uint64_t con
             continue;
         }
 
-        hyrx_message_t *msg = q->unacked[i].msg;
-        for (uint32_t j = i; j < q->unacked_count - 1; j++) {
-            q->unacked[j] = q->unacked[j + 1];
-        }
-        q->unacked_count--;
-        q->inbox[q->inbox_count++] = msg;
+        hyrx_unacked_entry_t removed = hyrx_queue_unacked_remove_at(q, i, 1);
+        q->inbox[q->inbox_count++] = removed.msg;
         requeued++;
         // Do not advance i: the next unacked entry shifted into this slot.
     }
