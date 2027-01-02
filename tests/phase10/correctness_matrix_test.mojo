@@ -285,8 +285,8 @@ def test_capacity_backpressure() raises:
           "capacity: first publish accepted")
     check(broker.publish_to_queue_with_props("capq", _b(0xA2), UInt16(0), _no_props()) == 1,
           "capacity: second publish accepted")
-    check(broker.publish_to_queue_with_props("capq", _b(0xA3), UInt16(0), _no_props()) == 0,
-          "capacity: third publish refused at capacity")
+    check(broker.publish_to_queue_with_props("capq", _b(0xA3), UInt16(0), _no_props()) == -1,
+          "capacity: third publish rejected at capacity")
     check(broker.queue_depth("capq") == 2, "capacity: queue holds exactly its capacity")
 
 
