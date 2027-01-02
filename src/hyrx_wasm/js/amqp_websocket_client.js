@@ -391,8 +391,9 @@ export class AMQPWebSocketClient {
     const view = new DataView(frame.payload.buffer, frame.payload.byteOffset, frame.payload.byteLength);
     const classId = view.getUint16(0, false);
     const methodId = view.getUint16(2, false);
-    if (classId === 60 && [30, 50, 60].includes(methodId)) return methodId;
-    if (classId === 85 && [80, 120].includes(methodId)) return methodId;
+    // Publisher confirmations are Basic.Ack/Basic.Nack (class 60 methods
+    // 80/120); class 85 contains confirm.select/confirm.select-ok only.
+    if (classId === 60 && [30, 50, 60, 80, 120].includes(methodId)) return methodId;
     return null;
   }
 
@@ -846,8 +847,7 @@ export class AMQPWebSocketChannel {
     while (true) {
       const frame = await this.client._nextEventFrame(this.id, frame => {
         const method = methodTuple(frame);
-        return (method?.[0] === 60 && method[1] === 50) ||
-          (method?.[0] === 85 && (method[1] === 80 || method[1] === 120));
+        return method?.[0] === 60 && [50, 80, 120].includes(method[1]);
       });
       if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
       if (frame.type !== AMQP_FRAME.METHOD || frame.channel !== this.id) {
@@ -860,8 +860,8 @@ export class AMQPWebSocketChannel {
         this.returnedMessages.push(await this._readReturnedMessage(frame));
         continue;
       }
-      if (classId !== 85 || (methodId !== 80 && methodId !== 120)) {
-        throw new AMQPError(AMQP_REPLY.COMMAND_INVALID, 'Expected confirm.ack or confirm.nack publisher confirm', classId, methodId, 'channel');
+      if (classId !== 60 || (methodId !== 80 && methodId !== 120)) {
+        throw new AMQPError(AMQP_REPLY.COMMAND_INVALID, 'Expected Basic.Ack or Basic.Nack publisher confirmation', classId, methodId, 'channel');
       }
       const deliveryTag = reader.u64();
       const multiple = (reader.u8() & 1) !== 0;
