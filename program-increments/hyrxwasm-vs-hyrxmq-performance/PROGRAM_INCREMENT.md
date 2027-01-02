@@ -1,8 +1,9 @@
 # PI-HW-PERF-001 — HyrxWASM vs HyrxMQ performance profile
 
-**Status:** COMPLETE — 8/8 milestones accepted (100%). Full profile [run #43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492) passed 24/24 steps on source `cca902cc7ba1478c8a0bf1be60a8b939572f942a`. It includes the guarded HyrxWASM default-exchange fast path, all five paired broker cells, a strict-complete same-runner source comparison, 10/10 certification checks, a fresh 3,600-second soak and WSS 8/8.
+**Status:** COMPLETE — 8/8 milestones accepted (100%). Full profile [run #43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492) passed 24/24 steps on source `cca902cc7ba1478c8a0bf1be60a8b939572f942a`. It includes the guarded HyrxWASM default-exchange fast path, all five paired broker cells, strict-complete same-runner source comparison, 10/10 certification checks, a fresh 3,600-second soak and WSS 8/8.
 **Measured source:** `cca902cc7ba1478c8a0bf1be60a8b939572f942a` (HyrxWASM ABI 1.7, 43 exports).
 **Final performance profile:** [run #43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492); [raw artifact 18461690204](https://github.com/zharia/HyrxMQ/actions/runs/53278112492/artifacts/18461690204).
+**Follow-up strict workflow:** [run #48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) has completed its paired matrix and strict same-runner comparison step successfully; its independent certification/soak stage is still running.
 **Final profile execution:** [run #30](https://github.com/zharia/HyrxMQ/actions/runs/53254443396), 21/21 steps passed. The earlier Docker-bridge EOF/readiness defect is resolved; all five broker matrix cells now pass with body verification.
 **Baseline source:** `0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`.
 **Execution:** `.github/workflows/performance-profile.yml`; raw evidence retained as a GitHub Actions artifact.

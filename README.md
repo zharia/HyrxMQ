@@ -230,18 +230,18 @@ were INCONCLUSIVE. The strict comparator is committed in
 it requires all five cells, six throughput sizes with five repetitions each,
 and a 256-byte p99 latency sample per cell, and returns exit 2 for missing
 data. Strict-gate run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558)
-is queued on commit `713e2c6`; it includes the final body-verification and
-host-identity requirements. Runs #45–#47 were superseded while pending and
-are not acceptance evidence. Run #43 has since completed with 24/24 steps
-passing, including its strict-data-ready capture, TLS certification, one-hour
-soak and WSS probe. Its two captures also pass the final strict completeness
-rules on recheck (zero issues). Run #48 remains an additional formal CI
-confirmation, not an outstanding measurement or soak requirement.
+has passed its paired-matrix, fail-closed test and strict same-runner baseline
+comparison steps. Its separate certification/soak stage is now running.
+Run #43 has already completed with 24/24 steps passing, including a fresh
+3,600-second soak and WSS probe; its two captures also pass the final strict
+completeness rules on independent recheck (zero issues). Runs #45–#47 were
+superseded while pending and are not acceptance evidence. Run #48 is an
+additional exact-workflow confirmation, not an unresolved acceptance item.
 
 ## Current development status (v0.0.5)
 
 - **Baseline:** v0.0.4 is signed off. The v0.0.5 work-in-progress is tracked in the roadmap below; CI evidence is linked per completed milestone.
-- **Latest fast CI:** [run #1206](https://github.com/zharia/HyrxMQ/actions/runs/53281781741) passed all five jobs (dashboard build, browser compatibility, broker image, Router regression and native/WASM build).
+- **Latest fast CI:** [run #1208](https://github.com/zharia/HyrxMQ/actions/runs/53283963503) passed all five jobs: broker image 16/16, Chromium/Firefox/WebKit compatibility 11/11, Build/Router regression 40/40, native/WASM 27/27 and dashboard build 11/11 (105 successful steps total).
 - **External interop:** Pika, Node `amqplib`, RabbitMQ Java and Go
   `amqp091-go` pass the advertised first-release feature subset, including
   publish/consume/get/ack, QoS/prefetch, multiple consumers, nack/reject
@@ -250,14 +250,14 @@ confirmation, not an outstanding measurement or soak requirement.
   connection loss. See the
   [M6.1 client matrix report](program-increments/v0.0.5/reports/M6.1_CLIENT_INTEROP_BASELINE.md)
   and [machine-readable feature matrix](program-increments/v0.0.5/reports/interop_client_feature_matrix.json).
-  The latest live qualification is [multi-client run #618](https://github.com/zharia/HyrxMQ/actions/runs/53281781768), which passed Pika, Node, Java and Go lifecycle/recovery checks.
+  The latest live qualification is [multi-client run #620](https://github.com/zharia/HyrxMQ/actions/runs/53283963584), which passed all 35 steps across Pika, Node, Java and Go lifecycle/recovery checks.
 - **Restart/reconnect:** Pika passed ten broker-replacement cycles; Node,
   Java and Go each passed three. All four clients also passed connection-only
   loss with unacknowledged delivery redelivery. Automatic client-library
   recovery, concurrent-publisher global ordering and ambiguous-ack
   idempotence remain NOT PROVEN and are not advertised. See the
   [M6.2 report](program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md)
-  and latest [restart/reconnect run #506](https://github.com/zharia/HyrxMQ/actions/runs/53281781819).
+  and latest [restart/reconnect run #508](https://github.com/zharia/HyrxMQ/actions/runs/53283963502), which passed 12/12 steps.
 - **TCP TLS/mTLS:** TLS 1.3 and AMQP over TLS are qualified. OpenSSL-backed
   verification rejects missing and untrusted client certificates. Explicit
   expired client/server certificate rejection passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523). HyrxMQ
@@ -269,7 +269,7 @@ confirmation, not an outstanding measurement or soak requirement.
   bounded baseline, not a production-host capacity claim.
 - **Heartbeat liveness:** event-driven TCP and UDS close negotiated silent
   peers after two heartbeat intervals; live Docker qualification is recorded
-  in the v0.0.5 reports.
+  in the v0.0.5 reports. Latest Kubernetes lifecycle run [#518](https://github.com/zharia/HyrxMQ/actions/runs/53283963524) passed v1.36.8 (15 steps plus one expected image-build skip), v1.37.0 (15 plus one expected skip) and v1.38.0 (16/16).
 - **Configuration:** versioned `config_version = 1` files, deterministic
   environment overrides and a no-bind `hyrxmq-listen config validate`
   command are implemented. The end-to-end validation probe is wired into
