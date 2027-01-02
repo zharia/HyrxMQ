@@ -18,7 +18,9 @@ permissions:
 
 concurrency:
   group: hyrx-performance-profile-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer main revision supersedes an older benchmark run. This prevents a
+  # stale soak from blocking the profile that corresponds to the current code.
+  cancel-in-progress: true
 
 jobs:
   performance-profile:
