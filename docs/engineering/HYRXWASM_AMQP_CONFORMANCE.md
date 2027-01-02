@@ -1,6 +1,7 @@
 # HyrxWASM AMQP Semantic Conformance — Current Assessment
 
 **Assessment date:** 2 January 2027  
+**Final disposition:** COMPLETE — 48/48 declared-profile requirements dispositioned; final main fast CI #1168 passed.  
 **Programme:** [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md)  
 **Normative protocol:** AMQP 0-9-1 (13 November 2008) plus explicitly identified RabbitMQ interoperability extensions  
 **Execution modes:** embedded in-process semantic API; custom AMQP 0-9-1 over WSS client  
@@ -49,7 +50,7 @@ Unsupported operations fail explicitly. The WSS client delegates broker-managed 
 - The initial embedded baseline measured 10,000 publish/deliver/ack operations at 85,477 ops/s, p95 0.020094 ms/op and zero WASM linear-memory growth. WSS first/repeat samples measured 1,839/1,815 round trips/s, with p95 0.671884/0.792452 ms/op. The WSS repeat remained within the provisional guardrails. These are CI workload baselines, not production capacity commitments.
 - The localhost test was corrected to opt in explicitly. Fast CI #1151 (run [53230683295](https://github.com/zharia/HyrxMQ/actions/runs/53230683295)) was observed running on `129a3419098d320e3e9c2428839fe98daffc638e`. The current main head must be checked independently; a run on an earlier SHA does not qualify later commits.
 
-## 6. Remaining closure gates
+## 6. Historical closure gates (superseded by final closure evidence in sections 8–10)
 
 1. Obtain a complete green fast-CI run on the exact current `main` commit, including native/module, package dry-run and browser compatibility jobs.
 2. Confirm relevant live WSS, RabbitMQ differential, multi-client interoperability and lifecycle gates on the exact final source head, or document a precise evidence-based waiver for any non-applicable workflow.
@@ -86,3 +87,8 @@ The final documentation head `febb2e31c661cba3d488f11070cb18e7ece8ae23` passed [
 The final-head multi-client interoperability #583, Kubernetes lifecycle #481 and restart/reconnect #471 workflows passed. The embedded profile remains fully dispositioned at 48/48 requirement rows (45 implemented subsets, 2 profile decisions, 1 exclusion, 0 unverified). This closes the declared Hyrx profile only; blanket AMQP 0-9-1 broker conformance is not claimed.
 
 Performance evidence and recalibrated guardrails are recorded in [HYRXWASM_AMQP_PERFORMANCE_BASELINE.md](HYRXWASM_AMQP_PERFORMANCE_BASELINE.md). The final documentation head's embedded and WSS samples both pass those guardrails.
+
+
+## 10. Final main-head verification
+
+Final main commit `b8a333c4586de693f2f05ec4f346018de8171218` passed fast CI #1168, all four jobs successful. Multi-client interoperability #585, Kubernetes lifecycle #483 and restart/reconnect #473 passed on the same head. This closes the declared Hyrx profile only; the explicit exclusions and non-claims in this assessment remain unchanged.
