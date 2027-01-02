@@ -231,8 +231,8 @@ HYRXMQ_HEARTBEAT_SECS overrides the AMQP heartbeat interval advertised by connec
 
 | Mode | Behaviour | Required settings |
 |---|---|---|
-| `disabled` (default) | No journal is attached; broker state is volatile and lost on process exit. | No storage path or checkpoint cadence. |
-| `memory` | In-process journal; no restart durability. | No storage path. |
+| `disabled` (default) | No journal is attached; broker state is volatile and lost on process exit. | No storage path is accessed; dormant file/WAL settings are ignored. |
+| `memory` | In-process journal; no restart durability. | No filesystem path is accessed. |
 | `file` | Native Mojo file-backed journal with recovery. | `HYRXMQ_STORAGE_PATH`. |
 | `rust-wal` | Rust WAL adapter with checkpoint/recovery support. | `HYRXMQ_STORAGE_PATH`; optional `HYRXMQ_WAL_SEGMENT_BYTES` and `HYRXMQ_CHECKPOINT_RECORDS`. |
 
