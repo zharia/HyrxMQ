@@ -884,3 +884,21 @@ Multi-client interoperability (#580, run [53231576782](https://github.com/zharia
 - The old embedded baseline of 85,477 ops/s was not representative of the two repeat runs. The measured hot-path files were byte-identical between baseline commit `39b1a0a` and corrected commit `074a8f3`; no source regression was identified. Embedded guardrails are recalibrated provisionally to the repeat median of 50,098 ops/s and 0.040248 ms/op p95. Both samples pass the recalibrated thresholds. See the performance baseline for the full evidence and limits.
 
 **Current milestone disposition:** M0–M7 complete (8/9 milestones, 88.9%); M8 is at final handover confirmation. The remaining gate is a green fast-CI run on the documentation commit recording these results. Package `hyrx-wasm` 0.2.0 remains source-prepared and unpublished; publication is not part of this PI's engineering acceptance.
+
+
+### 2027-01-02 — final exact-documentation-head acceptance and PI closure
+
+[Hyrx fast CI #1166](https://github.com/zharia/HyrxMQ/actions/runs/53235128979) passed all four jobs on final documentation head `febb2e31c661cba3d488f11070cb18e7ece8ae23`. The final run passed:
+- 80/80 canonical JavaScript semantic tests.
+- Native regression, ASan/UBSan and all six seeded fuzz campaigns.
+- WASM build, package dry-run/content validation and actual-WASM API smoke.
+- 50,000-cycle and 250,000-cycle actual-WASM soaks; the 250,000-cycle run accounted for 250,123 published/delivered, 250,117 acknowledged and 2 rejected, with stable 2,686,976-byte linear memory.
+- Bounded WASM memory exhaustion and recovery.
+- Chromium, Firefox and WebKit compatibility.
+- Broker-image qualification and Build/Router regression, including 8/8 live WSS probes.
+
+Final-head independent workflows passed: multi-client interoperability #583, Kubernetes lifecycle #481 and restart/reconnect #471.
+
+The final embedded sample measured 53,678 ops/s, p95 0.031285 ms/op, zero WASM linear-memory growth. The final WSS sample measured 2,242 round trips/s, p95 0.539201 ms/op. Both passed the documented guardrails. The performance baseline retains the three embedded repeats and three WSS repeats and explains the evidence-based embedded threshold recalibration.
+
+**Final milestone accounting:** M0–M8 = 9/9 complete (100%); M8 acceptance satisfied. All 48 normative/profile requirements are dispositioned: 45 implemented subsets, 2 profile decisions, 1 explicit exclusion, 0 unverified. The PI is **CLOSED / COMPLETE** for the declared Hyrx profile. Package `hyrx-wasm` 0.2.0 remains source-prepared and unpublished; publication is outside this PI and requires separate release-owner approval.
