@@ -236,7 +236,8 @@ struct HyrxMQBroker:
         var prop_bytes: List[UInt8],
     ) raises -> Int:
         """Publish straight into a named queue (the default exchange's
-        normative direct binding). Returns 1 = routed / 0 = unrouted."""
+        normative direct binding). Returns 1 = routed, 0 = unrouted, -1 =
+        queue exists but is at capacity (mapped to AMQP RESOURCE_ERROR)."""
         return self._adapter.publish_to_queue_with_props(
             self._engine, queue_name^, body^, prop_flags, prop_bytes^,
         )
