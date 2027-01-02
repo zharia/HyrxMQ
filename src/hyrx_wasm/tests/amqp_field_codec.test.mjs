@@ -93,6 +93,11 @@ test('RabbitMQ field tags use signed short s, signed long l, and long-string S',
 });
 
 test('field-table keys use AMQP short-string length and preserve NUL octets', () => {
+  const maxKey = 'x'.repeat(255);
+  assert.equal(decodeFieldTable(encodeFieldTable(new Map([[maxKey, field('bool', true)]]))).get(maxKey).value, true);
   assert.throws(() => encodeFieldTable(new Map([['x'.repeat(256), field('bool', true)]])), RangeError);
   assert.equal(decodeFieldTable(encodeFieldTable(new Map([[String.fromCharCode(0) + 'key', field('bool', true)]]))).get(String.fromCharCode(0) + 'key').value, true);
+  const malformed = encodeFieldTable(new Map([['x', field('bool', true)]]));
+  malformed[5] = 0xff;
+  assert.throws(() => decodeFieldTable(malformed), /encoded data|UTF-8/i);
 });
