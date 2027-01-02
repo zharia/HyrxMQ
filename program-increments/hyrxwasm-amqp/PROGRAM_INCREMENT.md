@@ -719,7 +719,7 @@ Commits:
 | M3 — consumers, delivery, QoS and settlement | COMPLETE FOR PROFILE | Channel-scoped tags, get/consume, count/byte QoS, ack/reject/nack/recover, ownership and lifecycle tests. No-local remains excluded. |
 | M4 — returns, confirms and transactions | COMPLETE FOR PROFILE | Mandatory returns and embedded synchronous outcomes; remote confirms and broker-managed transactions. Atomic embedded transactions remain excluded. |
 | M5 — operation facade and error contract | COMPLETE FOR PROFILE | Public embedded/remote APIs, stable structured AMQP errors, reply-code/scope/precedence contract and method traceability. |
-| M6 — normative conformance and differential qualification | QUALIFIED SUBSET | 53 methods/122 fields dispositioned; semantic, codec, state, fuzz, WASM, browser and RabbitMQ differential suites passed on the recorded green head. The differential suite is explicitly a selected profile suite, not exhaustive broker conformance. |
+| M6 — normative conformance and differential qualification | PARTIAL | 53/53 methods and 122/122 fields are dispositioned (48/53 methods and 106/122 fields have implemented subsets; 5 methods and 16 fields are profiled). The requirements matrix still has 36 rows marked EXISTS_NOT_AMQP_VERIFIED; those require independent normative oracles and evidence. |
 | M7 — custom AMQP 0-9-1 WebSocket client | QUALIFIED SUBSET; FINAL E2E RUN PENDING | Browser test now covers confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery, ack/cancel and cleanup; strict Origin allowlist positive/negative tests are included. Exact-head CI #1103 remains pending. |
 | M8 — documentation, release qualification and handover | IN PROGRESS | Public scope, conformance assessment, errata and changelog reconciled. Final exact-head CI, measured HyrxWASM embedded/WSS performance-resource budgets and release handover remain. |
 
@@ -746,3 +746,17 @@ Commits:
 
 **Current validation:** fast CI run [1103](https://github.com/zharia/HyrxMQ/actions/runs/53226840352) is queued/running against the expanded source head. The separate multi-client interoperability workflow is also queued. Neither is counted as passed until completed successfully. Earlier fast-CI runs #1095, #1099, #1100 and #1101 were cancelled by subsequent commits before their relevant gates completed.
 
+
+
+### M6 traceability accounting — 2 January 2027
+
+The current inventories have no unclassified method or field rows, but disposition is not equivalent to normative verification:
+
+| Inventory | Total | Implemented subset | Explicitly profiled |
+|---|---:|---:|---:|
+| Core AMQP methods | 53 | 48 | 5 |
+| Core AMQP method fields | 122 | 106 | 16 |
+
+The requirements matrix currently contains 48 domain-level rows: 36 `EXISTS_NOT_AMQP_VERIFIED`, 9 `IMPLEMENTED_SUBSET`, 2 `PROFILE_DECISION` and 1 `EXCLUDED`. The 36 unverified rows are the outstanding M6 work. The existing RabbitMQ differential suite qualifies a selected routing/message/delivery subset; it does not discharge every one of those 36 obligations.
+
+**M6 remains PARTIAL.** No claim of complete normative conformance is made merely because the source inventory is complete or CI's existing selected tests pass.
