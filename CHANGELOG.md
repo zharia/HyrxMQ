@@ -236,3 +236,11 @@ The fixture now writes both required 16-bit fields, and the bounded-dose asserti
 - The 80/80 semantic suite, native regression, sanitizers, six fuzz campaigns, actual-WASM 250,000-cycle soak, bounded memory exhaustion/recovery, browser compatibility and 8/8 live WSS probes passed.
 - Final embedded performance: 53,678 ops/s, p95 0.031285 ms/op, zero WASM linear-memory growth. Final WSS performance: 2,242 round trips/s, p95 0.539201 ms/op. Both satisfy the recorded guardrails.
 - PI-HW-AMQP-001 is complete for the declared Hyrx profile (9/9 milestones); no blanket AMQP 0-9-1 broker conformance claim is made. The 0.2.0 package remains unpublished pending separate release-owner action.
+
+
+### Final main-head confirmation — 2027-01-02
+
+- Fast CI #1168 passed all four jobs on `b8a333c4586de693f2f05ec4f346018de8171218`.
+- Multi-client interoperability #585, Kubernetes lifecycle #483 and restart/reconnect #473 passed on the same final main head.
+- Final embedded sample: 50,675 ops/s, p95 0.036328 ms/op, zero WASM linear-memory growth. Final WSS sample: 1,812 round trips/s, p95 0.673756 ms/op. Both pass documented guardrails.
+- PI-HW-AMQP-001 remains closed at 9/9 milestones for the declared Hyrx profile.
