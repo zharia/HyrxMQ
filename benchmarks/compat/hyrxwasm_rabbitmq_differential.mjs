@@ -416,6 +416,9 @@ try {
     assert.equal(embeddedError?.classId, 40, 'embedded built-in exchange deletion class');
     assert.equal(embeddedError?.methodId, 20, 'embedded built-in exchange deletion method');
 
+    // amqplib emits the channel exception as well as rejecting the promise.
+    // Consume the event explicitly so the expected ACCESS_REFUSED is test data.
+    rabbitChannel.on('error', () => {});
     const rabbitError = await rabbitChannel.deleteExchange('amq.direct').then(
       () => null,
       error => error
