@@ -1,17 +1,13 @@
 # 0023 WSS + admin-HTTP transport tests.
 #
 # Direct-flow suite rows (NO background process, NO threads — the SAME
-# single-process strategy as tests/integration/broker_uds_e2e, adapted to
-# the WSS carrier's read contract: WSSConnection.recv_bytes blocks until
-# EXACTLY max_bytes OR the peer CLOSE / carrier EOF releases it (the short
-# -read escape the TCP/UDS tiers enjoy does NOT exist here). So the client
-# PRE-WRITES its WHOLE session before the first server step; the CLOSE marker
-# is what makes each exact-count read return its backlog, and the serve side
-# then advances by exactly one frame per bounded serve_one_frame dose (tune-ok
-# is a silent dispatch) — never a driveless blocking step, and never
-# serve_forever). The (e) close-code row is the one exception: it releases
-# its read with a FILLER PAD instead of the marker, because a decoded marker
-# suppresses the server's own WS CLOSE that the row must observe.
+# single-process strategy as tests/integration/broker_uds_e2e). WSSConnection
+# exposes a byte-stream read with a short-read contract: recv_bytes returns
+# available decoded payload bytes up to max_bytes, rather than waiting for the
+# requested quota. Sparse AMQP control frames (notably connection.start-ok)
+# therefore progress without a peer close or artificial padding. The serving
+# side advances by one AMQP frame per bounded serve_one_frame dose; no
+# driveless blocking step and no serve_forever.
 #
 # Rows (0023 plan.md verification program):
 #   (a) wss_boot        listener + serving-composition boot shape, in-proc
@@ -315,35 +311,6 @@ def client_ws_close(code: Int) -> List[UInt8]:
     return out^
 
 
-# The (e) row's read-release padding (see client_ws_pad). Supply a full
-# read quota of valid AMQP heartbeat frames, independently of the exact
-# pre-written handshake length. The padding follows connection.close and is
-# discarded when that close tears the slot down.
-def WSS_PAD_BYTES() -> Int:
-    return WSS_TEST_FRAME_MAX() + 8
-
-
-def client_ws_pad(n: Int) -> List[UInt8]:
-    """One MASKED binary WS message carrying valid AMQP heartbeats.
-
-    The WSS carrier's recv_bytes contract waits for its exact quota or a peer
-    CLOSE/EOF marker. The close-code row must not send a peer CLOSE because
-    that suppresses the server's own code-1000 close handshake. Whole AMQP
-    heartbeat frames provide the required bytes without injecting malformed
-    frame data; they follow connection.close and are never dispatched because
-    the connection-close method tears the slot down first."""
-    var body = List[UInt8]()
-    for i in range(n // 8):
-        body.append(UInt8(8))  # AMQP heartbeat frame type
-        body.append(UInt8(0))  # channel high
-        body.append(UInt8(0))  # channel low
-        body.append(UInt8(0))  # payload length: 0
-        body.append(UInt8(0))
-        body.append(UInt8(0))
-        body.append(UInt8(0))
-        body.append(UInt8(0xCE))  # AMQP frame-end octet
-    return client_ws_bin(body^)
-
 
 def ws_upgrade_request(
     resource: String,
@@ -417,14 +384,6 @@ struct WsClient:
     def send_close(mut self, code: Int) raises:
         var sent = self.conn.send_bytes(client_ws_close(code))
         check(sent > 0, "ws close frame written")
-
-    def send_pad(mut self, n: Int) raises:
-        """The (e) row's read-release filler (see client_ws_pad): one binary
-        WS message of `n` octets — fully written or the row must not run."""
-        var wire = client_ws_pad(n)
-        var want = len(wire)
-        var sent = self.conn.send_bytes(wire^)
-        check(sent == want, "ws padding fully written")
 
     def send_frame(mut self, var frame: List[UInt8]) raises:
         """one complete AMQP frame in one WS binary message for this fixture (the
@@ -595,14 +554,10 @@ struct WsServer:
     composes: a WSSListener + the shared AMQPConnServing[WSSConnection]).
     Driven by STEPS from the test: no thread, no subprocess.
 
-    frame_max is pinned to the minimum valid AMQP value (4096) because the
-    serving state machine reads `recv_bytes(min(65536, frame_max+8-buffered))`
-    and WSSConnection.recv_bytes blocks until it has EXACTLY that many decoded
-    bytes OR the peer CLOSE / carrier EOF releases it (wss.mojo — the WS
-    carrier has NO short-read). The default 131072 makes each frame-step want
-    65536 bytes and the ping-pong deadlocks on a small reply. The 4096 ceiling
-    keeps the quota at 4104 bytes; the close-code row prewrites a full quota of
-    valid heartbeat frames behind connection.close."""
+    frame_max is pinned to the minimum valid AMQP value (4096) so the test
+    exercises the negotiated frame boundary. WSSConnection.recv_bytes returns
+    available decoded bytes up to the requested maximum; it does not wait for
+    the full quota, and no filler or peer-close release is required."""
 
     var listener: WSSListener[SystemFileSystemOps]
     var serving: AMQPConnServing[WSSConnection]
@@ -682,19 +637,14 @@ def upgrade_check(mut client: WsClient, slot: Int) raises:
 
 # ---- the batched session: WRITE everything, DRIVE the doses, VERIFY ------
 #
-# The WS carrier's read contract (wss.mojo recv_bytes: no short read until
-# the CLOSE marker) forbids the TCP/UDS ping-pong interleave. The flow
-# therefore keeps the SAME semantics, only in three phases:
-#   WRITE  the client pre-writes the whole request session (every request
-#          in ONE WS binary message — the custom Hyrx AMQP 0-9-1 WebSocket binding client shape) plus the
-#          release that makes the server's first exact-count read return:
-#          the final masked WS CLOSE (every row but (e), which uses the
-#          filler pad instead — see client_ws_pad);
-#   DRIVE  the server advances by EXACTLY one frame per bounded
-#          serve_one_frame dose (tune-ok is a silent dispatch: one dose,
-#          no response bytes) until the close marker yields SERVE_CLOSED;
-#   VERIFY the client then reads the accumulated replies (101 + the WS
-#          message stream) and checks every row byte-exactly.
+# The flow remains three bounded phases:
+#   WRITE  the client pre-writes the request session (every AMQP request in
+#          one WS binary message for this fixture);
+#   DRIVE  the server advances by exactly one AMQP frame per bounded
+#          serve_one_frame dose (tune-ok is a silent dispatch);
+#   VERIFY the client reads accumulated replies (101 + WS message stream) and
+#          checks every row byte-exactly. The close-code row exercises the
+#          server-initiated close without sending a client close marker.
 # No thread, no subprocess, no serve_forever — main() always returns.
 
 def wss_start_ok_args() -> List[UInt8]:
@@ -1164,31 +1114,18 @@ def serving_refuses_raises(mut listener: WSSListener[SystemFileSystemOps]) raise
 
 def test_wss_close_codes() raises:
     """(e) close-code mapping: the AMQP connection.close flow — the server
-    answers close-ok FIRST (the normative ordering), then maps the
-    connection teardown to the WS close handshake with the normative code
-    1000: the client reads close-ok's WS message, then a CLOSE frame
-    carrying 1000, then the carrier EOF.
-
-    Bounded like every other serving row (STEP API only — no driveless
-    blocking step, no serve_forever): the client pre-writes the header,
-    negotiation, connection.close and a full read quota of valid heartbeat
-    frames. The serving dose consumes that backlog; connection.close tears
-    down the slot and returns terminal EOF rather than a positive dispatch.
-
-    The pad and NOT the client's CLOSE marker is the release here, and that
-    is load-bearing for THIS row only: decoding the client marker would set
-    the connection's closed flag and would not exercise the server-initiated
-    code-1000 teardown being qualified. The AMQP close arguments include
-    both 16-bit failing-method fields, even when both are zero."""
+    answers close-ok FIRST, then maps connection teardown to the WS close
+    handshake with normative code 1000. The client pre-writes the protocol
+    header, negotiation and connection.close. No quota-filling pad or client
+    close marker is needed; the server's own close handshake is observed.
+    The AMQP close arguments include both 16-bit failing-method fields."""
     var server = WsServer(0)
     var p = server.bind()
     var client = WsClient(p)
     client.send_upgrade("/ws", "http://hyrxmq-browser.local", "hyrx-amqp091")
     write_handshake_session(client)
-    # The AMQP connection.close, channel 0, reply code 1000, "" text, then
-    # the filler pad so the doses never park on a short read.
+    # The AMQP connection.close, channel 0, reply code 1000, "" text.
     client.send_method(UInt16(0), CONNECTION_CLOSE(), wss_close_args())
-    client.send_pad(WSS_PAD_BYTES())
     var slot = server.accept()
     check(slot >= 0, "close_codes: the upgrade proceeded")
     upgrade_check(client, slot)
