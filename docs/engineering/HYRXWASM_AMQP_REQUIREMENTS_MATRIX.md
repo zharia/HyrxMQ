@@ -30,11 +30,11 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 
 | Domain | Requirement | Status | Current implementation / evidence | Remaining acceptance work |
 |---|---|---|---|---|
-| Exchange | Direct routing | EXISTS_NOT_AMQP_VERIFIED | Native matcher and embedded facade; default exchange routes to same-named queue | Full routing-key, empty-key and redeclaration vectors |
-| Exchange | Fanout routing | EXISTS_NOT_AMQP_VERIFIED | Native engine preflights destinations and commits fanout atomically | Exhaustive allocation/capacity/deduplication partitions |
-| Exchange | Topic routing | EXISTS_NOT_AMQP_VERIFIED | Bounded dynamic-programming matcher | Normative wildcard and boundary vectors |
-| Exchange | Headers routing | EXISTS_NOT_AMQP_VERIFIED | Typed `x-match=all/any` matching over Basic headers; matching destination queues deduplicated and atomically committed through ABI 1.6 | Complete field-type equality vectors and broker differential proof |
-| Exchange | Default exchange | EXISTS_NOT_AMQP_VERIFIED | Empty exchange name routes the routing key to the queue with that name | Full broker-equivalence proof |
+| Exchange | Direct routing | IMPLEMENTED_SUBSET | Native matcher and embedded facade; default exchange routes to same-named queue | RabbitMQ differential verifies exact-key route and body; empty-key, redeclare and failure-precedence boundary vectors remain |  |
+| Exchange | Fanout routing | IMPLEMENTED_SUBSET | Native engine preflights destinations and commits fanout atomically | RabbitMQ differential verifies multi-destination fanout; allocation/capacity/deduplication partitions remain |  |
+| Exchange | Topic routing | IMPLEMENTED_SUBSET | Bounded dynamic-programming matcher | RabbitMQ differential verifies a wildcard route; exhaustive wildcard/empty-segment/boundary vectors remain |  |
+| Exchange | Headers routing | IMPLEMENTED_SUBSET | Typed `x-match=all/any` matching over Basic headers; matching destination queues deduplicated and atomically committed through ABI 1.6 | RabbitMQ differential verifies x-match=all and any with typed string/integer headers; complete field-type equality partitions remain |  |
+| Exchange | Default exchange | IMPLEMENTED_SUBSET | Empty exchange name routes the routing key to the queue with that name | RabbitMQ differential verifies queue-name routing and delivery; declaration and edge-key partitions remain |  |
 | Exchange | Declare/passive/redeclare equivalence | EXISTS_NOT_AMQP_VERIFIED | Type, durable, auto-delete, internal and arguments equivalence; alternate-exchange is the only supported non-empty declaration argument | Full normative redeclaration and broker differential vectors |
 | Exchange | Delete predeclared exchanges | EXISTS_NOT_AMQP_VERIFIED | Built-in exchanges are protected from deletion | Normative reply-code/error-precedence vectors |
 | Queue | Declare and passive existence | EXISTS_NOT_AMQP_VERIFIED | Generated names, passive existence and durable/exclusive/auto-delete declaration equivalence; durable remains volatile metadata | Non-empty queue arguments and full broker differential proof |
@@ -42,19 +42,19 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 | Queue | Durable queue/message recovery | EXCLUDED | Embedded profile is intentionally volatile and in-memory | No persistence or recovery is implied |
 | Queue | Auto-delete and declaration arguments | IMPLEMENTED_SUBSET | Generated/exclusive/auto-delete lifecycle and declaration equivalence are implemented; non-empty queue arguments are an explicit embedded-profile exclusion | x-message-ttl, x-max-length, dead-letter and arbitrary queue argument semantics are profiled out |
 | Queue | Delete with if-unused/if-empty preconditions | EXISTS_NOT_AMQP_VERIFIED | if-unused and if-empty preconditions include active consumers and in-flight deliveries; queue cleanup spans shared channels | Full normative reply-code and race vectors |
-| Queue | Purge ready messages | EXISTS_NOT_AMQP_VERIFIED | ABI 1.4 `hyrx_purge_queue`; ready inbox/outbox messages removed, in-flight deliveries preserved | Exhaustive mixed-store and concurrent-delivery partitions |
-| Binding | Bind/unbind direct/fanout/topic | EXISTS_NOT_AMQP_VERIFIED | Native binding primitives, embedded facade and remote queue.bind/unbind methods | Full duplicate and argument-equivalence vectors |
-| Binding | Typed headers binding arguments | EXISTS_NOT_AMQP_VERIFIED | Typed field table with `x-match=all/any` | Arbitrary vendor-specific binding arguments |
+| Queue | Purge ready messages | IMPLEMENTED_SUBSET | ABI 1.4 `hyrx_purge_queue`; ready inbox/outbox messages removed, in-flight deliveries preserved | RabbitMQ differential verifies purge count and ready-message removal; mixed-store/concurrent-delivery partitions remain |  |
+| Binding | Bind/unbind direct/fanout/topic | IMPLEMENTED_SUBSET | Native binding primitives, embedded facade and remote queue.bind/unbind methods | RabbitMQ differential verifies direct/fanout/topic binding and route outcomes; duplicate/unbind/precondition partitions remain |  |
+| Binding | Typed headers binding arguments | IMPLEMENTED_SUBSET | Typed field table with `x-match=all/any` | RabbitMQ differential verifies x-match=all/any and typed header values; arbitrary vendor arguments remain excluded |  |
 
 ## Message model and publication
 
 | Domain | Requirement | Status | Current implementation / evidence | Remaining acceptance work |
 |---|---|---|---|---|
-| Message | AMQP Basic content properties | EXISTS_NOT_AMQP_VERIFIED | All 14 Basic properties encoded/decoded; ABI 1.3 envelope preserves bytes through clone and delivery | Full byte-vector and broker differential coverage |
+| Message | AMQP Basic content properties | IMPLEMENTED_SUBSET | All 14 Basic properties encoded/decoded; ABI 1.3 envelope preserves bytes through clone and delivery | RabbitMQ differential verifies 13 broker-exposed properties; cluster-id is separately verified by local codec vectors because RabbitMQ/amqplib does not expose it |  |
 | Message | Typed field tables and arrays | EXISTS_NOT_AMQP_VERIFIED | RabbitMQ field-value profile, nested tables/arrays, binary long strings, decimals and timestamps | Remaining normative type/overflow vectors and cross-language proof |
 | Message | Field-table key short-string semantics | EXISTS_NOT_AMQP_VERIFIED | 255-octet short-string limit; embedded NUL preserved; no invented identifier grammar | Full malformed UTF-8 and boundary vectors |
-| Message | Message ID/correlation/reply metadata | EXISTS_NOT_AMQP_VERIFIED | Basic content header preserves message-id, correlation-id, reply-to and related properties | Broker interoperability proof |
-| Publish | Mandatory unroutable return | EXISTS_NOT_AMQP_VERIFIED | Embedded API returns NO_ROUTE with original body/properties; WebSocket client assembles basic.return before confirm ack | Live broker and empty-body return tests |
+| Message | Message ID/correlation/reply metadata | IMPLEMENTED_SUBSET | Basic content header preserves message-id, correlation-id, reply-to and related properties | RabbitMQ differential verifies message-id, correlation-id and reply-to alongside the other broker-exposed Basic properties |  |
+| Publish | Mandatory unroutable return | IMPLEMENTED_SUBSET | Embedded API returns NO_ROUTE with original body/properties; WebSocket client assembles basic.return before confirm ack | RabbitMQ differential verifies reply code and returned body; empty-body and return interleaving boundaries remain |  |
 | Publish | Atomic multi-queue routing | EXISTS_NOT_AMQP_VERIFIED | ABI 1.6 `hyrx_publish_to_queues_with_envelope` preflights all queues and allocates all clones before mutation; headers exchange uses it | Full allocation, duplicate-destination and maximum-fanout partitions |
 | Publish | Publisher confirms | IMPLEMENTED_SUBSET | Embedded synchronous confirms and remote confirm.select/ack/nack cumulative/tag-zero semantics have semantic/mock-broker tests | Confirm delivery remains broker-scoped; no persistence or exactly-once guarantee is claimed |
 | Transactions | Tx.select/commit/rollback | PROFILE_DECISION | Broker-managed transactions are available in WebSocket mode. Embedded mode explicitly excludes transactions because the engine lacks an atomic multi-message plus settlement commit primitive; capability reports false | No sequential emulation; revisit only with a native atomic transaction primitive |
@@ -92,7 +92,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 
 The embedded semantic API is deliberately volatile and in-memory. Durable queues, persistence, crash recovery and disk-backed message retention are **EXCLUDED** from this PI's product contract. This does not excuse missing volatile AMQP semantics listed above.
 
-**Current assessment (2 January 2027):** substantial implementation exists through ABI 1.6 (42 exports). M0 baseline and profile decisions are complete; M1–M5 are implemented for the declared profile. M6 remains partial: 36 of 48 domain-level rows still require independent normative verification. M7 has live Node/Chromium round-trip evidence, with expanded confirms/returns/consumer/QoS/Origin probes pending exact-head CI. M8 has separate embedded/WSS performance instrumentation, but measured baselines and final handover remain open.
+**Current assessment (2 January 2027):** substantial implementation exists through ABI 1.6 (42 exports). M0 baseline and profile decisions are complete; M1–M5 are implemented for the declared profile. M6 remains partial: 25 of 48 domain-level rows still require independent normative verification. M7 has live Node/Chromium round-trip evidence, with expanded confirms/returns/consumer/QoS/Origin probes pending exact-head CI. M8 has separate embedded/WSS performance instrumentation, but measured baselines and final handover remain open.
 
 
 ## M2 exchange graph and alternate routing
