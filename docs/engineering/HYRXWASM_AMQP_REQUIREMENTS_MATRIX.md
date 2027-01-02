@@ -118,3 +118,17 @@ The live WSS probe found that the nested field-table decoder rejected the broker
 - Live WSS Node and Chromium workflows passed after correcting the WSS short-read deadlock and the queue.delete flag-bit mapping.
 - Automated RabbitMQ differential run [53225377512](https://github.com/zharia/HyrxMQ/actions/runs/53225377512) passed for direct, fanout, topic and headers exchange routing, message properties, typed headers, delivery/ack and if-empty queue deletion.
 - Restart/reconnect, Kubernetes lifecycle and multi-client AMQP interoperability runs on the same code head also passed.
+
+
+## Normative qualification accounting — 2 January 2027
+
+The matrix contains 48 domain-level requirement rows. Current dispositions:
+
+| Status | Rows | Meaning |
+|---|---:|---|
+| `EXISTS_NOT_AMQP_VERIFIED` | 36 | Implementation and targeted tests exist, but the complete independent AMQP oracle/differential obligation remains open. |
+| `IMPLEMENTED_SUBSET` | 9 | The declared subset has targeted AMQP semantic evidence; broader protocol equivalence is not implied. |
+| `PROFILE_DECISION` | 2 | Explicit product-profile restrictions. |
+| `EXCLUDED` | 1 | Outside the volatile embedded product contract. |
+
+The 53-method and 122-field inventories are fully dispositioned, but this does not automatically close the 36 domain-level normative-verification rows. M6 remains open until each in-scope row is backed by an independent oracle or a traceable profile decision, and the external differential suite covers the declared compatibility surface.
