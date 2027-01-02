@@ -18,7 +18,7 @@ typedef struct {
 
 typedef struct {
     uint64_t delivery_tag;
-    uint32_t index_plus_one; // 0 = empty; UINT32_MAX = tombstone; otherwise index + 1
+    uint32_t index_plus_one; // 0 = empty; 0xffffffffu = tombstone; otherwise index + 1
 } hyrx_unacked_index_entry_t;
 
 typedef struct {
@@ -120,7 +120,7 @@ static inline int hyrx_queue_unacked_index_find_slot(
     for (uint32_t probe = 0; probe < q->unacked_index_capacity; probe++) {
         const hyrx_unacked_index_entry_t *entry = &q->unacked_index[slot];
         if (entry->index_plus_one == 0) { *out_slot = slot; return 1; }
-        if (entry->index_plus_one != UINT32_MAX && entry->delivery_tag == tag) {
+        if (entry->index_plus_one != 0xffffffffu && entry->delivery_tag == tag) {
             *out_slot = slot;
             return 2;
         }
@@ -130,23 +130,23 @@ static inline int hyrx_queue_unacked_index_find_slot(
 }
 
 static inline int hyrx_queue_unacked_index_insert(hyrx_queue_t *q, uint64_t tag, uint32_t index) {
-    if (!q || tag == 0 || index == UINT32_MAX) return 0;
+    if (!q || tag == 0 || index == 0xffffffffu) return 0;
     uint32_t mask = q->unacked_index_capacity - 1;
     uint32_t slot = hyrx_queue_hash_delivery_tag(tag, mask);
-    uint32_t tombstone = UINT32_MAX;
+    uint32_t tombstone = 0xffffffffu;
     for (uint32_t probe = 0; probe < q->unacked_index_capacity; probe++) {
         hyrx_unacked_index_entry_t *entry = &q->unacked_index[slot];
-        if (entry->index_plus_one == UINT32_MAX && tombstone == UINT32_MAX) tombstone = slot;
+        if (entry->index_plus_one == 0xffffffffu && tombstone == 0xffffffffu) tombstone = slot;
         if (entry->index_plus_one == 0) {
-            if (tombstone != UINT32_MAX) entry = &q->unacked_index[tombstone];
+            if (tombstone != 0xffffffffu) entry = &q->unacked_index[tombstone];
             entry->delivery_tag = tag;
             entry->index_plus_one = index + 1;
             return 1;
         }
-        if (entry->index_plus_one != UINT32_MAX && entry->delivery_tag == tag) return 0;
+        if (entry->index_plus_one != 0xffffffffu && entry->delivery_tag == tag) return 0;
         slot = (slot + 1) & mask;
     }
-    if (tombstone != UINT32_MAX) {
+    if (tombstone != 0xffffffffu) {
         hyrx_unacked_index_entry_t *entry = &q->unacked_index[tombstone];
         entry->delivery_tag = tag;
         entry->index_plus_one = index + 1;
@@ -159,7 +159,7 @@ static inline int hyrx_queue_unacked_index_lookup(const hyrx_queue_t *q, uint64_
     uint32_t slot = 0;
     if (hyrx_queue_unacked_index_find_slot(q, tag, &slot) != 2) return -1;
     uint32_t index_plus_one = q->unacked_index[slot].index_plus_one;
-    if (index_plus_one == 0 || index_plus_one == UINT32_MAX) return -1;
+    if (index_plus_one == 0 || index_plus_one == 0xffffffffu) return -1;
     uint32_t index = index_plus_one - 1;
     if (index >= q->unacked_count || q->unacked[index].delivery_tag != tag) return -1;
     return (int)index;
@@ -173,7 +173,7 @@ static inline void hyrx_queue_unacked_index_update(hyrx_queue_t *q, uint64_t tag
 static inline void hyrx_queue_unacked_index_remove(hyrx_queue_t *q, uint64_t tag) {
     uint32_t slot = 0;
     if (hyrx_queue_unacked_index_find_slot(q, tag, &slot) == 2) {
-        q->unacked_index[slot].index_plus_one = UINT32_MAX;
+        q->unacked_index[slot].index_plus_one = 0xffffffffu;
     }
 }
 

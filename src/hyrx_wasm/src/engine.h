@@ -17,16 +17,16 @@
 #define HYRX_ENGINE_QUEUE_INDEX_CAPACITY 512
 #define HYRX_ENGINE_EXCHANGE_INDEX_CAPACITY 512
 #define HYRX_ENGINE_CONSUMER_INDEX_CAPACITY 2048
-#define HYRX_ENGINE_INDEX_TOMBSTONE UINT32_MAX
+#define HYRX_ENGINE_INDEX_TOMBSTONE 0xffffffffu
 
 typedef struct {
     const char *name; // points into the owned queue/exchange object
-    uint32_t index_plus_one; // 0 = empty; UINT32_MAX = tombstone
+    uint32_t index_plus_one; // 0 = empty; 0xffffffffu = tombstone
 } hyrx_engine_name_index_t;
 
 typedef struct {
     uint64_t id;
-    uint32_t index_plus_one; // 0 = empty; UINT32_MAX = tombstone
+    uint32_t index_plus_one; // 0 = empty; 0xffffffffu = tombstone
 } hyrx_engine_id_index_t;
 
 static inline uint32_t hyrx_engine_hash_name(const char *name) {
@@ -70,12 +70,12 @@ static inline int hyrx_engine_name_index_insert(
     if (!table || !capacity || !name || index >= HYRX_ENGINE_INDEX_TOMBSTONE - 1) return 0;
     uint32_t mask = capacity - 1;
     uint32_t slot = hyrx_engine_hash_name(name) & mask;
-    uint32_t tombstone = UINT32_MAX;
+    uint32_t tombstone = 0xffffffffu;
     for (uint32_t probe = 0; probe < capacity; probe++) {
         hyrx_engine_name_index_t *entry = &table[slot];
-        if (entry->index_plus_one == HYRX_ENGINE_INDEX_TOMBSTONE && tombstone == UINT32_MAX) tombstone = slot;
+        if (entry->index_plus_one == HYRX_ENGINE_INDEX_TOMBSTONE && tombstone == 0xffffffffu) tombstone = slot;
         if (entry->index_plus_one == 0) {
-            if (tombstone != UINT32_MAX) entry = &table[tombstone];
+            if (tombstone != 0xffffffffu) entry = &table[tombstone];
             entry->name = name;
             entry->index_plus_one = index + 1;
             return 1;
@@ -83,7 +83,7 @@ static inline int hyrx_engine_name_index_insert(
         if (entry->index_plus_one != HYRX_ENGINE_INDEX_TOMBSTONE && strcmp(entry->name, name) == 0) return 0;
         slot = (slot + 1) & mask;
     }
-    if (tombstone != UINT32_MAX) {
+    if (tombstone != 0xffffffffu) {
         hyrx_engine_name_index_t *entry = &table[tombstone];
         entry->name = name;
         entry->index_plus_one = index + 1;
@@ -148,12 +148,12 @@ static inline int hyrx_engine_id_index_insert(
     if (!table || !capacity || id == 0 || index >= HYRX_ENGINE_INDEX_TOMBSTONE - 1) return 0;
     uint32_t mask = capacity - 1;
     uint32_t slot = hyrx_engine_hash_id(id) & mask;
-    uint32_t tombstone = UINT32_MAX;
+    uint32_t tombstone = 0xffffffffu;
     for (uint32_t probe = 0; probe < capacity; probe++) {
         hyrx_engine_id_index_t *entry = &table[slot];
-        if (entry->index_plus_one == HYRX_ENGINE_INDEX_TOMBSTONE && tombstone == UINT32_MAX) tombstone = slot;
+        if (entry->index_plus_one == HYRX_ENGINE_INDEX_TOMBSTONE && tombstone == 0xffffffffu) tombstone = slot;
         if (entry->index_plus_one == 0) {
-            if (tombstone != UINT32_MAX) entry = &table[tombstone];
+            if (tombstone != 0xffffffffu) entry = &table[tombstone];
             entry->id = id;
             entry->index_plus_one = index + 1;
             return 1;
@@ -161,7 +161,7 @@ static inline int hyrx_engine_id_index_insert(
         if (entry->index_plus_one != HYRX_ENGINE_INDEX_TOMBSTONE && entry->id == id) return 0;
         slot = (slot + 1) & mask;
     }
-    if (tombstone != UINT32_MAX) {
+    if (tombstone != 0xffffffffu) {
         table[tombstone].id = id;
         table[tombstone].index_plus_one = index + 1;
         return 1;
