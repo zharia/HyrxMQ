@@ -36,7 +36,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 | Exchange | Headers routing | IMPLEMENTED_SUBSET | Typed `x-match=all/any` matching over Basic headers; matching destination queues deduplicated and atomically committed through ABI 1.6 | RabbitMQ differential verifies x-match=all and any with typed string/integer headers; complete field-type equality partitions remain |  |
 | Exchange | Default exchange | IMPLEMENTED_SUBSET | Empty exchange name routes the routing key to the queue with that name | RabbitMQ differential verifies queue-name routing and delivery; declaration and edge-key partitions remain |  |
 | Exchange | Declare/passive/redeclare equivalence | IMPLEMENTED_SUBSET | Type, durable, auto-delete, internal and arguments equivalence; alternate-exchange is the only supported non-empty declaration argument | Embedded exchange equivalence and inequivalent-redeclare tests pass; unmodelled declaration argument extensions remain excluded |  |
-| Exchange | Delete predeclared exchanges | EXISTS_NOT_AMQP_VERIFIED | Built-in exchanges are protected from deletion | Normative reply-code/error-precedence vectors |
+| Exchange | Delete predeclared exchanges | IMPLEMENTED_SUBSET | `amqp_embedded.test.mjs` verifies ACCESS_REFUSED (403), channel closure and preservation of the default and all predeclared exchanges; passed in fast CI #1148 | Concurrent broker error-precedence races remain outside the declared profile |
 | Queue | Declare and passive existence | IMPLEMENTED_SUBSET | Generated names, passive existence and durable/exclusive/auto-delete declaration equivalence; durable remains volatile metadata | Embedded generated/passive/declaration-equivalence tests pass; arbitrary non-empty queue argument tables remain excluded |  |
 | Queue | Exclusive queue ownership | IMPLEMENTED_SUBSET | Logical connection owns exclusive queue; declare/bind/unbind/purge/delete/consume/get/default publish are gated; owner close deletes queue | Embedded exclusive-queue owner-access and connection-cleanup tests pass; multi-process owner-death race stress remains outside the declared profile |  |
 | Queue | Durable queue/message recovery | EXCLUDED | Embedded profile is intentionally volatile and in-memory | No persistence or recovery is implied |
@@ -126,12 +126,12 @@ The matrix contains 48 domain-level requirement rows. Current dispositions:
 
 | Status | Rows | Meaning |
 |---|---:|---|
-| `EXISTS_NOT_AMQP_VERIFIED` | 1 | Implementation and targeted tests exist, but the complete independent AMQP oracle/differential obligation remains open. |
-| `IMPLEMENTED_SUBSET` | 44 | The declared subset has targeted AMQP semantic evidence; broader protocol equivalence is not implied. |
+| `EXISTS_NOT_AMQP_VERIFIED` | 0 | Implementation and targeted tests exist, but the complete independent AMQP oracle/differential obligation remains open. |
+| `IMPLEMENTED_SUBSET` | 45 | The declared subset has targeted AMQP semantic evidence; broader protocol equivalence is not implied. |
 | `PROFILE_DECISION` | 2 | Explicit product-profile restrictions. |
 | `EXCLUDED` | 1 | Outside the volatile embedded product contract. |
 
-The 53-method and 122-field inventories are fully dispositioned, but this does not automatically close the 1 domain-level normative-verification row. M6 remains open until each in-scope row is backed by an independent oracle or a traceable profile decision, and the external differential suite covers the declared compatibility surface.
+The 53-method and 122-field inventories are fully dispositioned, but this does not automatically close the 0 domain-level normative-verification rows. M6 remains open until each in-scope row is backed by an independent oracle or a traceable profile decision, and the external differential suite covers the declared compatibility surface.
 
 
 ## Performance instrumentation
