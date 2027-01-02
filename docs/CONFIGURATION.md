@@ -240,5 +240,4 @@ Example volatile deployment: `HYRXMQ_STORAGE_MODE=disabled`.
 Example native file persistence: `HYRXMQ_STORAGE_MODE=file HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq`.
 Example Rust WAL: `HYRXMQ_STORAGE_MODE=rust-wal HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq/wal`.
 
-The effective mode is emitted at startup as structured fields. A successful
-configuration validation reports `storage_mode` without exposing secrets.
+The effective mode is emitted before binding in `storage.mode.selected`, then repeated in `listener.started`; fields distinguish `journal_enabled` from durable `persistence_enabled`. A successful configuration validation reports `storage_mode` without exposing secrets.
