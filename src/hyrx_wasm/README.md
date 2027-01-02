@@ -393,3 +393,11 @@ ABI 1.6 and the accumulated semantic/transport changes have a passing baseline f
 - Restart/reconnect, multi-client AMQP interoperability and Kubernetes lifecycle qualification passed on the same implementation head.
 
 See [CHANGELOG.md](CHANGELOG.md) and [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md) for current closure status. The programme remains open until the predeclared-exchange regression passes exact-head CI and the repeat performance sample and handover are complete. Embedded mode is volatile/in-memory; WSS mode requires a TLS-protected WebSocket endpoint in production.
+
+### Authoritative PI-HW-AMQP-001 release status — 2 January 2027
+
+This status supersedes earlier qualification checkpoints in this README. M0–M5 are complete for the declared profile; M6 is complete for the declared profile (48/48 domain requirements dispositioned: 45 implemented subsets, 2 profile decisions, 1 exclusion, 0 unverified); M7 live WSS integration passed 8/8 probes and the WSS performance repeat sample remained within provisional guardrails. The package remains source-prepared at 0.2.0 and unpublished.
+
+Fast CI #1148 overall failed in the native/module job because a localhost-only unit test lacked explicit credentials after its insecure-localhost opt-in was corrected. The fixture now supplies both credentials and explicitly opts into insecure localhost; the production WSS secure-URL requirement remains unchanged. Fast CI #1151 exposed the credentials omission. Fast CI #1154 is the next full qualification run on the corrected source commit; its result must be inspected before acceptance. A subsequent documentation-only commit does not invalidate source test evidence, but the final main head still requires a complete green fast-CI run if release handover is to be asserted against that exact head.
+
+The package gate builds the WASM module, runs `npm pack --dry-run`, and asserts the Apache-2.0 licence, public JavaScript modules, changelog and compiled module are present in the distributable. This is packaging qualification, not publication approval.
