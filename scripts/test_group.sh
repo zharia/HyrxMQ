@@ -50,6 +50,11 @@ for file in "${files[@]}"; do
                 skip=$((skip + 1))
                 continue
                 ;;
+            tests/phase10/router_checkpoint_filesystem_failure_test.mojo|tests/phase10/rust_wal_sync_failure_test.mojo)
+                printf 'SKIP  %s (requires LD_PRELOAD fault-injection harness; run the paired script instead)\\n' "$file"
+                skip=$((skip + 1))
+                continue
+                ;;
         esac
     fi
     out="$(mktemp)"
