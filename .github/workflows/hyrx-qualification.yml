@@ -108,6 +108,9 @@ jobs:
       - name: Qualify EROFS WAL append failure containment
         run: bash scripts/erofs_failure_harness.sh
 
+      - name: Qualify WAL parent-directory fsync EIO propagation
+        run: bash scripts/directory_sync_failure_harness.sh
+
       - name: Qualify deterministic ENOSPC containment for durable backends
         run: bash scripts/enospc_failure_harness.sh
 
