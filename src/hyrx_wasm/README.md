@@ -401,3 +401,6 @@ This status supersedes earlier qualification checkpoints in this README. M0–M5
 Fast CI #1148 overall failed in the native/module job because a localhost-only unit test lacked explicit credentials after its insecure-localhost opt-in was corrected. The fixture now supplies both credentials and explicitly opts into insecure localhost; the production WSS secure-URL requirement remains unchanged. Fast CI #1151 exposed the credentials omission. Fast CI #1154 is the next full qualification run on the corrected source commit; its result must be inspected before acceptance. A subsequent documentation-only commit does not invalidate source test evidence, but the final main head still requires a complete green fast-CI run if release handover is to be asserted against that exact head.
 
 The package gate builds the WASM module, runs `npm pack --dry-run`, and asserts the Apache-2.0 licence, public JavaScript modules, changelog and compiled module are present in the distributable. This is packaging qualification, not publication approval.
+
+
+Changes to the PI-HW-AMQP-001 programme record, HyrxWASM AMQP engineering evidence, changelog or CI workflow now trigger the fast-CI qualification workflow, keeping release documentation changes subject to the same regression gate.
