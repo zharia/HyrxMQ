@@ -141,14 +141,26 @@ def build_image(tag=None, ctx=None, quiet=True):
     return tag, ctx
 
 
-def wait_port(host='127.0.0.1', port=PORT, timeout=20.0):
+def wait_ready(name=CONTAINER, timeout=20.0):
+    """Wait for the broker's listener-started event without opening a socket.
+
+    The legacy AMQP listener serves one TCP connection to completion before
+    accepting the next. A connect/close readiness probe therefore consumes a
+    real accept slot; through docker-proxy the close can be delayed, so the
+    benchmark's first AMQP client can be queued behind a probe and time out.
+    The structured listener.started log is emitted only after bind succeeds,
+    and Docker's running state detects an early process exit.
+    """
     deadline = time.time() + timeout
     while time.time() < deadline:
-        try:
-            with socket.create_connection((host, port), timeout=0.5):
-                return True
-        except OSError:
-            time.sleep(0.1)
+        state = _sh('docker', 'inspect', '-f', '{{.State.Running}}', name)
+        if state.returncode != 0 or state.stdout.strip().lower() != 'true':
+            return False
+        logs = _sh('docker', 'logs', name)
+        combined = logs.stdout + logs.stderr
+        if '"message":"listener.started"' in combined:
+            return True
+        time.sleep(0.1)
     return False
 
 
@@ -188,10 +200,10 @@ def up(tag=None, port=PORT, name=CONTAINER, network='bridge'):
     res = _sh(*cmd)
     if res.returncode != 0:
         raise RuntimeError(f'docker run failed: {res.stderr.strip()}')
-    if not wait_port(port=port):
+    if not wait_ready(name=name):
         log = _sh('docker', 'logs', name).stdout + _sh('docker', 'logs',
                                                        name).stderr
-        raise RuntimeError(f'container {name} not accepting on :{port}; '
+        raise RuntimeError(f'container {name} did not report listener readiness on :{port}; '
                            f'logs:\n{log}')
     return {'container': name, 'id': res.stdout.strip()[:12], 'image': tag,
             'port': port,
