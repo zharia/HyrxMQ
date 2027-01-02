@@ -10,7 +10,7 @@ This repository is the canonical home for both the Hyrx technology and the HyrxM
 
 Develop Hyrx as reusable messaging infrastructure that applications can embed or access through local and network transports, independently of any broker, protocol, simulation, or application framework.
 
-Develop HyrxMQ as the in-memory broker assembly that exposes Hyrx through AMQP 0-9-1 and provides security, management, observability, deployment, and lifecycle facilities within the explicitly bounded volatile-messaging product contract.
+Develop HyrxMQ as a complete AMQP 0-9-1 broker built on Hyrx, providing security, management, observability, deployment, lifecycle facilities, and selectable persistence. Persistence can be explicitly disabled for volatile operation.
 
 ## Product boundaries
 
@@ -18,19 +18,19 @@ Develop HyrxMQ as the in-memory broker assembly that exposes Hyrx through AMQP 0
 - **Hyrx Embedded:** direct in-process API; must not require a broker or network.
 - **Hyrx Transport:** local and network transport implementations, including Unix-domain sockets and TCP.
 - **Hyrx AMQP:** protocol adapter translating AMQP operations to canonical Hyrx operations.
-- **HyrxMQ:** standalone in-memory broker product and operational assembly; persistence and durable recovery are explicitly excluded.
+- **HyrxMQ:** standalone complete broker product and operational assembly; persistence is supported through selectable memory, native file and Rust WAL backends, and can be explicitly disabled.
 - **HyrxMQ Web:** management interface.
 - **Hyrx WASM:** browser/WebAssembly implementation and bindings, subject to semantic conformance with the canonical Hyrx contract.
 
 ## Normative product scope
 
-HyrxMQ is an **in-memory message broker**. Persistence is explicitly outside product scope: it is not a feature, optional tier, roadmap item, acceptance criterion, technical debt item, or release/production blocker. Broker messages and topology reside in volatile memory for the lifetime of the running process; process termination loses that state.
+HyrxMQ is a **complete message broker**. Its runtime persistence policy is explicit and configurable: `disabled` (the default), `memory`, `file`, or `rust-wal`. Operators may disable persistence deliberately when volatile operation is required; that choice does not remove persistence from the broker's supported capabilities. File and Rust WAL modes require an explicit storage path. The selected mode is resolved at startup and reported in structured startup logs and configuration validation output.
 
-The product does not provide or promise durable queues/messages, WALs or journals, checkpoints, compaction, disk-backed storage, fsync guarantees, restart recovery, backup/restore, data migration, persistent-volume operation, or durability-specific failure qualification. Applications requiring durable business state must implement that responsibility outside HyrxMQ.
+HyrxWASM's embedded execution environment is a separate product surface and remains **in-memory-only**. Its embedded API does not acquire broker persistence semantics merely because it shares this repository with HyrxMQ. The HyrxWASM WSS client is a remote client transport, not a second broker.
 
-This scope declaration is normative for all requirements, milestones, tests, deployment profiles, release gates and documentation in this repository. Existing persistence code, tests, workflows, benchmarks, ADRs and programme records are retained historical/legacy engineering artefacts only. Their existence does not make persistence a supported product capability or create outstanding work. Historical documents are subordinate to this mandate. Persistence may enter scope only through a separately authorised, explicit product-scope change recorded by the project owner.
+This scope declaration is normative for requirements, milestones, tests, deployment profiles, release gates and documentation. Persistence implementation, failure handling, recovery and durability claims must be supported by executable evidence; the presence of code alone is not proof of a guarantee. The broker's `disabled` mode must remain a first-class, tested operating mode.
 
-Qualification and release work is confined to the in-memory contract: message/routing/delivery correctness, lifecycle and ownership, settlement semantics within volatile operation, ordering, backpressure, resource bounds, failure containment, protocol/security behaviour, supported transports, interoperability, performance and operational behaviour.
+Qualification covers broker correctness in every supported persistence mode, recovery and failure containment where applicable, plus the separate HyrxWASM embedded in-memory contract, protocol/security behaviour, supported transports, interoperability, performance and operational behaviour.
 
 ## Architectural invariants
 
