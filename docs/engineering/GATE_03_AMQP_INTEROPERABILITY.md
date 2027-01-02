@@ -180,7 +180,7 @@ The benchmark harness (`benchmarks/perf/harness.py`) runs the same pika client a
 
 1. **Close handshake:** protocol close-ok handling is implemented in the AMQP service; Pika lifecycle exercises the tested channel/connection lifecycle. Do not infer broader close-interleaving conformance from the lifecycle suite alone.
 2. **Headers exchange:** `x-match=all` / `x-match=any` matching implemented in `src/hyrx/core/exchange.mojo`; covered by `tests/phase2/exchange_test.mojo` (`test_headers_match_all`, `test_headers_match_any`, `test_headers_no_match`). D4/D10 resolved.
-3. **Reject ordering:** Requeues to tail (D9), not head like RabbitMQ.
+3. **Reject ordering:** Decision 0008 implements near-head priority FIFO requeue; exact-head persistent AMQP recovery and interop regression evidence is pending.
 4. **Client-managed automatic recovery:** NOT PROVEN; the reconnect probes explicitly create replacement connections.
 5. **Concurrent ordering and ambiguous acknowledgement semantics:** not yet qualified as global guarantees.
 6. **TLS lifecycle:** positive mTLS is qualified; certificate expiry/revocation/rotation policy and bounded termination during a blocked TLS read remain release items.
