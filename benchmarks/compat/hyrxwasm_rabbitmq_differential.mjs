@@ -174,7 +174,9 @@ try {
     const payload = new TextEncoder().encode('all-basic-properties');
     const headers = new Map([
       ['attempt', field('uint8', 3)],
-      ['region', field('longstr', 'eu-west')]
+      ['region', field('longstr', 'eu-west')],
+      ['tags', field('array', [field('longstr', 'alpha'), field('longstr', 'beta')])],
+      ['meta', field('table', new Map([['count', field('uint16', 7)]]))]
     ]);
     const properties = {
       contentType: 'application/json',
@@ -196,7 +198,9 @@ try {
     await rabbitChannel.assertQueue(queue, { durable: false, exclusive: false, autoDelete: false });
     embeddedChannel.publish('', queue, payload, { properties });
     rabbitChannel.publish('', queue, Buffer.from(payload), {
-      ...properties, timestamp: Number(properties.timestamp), headers: { attempt: 3, region: 'eu-west' }
+      ...properties, timestamp: Number(properties.timestamp), headers: {
+        attempt: 3, region: 'eu-west', tags: ['alpha', 'beta'], meta: { count: 7 }
+      }
     });
     await rabbitChannel.waitForConfirms();
     const embeddedDelivery = embeddedChannel.get(queue);
@@ -214,6 +218,14 @@ try {
     }
     assert.equal(embeddedDelivery.properties.headers.get('attempt')?.value, rabbitDelivery.properties.headers.attempt);
     assert.equal(embeddedDelivery.properties.headers.get('region')?.value, rabbitDelivery.properties.headers.region);
+    assert.deepEqual(
+      embeddedDelivery.properties.headers.get('tags')?.value.map(item => item.value),
+      rabbitDelivery.properties.headers.tags
+    );
+    assert.equal(
+      embeddedDelivery.properties.headers.get('meta')?.value.get('count')?.value,
+      rabbitDelivery.properties.headers.meta.count
+    );
     embeddedDelivery.acknowledge();
     rabbitChannel.ack(rabbitDelivery);
     await embeddedChannel.deleteQueue(queue, { ifEmpty: true });
