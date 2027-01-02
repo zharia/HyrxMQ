@@ -339,7 +339,7 @@ test('queue deletion unregisters engine consumers and clears cross-channel deliv
   assert.equal(engine.consumers.size, 0);
   assert.equal(consumerChannel.consumers.size, 0);
   assert.equal(consumerChannel.pendingDeliveries.size, 0);
-  assert.equal(consumerChannel.nextDelivery(tag), null);
+  assert.throws(() => consumerChannel.nextDelivery(tag), error => error.replyCode === 404);
   deletingConnection.close();
   ownerConnection.close();
 });
