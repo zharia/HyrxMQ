@@ -801,6 +801,18 @@ export class AMQPEmbeddedChannel {
   }
 
   /** Poll one delivery for a consumer tag; returns null when no message is ready. */
+  _readDeliverySnapshot(consumerId, deliveryTag) {
+    if (typeof this.engine.readDelivery === 'function') {
+      return this.engine.readDelivery(consumerId, deliveryTag);
+    }
+    // Preserve compatibility with injected/test engines that implement the
+    // original readPayload + readMetadata contract but not the fused fast path.
+    return {
+      body: this.engine.readPayload(consumerId, deliveryTag),
+      metadata: this.engine.readMetadata(consumerId, deliveryTag)
+    };
+  }
+
   nextDelivery(consumerTag) {
     return this._operation(() => {
       const consumer = this.consumers.get(consumerTag);
@@ -822,7 +834,7 @@ export class AMQPEmbeddedChannel {
       if (redeliveryIndex >= 0) {
         [prior] = this.redeliveryQueue.splice(redeliveryIndex, 1);
         engineTag = prior.engineTag;
-        const snapshot = this.engine.readDelivery(consumer.id, engineTag);
+        const snapshot = this._readDeliverySnapshot(consumer.id, engineTag);
         body = snapshot.body;
         metadata = snapshot.metadata;
         redelivered = true;
