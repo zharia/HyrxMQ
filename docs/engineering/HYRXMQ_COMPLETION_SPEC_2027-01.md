@@ -10,7 +10,7 @@
 
 This specification defines the remaining, verifiable work to take HyrxMQ from its currently implemented broker and selectable storage backends to a production-release candidate. It replaces ambiguous statements such as “finish persistence” with bounded gates, measurable acceptance criteria, evidence requirements and explicit exit decisions.
 
-**Completion means all mandatory gates in Sections 5–8 are PASS, all required operator artefacts exist, and the release decision in Section 9 is recorded.** A code change, green unrelated workflow, historical test, or successful process-level fault injection is not by itself proof of production readiness.
+**Completion means all mandatory gates in Sections 5–8 are PASS, all required operator artefacts exist, and the release decision under M14-04 is recorded.** A code change, green unrelated workflow, historical test, or successful process-level fault injection is not by itself proof of production readiness.
 
 The work is divided into four ordered workstreams:
 
