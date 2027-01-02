@@ -21,13 +21,20 @@
 - [ ] real-client interoperability
 - [ ] RabbitMQ differential tests
 
-## Volatile state contract
+## Broker storage and durability contract
 
-- [x] Verify queues, messages, consumers and delivery state are in-memory only; startup rejects legacy storage settings and no storage backend is reachable.
-- [x] Verify restart begins with empty broker state; the Docker restart-boundary regression passed in fast CI #513.
-- [x] Verify no release gate assumes persistence, disk storage or recovery; historical storage tests are excluded from product qualification.
+- [x] Expose explicit `disabled` (default), `memory`, `file` and `rust-wal` modes.
+- [x] Keep `disabled` and `memory` volatile; make file and Rust WAL persistence opt-in.
+- [x] Journal durable queue topology and persistent messages in the disk-backed modes; preserve AMQP transient/durable distinctions.
+- [x] Qualify native-file SIGKILL recovery, Rust WAL restart/checkpoint recovery, checkpoint EIO, WAL fsync EIO, EACCES and EROFS containment (Hyrx qualification #26).
+- [ ] Complete the latest all-mode startup-log and dormant-WAL-configuration assertions (Hyrx qualification #31 pending).
+- [ ] Qualify production persistent-volume capacity/permissions, backup/restore procedures and recovery objectives separately from broker restart recovery.
 
-Persistence, durability, WALs, backup/restore and persistent volumes are explicitly outside product scope.
+The default deployment remains persistence-disabled. Operators enabling `file` or
+`rust-wal` must mount a writable volume at the configured storage path and
+select the backend explicitly. The native file backend expects a journal file
+path; Rust WAL expects a directory. Persistence does not imply clustering,
+replication, backup/restore automation or cross-node failover.
 
 ## Security
 
