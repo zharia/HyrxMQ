@@ -235,12 +235,17 @@ Every accepted optimization has benchmark evidence and no semantic regression.
 
 ---
 
-## Phase 10 — Persistence (RETIRED)
+## Phase 10 — Persistence (REACTIVATED; SUPERSEDES THE RETIRED DISPOSITION)
 
-**Disposition:** explicitly excluded by the current product mandate. HyrxMQ is
-an in-memory broker; no WAL, segments, checkpoints, disk indexing, durability
-modes or restart recovery are supported or required. Historical code and tests
-are retained as non-product artefacts only. No exit gate applies.
+**Disposition:** the 1 January 2027 volatile-only product interpretation was
+incorrect and is superseded by the 2 January 2027 normative mandate. HyrxMQ is
+a complete broker with selectable `disabled` (default), `memory`, `file` and
+`rust-wal` modes. Persistence can be explicitly disabled; it is not removed
+from the broker's product scope. HyrxWASM embedded execution remains
+in-memory-only. The active persistence implementation, recovery contract and
+remaining qualification gates are maintained in [M1.1 Rust WAL adoption and
+migration gates](engineering/M1.1_RUST_WAL_ADOPTION_GATES.md) and
+[HyrxMQ persistence](PERSISTENCE.md).
 
 ---
 
