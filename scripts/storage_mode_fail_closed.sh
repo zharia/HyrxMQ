@@ -17,7 +17,9 @@ validate_mode() {
   local mode="$1"
   local expected_path="$2"
   local output="$tmp/validate-$mode.log"
-  if [[ "$expected_path" == "yes" ]]; then
+  if [[ "$expected_path" == "yes" && "$mode" == "rust-wal" ]]; then
+    HYRXMQ_STORAGE_MODE="$mode" HYRXMQ_STORAGE_PATH="$tmp/$mode" HYRXMQ_CHECKPOINT_RECORDS=3 "$BIN" config validate >"$output" 2>&1
+  elif [[ "$expected_path" == "yes" ]]; then
     HYRXMQ_STORAGE_MODE="$mode" HYRXMQ_STORAGE_PATH="$tmp/$mode" "$BIN" config validate >"$output" 2>&1
   else
     HYRXMQ_STORAGE_MODE="$mode" "$BIN" config validate >"$output" 2>&1
