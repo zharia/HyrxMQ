@@ -42,7 +42,7 @@ HyrxMQ dependency is permitted to flow back into the Core.
 | `src/hyrx/transport/` | Transport implementations | TCP, Unix-domain sockets, WebSocket Secure, polling/readiness, framing and flow control. Transport code must depend on provider abstractions, not leak provider details into Core. |
 | `src/hyrxmq/` | HyrxMQ broker product | Standalone configuration/bootstrap, AMQP service composition, broker wrapper, listener serving state, status/health, structured logging and signal/shutdown integration. |
 | `src/hyrx_wasm/` | WebAssembly distribution of Hyrx | WASM build/ABI, WIT contract files, JavaScript facade, remote WSS AMQP client and native/WASM tests. Embedded operation and remote WSS operation are distinct modes. |
-| `src/hyrxmq_web/` | Browser management surface | Mojo web entry point, frontend assets and browser-side management UI. It is not the AMQP broker and is not the Hyrx Core. |
+| `src/hyrxmq_web/` | Optional browser management application | Separate Mojo executable that embeds its own `HyrxMQBroker` and AMQP listener, then serves the read-only HTTP API and React dashboard on a separate HTTP port. It is neither the standalone `hyrxmq-listen` process nor a second message store/Core. |
 | `vendor/flare/` | External transport provider | Vendored networking/TLS implementation used behind Hyrx transport adapters. Provider-specific imports belong at the transport boundary. |
 
 ## Key files

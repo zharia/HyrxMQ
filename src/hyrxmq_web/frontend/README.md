@@ -1,10 +1,13 @@
 # HyrxMQ web dashboard frontend
 
 This directory contains the React 19, TypeScript, Vite and MUI single-page
-management dashboard served by the Mojo web service in
-[`../hyrxmq_web.mojo`](../hyrxmq_web.mojo). It is a presentation layer over
-the embedded HyrxMQ broker; it does not implement message routing, queue
-storage, AMQP protocol handling or broker authority.
+management dashboard served by the separate `hyrxmq-web` Mojo application in
+[`../hyrxmq_web.mojo`](../hyrxmq_web.mojo). That companion application embeds
+its own HyrxMQ broker and AMQP listener and exposes a read-only HTTP management
+API on a separate port. It is not an HTTP feature of the standalone
+`hyrxmq-listen` binary. The frontend is a presentation layer; it does not
+implement message routing, queue storage, AMQP protocol handling or broker
+authority.
 
 ## What it displays
 

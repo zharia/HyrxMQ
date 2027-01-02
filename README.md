@@ -338,8 +338,13 @@ measurement remain a separate performance qualification activity.
   histograms, structured JSON stdout logging, severity filtering, conservative
   secret redaction and connection-scoped correlation across lifecycle,
   protocol-method and selected broker-operation records. Container runtime or
-  journald owns log retention/rotation. The first-release profile does not
-  expose an in-process admin HTTP API.
+  journald owns log retention/rotation. The standalone `hyrxmq-listen`
+  process does not expose an HTTP management API. The optional, separate
+  `hyrxmq-web` companion application embeds its own broker and AMQP listener
+  and serves read-only HTTP management endpoints (`/health`, `/ready`,
+  `/stats`, `/queues`, `/exchanges`) on `HYRXMQ_WEB_PORT`; it is not an
+  endpoint on the standalone listener and does not expose a Prometheus
+  `/metrics` route.
 - Resource governance: message/queue/exchange/channel/connection/memory limits,
   connection idle timeout, per-connection backpressure
 

@@ -1,8 +1,10 @@
 # HyrxMQ web service entry point.
 #
-# HTTP API surface for the HyrxMQ broker: dashboard, health, status,
-# and Prometheus metrics endpoints. Serves the React+MUI dashboard
-# from the built frontend/ directory.
+# Optional companion application: embeds its own HyrxMQ broker and AMQP
+# listener, then serves the React+MUI dashboard and read-only HTTP API on a
+# separate management port. This is not an HTTP endpoint in hyrxmq-listen.
+# The current API has health, readiness, stats, queues and exchanges routes;
+# it does not expose a Prometheus /metrics endpoint.
 #
 # Embeds a real HyrxMQBroker instance so every endpoint reflects actual
 # broker state — no hardcoded health, no fake readiness.
