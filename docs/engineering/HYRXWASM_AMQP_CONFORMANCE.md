@@ -36,7 +36,7 @@ The embedded API currently provides:
 - mandatory unroutable return and synchronous in-process publish outcomes;
 - deterministic structured errors and explicit rejection of unsupported profile features.
 
-The WSS client implements protocol negotiation, SASL PLAIN, channel lifecycle, exchange/queue methods, publish/get/consume/delivery, QoS, settlement/recovery, publisher confirms, broker-managed transactions, heartbeat handling and per-channel asynchronous event dispatch. The broker publisher-confirm wire methods were corrected to Confirm.Ack (85,80) and Confirm.Nack (85,120); the exact-head rerun is pending.
+The WSS client implements protocol negotiation, SASL PLAIN, channel lifecycle, exchange/queue methods, publish/get/consume/delivery, QoS, settlement/recovery, publisher confirms, broker-managed transactions, heartbeat handling and per-channel asynchronous event dispatch. The remote client now dispatches publisher confirmations as Basic.Ack (60,80) and Basic.Nack (60,120). Confirm class 85 is limited to Select/Select-Ok. The exact-head rerun is pending.
 
 ## 4. Explicit embedded exclusions
 
