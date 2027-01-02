@@ -2,6 +2,11 @@
 
 ## Unreleased (development)
 
+### PI-HW-AMQP-001 release handover
+- Reconciled the programme, conformance assessment, package guide, performance record and handover against the current 2 January 2027 evidence. M0–M6 are complete for the declared profile; M7 live WSS integration and the WSS repeat sample are qualified. The package remains unpublished and PI closure remains gated on exact-current-head full CI plus the embedded performance repeat and final handover approval.
+- Corrected publisher-confirm wire semantics: Confirm.Select/Select-Ok are class 85; broker confirmations are Basic.Ack/Basic.Nack (60,80)/(60,120).
+- Recorded fast CI #1148's actual overall failure (79/80 JavaScript tests; localhost-only test opt-in), the test correction, and the need to qualify the exact final main SHA rather than infer success from earlier runs.
+
 ### HyrxWASM AMQP profile qualification
 - Advanced PI-HW-AMQP-001 through the declared embedded AMQP 0-9-1 semantic profile and custom `hyrx-amqp091` WSS client. The current profile, normative source pin, 53-method/122-field traceability, error contract and exclusions are documented under `docs/engineering/HYRXWASM_AMQP_*`.
 - Recorded fast CI #1092 and RabbitMQ differential #53225377512 against source commit `8052fe3673e55d16b11a42cd3e92ec834cc55b01`; live Node and Chromium WSS connect/publish/get/ack round trips passed on that head.
