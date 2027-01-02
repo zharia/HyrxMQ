@@ -404,3 +404,7 @@ The package gate builds the WASM module, runs `npm pack --dry-run`, and asserts 
 
 
 Changes to the PI-HW-AMQP-001 programme record, HyrxWASM AMQP engineering evidence, changelog or CI workflow now trigger the fast-CI qualification workflow, keeping release documentation changes subject to the same regression gate.
+
+### 2027-01-02 — latest CI failure and correction
+
+Fast CI #1163 failed in one semantic-model test because its fixture called nonexistent `client.createChannel()`. The client exposes `openChannel(channelId)`. The fixture now calls `client.openChannel(1)` in commit [074a8f33](https://github.com/zharia/HyrxMQ/commit/074a8f33dac009d5e0cc8079d9a19179dde3a11e). This is a test-only correction; no production transport or security policy changed. The correction has not yet been run by Actions; manually dispatch `Hyrx fast CI` on this exact main commit before treating release qualification as complete. The multi-client, restart/reconnect and Kubernetes lifecycle workflows passed on the parent commit.
