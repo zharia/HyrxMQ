@@ -15,17 +15,19 @@ AMQP compatibility claims apply to the HyrxMQ network broker and its protocol
 adapter/transport. They do not automatically apply to Hyrx Core, embedded
 bindings, or HyrxWASM.
 
-HyrxWASM ABI 1.2 is a direct embedded-engine interface, not an AMQP wire
-protocol implementation or AMQP client. It has no AMQP framing, connection or
-channel state machine, method dispatcher, negotiation, authentication, or
-network transport. Its AMQP 0-9-1 status is therefore
-**INTENTIONALLY_UNSUPPORTED / NOT_APPLICABLE**, not SUPPORTED or PARTIAL.
-Its engine-level routing and delivery operations must not be counted as AMQP
-method conformance. See the [HyrxWASM AMQP conformance assessment](engineering/HYRXWASM_AMQP_CONFORMANCE.md).
+HyrxWASM has two separately assessed AMQP 0-9-1 surfaces: an embedded,
+in-process AMQP-semantic API (no TCP or broker dependency) and a remote
+JavaScript AMQP 0-9-1 client over Hyrx's custom `hyrx-amqp091` WSS binding.
+The current raw ABI is version 1.6 with 42 exports. The active feature profile,
+including explicit embedded exclusions, is recorded in
+[HYRXWASM_AMQP_PROFILE.md](engineering/HYRXWASM_AMQP_PROFILE.md).
 
-Likewise, passing HyrxWASM native/WASM/browser qualification does not establish
-AMQP conformance. Broker-side AMQP interoperability tests do not establish
-HyrxWASM protocol support.
+Do not conflate profile qualification with blanket AMQP broker conformance.
+The embedded API's selected semantic subset and the remote client's wire
+interoperability are independently tested. Passing native/WASM/browser smoke
+alone is not AMQP evidence; broker differential and live WSS evidence must be
+cited for the exact scenarios exercised. See the
+[HyrxWASM AMQP conformance assessment](engineering/HYRXWASM_AMQP_CONFORMANCE.md).
 
 ## Status vocabulary
 
