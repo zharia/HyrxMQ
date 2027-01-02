@@ -1,7 +1,7 @@
 # HyrxWASM AMQP Programme Handover
 
 **Programme:** PI-HW-AMQP-001  
-**Status:** Draft — final exact-head CI and repeat performance sample pending  
+**Status:** Draft — M6 complete for the declared profile; final exact-head CI and repeat performance sample pending  
 **Package:** `@hyrx/hyrx-wasm` 0.2.0 source-prepared; not published
 
 ## Product contract
@@ -31,7 +31,7 @@ The exact declared subset and exclusions are defined in [HYRXWASM_AMQP_PROFILE.m
 
 ## Remaining closure gates
 
-1. Exact-head fast CI run #1148 must pass, including the new predeclared-exchange deletion regression.
+1. Exact-head fast CI run #1151 must pass the complete suite after the explicit localhost opt-in correction in the WSS unit test.
 2. The repeat embedded/WSS performance sample must remain within the documented guardrails; recalibrate only if runner variance demonstrates the thresholds are unstable.
 3. Update this handover and the PI status to COMPLETE only after those gates pass.
 
