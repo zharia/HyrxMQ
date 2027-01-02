@@ -126,12 +126,12 @@ The matrix contains 48 domain-level requirement rows. Current dispositions:
 
 | Status | Rows | Meaning |
 |---|---:|---|
-| `EXISTS_NOT_AMQP_VERIFIED` | 36 | Implementation and targeted tests exist, but the complete independent AMQP oracle/differential obligation remains open. |
-| `IMPLEMENTED_SUBSET` | 9 | The declared subset has targeted AMQP semantic evidence; broader protocol equivalence is not implied. |
+| `EXISTS_NOT_AMQP_VERIFIED` | 25 | Implementation and targeted tests exist, but the complete independent AMQP oracle/differential obligation remains open. |
+| `IMPLEMENTED_SUBSET` | 20 | The declared subset has targeted AMQP semantic evidence; broader protocol equivalence is not implied. |
 | `PROFILE_DECISION` | 2 | Explicit product-profile restrictions. |
 | `EXCLUDED` | 1 | Outside the volatile embedded product contract. |
 
-The 53-method and 122-field inventories are fully dispositioned, but this does not automatically close the 36 domain-level normative-verification rows. M6 remains open until each in-scope row is backed by an independent oracle or a traceable profile decision, and the external differential suite covers the declared compatibility surface.
+The 53-method and 122-field inventories are fully dispositioned, but this does not automatically close the 25 domain-level normative-verification rows. M6 remains open until each in-scope row is backed by an independent oracle or a traceable profile decision, and the external differential suite covers the declared compatibility surface.
 
 
 ## Performance instrumentation
