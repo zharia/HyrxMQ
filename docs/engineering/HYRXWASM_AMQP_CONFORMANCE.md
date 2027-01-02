@@ -10,7 +10,7 @@
 
 HyrxWASM is an embedded AMQP-semantic implementation and a remote AMQP 0-9-1 WebSocket client. Embedded mode does not require TCP or a broker process. Remote mode carries the AMQP 0-9-1 byte stream over the custom `hyrx-amqp091` WebSocket binding.
 
-The implementation substantially covers the declared Hyrx profile, but **qualification is not yet complete**. It is not certified as a fully conforming AMQP 0-9-1 broker. Profile exclusions are deliberate and fail closed; 25 domain-level requirement rows still need independent normative verification, and the expanded live-WSS and performance probes await exact-head CI.
+The implementation substantially covers the declared Hyrx profile, but **qualification is not yet complete**. It is not certified as a fully conforming AMQP 0-9-1 broker. Profile exclusions are deliberate and fail closed; 19 domain-level requirement rows still need independent normative verification, and the expanded live-WSS and performance probes await exact-head CI.
 
 ## 2. Normative baseline and traceability
 
@@ -58,7 +58,7 @@ The recorded source-head qualification is:
 - Live Node and Chromium clients completed AMQP 0-9-1 connect/channel/declare/publish/get/ack/delete/close over TLS WSS on that source head.
 - Restart/reconnect, multi-client AMQP interoperability and Kubernetes lifecycle qualification also passed on that head.
 
-Further browser-live-WSS tests now cover publisher confirms, mandatory Basic.Return, QoS, asynchronous Basic.Deliver, reject/requeue, redelivery, acknowledgement and consumer cancellation. The TLS probe also verifies a strict Origin allowlist's accept/reject behaviour. Separate embedded-WASM and live-WSS performance probes report throughput, batch p50/p95 and memory deltas. Exact-head fast CI [run #1118](https://github.com/zharia/HyrxMQ/actions/runs/53227899899) is running. Expanded RabbitMQ differential [run #7](https://github.com/zharia/HyrxMQ/actions/runs/53227873023) passed, adding headers all/any, default exchange, 13 broker-exposed Basic properties, mandatory returns and purge. Twenty requirement rows are now implemented subsets; 25 remain unverified.
+Further browser-live-WSS tests now cover publisher confirms, mandatory Basic.Return, QoS, asynchronous Basic.Deliver, reject/requeue, redelivery, acknowledgement and consumer cancellation. The TLS probe also verifies a strict Origin allowlist's accept/reject behaviour. Separate embedded-WASM and live-WSS performance probes report throughput, batch p50/p95 and memory deltas. Exact-head fast CI [run #1128](https://github.com/zharia/HyrxMQ/actions/runs/53228394153) is running. Expanded RabbitMQ differential [run #7](https://github.com/zharia/HyrxMQ/actions/runs/53227873023) passed, adding headers all/any, default exchange, 13 broker-exposed Basic properties, mandatory returns and purge. Twenty-six requirement rows are now implemented subsets; 19 remain unverified. RabbitMQ differential run #8 also passed prefetch-count 1, Basic.Deliver, acknowledgement, reject/requeue, redelivered flag and consumer cancellation.
 
 ## 6. Remaining closure gates
 
