@@ -42,10 +42,38 @@ Workload:
 - each message body is 256 bytes;
 - loopback TLS-protected WebSocket transport to the HyrxMQ broker.
 
-The WSS integration step passed in fast CI #1109. Its exact throughput, p50/p95 and host-memory output must be extracted from the completed Build and Router job log before the remote baseline is recorded.
+The WSS integration step passed 8/8 probes in fast CI #1141. Recorded output from the Node client:
+
+| Metric | Result |
+|---|---:|
+| Operations | 100 |
+| Payload | 256 bytes |
+| Elapsed | 54.389 ms |
+| Throughput | 1,839 round trips/s |
+| Batch p50 latency / operation | 0.600845 ms |
+| Batch p95 latency / operation | 0.671884 ms |
+| Node heap-used delta | +1,218,904 bytes |
+| Node RSS delta | +11,726,848 bytes |
+
+
 
 ## 3. Regression budget policy
 
 Do not infer production throughput or latency from a single hosted-runner observation. Once both mode baselines are recorded, use separate mode-specific regression gates and retain workload, runtime and runner metadata. Do not compare embedded operations/s with WSS round trips/s as though they were the same unit of work.
 
 No fixed regression threshold is approved in this document yet; a threshold must be calibrated against repeat runs and CI variance rather than invented from one sample.
+
+
+## 4. Initial regression guardrails
+
+The initial engineering guardrails are mode-specific and deliberately do not compare embedded operations/s with WSS round trips/s:
+
+| Metric | Embedded guardrail | Remote WSS guardrail |
+|---|---:|---:|
+| Throughput | ≥ 68,382 ops/s (80% of baseline) | ≥ 1,471 round trips/s (80% of baseline) |
+| Batch p95 | ≤ 0.0242 ms/op (120% of baseline) | ≤ 0.8063 ms/op (120% of baseline) |
+| WASM linear-memory growth | 0 bytes after warm-up | Not applicable to remote browser client |
+| Node heap delta | Record; investigate > 2× baseline | ≤ 2.5 MB |
+| Node RSS delta | Record; investigate > 2× baseline | ≤ 24 MB |
+
+These are initial CI regression guardrails, not production capacity commitments. The next exact-head CI run is a repeat sample; if it shows material runner variance, recalibrate before treating the thresholds as stable.
