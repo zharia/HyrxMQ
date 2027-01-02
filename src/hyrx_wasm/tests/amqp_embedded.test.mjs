@@ -318,6 +318,32 @@ test('embedded exchange equivalence, if-unused deletion and auto-delete lifecycl
   connection.close();
 });
 
+
+test('queue deletion unregisters engine consumers and clears cross-channel deliveries', () => {
+  const engine = fakeEngine();
+  const ownerConnection = new AMQPEmbeddedConnection(engine);
+  const owner = ownerConnection.createChannel();
+  owner.declareQueue('shared-delete');
+  const consumerChannel = ownerConnection.createChannel();
+  const tag = consumerChannel.consume('shared-delete').consumerTag;
+  assert.equal(engine.consumers.size, 1);
+
+  const delivery = consumerChannel.nextDelivery(tag);
+  assert.ok(delivery);
+  assert.equal(consumerChannel.pendingDeliveries.size, 1);
+
+  const deletingConnection = new AMQPEmbeddedConnection(engine);
+  const deletingChannel = deletingConnection.createChannel();
+  deletingChannel.deleteQueue('shared-delete');
+  assert.equal(engine.queues.has('shared-delete'), false);
+  assert.equal(engine.consumers.size, 0);
+  assert.equal(consumerChannel.consumers.size, 0);
+  assert.equal(consumerChannel.pendingDeliveries.size, 0);
+  assert.equal(consumerChannel.nextDelivery(tag), null);
+  deletingConnection.close();
+  ownerConnection.close();
+});
+
 test('embedded generated queues, exclusive ownership and connection cleanup', () => {
   const engine = fakeEngine();
   const ownerConnection = new AMQPEmbeddedConnection(engine);
