@@ -5,8 +5,8 @@
 in-memory-only; this document describes HyrxMQ broker persistence only.
 
 Persistence is selectable at startup. Set `HYRXMQ_STORAGE_MODE=disabled` to
-run without a journal, or select `memory`, `file` or `rust-wal`. File-backed
-modes require `HYRXMQ_STORAGE_PATH`. The listener reports the selected mode
+run without a journal, or select `memory`, `file` or `rust-wal`. The native `file` backend treats `HYRXMQ_STORAGE_PATH` as a journal file;
+`rust-wal` treats it as a WAL directory. Both require a writable parent volume. The listener reports the selected mode
 and whether a journal/durable backend is enabled in the pre-bind `storage.mode.selected` event and the subsequent `listener.started` event.
 
 ## Candidate architecture
