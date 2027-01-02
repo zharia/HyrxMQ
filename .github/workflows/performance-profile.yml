@@ -139,6 +139,18 @@ jobs:
           cp -a benchmarks/certification/results/. artifacts/performance/certification/ 2>/dev/null || true
           cp -a benchmarks/perf/regression_report.json artifacts/performance/ 2>/dev/null || true
 
+      - name: Set up Node.js for browser WSS qualification
+        if: always()
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install pinned Playwright Chromium for browser WSS qualification
+        if: always()
+        run: |
+          npm install --prefix /tmp/hyrxwasm-browser playwright@1.66.1
+          /tmp/hyrxwasm-browser/node_modules/.bin/playwright install --with-deps chromium
+
       - name: Run live WSS transport and HyrxWASM remote-client probe
         if: always()
         run: |

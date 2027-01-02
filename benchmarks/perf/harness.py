@@ -198,6 +198,15 @@ class Endpoint:
             except OSError:
                 pass
         if self.container is not None:
+            name = self.container.get('container', '')
+            if name:
+                logs = subprocess.run(
+                    ['docker', 'logs', '--tail', '100', name],
+                    capture_output=True, text=True, check=False
+                )
+                detail = (logs.stdout + logs.stderr).strip()
+                if detail:
+                    print(f'\\n--- {self.cell} container log tail ---\\n{detail}')
             docker_hyrx.down()
             self.container = None
 

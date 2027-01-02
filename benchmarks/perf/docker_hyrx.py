@@ -62,6 +62,9 @@ def required_libs(binary=BIN):
     out = _sh('ldd', binary)
     if out.returncode != 0:
         raise RuntimeError(f'ldd failed on {binary}: {out.stderr}')
+    if 'not found' in out.stdout:
+        missing = [line.strip() for line in out.stdout.splitlines() if 'not found' in line]
+        raise RuntimeError(f'unresolved shared libraries for {binary}: {missing}')
     libs = []
     for line in out.stdout.splitlines():
         line = line.strip()
@@ -91,7 +94,10 @@ def build_context(dest=None):
     if not os.path.isfile(flare_tls):
         raise RuntimeError('libflare_tls.so is required but was not staged by hyrxmq-listen')
     shutil.copy2(flare_tls, os.path.join(dest, 'lib', 'libflare_tls.so'))
-    for lib in required_libs():
+    # ldd on the broker executable cannot see dlopen() dependencies. Include
+    # the transitive dependencies of the Flare TLS module as well.
+    runtime_libs = required_libs(BIN) + required_libs(flare_tls)
+    for lib in dict.fromkeys(runtime_libs):
         dst = os.path.join(dest, 'lib', os.path.basename(lib))
         if not os.path.exists(dst):
             shutil.copy2(lib, dst)
@@ -163,7 +169,9 @@ def up(tag=None, port=PORT, name=CONTAINER, network='bridge'):
     listens on `port` in the host namespace directly (no proxy hop)."""
     tag = tag or image_tag()
     _sh('docker', 'rm', '-f', name)  # idempotent
-    cmd = ['docker', 'run', '-d', '--name', name, '--network', network]
+    cmd = ['docker', 'run', '-d', '--name', name, '--network', network,
+           '-e', 'MODULAR_DEBUG=stack-trace-on-error',
+           '-e', 'HYRXMQ_LOG_LEVEL=DEBUG']
     if network == 'host':
         # the image bakes HYRXMQ_HOST=0.0.0.0 HYRXMQ_PORT=5700; in host-net the
         # inner listen port IS the host port, so override the env and publish

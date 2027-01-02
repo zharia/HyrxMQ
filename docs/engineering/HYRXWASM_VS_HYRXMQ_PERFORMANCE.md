@@ -48,7 +48,7 @@ Additional observations:
 
 ## First-run defect
 
-The native direct benchmark, transport matrix, fan-out copy probe and phase profiler passed after correcting stale `HeaderArgs()` arguments in the benchmark harnesses. The canonical broker build and RabbitMQ readiness checks now pass. The matrix then exposed a protocol-boundary defect: the broker treated `channel_max` as exclusive and rejected channel 1 when the negotiated maximum was 1. It also exposed a Docker-image omission: dynamically loaded `libflare_tls.so` was not copied into the benchmark container. Both are corrected, and the workflow now rejects incomplete broker matrices instead of accepting a green harness exit with failed cells.
+The native direct benchmark, transport matrix, fan-out copy probe and phase profiler passed after correcting stale `HeaderArgs()` arguments in the benchmark harnesses. The `channel_max` inclusive-boundary defect is corrected. The broker matrix's native TCP and UDS cells then ran; the Docker bridge and host-network cells failed because the throwaway image omitted transitive dependencies of dynamically loaded `libflare_tls.so`. The image builder now copies those dependencies and retains container logs on failure. The JS WSS client completed 100 round trips at 3,547/s (256 B, p50 0.288 ms, p95 0.338 ms; heap +2.45 MB, RSS +3.28 MB). The Chromium probe failed because Playwright was absent from this workflow; pinned Playwright 1.66.1 and Chromium installation are now added.
 
 ## Final comparative results
 
