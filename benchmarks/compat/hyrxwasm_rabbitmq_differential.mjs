@@ -408,6 +408,27 @@ try {
     process.stdout.write('PASS channel-scope: independent delivery tags on two channels\\n');
   }
 
+  // Predeclared exchanges are protected with ACCESS_REFUSED (403).
+  {
+    let embeddedError = null;
+    try { embeddedChannel.deleteExchange('amq.direct'); } catch (error) { embeddedError = error; }
+    assert.equal(embeddedError?.replyCode, 403, 'embedded built-in exchange deletion reply code');
+    assert.equal(embeddedError?.classId, 40, 'embedded built-in exchange deletion class');
+    assert.equal(embeddedError?.methodId, 20, 'embedded built-in exchange deletion method');
+
+    const rabbitError = await rabbitChannel.deleteExchange('amq.direct').then(
+      () => null,
+      error => error
+    );
+    assert.ok(rabbitError, 'RabbitMQ must refuse deletion of its predeclared exchange');
+    assert.ok(
+      rabbitError.replyCode === 403 || rabbitError.code === 403 ||
+        /403|ACCESS_REFUSED/i.test(String(rabbitError.message)),
+      `RabbitMQ built-in exchange deletion must return ACCESS_REFUSED: ${rabbitError}`
+    );
+    process.stdout.write('PASS predeclared-exchange-delete: 403 ACCESS_REFUSED on both implementations\\n');
+  }
+
   process.stdout.write('HYRXWASM_RABBITMQ_DIFFERENTIAL=PASS\\n');
 } finally {
   try { await rabbitChannel.close(); } catch {}
