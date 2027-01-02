@@ -376,8 +376,10 @@ completion_specification:
     regression_test_commit: b8df9e851934b8093a24bbaf28d88420116f9550
     core_tests: [test_requeue_priority_and_fifo_order, test_consumer_disconnect_requeue_priority]
     fast_ci_run: 53304831581
-    full_qualification_run: 53304831673
-    status: pending_exact_head_validation
+    full_qualification_run: 53305336829
+    core_phase_0_2: PASS
+    persistence_job_run_40: PASS
+    status: full_qualification_42_running
   enospc_test_result:
     workflow_run: 53303087984
     source_commit: e60463e7d57afbe77a2167b4f43d24b30651e099
@@ -406,6 +408,21 @@ completion_specification:
       assertions: [publish_rejected, broker_remains_healthy, failed_message_absent_after_restart]
       workflow_run: 53303087984
       status: pending_no_jobs_at_last_check
+
+  repeated_checkpoint_reclamation_soak:
+    binary: rust/hyrxmq-persistence-ffi/src/bin/checkpoint_cycle_soak.rs
+    harness: scripts/checkpoint_cycle_soak_harness.sh
+    cycles: 100
+    workload_records_per_cycle: 8
+    assertions:
+      - replay_integrity_before_reclamation
+      - checkpoint_covered_prefix_reclamation
+      - retained_segments_at_most_one_after_reclamation
+      - transient_segments_at_most_two_after_next_append
+      - global_ordinal_continuity_after_every_reopen
+    workflow_commit: 13a28d57b85a016c7b56354fc4696568163a447b
+    exact_head_qualification_run: pending
+    status: open_until_pass
   external_dependencies:
     - "Owner-approved first production deployment profile and workload envelope"
     - "Selected target host, storage device/filesystem and Kubernetes storage class"
