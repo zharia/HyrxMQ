@@ -6,24 +6,21 @@
 #
 # What it does, in order:
 #   0. preflight  — reference RabbitMQ must already be live (this script never
-#                   starts, stops, restarts or reconfigures it), stale
-#                   hyrx-bench containers/images are cleaned, and the pika
-#                   AF_UNIX patch is self-tested.
-#   1. build      — build/hyrxmq-listen via the canonical Pixi task (includes TLS and shutdown shims).
+#                   starts, stops, restarts or reconfigures it); stale
+#                   hyrx-bench containers/images are cleaned.
+#   1. build      — build/hyrxmq-listen via the canonical Pixi task (includes TLS
+#                   and shutdown shims) BEFORE any local UDS readiness probe.
+#   1b. self-test — validate the Pika AF_UNIX patch against the built listener.
 #   2. measure    — benchmarks/perf/harness.py, one process, one connection per
-#                   broker at a time, sequential: 4 cells x payloads + latency
-#                   + floors  ->  benchmarks/perf/results.json. The
-#                   hyrx-tcp-docker cell builds + starts the throwaway
-#                   hyrx-bench container on the same bridge as node-rabbitmq
-#                   (benchmarks/perf/docker_hyrx.py) and stops it at the end of
-#                   its cell; step 5 catches anything left by a crash.
+#                   broker at a time, sequential: transport cells x payloads +
+#                   latency/floors. The Docker cell builds a throwaway broker
+#                   image on the same bridge as node-rabbitmq.
 #   3. judge      — benchmarks/perf/index.py: transport matrix + the single
 #                   Performance Rating R.
 #   4. gate       — benchmarks/perf/compare.py against baseline.json (if one
-#                   exists); non-zero exit means regression.
-#   5. cleanup    — every hyrx-bench container/image removed, /tmp sockets
-#                   removed, and a leftover report (including that the reference
-#                   broker has no bench queues/exchanges left on it).
+#                   exists); non-zero exit means regression/inconclusive.
+#   5. cleanup    — containers/images and temporary sockets removed; leftover
+#                   broker queues/exchanges are reported.
 #
 # Tunables (env): BENCH_PY, BENCH_OUT, BENCH_CELLS, BENCH_PAYLOADS,
 #                BENCH_MAX_CELL_SECONDS, BENCH_ARGS (e.g. "--quick").
@@ -79,7 +76,10 @@ EOF
 # start clean even if a previous run was killed -9
 "$PY" benchmarks/perf/docker_hyrx.py down >/dev/null 2>&1 || true
 
-say "0b. pika AF_UNIX patch self-test"
+say "1. build hyrxmq-listen"
+pixi run hyrxmq-listen || die "hyrxmq-listen build task failed"
+
+say "1b. pika AF_UNIX patch self-test"
 UDS_PROBE=/tmp/hyrx-probe-$$.sock
 rm -f "$UDS_PROBE"
 HYRXMQ_UDS_PATH="$UDS_PROBE" ./build/hyrxmq-listen > /tmp/hyrx-uds-preflight.log 2>&1 &
@@ -93,9 +93,6 @@ else
 fi
 kill $PROBE_PID 2>/dev/null; wait $PROBE_PID 2>/dev/null
 rm -f "$UDS_PROBE"
-
-say "1. build hyrxmq-listen"
-pixi run hyrxmq-listen || die "hyrxmq-listen build task failed"
 
 say "2..4. measure + rate + gate"
 "$PY" benchmarks/perf/harness.py --cells "$CELLS" --payloads "$PAYLOADS" \
