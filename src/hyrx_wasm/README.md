@@ -382,14 +382,14 @@ The remote client is a declared AMQP 0-9-1 profile, not a claim of universal bro
 
 The PI acceptance record is [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md). The [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md), [53-method/122-field traceability inventory](../../docs/engineering/HYRXWASM_AMQP_METHOD_TRACEABILITY.md), [normative source baseline](../../docs/engineering/HYRXWASM_AMQP_SPEC_BASELINE.md) and [30-item errata crosswalk](../../docs/engineering/HYRXWASM_AMQP_ERRATA_CROSSWALK.md) are the authoritative engineering records.
 
-ABI 1.6 and the accumulated semantic/transport changes are covered by the final fast-CI run, live Node/Chromium WSS qualification and automated RabbitMQ semantic differential suite. PI-HW-AMQP-001 is complete for the declared profile; this does not claim full AMQP feature parity, formal verification, persistence, exactly-once delivery or financial-sector certification.
+ABI 1.6 and the accumulated semantic/transport changes have a passing baseline fast-CI run, live Node/Chromium WSS round-trip evidence and a selected automated RabbitMQ semantic differential suite. PI-HW-AMQP-001 is **not yet closed**: 36 domain-level requirements remain marked EXISTS_NOT_AMQP_VERIFIED, the expanded live WSS confirms/returns/consumer/QoS/Origin tests require exact-head CI, and the performance baselines and handover remain open. This does not claim full AMQP feature parity, formal verification, persistence, exactly-once delivery or financial-sector certification.
 
 
 ### PI-HW-AMQP-001 qualification evidence
 
 - Fast CI: [53225948477](https://github.com/zharia/HyrxMQ/actions/runs/53225948477) — passed, including native/sanitizer/fuzz suites, actual WASM, 250,000-cycle soak, bounded-memory recovery, Chromium/Firefox/WebKit compatibility, WSS/TLS and broker/router regressions.
 - RabbitMQ differential: [53225377512](https://github.com/zharia/HyrxMQ/actions/runs/53225377512) — passed direct, fanout, topic and headers routing, Basic properties, typed headers, delivery/ack and conditional queue deletion.
-- Live WSS: Node and Chromium browser clients completed the AMQP 0-9-1 round trip against the live TLS listener.
+- Live WSS: Node and Chromium browser clients completed the AMQP 0-9-1 connect/channel/declare/publish/get/ack/delete/close round trip against the live TLS listener. Expanded tests for confirms, mandatory returns, push consumers, QoS, requeue/redelivery and strict Origin allowlisting are awaiting the current exact-head CI run.
 - Restart/reconnect, multi-client AMQP interoperability and Kubernetes lifecycle qualification passed on the same implementation head.
 
-See [CHANGELOG.md](CHANGELOG.md) and the programme increment for the version 0.2.0 handover. Embedded mode is volatile/in-memory; WSS mode requires a TLS-protected WebSocket endpoint in production.
+See [CHANGELOG.md](CHANGELOG.md) and [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md) for current closure status. The programme remains open until the stated normative, live-WSS and performance/handover gates are complete. Embedded mode is volatile/in-memory; WSS mode requires a TLS-protected WebSocket endpoint in production.
