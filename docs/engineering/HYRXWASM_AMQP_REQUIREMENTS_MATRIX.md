@@ -50,7 +50,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 
 | Domain | Requirement | Status | Current implementation / evidence | Remaining acceptance work |
 |---|---|---|---|---|
-| Message | AMQP Basic content properties | IMPLEMENTED_SUBSET | All 14 Basic properties encoded/decoded; ABI 1.3 envelope preserves bytes through clone and delivery | RabbitMQ differential verifies 13 broker-exposed properties; cluster-id is separately verified by local codec vectors because RabbitMQ/amqplib does not expose it |  |
+| Message | AMQP Basic content properties | IMPLEMENTED_SUBSET | 13 active Basic properties plus the reserved-empty field encoded/decoded; ABI 1.3 envelope preserves bytes through clone and delivery | RabbitMQ differential verifies the 13 active properties; local codec vectors enforce the reserved slot is empty, while amqplib's legacy clusterId name is normalized to that empty slot |  |
 | Message | Typed field tables and arrays | IMPLEMENTED_SUBSET | RabbitMQ field-value profile, nested tables/arrays, binary long strings, decimals and timestamps | RabbitMQ differential verifies typed scalar headers, nested table and array values; remaining normative type/overflow vectors and cross-language proof remain |  |
 | Message | Field-table key short-string semantics | EXISTS_NOT_AMQP_VERIFIED | 255-octet short-string limit; embedded NUL preserved; no invented identifier grammar | Full malformed UTF-8 and boundary vectors |
 | Message | Message ID/correlation/reply metadata | IMPLEMENTED_SUBSET | Basic content header preserves message-id, correlation-id, reply-to and related properties | RabbitMQ differential verifies message-id, correlation-id and reply-to alongside the other broker-exposed Basic properties |  |
