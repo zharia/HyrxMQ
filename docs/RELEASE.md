@@ -27,7 +27,7 @@
 - [x] Keep `disabled` and `memory` volatile; make file and Rust WAL persistence opt-in.
 - [x] Journal durable queue topology and persistent messages in the disk-backed modes; preserve AMQP transient/durable distinctions.
 - [x] Qualify native-file SIGKILL recovery, Rust WAL restart/checkpoint recovery, checkpoint EIO, WAL fsync EIO, EACCES and EROFS containment (Hyrx qualification #26).
-- [ ] Complete the latest all-mode startup-log and dormant-WAL-configuration assertions (Hyrx qualification #31 pending).
+- [ ] Complete the latest all-mode startup-log and dormant-WAL-configuration assertions (interop #31 still running at this update; the probe asserts `storage.mode.selected` and `listener.started` for all four modes).
 - [ ] Qualify production persistent-volume capacity/permissions, backup/restore procedures and recovery objectives separately from broker restart recovery.
 
 The default deployment remains persistence-disabled. Operators enabling `file` or
