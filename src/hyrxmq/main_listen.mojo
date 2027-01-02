@@ -490,8 +490,11 @@ def _run_wss_maybe(var cfg: HyrxMQConfig, storage_mode: Int) raises -> Bool:
     var host = cfg.listen_host
     var storage_label = cfg.storage_mode
     var storage_path = cfg.storage_path.copy()
+    var journal_enabled_json = "false"
     var storage_enabled_json = "false"
     if storage_mode != STORAGE_MODE_DISABLED():
+        journal_enabled_json = "true"
+    if storage_mode == STORAGE_MODE_FILE() or storage_mode == STORAGE_MODE_RUST_WAL():
         storage_enabled_json = "true"
     var ops = SystemFileSystemOps()
     var wlistener = WSSAMQPListener[SystemFileSystemOps](cfg^, ops^)
@@ -502,6 +505,7 @@ def _run_wss_maybe(var cfg: HyrxMQConfig, storage_mode: Int) raises -> Bool:
         "INFO", "listener", "listener.started",
         "\"transport\":\"wss\",\"port\":" + String(wlistener.port())
         + ",\"storage_mode\":\"" + storage_label + "\""
+        + ",\"journal_enabled\":" + journal_enabled_json
         + ",\"persistence_enabled\":" + storage_enabled_json,
         "process",
     )
