@@ -1,4 +1,4 @@
-> **HISTORICAL / NON-NORMATIVE — NOT A HYRXMQ PRODUCT REQUIREMENT.** HyrxMQ is an in-memory broker; persistence and durable recovery are explicitly outside product scope. This document records legacy implementation/research only. Its tests, claims, gaps and historical `OPEN` statuses do not create current backlog or release gates. The [Project Mandate](../PROJECT_MANDATE.md) is authoritative.
+> **HISTORICAL EVIDENCE — REQUALIFICATION REQUIRED.** This 2026-09-11 review records earlier persistence/recovery evidence. HyrxMQ persistence is now a supported product capability under the 2 January 2027 mandate, but this historical review is not current exact-head qualification. Re-run the active persistence test suite and listener recovery harnesses before relying on any claim below. The [Project Mandate](../PROJECT_MANDATE.md) is authoritative.
 
 # GATE_04_PERSISTENCE_RECOVERY.md
 
