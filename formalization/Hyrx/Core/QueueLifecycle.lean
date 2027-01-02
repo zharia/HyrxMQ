@@ -51,19 +51,29 @@ theorem drop_head_nonempty
     (message : Message) (remaining : List Message) :
     dropOldestReady (message :: remaining) = remaining := rfl
 
-/-- The native Core reject path currently requeues at the FIFO tail. -/
-def rejectAtTail (queue : QueueState) (tag : Nat) (message : Message) :
+/-- The native Core reject path places a requeued message before the normal ready backlog. -/
+def rejectAtHead (queue : QueueState) (tag : Nat) (message : Message) :
     QueueState :=
-  rejectDelivery queue tag message true .back
+  rejectDelivery queue tag message true .front
 
-theorem reject_at_tail_appends_ready
+theorem reject_at_head_prepends_ready
     (queue : QueueState) (tag : Nat) (message : Message) :
-    (rejectAtTail queue tag message).ready = queue.ready ++ [message] := by
-  simp [rejectAtTail, rejectDelivery, reinsert]
+    (rejectAtHead queue tag message).ready = message :: queue.ready := by
+  simp [rejectAtHead, rejectDelivery, reinsert]
 
-theorem reject_at_tail_preserves_counter
+theorem reject_at_head_preserves_counter
     (queue : QueueState) (tag : Nat) (message : Message) :
-    (rejectAtTail queue tag message).nextTag = queue.nextTag := rfl
+    (rejectAtHead queue tag message).nextTag = queue.nextTag := rfl
+
+/-- A bulk requeue preserves the original delivery order and precedes the
+    ready backlog that remained in the queue. -/
+def requeueBatchAhead (queue : QueueState) (messages : List Message) : QueueState :=
+  { queue with ready := messages ++ queue.ready }
+
+theorem requeue_batch_preserves_order
+    (queue : QueueState) (messages : List Message) :
+    (requeueBatchAhead queue messages).ready = messages ++ queue.ready := by
+  simp [requeueBatchAhead]
 
 end Core
 end Hyrx
