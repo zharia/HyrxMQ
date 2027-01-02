@@ -783,7 +783,8 @@ export class AMQPWebSocketChannel {
       throw new AMQPError(AMQP_REPLY.COMMAND_INVALID, `Unexpected basic.get response ${classId}.${methodId}`, classId, methodId, 'channel');
     }
     if (methodId === 72) {
-      const clusterId = reader.shortstr();
+      const reserved = reader.shortstr();
+      if (reserved !== '') throw new TypeError('basic.get-empty reserved field must be empty');
       if (reader.remaining !== 0) throw new TypeError('Trailing bytes in basic.get-empty');
       return null;
     }
