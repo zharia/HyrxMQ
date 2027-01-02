@@ -104,7 +104,7 @@ The broker-level settlement/recovery and ENOSPC harnesses passed on both durable
 
 
 
-The first run of the new broker settlement harness, [qualification #37](https://github.com/zharia/HyrxMQ/actions/runs/53303087984), found a genuine ordering defect: a single NACK/requeue caused the following ready message to be delivered before the rejected message. The same run passed the new ENOSPC test for both `file` and `rust-wal`, including broker liveness and failed-message absence after restart. The requeue defect was fixed by a dedicated requeue-priority FIFO (product commit `840851e8fca5cf2c897225b6b98461cb6397b93e`); the core regression matrix was added in `b8df9e851934b8093a24bbaf28d88420116f9550`. Fast CI #1264 is running on that exact test revision and full qualification #40 is pending. The failed first attempt remains in the record; only the new exact-head run can close M11-02.
+The first run of the broker settlement harness, qualification #37, exposed the requeue-order defect and passed ENOSPC on both backends. The dedicated priority FIFO was implemented in `840851e`. Initial regression run #40 failed two phase-0–2 assertions that still expected the obsolete tail-requeue behaviour; those tests were corrected in `692466a` and `d0c0c9b`. In [qualification #42](https://github.com/zharia/HyrxMQ/actions/runs/53305336829), the phase-0–2 core job passed and the persistence E2E job passed, including both durable backends. Phase 6–8 and phase 9–10 jobs were still running at last check, so the overall qualification remains OPEN.
 
 ## 5. M1.1 — Persistence correctness and backend qualification
 
