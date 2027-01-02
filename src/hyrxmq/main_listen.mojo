@@ -67,29 +67,41 @@ def _resolve_port(fallback_port: Int, ignore_cli_args: Bool = False) raises -> I
     return fallback_port
 
 
-def _resolve_storage_mode() raises -> Int:
-    """Enforce the HyrxMQ volatile-only product contract.
+def _resolve_storage_mode(mut cfg: HyrxMQConfig) raises -> Int:
+    """Resolve the broker's explicit persistence policy.
 
-    Storage backends remain in the repository as historical research artefacts,
-    but the broker executable must never activate them.
+    HyrxMQ is a complete broker: persistence is supported and opt-in/out is
+    an operator decision. The default remains the historical disabled mode.
+    Environment values override the versioned configuration file.
     """
     var configured = getenv("HYRXMQ_STORAGE_MODE", "")
-    if len(configured.bytes()) > 0 and configured != "disabled":
-        raise (
-            "main_listen: unsupported HYRXMQ_STORAGE_MODE '"
-            + configured
-            + "'; HyrxMQ supports volatile in-memory state only"
-        )
+    if len(configured.bytes()) > 0:
+        cfg.storage_mode = configured
     var storage_path = getenv("HYRXMQ_STORAGE_PATH", "")
     if len(storage_path.bytes()) > 0:
-        raise "main_listen: unsupported HYRXMQ_STORAGE_PATH; broker state is volatile"
+        cfg.storage_path = storage_path
     var checkpoint_records = getenv("HYRXMQ_CHECKPOINT_RECORDS", "")
     if len(checkpoint_records.bytes()) > 0:
-        raise "main_listen: unsupported HYRXMQ_CHECKPOINT_RECORDS; checkpointing is out of scope"
-    var segment_bytes = getenv("HYRXMQ_WAL_SEGMENT_BYTES", "")
-    if len(segment_bytes.bytes()) > 0:
-        raise "main_listen: unsupported HYRXMQ_WAL_SEGMENT_BYTES; WAL storage is out of scope"
-    return STORAGE_MODE_DISABLED()
+        cfg.storage_checkpoint_records = _int_env_override(
+            "HYRXMQ_CHECKPOINT_RECORDS", cfg.storage_checkpoint_records
+        )
+    if cfg.storage_mode == "disabled":
+        if len(cfg.storage_path.strip().bytes()) != 0:
+            raise "main_listen: HYRXMQ_STORAGE_PATH requires an enabled storage mode"
+        return STORAGE_MODE_DISABLED()
+    if cfg.storage_mode == "memory":
+        if len(cfg.storage_path.strip().bytes()) != 0:
+            raise "main_listen: HYRXMQ_STORAGE_PATH is not used by memory storage"
+        return STORAGE_MODE_MEMORY()
+    if cfg.storage_mode == "file":
+        if len(cfg.storage_path.strip().bytes()) == 0:
+            raise "main_listen: HYRXMQ_STORAGE_MODE=file requires HYRXMQ_STORAGE_PATH"
+        return STORAGE_MODE_FILE()
+    if cfg.storage_mode == "rust-wal":
+        if len(cfg.storage_path.strip().bytes()) == 0:
+            raise "main_listen: HYRXMQ_STORAGE_MODE=rust-wal requires HYRXMQ_STORAGE_PATH"
+        return STORAGE_MODE_RUST_WAL()
+    raise "main_listen: invalid HYRXMQ_STORAGE_MODE '" + cfg.storage_mode + "' (disabled|memory|file|rust-wal)"
 
 def _attach_storage_journal(mut listener: AMQPListener, mode: Int) raises:
     """Wire the storage journal into the TCP listener (the bootstrap wire).
@@ -406,7 +418,7 @@ def _run_config_validate() raises:
     print("port=" + String(cfg.port))
     print("node_name=" + cfg.node_name)
     print("vhost=" + cfg.vhost)
-    print("tls_enabled=" + ("true" if cfg.tls_enabled else "false"))
+    print("tls_enabled=" + ("true" if cfg.tls_enabled else "false"))\n    print("storage_mode=" + cfg.storage_mode)\n    print("storage_path_configured=" + ("true" if len(cfg.storage_path.bytes()) > 0 else "false"))\n    print("storage_checkpoint_records=" + String(cfg.storage_checkpoint_records))
     print("configured_users=" + String(len(cfg.users)))
     print("max_connections=" + String(cfg.max_connections))
     print("frame_max=" + String(cfg.frame_max))
@@ -457,7 +469,7 @@ def _wss_requested(ref cfg: HyrxMQConfig) -> Bool:
     return cfg.wss_listen != 0
 
 
-def _run_wss_maybe(var cfg: HyrxMQConfig) raises -> Bool:
+def _run_wss_maybe(var cfg: HyrxMQConfig, storage_mode: Int) raises -> Bool:
     """Start + serve the WSS tier when _wss_requested(cfg) held. Returns
     whether the tier took over the serving loop.
 
@@ -471,7 +483,7 @@ def _run_wss_maybe(var cfg: HyrxMQConfig) raises -> Bool:
     var host = cfg.listen_host
     var ops = SystemFileSystemOps()
     var wlistener = WSSAMQPListener[SystemFileSystemOps](cfg^, ops^)
-    _attach_storage_journal_wss(wlistener, _resolve_storage_mode())
+    _attach_storage_journal_wss(wlistener, storage_mode)
     if not wlistener.start():
         raise "main_listen: wss listener failed to start"
     emit_log(
@@ -498,7 +510,7 @@ def main() raises:
     # the async-signal-safe immediate-exit handler for TLS listeners: the OS
     # closes the volatile process and all sockets promptly. Plaintext retains
     # the poll-driven close-all path and its active-peer teardown guarantee.
-    var tls_on = cfg.tls_enabled
+    var tls_on = cfg.tls_enabled\n    var storage_mode = _resolve_storage_mode(cfg)\n    var storage_label = cfg.storage_mode\n    var storage_enabled_json = "false"\n    if storage_mode != STORAGE_MODE_DISABLED():\n        storage_enabled_json = "true"
     if tls_on:
         if not install_shutdown_signal_handler_exit():
             raise "main_listen: failed to install bounded TLS SIGTERM/SIGINT handlers"
@@ -518,7 +530,7 @@ def main() raises:
     # NOT-YET multi-tier declaration there). Unconfigured => the tiers
     # below behave byte-identically to before.
     if _wss_requested(cfg):
-        _ = _run_wss_maybe(cfg^)
+        _ = _run_wss_maybe(cfg^, storage_mode)
         return
     # Storage journal (0018): wired ONLY when configured; disabled = no
     # storage class at ALL (both bootstrap branches stay byte-identical).
@@ -527,7 +539,7 @@ def main() raises:
     var uds_path = getenv("HYRXMQ_UDS_PATH", "")
     if len(uds_path.bytes()) > 0:
         var ulistener = UDSAMQPListener(uds_path^, cfg^)
-        _attach_storage_journal_uds(ulistener, _resolve_storage_mode())
+        _attach_storage_journal_uds(ulistener, storage_mode)
         if not ulistener.start():
             raise "main_listen: uds listener failed to start"
         emit_log(
@@ -546,7 +558,7 @@ def main() raises:
     var tls_allow_self_signed = cfg.tls_allow_self_signed
     var tls_ca_path = cfg.tls_ca_path.copy()
     var listener = AMQPListener(cfg^)
-    _attach_storage_journal(listener, _resolve_storage_mode())
+    _attach_storage_journal(listener, storage_mode)
     # TCP-tier TLS (optional): enabled via config tls_enabled + cert/key
     # paths. Plaintext remains the default (unconfigured => byte-identical).
     if tls_on:
