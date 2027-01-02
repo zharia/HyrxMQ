@@ -15,7 +15,7 @@ services:
       HYRXMQ_HOST: 0.0.0.0
       HYRXMQ_PORT: 5673
       HYRXMQ_STORAGE_MODE: ${HYRXMQ_STORAGE_MODE:-disabled}
-      HYRXMQ_STORAGE_PATH: ${HYRXMQ_STORAGE_PATH:-/var/lib/hyrxmq}
+      HYRXMQ_STORAGE_PATH: ${HYRXMQ_STORAGE_PATH:-/var/lib/hyrxmq/broker.wal}
       # Supply HYRXMQ_USERS in the host environment for non-default credentials.
       HYRXMQ_USERS: ${HYRXMQ_USERS:-}
     restart: unless-stopped
