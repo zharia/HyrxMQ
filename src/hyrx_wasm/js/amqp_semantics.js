@@ -96,7 +96,7 @@ export function fieldTable(entries = {}) {
 const PROPERTY_NAMES = Object.freeze([
   'contentType', 'contentEncoding', 'headers', 'deliveryMode', 'priority',
   'correlationId', 'replyTo', 'expiration', 'messageId', 'timestamp',
-  'type', 'userId', 'appId', 'clusterId'
+  'type', 'userId', 'appId', 'reserved'
 ]);
 
 /** Immutable AMQP basic content properties with protocol-width validation. */
@@ -109,8 +109,11 @@ export function basicProperties(input = {}) {
   }
   const result = { ...input };
   for (const key of ['contentType', 'contentEncoding', 'correlationId', 'replyTo',
-    'expiration', 'messageId', 'type', 'userId', 'appId', 'clusterId']) {
+    'expiration', 'messageId', 'type', 'userId', 'appId', 'reserved']) {
     if (result[key] !== undefined) assertText(result[key], key);
+  }
+  if (result.reserved !== undefined && result.reserved !== '') {
+    throw new TypeError('reserved Basic property must be empty in AMQP 0-9-1');
   }
   if (result.deliveryMode !== undefined && ![1, 2].includes(result.deliveryMode)) {
     throw new RangeError('deliveryMode must be 1 (non-persistent) or 2 (persistent)');
