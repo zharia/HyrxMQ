@@ -20,7 +20,7 @@ PORT = int(os.environ.get("HYRXMQ_WSS_PORT", "5699"))
 WS_ACCEPT = b"Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
 
 
-def start_wss_broker():
+def start_wss_broker(origin_allowlist=""):
     log = tempfile.NamedTemporaryFile(prefix="hyrxmq-wss-tls-", suffix=".log", delete=False)
     log_path = log.name
     env = dict(os.environ)
@@ -242,6 +242,23 @@ def main():
             with open(log_path, encoding="utf-8", errors="replace") as fh:
                 detail += "\\nBROKER LOG TAIL:\\n" + fh.read()[-6000:]
         record("Chromium browser completes AMQP 0-9-1 publish/get/ack over live WSS", ok, detail)
+
+        # Restart with a strict allowlist after Node/browser protocol tests.
+        stop_wss_broker(proc, log_path)
+        proc, log_path = start_wss_broker("https://localhost")
+        try:
+            _, allowed_response = websocket_upgrade(trusted, "https://localhost")
+            _, denied_response = websocket_upgrade(trusted, "https://untrusted.invalid")
+            allowed = b"HTTP/1.1 101 Switching Protocols" in allowed_response
+            denied = b"HTTP/1.1 403" in denied_response and b"101 Switching Protocols" not in denied_response
+            origin_ok = allowed and denied
+            origin_detail = "allowed=%r; denied=%r" % (
+                allowed_response[:40], denied_response[:40],
+            )
+        except Exception as exc:
+            origin_ok = False
+            origin_detail = "%s: %s" % (type(exc).__name__, exc)
+        record("strict WSS Origin allowlist accepts configured origin and rejects unlisted origin", origin_ok, origin_detail)
         return 0 if table() else 1
     finally:
         stop_wss_broker(proc, log_path)
