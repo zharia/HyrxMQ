@@ -77,3 +77,12 @@ Fast CI passed in full on both the corrected source and its package-documentatio
 The native/module job passed 80/80 canonical semantic tests, native tests, ASan/UBSan, six seeded fuzz campaigns, WASM compilation, npm package dry-run/content validation, actual-WASM smoke, 250,000-cycle soak and bounded memory-exhaustion/recovery. Browser compatibility passed on Chromium, Firefox and WebKit. Build/Router and ephemeral broker-image jobs also passed, including WSS/TLS, authentication, volatile-state reset and heartbeat checks.
 
 The exact-source multi-client interoperability runs #581 (`074a8f33`) and #582 (`ae743996`) passed; Kubernetes lifecycle runs #479 and #480 passed on those same respective commits; restart/reconnect run #470 passed on `ae743996`. The declared Hyrx profile remains the conformance claim; these results do not imply blanket AMQP 0-9-1 broker parity.
+
+
+## 9. Final closure evidence — 2 January 2027
+
+The final documentation head `febb2e31c661cba3d488f11070cb18e7ece8ae23` passed [fast CI #1166](https://github.com/zharia/HyrxMQ/actions/runs/53235128979), with all four jobs successful. The native/module job passed 80/80 canonical JavaScript tests, native regression, ASan/UBSan, six seeded fuzz campaigns, package-content validation, actual-WASM API smoke, 250,000-cycle soak and bounded memory exhaustion/recovery. Chromium, Firefox and WebKit compatibility passed. Build/Router and broker-image qualification passed, including live WSS 8/8.
+
+The final-head multi-client interoperability #583, Kubernetes lifecycle #481 and restart/reconnect #471 workflows passed. The embedded profile remains fully dispositioned at 48/48 requirement rows (45 implemented subsets, 2 profile decisions, 1 exclusion, 0 unverified). This closes the declared Hyrx profile only; blanket AMQP 0-9-1 broker conformance is not claimed.
+
+Performance evidence and recalibrated guardrails are recorded in [HYRXWASM_AMQP_PERFORMANCE_BASELINE.md](HYRXWASM_AMQP_PERFORMANCE_BASELINE.md). The final documentation head's embedded and WSS samples both pass those guardrails.
