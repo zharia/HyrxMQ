@@ -108,11 +108,13 @@ def build_context(dest=None):
     with open(os.path.join(dest, 'Dockerfile'), 'w') as fh:
         fh.write(
             f'FROM {BASE_IMAGE}\n'
-            'RUN mkdir -p /opt/hyrx/bin /opt/hyrx/lib /lib64\n'
+            'RUN mkdir -p /opt/hyrx/bin /opt/hyrx/lib /opt/hyrx/build /lib64\n'
             'COPY bin/hyrxmq-listen /opt/hyrx/bin/\n'
             'COPY lib/ /opt/hyrx/lib/\n'
             'RUN cp /opt/hyrx/lib/ld-linux-x86-64.so.2 /lib64/ '
+            '&& cp /opt/hyrx/lib/libflare_tls.so /opt/hyrx/build/libflare_tls.so '
             '&& chmod 0755 /opt/hyrx/bin/hyrxmq-listen\n'
+            'WORKDIR /opt/hyrx\\n'
             f'ENV LD_LIBRARY_PATH=/opt/hyrx/lib \\\n'
             f'    HYRXMQ_HOST=0.0.0.0 HYRXMQ_PORT={PORT} '
             f'HYRXMQ_FRAME_MAX={FRAME_MAX}\n'
