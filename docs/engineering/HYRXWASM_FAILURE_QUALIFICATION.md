@@ -353,3 +353,8 @@ ABI 1.6 adds `hyrx_publish_to_queues_with_envelope`. The engine resolves and ded
 Fast CI #1166 passed all four jobs on `febb2e31c661cba3d488f11070cb18e7ece8ae23`. The native/module job passed native regression, ASan/UBSan, six seeded fuzz campaigns, canonical semantic tests, actual-WASM API smoke, 250,000-cycle soak and bounded 16 MiB memory exhaustion/recovery. The package dry-run/content check and browser compatibility job passed. This supersedes earlier pending-CI statements for the accumulated ABI 1.6 and HyrxWASM AMQP changes.
 
 This full-CI result does not remove the documented finite-model boundaries, trusted-host raw-pointer boundary or separate production deployment approval requirements.
+
+
+## ABI 1.7 — borrowed payload view and ownership optimisation
+
+ABI 1.7 adds `hyrx_payload_ptr(consumer_id, delivery_tag, out_size)`, returning a borrowed read-only payload pointer and byte length in one lookup. The supported JS wrapper makes an owned byte copy before settlement. Its borrowed-pointer lifetime ends on delivery settlement, queue deletion or shutdown. The message-clone path reference-counts immutable payload and content-property buffers; the pool drops a reference rather than recycling live storage. Exact-head CI must cover native, ASan/UBSan, fuzz, actual-WASM, Chromium/Firefox/WebKit browser checks and performance/soak evidence before this tranche is marked fully qualified.

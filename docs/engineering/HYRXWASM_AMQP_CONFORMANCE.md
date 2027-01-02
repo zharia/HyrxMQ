@@ -5,7 +5,7 @@
 **Programme:** [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md)  
 **Normative protocol:** AMQP 0-9-1 (13 November 2008) plus explicitly identified RabbitMQ interoperability extensions  
 **Execution modes:** embedded in-process semantic API; custom AMQP 0-9-1 over WSS client  
-**Raw ABI:** 1.6, 42 exports
+**Raw ABI:** 1.7, 43 exports
 
 ## 1. Conformance position
 

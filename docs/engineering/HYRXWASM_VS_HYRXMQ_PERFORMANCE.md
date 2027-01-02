@@ -1,6 +1,7 @@
 # HyrxWASM vs HyrxMQ — performance profile
 
-**Status:** Diagnostic profile #13 completed; optimisation tranche implemented; post-change performance and broker/soak qualification pending.
+**Status:** Diagnostic profile #13 completed; optimisation tranche implemented; exact-head broker/browser/performance qualification pending.
+**Current source:** `a118b8c4b9f052276c303823c4e0d80a91f07684` (ABI 1.7, 43 exports).
 **Current verification:** [Performance profile run 15](https://github.com/zharia/HyrxMQ/actions/runs/53249789925), source `0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`. The broker matrix is running against the Docker working-directory correction; no pass is claimed before completion.
 **Diagnostic execution:** [Performance profile workflow #13](https://github.com/zharia/HyrxMQ/actions/runs/53248760430), source `6a0ad20a2205d93579016fe7f2ad98dfbc2e3e94`.
 **Diagnostic artifact:** [Raw measurements and environment](https://github.com/zharia/HyrxMQ/actions/runs/53248760430/artifacts/18445164293).
@@ -77,3 +78,8 @@ These changes are implementation claims only until the follow-up workflow verifi
 | WSS/browser | 8/8 passed before the ABI 1.7 change | Rerun 8/8 after the ABI and JS marshalling changes |
 
 No missing or failed measurement is converted into a performance rating. The fair engine comparison, one-hour soak and post-change resource profile remain release gates.
+
+
+## ABI 1.7 optimisation status
+
+The implementation reuses per-instance WASM scratch storage, returns delivery payload address and length in one ABI call, makes one owned host copy, removes an avoidable embedded-message snapshot, reduces single ACK/NACK lookup to a direct Map access, avoids disabled byte-prefetch scans, and shares immutable fan-out payload/content-property storage with guarded reference counting. The baseline in this document predates these changes. No post-change throughput delta is claimed until an exact-head benchmark artifact is available.

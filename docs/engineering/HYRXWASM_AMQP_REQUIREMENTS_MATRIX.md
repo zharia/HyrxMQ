@@ -3,7 +3,7 @@
 **Programme:** PI-HW-AMQP-001  
 **Normative baseline:** AMQP 0-9-1 specification revision and errata disposition in [HYRXWASM_AMQP_SPEC_BASELINE.md](HYRXWASM_AMQP_SPEC_BASELINE.md).  
 **WebSocket profile:** custom Hyrx AMQP 0-9-1 binding, `hyrx-amqp091`, defined in [HYRXWASM_AMQP_WEBSOCKET_BINDING.md](HYRXWASM_AMQP_WEBSOCKET_BINDING.md).  
-**Raw ABI:** 1.6, 42 exports; see [HYRXWASM_ABI_QUALIFICATION_MATRIX.md](HYRXWASM_ABI_QUALIFICATION_MATRIX.md).
+**Raw ABI:** 1.7, 43 exports; see [HYRXWASM_ABI_QUALIFICATION_MATRIX.md](HYRXWASM_ABI_QUALIFICATION_MATRIX.md).
 
 ## Status semantics
 
@@ -92,7 +92,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 
 The embedded semantic API is deliberately volatile and in-memory. Durable queues, persistence, crash recovery and disk-backed message retention are **EXCLUDED** from this PI's product contract. This does not excuse missing volatile AMQP semantics listed above.
 
-**Current assessment (2 January 2027):** substantial implementation exists through ABI 1.6 (42 exports). M0 baseline and profile decisions are complete; M1–M5 are implemented for the declared profile. M6 remains partial: 25 of 48 domain-level rows still require independent normative verification. M7 has live Node/Chromium basic round-trip evidence; expanded confirms/returns/consumer/QoS/Origin probes and the confirm-class correction are pending exact-head CI #1124. M8 has separate embedded/WSS performance instrumentation, but measured baselines and final handover remain open.
+**Current assessment (2 January 2027):** substantial implementation exists through ABI 1.7 (43 exports). M0 baseline and profile decisions are complete; M1–M5 are implemented for the declared profile. M6 remains partial: 25 of 48 domain-level rows still require independent normative verification. M7 has live Node/Chromium basic round-trip evidence; expanded confirms/returns/consumer/QoS/Origin probes and the confirm-class correction are pending exact-head CI #1124. M8 has separate embedded/WSS performance instrumentation, but measured baselines and final handover remain open.
 
 
 ## M2 exchange graph and alternate routing

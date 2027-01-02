@@ -25,7 +25,7 @@ The test is implemented by:
 For each engine the test:
 
 1. Loads the real `hyrx.js` wrapper and compiled WASM module through browser `fetch`.
-2. Checks ABI version 1.2.
+2. Checks the exact current ABI version 1.7.
 3. Declares a queue and publishes a message with headers and a high-bit `uint64_t` message ID.
 4. Registers a consumer, delivers and reads the payload and metadata.
 5. Verifies the unsigned message ID, header round-trip and payload bytes.

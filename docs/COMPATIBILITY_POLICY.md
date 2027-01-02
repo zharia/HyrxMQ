@@ -18,7 +18,7 @@ bindings, or HyrxWASM.
 HyrxWASM has two separately assessed AMQP 0-9-1 surfaces: an embedded,
 in-process AMQP-semantic API (no TCP or broker dependency) and a remote
 JavaScript AMQP 0-9-1 client over Hyrx's custom `hyrx-amqp091` WSS binding.
-The current raw ABI is version 1.6 with 42 exports. The active feature profile,
+The current raw ABI is version 1.7 with 43 exports. The active feature profile,
 including explicit embedded exclusions, is recorded in
 [HYRXWASM_AMQP_PROFILE.md](engineering/HYRXWASM_AMQP_PROFILE.md).
 

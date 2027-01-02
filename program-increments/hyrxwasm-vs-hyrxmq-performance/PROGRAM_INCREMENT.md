@@ -1,6 +1,8 @@
 # PI-HW-PERF-001 — HyrxWASM vs HyrxMQ performance profile
 
-**Status:** EXECUTION REQUIRED — first diagnostic run captured HyrxWASM and native direct measurements. The transport matrix exposed a missing `HeaderArgs` argument in its existing setup. The harness correction and a preallocated raw-WASM-ABI probe are included in the repeat run.
+**Status:** IMPLEMENTATION AND DIAGNOSTIC BASELINE COMPLETE; EXACT-HEAD QUALIFICATION OPEN — the embedded/native measurements are captured and bottlenecks have been isolated. The optimisation tranche is implemented on `main`; the Docker broker readiness correction and post-change throughput, broker certification and 3,600-second soak remain acceptance gates.
+**Current source:** `a118b8c4b9f052276c303823c4e0d80a91f07684` (HyrxWASM ABI 1.7, 43 exports).
+**Latest diagnostic profile:** [run #15](https://github.com/zharia/HyrxMQ/actions/runs/53249789925); Docker bridge Hyrx TCP handshake still failed with EOF, so later certification and soak were skipped.
 **Baseline source:** `844b86c6033c242de79135be67ecd2a3d2deddd0`.
 **Execution:** `.github/workflows/performance-profile.yml`; raw evidence retained as a GitHub Actions artifact.
 
@@ -50,15 +52,15 @@ Establish a reproducible, multi-dimensional performance profile for HyrxWASM and
 | # | Milestone | Acceptance evidence | Current status |
 |---:|---|---|---|
 | 1 | Scope and comparison contract | This PI defines workload layers and comparability | Complete |
-| 2 | HyrxWASM embedded matrix | Actual-WASM raw ABI + AMQP facade for five sizes and fan-out 1/4/16/64 | First run passed; raw ABI added for repeat |
-| 3 | HyrxMQ native matrix | Interleaved direct benchmark and transport matrix for matching sizes | Direct passed; transport setup fixed for repeat |
-| 4 | Broker matrix | HyrxMQ/RabbitMQ paired run, six payload sizes and four transport cells | Pending |
-| 5 | Resource profile | WASM/heap/RSS, broker memory, environment capture | First WASM sample captured; broker pending |
-| 6 | WSS profile | Live TLS/WSS client probe and recorded latency/throughput | Pending |
+| 2 | HyrxWASM embedded matrix | Actual-WASM raw ABI + AMQP facade for five sizes and fan-out 1/4/16/64 | Diagnostic baseline captured; scratch reuse, one-copy payload read and fan-out buffer sharing implemented; exact-head repeat pending |
+| 3 | HyrxMQ native matrix | Interleaved direct benchmark and transport matrix for matching sizes | Native direct plus TCP/UDS host matrix captured; Docker bridge cell still fails; exact-head repeat pending |
+| 4 | Broker matrix | HyrxMQ/RabbitMQ paired run, six payload sizes and four transport cells | Partial only: RabbitMQ, native TCP/UDS and Hyrx host-network cells captured; Docker bridge handshake EOF makes paired matrix inconclusive. Non-connecting readiness probe implemented; exact-head repeat pending |
+| 5 | Resource profile | WASM/heap/RSS, broker memory, environment capture | WASM size/init/memory and runtime environment captured; broker RSS and sustained resource drift pending |
+| 6 | WSS profile | Live TLS/WSS client probe and recorded latency/throughput | Diagnostic WSS and 8/8 browser round-trip evidence captured before ABI 1.7; post-change repeat pending |
 | 7 | Durability and soak | Full broker certification plus 3,600-second soak | Pending |
-| 8 | Analysis and report | Matched tables, ratios, bottleneck attribution, caveats, final SHA and artifacts | Pending |
+| 8 | Analysis and report | Matched tables, ratios, bottleneck attribution, caveats, final SHA and artifacts | Diagnostic bottlenecks and caveats documented; post-change matched tables and final disposition pending |
 
-**Progress:** 1/8 milestones complete (12.5%) by acceptance; 2/8 (25%) have first-run execution evidence but still require repeat/remaining cells. First-run evidence is diagnostic, not final qualification.
+**Progress:** 1/8 milestones fully accepted (12.5%). 6/8 milestones have diagnostic or implementation evidence but still require exact-head repeat/remaining cells. 1/8 (the full certification + 3,600-second soak milestone) has no acceptance evidence. These are measured milestone dispositions, not an estimate of post-change performance.
 
 ## First-run diagnostic evidence
 
@@ -105,3 +107,19 @@ pixi run python scripts/interop/wss_tls_probe.py
 ## Closure rule
 
 Do not mark complete until the repeat workflow succeeds, raw artifacts are retained, the report analyses every available measurement, failed/skipped cells are explicitly explained, and documentation points to the exact completed source revision. A skipped or unavailable measurement is never counted as a pass.
+
+
+## Performance optimisation tranche — 2 January 2027
+
+Source changes committed on `main` through ABI 1.7:
+
+- A per-instance reusable WASM scratch allocation removes repeated allocation/free from synchronous marshalling.
+- `hyrx_payload_ptr(consumer_id, delivery_tag, out_size)` returns payload address and length with one delivery lookup; the supported JS wrapper makes one owned copy.
+- The embedded synchronous publish path no longer creates an avoidable second body snapshot; the public message helper remains copy-safe by default.
+- Single ACK/NACK settlement now uses direct Map lookup, pending-delivery counts avoid intermediate arrays, and disabled byte-prefetch scans are skipped.
+- Fan-out clones share immutable payload and AMQP content-property buffers with reference counting; the buffer pool cannot recycle a buffer while another message owns it.
+- The Docker benchmark helper no longer opens a transient TCP connection for readiness; it waits for container-running and the post-bind `listener.started` event.
+
+The pre-optimisation diagnostic shows the facade at 101.6k–103.8k ops/s for 64–256 B, versus 548.6k–534.9k for the raw ABI. Those probes are not identical workloads; the difference identifies a measurable JS/ABI layer to optimise, not a 5× claim against an equivalent native engine. The profiler also attributes 92.6% of the 4 KiB native direct cycle to producer-buffer allocation/fill and exposes the old fan-out copy scaling. No post-change improvement is claimed until the new matrix and retained raw artifact pass.
+
+The next close criteria are: full exact-head fast CI (native, ASan/UBSan, fuzz, actual-WASM, package and browser); complete Hyrx/Rabbit paired bridge/host/TCP/UDS matrix; WSS repeat; full broker certification; and the complete 3,600-second soak with resource/accounting checks.

@@ -293,7 +293,7 @@ Full-repository CI [53113366185](https://github.com/zharia/HyrxMQ/actions/runs/5
 
 ## AMQP semantic programme status
 
-The embedded AMQP semantic objective is first-class product scope; no TCP or network dependency is required for embedded operation. The current ABI 1.6 API is an embedded AMQP operation facade over the Hyrx engine. It preserves Basic properties, supports typed headers-exchange routing, mandatory returns, synchronous in-process confirms, channel-scoped delivery tags, basic.get, no-ack/exclusive consumers, count/byte QoS, multi-ack, recover, queue purge and lifecycle. The package also exposes the custom AMQP 0-9-1 WSS client. Embedded transactions, no-local consumers and arbitrary queue/exchange argument tables are explicit exclusions. The 53-method/122-field inventories are fully dispositioned. The requirements matrix records 45 implemented subsets, 2 profile decisions, 1 exclusion and zero unverified rows; the predeclared-exchange deletion regression passed in CI #1148. See [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md), the [M0 source audit](../../docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md) and the [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
+The embedded AMQP semantic objective is first-class product scope; no TCP or network dependency is required for embedded operation. The current ABI 1.7 API is an embedded AMQP operation facade over the Hyrx engine. It preserves Basic properties, supports typed headers-exchange routing, mandatory returns, synchronous in-process confirms, channel-scoped delivery tags, basic.get, no-ack/exclusive consumers, count/byte QoS, multi-ack, recover, queue purge and lifecycle. The package also exposes the custom AMQP 0-9-1 WSS client. Embedded transactions, no-local consumers and arbitrary queue/exchange argument tables are explicit exclusions. The 53-method/122-field inventories are fully dispositioned. The requirements matrix records 45 implemented subsets, 2 profile decisions, 1 exclusion and zero unverified rows; the predeclared-exchange deletion regression passed in CI #1148. See [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md), the [M0 source audit](../../docs/engineering/HYRXWASM_PI_M0_SOURCE_AUDIT.md) and the [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md).
 
 
 ## Embedded AMQP semantic modules
@@ -347,9 +347,9 @@ The transport negotiates the custom `hyrx-amqp091` subprotocol and carries binar
 
 The supported embedded and WebSocket capability boundaries, including explicit exclusions and non-claims, are defined in [HYRXWASM_AMQP_PROFILE.md](../../docs/engineering/HYRXWASM_AMQP_PROFILE.md). The implementation is not a blanket AMQP 0-9-1 conformance claim.
 
-### ABI 1.6 and AMQP integration status
+### ABI 1.6 and AMQP integration status (historical feature tranche)
 
-The raw WASM ABI is version 1.6 with 42 exports. ABI 1.5 added hyrx_discard, distinct from hyrx_reject: reject requeues an in-flight message, while discard destroys it without requeueing and releases consumer prefetch accounting. ABI 1.6 adds hyrx_publish_to_queues_with_envelope for atomic multi-queue routing; HyrxEngine exposes publishToQueues(routingKey, payload, queueNames, metadata).
+At the ABI 1.6 tranche, the raw WASM ABI had 42 exports. ABI 1.7 adds `hyrx_payload_ptr` as the 43rd export; see the current ABI 1.7 qualification record below. ABI 1.5 added hyrx_discard, distinct from hyrx_reject: reject requeues an in-flight message, while discard destroys it without requeueing and releases consumer prefetch accounting. ABI 1.6 adds hyrx_publish_to_queues_with_envelope for atomic multi-queue routing; HyrxEngine exposes publishToQueues(routingKey, payload, queueNames, metadata).
 
 The package exports:
 - hyrx-wasm/amqp — typed AMQP field values/tables, Basic properties, message envelope validation, reply errors and capability declarations.
@@ -432,3 +432,10 @@ Acceptance evidence includes 80/80 canonical semantic tests, native regression, 
 Final embedded performance measured 50,675 ops/s, p95 0.036328 ms/op and zero WASM linear-memory growth. Final WSS performance measured 1,812 round trips/s, p95 0.673756 ms/op. Both pass the documented guardrails. The full three-sample record is in [HYRXWASM_AMQP_PERFORMANCE_BASELINE.md](../../docs/engineering/HYRXWASM_AMQP_PERFORMANCE_BASELINE.md).
 
 The declared Hyrx AMQP profile is complete; this is not blanket AMQP 0-9-1 broker conformance. Embedded persistence, no-local, arbitrary argument-table and atomic transaction exclusions remain explicit. Package version 0.2.0 is source-prepared and unpublished; publication requires separate release-owner approval.
+
+
+### ABI 1.7 — borrowed payload view and copy reduction
+
+The current raw WASM ABI is version 1.7 with 43 exports. The additive `hyrx_payload_ptr(consumerId, deliveryTag, outSizePtr)` returns a borrowed, read-only pointer and its length in one delivery lookup. The pointer is valid only until settlement, queue deletion or engine shutdown. `HyrxEngine.readPayload()` copies it once into an independently owned JavaScript `Uint8Array`, so acknowledgement does not invalidate the returned payload.
+
+The wrapper reuses a per-instance WASM scratch allocation for synchronous marshalling and releases it on shutdown or successful instance replacement. Fan-out clones keep independent message envelopes but share immutable payload and AMQP content-property buffers through reference counting. Pool release never clears or reuses a shared buffer. The public `message()` helper still copies input by default; only the internal synchronous publish path borrows the caller's view for the duration of the call.

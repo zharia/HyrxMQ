@@ -497,7 +497,7 @@ Mock-broker tests exercise the handshake, channel opening, close sequence and re
 
 ### Current ABI and CI qualification checkpoint
 
-The public C ABI is now version 1.3 with 39 exports. Rows 36–39 in `HYRXWASM_ABI_QUALIFICATION_MATRIX.md` cover content-property publish/read. The latest implementation changes are wired into the HyrxWASM CI job; the run must pass before these rows are marked CI-qualified. No CI pass is claimed in this checkpoint.
+The public C ABI was version 1.3 with 39 exports at this historical checkpoint. Rows 36–39 in `HYRXWASM_ABI_QUALIFICATION_MATRIX.md` cover content-property publish/read. The latest implementation changes are wired into the HyrxWASM CI job; the run must pass before these rows are marked CI-qualified. No CI pass is claimed in this checkpoint.
 
 ### M1/M7 implementation update — ABI 1.3 and connection bootstrap
 
@@ -543,8 +543,8 @@ The WebSocket channel now permits mandatory Basic publishes and assembles basic.
 
 ## Current programme checkpoint — 2 January 2027
 
-**Raw ABI:** 1.6, 42 exports.  
-**Qualification:** implementation and focused regression coverage have advanced; the accumulated source head still requires a complete green CI run and normative/broker qualification. No pass is inferred from historical ABI-11/12 runs.
+**Raw ABI:** 1.7, 43 exports.  
+**Qualification:** ABI 1.7 performance optimisations are implemented; exact-head full CI, browser compatibility, broker comparison, 250,000-cycle WASM soak, one-hour broker soak and remaining normative/profile checks are still evidence gates. No pass is inferred from historical ABI-11/12 runs.
 
 | Milestone | Current disposition | Remaining acceptance work |
 |---|---|---|
