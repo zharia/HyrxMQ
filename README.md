@@ -23,7 +23,7 @@ That separation creates several important properties:
 - **One semantic engine, multiple execution topologies.** Embedded, local-process and networked messaging are different deployment choices, not different messaging models. Moving an application across those boundaries need not mean replacing its underlying messaging semantics.
 - **Broker independence.** The core does not require a broker process to exist. Small applications, high-performance components and tightly coupled services can use messaging without paying for an unnecessary network hop or operating an additional service.
 - **Protocol independence.** AMQP 0-9-1 gives HyrxMQ access to an established ecosystem of clients and tools, while the core remains free to evolve without making an external protocol its canonical data model.
-- **A deliberate boundary between mechanism and product.** Hyrx is reusable infrastructure; HyrxMQ supplies the standalone in-memory broker, protocol endpoint, security, management and operational facilities. Persistence is not part of the product. The product can grow without turning the core into a broker-specific implementation.
+- **A deliberate boundary between mechanism and product.** Hyrx is reusable infrastructure; HyrxMQ supplies the standalone broker, protocol endpoint, security, management, operational facilities and selectable persistence. The product can grow without turning the core into a broker-specific implementation.
 - **Performance treated as an architectural concern.** The project measures routing, scheduling, memory movement, protocol processing and transport separately. Optimisation is constrained by semantic invariants: faster execution must not silently change delivery, ordering, acknowledgement or backpressure.
 - **Interoperability tested against real ecosystems.** HyrxMQ has demonstrated AMQP client interoperability with independent Python, Node.js, Java and Go clients. Compatibility is treated as an executable contract, not inferred from protocol vocabulary or documentation.
 
@@ -41,7 +41,7 @@ Not every useful system has a data centre, a stable network or the resources to 
 
 ### Less infrastructure for developers to operate
 
-A broker is valuable when it provides isolation, independent scaling, shared access and operational separation. Persistence is a distinct application-level concern and is deliberately outside HyrxMQ's product contract. A broker is needless overhead when an application merely needs structured communication between components in one process. By allowing the same core to be embedded or brokered, Hyrx gives architects a more graduated choice: start in-process, cross a local boundary when isolation is needed, and use a network broker when distribution is justified.
+A broker is valuable when it provides isolation, independent scaling, shared access and operational separation. HyrxMQ supports persistence when required, while allowing operators to disable it for volatile workloads. A broker is needless overhead when an application merely needs structured communication between components in one process. By allowing the same core to be embedded or brokered, Hyrx gives architects a more graduated choice: start in-process, cross a local boundary when isolation is needed, and use a network broker when distribution is justified.
 
 This can reduce deployment complexity, resource consumption and failure surfaces in systems where a separate broker would otherwise be introduced by default. Those benefits are architectural opportunities, not a guarantee that every workload should avoid a broker.
 
@@ -299,8 +299,7 @@ The v0.0.5 engineering backlog is tracked in
 The dependency-ordered path to the first production release is defined in
 [`docs/PRODUCTION_RELEASE_PATH.md`](docs/PRODUCTION_RELEASE_PATH.md), with
 mandatory gates for in-memory correctness, security, operations, interoperability,
-capacity, deployment and release certification. Persistence and durability are
-not release gates or product requirements. The proposed bounded
+capacity, deployment and release certification. Persistence is a supported product capability; backend-specific durability and recovery guarantees must be qualified before release. The proposed bounded
 deployment target and verified manifest mismatches are recorded in
 [`docs/PRODUCTION_DEPLOYMENT_PROFILE.md`](docs/PRODUCTION_DEPLOYMENT_PROFILE.md). v0.0.5 completion is not
 itself production sign-off; benchmark parity and multi-core serving are
@@ -333,7 +332,7 @@ measurement remain a separate performance qualification activity.
 - Security: SASL PLAIN, per-user vhost + ACLs (configure/write/read), auth
   failure rate limiting, OpenSSL-backed TLS/mTLS via Flare, `HYRXMQ_USERS` configuration
 - Transports: TCP (+ optional TLS), UDS (incl. abstract namespace), WSS
-- In-memory state only: queues, exchanges, messages and delivery state are volatile and process-lifetime-bound. No persistence or restart recovery is promised.
+- Persistence disabled by default: queues, exchanges, messages and delivery state are volatile and process-lifetime-bound unless a supported persistent backend is explicitly selected and qualified.
 - Operations: Prometheus/JSON snapshot exporters, fixed-bucket latency
   histograms, structured JSON stdout logging, severity filtering, conservative
   secret redaction and connection-scoped correlation across lifecycle,
@@ -367,7 +366,7 @@ pixi run docker-run
 docker logs -f hyrxmq
 ```
 
-Connect an AMQP 0-9-1 client to `amqp://localhost:5673` (host port 5673 maps to container port 5672). No broker-state persistence or recovery is part of the supported product contract.
+Connect an AMQP 0-9-1 client to `amqp://localhost:5673` (host port 5673 maps to container port 5672). Persistence is disabled by default; enable and qualify a supported backend when restart recovery is required.
 
 ```sh
 pixi run docker-stop
