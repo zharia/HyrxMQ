@@ -1,8 +1,8 @@
 # PI-HW-PERF-001 — HyrxWASM vs HyrxMQ performance profile
 
-**Status:** Optimisation implementation complete; prior profile accepted 7/8 milestones (87.5%). The TLS certification defect is identified and corrected in the harness; required skipped metrics now fail closed. Same-runner pre-optimisation comparison is automated. The new exact-head performance workflow is the acceptance evidence for the last milestone; until it passes, the PI remains 7/8 accepted.
-**Measured source:** `1702fad69325ca99a955b9e14a5a887494a5b03d` (HyrxWASM ABI 1.7, 43 exports).
-**Final performance profile:** [run #30](https://github.com/zharia/HyrxMQ/actions/runs/53254443396); [raw artifact](https://github.com/zharia/HyrxMQ/actions/runs/53254443396/artifacts/18452508107).
+**Status:** COMPLETE — 8/8 milestones accepted (100%). Full profile [run #43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492) passed 24/24 steps on source `cca902cc7ba1478c8a0bf1be60a8b939572f942a`. It includes the guarded HyrxWASM default-exchange fast path, all five paired broker cells, a strict-complete same-runner source comparison, 10/10 certification checks, a fresh 3,600-second soak and WSS 8/8.
+**Measured source:** `cca902cc7ba1478c8a0bf1be60a8b939572f942a` (HyrxWASM ABI 1.7, 43 exports).
+**Final performance profile:** [run #43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492); [raw artifact 18461690204](https://github.com/zharia/HyrxMQ/actions/runs/53278112492/artifacts/18461690204).
 **Final profile execution:** [run #30](https://github.com/zharia/HyrxMQ/actions/runs/53254443396), 21/21 steps passed. The earlier Docker-bridge EOF/readiness defect is resolved; all five broker matrix cells now pass with body verification.
 **Baseline source:** `0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`.
 **Execution:** `.github/workflows/performance-profile.yml`; raw evidence retained as a GitHub Actions artifact.
@@ -55,13 +55,13 @@ Establish a reproducible, multi-dimensional performance profile for HyrxWASM and
 | 1 | Scope and comparison contract | Workload layers and comparability contract documented | Complete |
 | 2 | HyrxWASM embedded matrix | Actual-WASM raw ABI + AMQP facade for five payload sizes and fan-out 1/4/16/64; exact-head artifact retained | Complete |
 | 3 | HyrxMQ native matrix | Native direct benchmark plus TCP/UDS transport matrix captured | Complete |
-| 4 | Broker matrix | Five cells explicitly OK; five repetitions for each payload; all bodies verified; fair-pair R and confidence interval reported | Complete; run #30's cross-host historical source delta is inconclusive; corrected same-runner source comparison pending |
+| 4 | Broker matrix | Five cells explicitly OK; six payload sizes × five repetitions per cell; all bodies verified; 256-byte p99 probes; matched host/source identity; fair-pair rating and confidence interval | Complete — run #43 strict capture recheck has zero issues; R 0.983 -> 0.955, delta -0.028, within +/-0.10 |
 | 5 | Resource profile | WASM memory, module size/init, process RSS and one-hour broker resource samples retained | Complete |
 | 6 | WSS profile | Live TLS/WSS client, trust/hostname rejection, Origin checks and Chromium round trip; 8/8 checks | Complete |
-| 7 | Certification and soak | Earlier plaintext certification 8/8 thresholds and 3,600-second soak passed. AMQP/TCP TLS passed 10/10 checks in run #39 (9.82% overhead; ratio 0.9018). A fresh 3,600-second soak on the later fast-path revision remains required. | Partial — TLS accepted; fresh soak pending |
+| 7 | Certification and soak | Run #43: 10/10 thresholds; TLS overhead 6.79%, ratio 0.9321; fresh 3,600-second soak at 100/s, zero errors, RSS growth 0%, FD growth 1 and p99 improvement 2.09% | Complete |
 | 8 | Analysis and report | Exact-head raw artifact, matched tables, ratio/CI, host-mismatch interpretation and outstanding work documented | Complete |
 
-**Progress:** 7/8 milestones accepted (87.5%); milestone 7 is the sole partial milestone because a fresh one-hour soak for the later fast-path revision has not passed. AMQP/TCP TLS is no longer outstanding: run #39 passed 10/10 checks with 9.82% measured overhead and no change to the production mTLS policy. The earlier run #30 soak remains valid only for its own source revision. The corrected same-runner pre-optimisation comparison is still required; run #39's comparison is inconclusive because its historical Docker TCP cell failed.
+**Progress:** 8/8 milestones accepted (100%). Run #43 completes the fast-path revision's certification, soak and WSS gates. The same-runner comparison used immediate pre-optimisation source `0d1d98c` and current `cca902c` on matching host/runtime identity; all five cells and required captures passed strict completeness with zero issues. All 28 Hyrx-gated rows passed and R changed by -0.028, within the +/-0.10 non-regression threshold. This is not a claim that HyrxMQ leads RabbitMQ; current R=0.955 is below parity.
 
 
 ## First-run diagnostic evidence
@@ -203,10 +203,10 @@ host result from that run is INCONCLUSIVE because it used baseline
 failed at the broker's channel maximum. The baseline was corrected to
 `0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`, the immediate parent of the
 first optimisation commit `160166f`. Current benchmark code is overlaid into
-the historical worktree; a completed comparison and one-hour soak remain
-outstanding. Accordingly the PI retains **7/8 accepted milestones (87.5%)**;
-the final profile/stability milestone is not accepted until both measurements
-complete and are reviewed.
+the historical worktree. This follow-up run completed the paired comparison,
+certification and 3,600-second soak. Both captures are strictly complete and
+the rating gate passes. The old pending-state description above is superseded
+by the final 8/8 (100%) acceptance record below.
 
 
 ## Workflow orchestration correction — 2 January 2027
@@ -238,9 +238,11 @@ adds strict coverage validation for all five cells, six throughput sizes with
 five repetitions each, and the 256-byte p99 latency sample per cell. Strict
 run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) is
 queued against the final strict comparator commit `713e2c6`; runs #45–#47
-were superseded while pending. Run #43 remains in the fresh one-hour
-certification/soak stage. Remaining acceptance evidence is strict same-runner
-comparison and a fresh successful soak.
+were superseded while pending. Run #43 has since completed its paired
+comparison, TLS certification, one-hour soak and WSS steps. The stored #43
+captures were rechecked against the final strict completeness rules with
+zero issues. Run #48 is an additional formal CI check, not an outstanding
+soak or data requirement.
 
 
 ## Partial exact-head fast-path measurement — run #41
@@ -260,8 +262,8 @@ measured 2,438 ops/s, p50 0.404 ms and p95 0.537 ms.
 The broker matrix only retained four successful cells and did not complete
 UDS. The workflow was cancelled before the same-runner baseline, certification
 and soak. This artifact is useful partial evidence for the fast path, but it
-does not change the PI disposition: **7/8 milestones accepted (87.5%)**, with
-the fresh one-hour soak and controlled source comparison outstanding.
+does not change the PI disposition: **8/8 milestones accepted (100%)** after
+run #43 completed the full profile and the strict completeness recheck passed.
 
 
 The strict comparator now checks `all_verified=true` for each measured

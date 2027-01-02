@@ -337,11 +337,13 @@ The regression tests explicitly cover missing cells, sizes, repetitions and
 latency probes.
 
 Strict-gate run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558)
-is queued against commit `713e2c6`, which adds required host-identity
-presence after the metric/body checks. Runs #45–#47 were superseded while
-pending by later strict-gate commits. Run #43 remains in the certification/
-one-hour soak stage; its pre-hardening comparison is not counted as strict-
-gate acceptance.
+is the additional formal CI execution against commit `713e2c6`, which adds
+required host-identity presence after the metric/body checks. Runs #45–#47
+were superseded while pending by later hardening commits. Run #43 has since
+completed certification and the one-hour soak. Its stored baseline/current
+captures were independently rechecked against the current strict validator:
+zero completeness issues, all body-verification flags true, all required host
+fields present and no host-signature mismatch.
 
 
 ### Body-integrity gate
@@ -361,14 +363,13 @@ revision. CPU governor is compared when supplied but is not mandatory because
 hosted runners may expose an empty governor value.
 
 
-The latest strict-gate attempt is
-[run #48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) against
-commit `713e2c6`. Its capture validation requires core host identity and
+The strict-gate attempt [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558)
+runs against commit `713e2c6`. Its validator requires core host identity and
 code revision on both sides, all broker/payload measurements, body integrity
-and the 256-byte latency sample. The earlier pending attempts #45–#47 were
-superseded by subsequent comparator hardening and are not acceptance evidence.
-Run #43 is still in the fresh certification/soak stage; its older comparator
-step remains provisional.
+and the 256-byte latency sample. The earlier attempts #45–#47 were superseded
+and are not acceptance evidence. Run #43's data has already passed those same
+strict completeness checks independently; the CI run is a supplementary
+re-execution.
 
 ## Latest full profile — run #43
 

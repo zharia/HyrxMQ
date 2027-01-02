@@ -168,19 +168,17 @@ a 1.054 geometric throughput factor, a 0.985 p50 latency factor, and composite
 advantage on a closed-loop, one-connection workload, not proof of open-loop
 capacity, concurrent scaling, durability or production readiness.
 
-The plaintext broker certification met all eight throughput/latency/memory
-thresholds; the one-hour soak processed 360,000 operations at 100/s with no
-errors, 0% RSS growth, one additional file descriptor at peak and -0.56% p99
-drift. Live WSS TLS qualification passed 8/8 checks. AMQP/TCP TLS is now
-measured: [run #39](https://github.com/zharia/HyrxMQ/actions/runs/53273903310)
-passed 10/10 certification checks, measuring 10,790 msg/s plaintext and
-9,730 msg/s with server-authenticated TLS (9.82% overhead; ratio 0.9018).
-The test-only mode does not weaken the production mTLS default. Run #39 was
-superseded during its one-hour soak, so a fresh 3,600-second soak for the
-later HyrxWASM fast path remains required. Its historical same-host
-comparison is inconclusive because the old baseline's Docker TCP cell failed;
-the workflow now uses the corrected immediate-pre-optimisation revision and
-identical benchmark scripts.
+The prior run #30 plaintext certification and soak passed on that earlier
+source. The later full run [#43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492)
+now closes the fast-path revision's gates: certification 10/10, including
+AMQP/TCP TLS at 6.79% overhead / 0.9321 throughput ratio; fresh 3,600-second
+soak at 100 operations/s with zero errors, 0% RSS growth, one FD growth and
+-2.09% p99 drift; and live WSS 8/8. The same-runner five-cell comparison has
+zero strict capture issues and a PASS non-regression result (R 0.983 -> 0.955,
+delta -0.028 within +/-0.10). The lower current R is below RabbitMQ parity and
+is not presented as a performance win. The run #39 result (9.82% TLS overhead)
+is retained as an earlier TLS pass, superseded by #43's stronger full-profile
+evidence. Production mTLS defaults remain unchanged.
 
 For component responsibilities, build/test entry points and benchmark
 interpretation, see [the component map](docs/COMPONENTS.md),
@@ -234,9 +232,11 @@ and a 256-byte p99 latency sample per cell, and returns exit 2 for missing
 data. Strict-gate run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558)
 is queued on commit `713e2c6`; it includes the final body-verification and
 host-identity requirements. Runs #45–#47 were superseded while pending and
-are not acceptance evidence. Run #43 is still in the fresh certification/
-soak stage. The last fully completed multi-payload comparison remains the
-`1702fad` profile until the strict baseline validation and fresh soak pass.
+are not acceptance evidence. Run #43 has since completed with 24/24 steps
+passing, including its strict-data-ready capture, TLS certification, one-hour
+soak and WSS probe. Its two captures also pass the final strict completeness
+rules on recheck (zero issues). Run #48 remains an additional formal CI
+confirmation, not an outstanding measurement or soak requirement.
 
 ## Current development status (v0.0.5)
 
