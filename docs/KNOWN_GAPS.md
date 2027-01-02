@@ -23,6 +23,28 @@ A passing test is evidence only for the exact boundary exercised.
 
 ## Qualification status
 
+**Exact-head refresh — 2 January 2027, source revision `5373748`:**
+[Hyrx fast CI #31](https://github.com/zharia/HyrxMQ/actions/runs/53297306316)
+passed 5/5 jobs (105 steps), including native/module builds, Router regressions,
+WSS/TLS, browser compatibility, dashboard and container-image builds.
+[Hyrx qualification #31](https://github.com/zharia/HyrxMQ/actions/runs/53297306295)
+has passed 6/7 jobs so far: phases 0–8, integration/fuzz/performance/unit,
+HyrxWASM 250,000-cycle soak, and the persistence/recovery E2E. Phase 9–10
+security/lifecycle qualification remained active at this documentation update.
+[Four-client interoperability #31](https://github.com/zharia/HyrxMQ/actions/runs/53297306265)
+passed logging correlation, active-peer shutdown, Node/Java/Go and Pika
+AMQP/mTLS and large-body/consumer-push suites; broker-replacement reconnect
+and in-flight redelivery stages remained active. Do not treat either active
+workflow as green until its final job conclusion is successful.
+
+The persistence E2E exact-head receipt includes Rust-WAL durable publish and
+restart recovery with ordinal continuation, Router checkpoint-publication
+EIO propagation, WAL fsync EIO propagation, native-file SIGKILL recovery,
+EACCES containment and EROFS containment. Target-host storage A/B and sustained
+rotation/checkpoint/recovery soak remain separate M1.1 exit gates; injected
+filesystem errors do not prove physical disk-full or host power-loss behaviour.
+
+
 The current machine-readable client matrix is
 [`interop_client_feature_matrix.json`](../program-increments/v0.0.5/reports/interop_client_feature_matrix.json).
 The principal current receipts are:
