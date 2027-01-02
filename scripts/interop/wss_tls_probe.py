@@ -133,7 +133,7 @@ def websocket_upgrade(context, origin="https://localhost"):
 def run_hyrxwasm_client():
     env = dict(os.environ)
     env.update({
-        "HYRX_WSS_URL": "wss://localhost:%d/ws" % PORT,
+        "HYRX_WSS_URL": "wss://127.0.0.1:%d/ws" % PORT,
         "HYRX_WSS_USERNAME": "admin",
         "HYRX_WSS_PASSWORD": "ci-test-only-credential",
         # The probe certificate is deliberately ephemeral and trusted only by
