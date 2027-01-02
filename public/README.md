@@ -24,9 +24,7 @@ project that originally motivated some early workloads.
 - **HyrxWASM** packages the engine for WebAssembly. Its JavaScript facade is
   the supported application interface; the raw ABI is a trusted-host boundary.
 
-The current HyrxMQ broker is **in-memory only**. Storage/checkpoint and
-persistence FFI work in the repository is an isolated interface/engineering
-seam, not a claim that the broker provides a durable WAL or restart recovery.
+HyrxMQ is a complete broker with selectable `disabled`, `memory`, `file` and `rust-wal` persistence modes. Persistence defaults to `disabled` and can be explicitly enabled with a storage path for file-backed modes. Startup logs identify the effective mode. HyrxWASM embedded execution is a separate in-memory-only environment.
 
 ## Why Hyrx?
 
