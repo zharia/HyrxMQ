@@ -9,7 +9,7 @@
 #       reference close text + failing method (10,11), and NO tune reply
 #       (nothing is served after the refusal); no connection state created.
 #   2.  auth: good admin/password → connection.tune (10,30), heartbeat=60.
-#   3.  confirm.select → select-ok; EVERY completed publish is basic.ack
+#   3.  confirm.select → select-ok; EVERY completed publish is confirm.ack (85,80)
 #       (60,80) with the 1-based per-channel counter, multiple=0, tags 1,2;
 #       WITHOUT the select the same publish produces NO reply (negative).
 #   4.  tx.select → select-ok; publishes STAGE (router storage stays empty —
@@ -209,9 +209,9 @@ def test_auth_accepts_default_user() raises:
 
 
 def test_confirm_method_class_ids() raises:
-    """Publisher confirms reuse Basic.Ack/Basic.Nack; only select is Confirm class."""
-    check(CONFIRM_ACK() == MethodID(60, 80), "confirm.ack is (85,80)")
-    check(CONFIRM_NACK() == MethodID(60, 120), "confirm.nack is (85,120)")
+    """Publisher confirms use Confirm.Ack/Confirm.Nack, separate from Basic settlement."""
+    check(CONFIRM_ACK() == MethodID(85, 80), "confirm.ack is (85,80)")
+    check(CONFIRM_NACK() == MethodID(85, 120), "confirm.nack is (85,120)")
 
 
 def test_confirm_acks_every_publish() raises:
@@ -241,7 +241,7 @@ def test_confirm_acks_every_publish() raises:
     var w1 = r1.value().copy()
     check(
         method_id_at(w1, 0) == MethodID(60, 80),
-        "the publisher confirm is Basic.Ack (60,80)",
+        "the publisher confirm is Confirm.Ack (85,80)",
     )
     check(w1[11] == 0 and w1[18] == 1, "confirm ack delivery-tag = 1 (1-based)")
     check(w1[19] == 0, "confirm ack multiple = 0")
