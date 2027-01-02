@@ -132,7 +132,7 @@ def _attach_storage_journal_uds(mut listener: UDSAMQPListener, mode: Int, storag
     if mode == STORAGE_MODE_MEMORY():
         listener.attach_journal(MessageJournal.memory())
         return
-    var path = getenv("HYRXMQ_STORAGE_PATH", "")
+    var path = storage_path.copy()
     if mode == STORAGE_MODE_RUST_WAL():
         var segment_limit = getenv("HYRXMQ_WAL_SEGMENT_BYTES", "67108864")
         listener.attach_journal(MessageJournal.rust_wal(path^, UInt64(Int(segment_limit))))
@@ -151,7 +151,7 @@ def _attach_storage_journal_wss(
     if mode == STORAGE_MODE_MEMORY():
         listener.attach_journal(MessageJournal.memory())
         return
-    var path = getenv("HYRXMQ_STORAGE_PATH", "")
+    var path = storage_path.copy()
     if mode == STORAGE_MODE_RUST_WAL():
         var segment_limit = getenv("HYRXMQ_WAL_SEGMENT_BYTES", "67108864")
         listener.attach_journal(MessageJournal.rust_wal(path^, UInt64(Int(segment_limit))))
