@@ -567,11 +567,13 @@ from being hidden by an otherwise plausible operations/second figure.
 
 
 The final strict comparison gate is in
-[run #48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558), queued
-against comparator commit `713e2c6`. It checks the five broker cells, six
-throughput sizes and five repetitions, body verification, the single 256-byte
-p99 latency probe, and the host/source identity fields. The earlier pending
-strict-gate attempts #45–#47 were superseded by later completeness changes.
+[run #48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558), against
+comparator commit `713e2c6`. Its paired matrix and strict same-runner
+comparison steps have completed successfully. The run is now in its separate
+certification/soak stage. It checks the five broker cells, six throughput
+sizes and five repetitions, body verification, the single 256-byte p99
+latency probe and host/source identity fields. Earlier attempts #45–#47 were
+superseded by later completeness changes.
 
 ## Latest complete embedded profile — run #43
 

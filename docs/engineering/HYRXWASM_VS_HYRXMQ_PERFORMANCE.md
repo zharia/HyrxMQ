@@ -278,9 +278,10 @@ completed the paired broker matrix and initial baseline step and remains in
 the fresh certification/3,600-second soak stage. Its comparison is provisional
 because it used the pre-hardening comparator. Strict comparator runs #45–#47
 were superseded while pending by later hardening commits; final strict-gate
-run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) is queued
-against commit `713e2c6`. Runs #41/#42 remain cancelled and are not acceptance
-evidence.
+run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) has
+completed its paired matrix and strict same-runner comparison steps
+successfully; its independent certification/soak stage is still running.
+Runs #41/#42 remain cancelled and are not acceptance evidence.
 
 ### Partial exact-head measurement — run #41
 
