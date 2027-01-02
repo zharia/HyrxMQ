@@ -583,7 +583,7 @@ assert.equal(engine.readMetadata(abiConsumer, abiTag).contentProperties.length, 
 assert.equal(engine.publishToQueue('purge-one', new Uint8Array([1]), 'abi-boundary'), 1);
 assert.equal(engine.publishToQueue('purge-two', new Uint8Array([2]), 'abi-boundary'), 1);
 assert.equal(engine.purgeQueue('abi-boundary'), 2);
-assert.equal(wasmExports.hyrx_get_queue_depth(abiQueue), 0);
+assert.equal(engine.getQueueDepth('abi-boundary'), 0);
 assert.deepEqual([...engine.readPayload(abiConsumer, abiTag)], [0x42, 0x43], 'queue purge must preserve in-flight delivery payload');
 assert.throws(() => engine.purgeQueue('missing-purge-queue'), /does not exist/);
 assert.equal(wasmExports.hyrx_last_error(), 3);
