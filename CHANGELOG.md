@@ -211,3 +211,9 @@ The fixture now writes both required 16-bit fields, and the bounded-dose asserti
 - Recorded separate embedded and WSS performance baselines and initial mode-specific regression guardrails. Embedded baseline: 85,477 ops/s, p95 0.020094 ms/op, zero WASM linear-memory growth; WSS baseline: 1,839 round trips/s, p95 0.671884 ms/op. Repeat-sample validation remains open.
 
 - M6 normative conformance closed for the declared profile: all 48 requirement rows are dispositioned (45 implemented subsets, 2 profile decisions, 1 exclusion; zero unverified). The predeclared-exchange deletion guard passed in fast CI #1148. Final full-suite CI #1151 is pending after fixing an explicit localhost opt-in in a WSS unit test.
+
+### HyrxWASM AMQP qualification correction — 2027-01-02
+
+- Diagnosed fast CI #1163's sole native/module failure: the Basic.Get-Empty reserved-field test called nonexistent `AMQPWebSocketClient.createChannel()` instead of the supported `openChannel(channelId)` API.
+- Corrected the fixture to call `client.openChannel(1)` in commit [074a8f33](https://github.com/zharia/HyrxMQ/commit/074a8f33dac009d5e0cc8079d9a19179dde3a11e). Production code and WSS security policy are unchanged.
+- The correction awaits a manually dispatched exact-head fast-CI run; embedded performance, actual-WASM soak and memory-exhaustion steps were skipped in #1163 after the test failure.
