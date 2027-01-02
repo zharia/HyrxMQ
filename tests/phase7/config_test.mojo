@@ -178,8 +178,12 @@ def test_storage_modes_are_supported_and_validated() raises:
         entries.append(KeyValuePair("storage_mode", mode))
         entries.append(KeyValuePair("storage_path", "build/test-storage"))
         var cfg = HyrxMQConfig.from_key_values(entries^)
+        if mode == "rust-wal":
+            cfg.storage_checkpoint_records = 3
         cfg.validate()
         check(cfg.storage_mode == mode, "persistent backend is accepted: " + mode)
+        if mode == "rust-wal":
+            check(cfg.storage_checkpoint_records == 3, "Rust WAL checkpoint cadence is accepted")
 
     var missing_path = HyrxMQConfig()
     missing_path.storage_mode = "file"
