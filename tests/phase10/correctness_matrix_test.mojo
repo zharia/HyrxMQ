@@ -326,8 +326,8 @@ def test_max_length_overflow_reject() raises:
           "overflow-reject: first publish accepted")
     check(broker.publish_to_queue_with_props("mrq", _b(0xC2), UInt16(0), _no_props()) == 1,
           "overflow-reject: second publish accepted")
-    check(broker.publish_to_queue_with_props("mrq", _b(0xC3), UInt16(0), _no_props()) == 0,
-          "overflow-reject: third publish refused (not drop-head)")
+    check(broker.publish_to_queue_with_props("mrq", _b(0xC3), UInt16(0), _no_props()) == -1,
+          "overflow-reject: third publish rejected at capacity (not drop-head)")
     check(broker.queue_depth("mrq") == 2, "overflow-reject: no message was trimmed")
     var cid = broker.consume_register("mrq")
     var first = broker.read_payload(cid, broker.deliver(cid).value().delivery_tag())
