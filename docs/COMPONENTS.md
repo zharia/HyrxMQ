@@ -29,7 +29,7 @@ Application
 
 The Core defines messages, topology, routing and delivery semantics.
 Transports move bytes; protocol adapters map external wire contracts to
-those semantics; HyrxMQ composes the standalone broker product. No AMQP or
+those semantics; HyrxMQ composes the standalone broker product, including selectable persistence backends. No AMQP or
 HyrxMQ dependency is permitted to flow back into the Core.
 
 ## Principal source areas
@@ -40,7 +40,7 @@ HyrxMQ dependency is permitted to flow back into the Core.
 | `src/hyrx/amqp/` | AMQP 0-9-1 protocol layer | Frame codec, constants/method identifiers, field-table encoding, connection state and protocol adapter. It translates wire semantics; it is not the canonical internal messaging model. |
 | `src/hyrx/embedded/` | In-process API | Public embedded entry point over Hyrx Core. It allows applications to use messaging without a broker process or network socket. |
 | `src/hyrx/transport/` | Transport implementations | TCP, Unix-domain sockets, WebSocket Secure, polling/readiness, framing and flow control. Transport code must depend on provider abstractions, not leak provider details into Core. |
-| `src/hyrxmq/` | HyrxMQ broker product | Standalone configuration/bootstrap, AMQP service composition, broker wrapper, listener serving state, status/health, structured logging and signal/shutdown integration. |
+| `src/hyrxmq/` | HyrxMQ broker product | Standalone configuration/bootstrap, AMQP service composition, broker wrapper, listener serving state, status/health, structured logging, signal/shutdown integration and startup selection of persistence mode. |
 | `src/hyrx_wasm/` | WebAssembly distribution of Hyrx | WASM build/ABI, WIT contract files, JavaScript facade, remote WSS AMQP client and native/WASM tests. Embedded operation and remote WSS operation are distinct modes. |
 | `src/hyrxmq_web/` | Optional browser management application | Separate Mojo executable that embeds its own `HyrxMQBroker` and AMQP listener, then serves the read-only HTTP API and React dashboard on a separate HTTP port. It is neither the standalone `hyrxmq-listen` process nor a second message store/Core. |
 | `vendor/flare/` | External transport provider | Vendored networking/TLS implementation used behind Hyrx transport adapters. Provider-specific imports belong at the transport boundary. |
@@ -61,9 +61,10 @@ HyrxMQ dependency is permitted to flow back into the Core.
 - `router.mojo`: routing decisions across exchanges, bindings and destinations.
 - `feature_flags.mojo`: explicit runtime switches for engine behaviour.
 - `checkpoint.mojo`, `storage.mojo`, `persistence_ffi.mojo` and
-  `persistence_migration.mojo`: isolated storage/checkpoint/FFI interfaces and
-  migration work. Their presence does **not** change HyrxMQ's product contract:
-  the broker remains in-memory only and persistence is explicitly out of scope.
+  `persistence_migration.mojo`: storage/checkpoint/FFI interfaces, native
+  journal implementations, Rust WAL integration and migration support used by
+  HyrxMQ's selectable persistence modes. HyrxWASM embedded execution remains
+  independent of these broker persistence facilities.
 
 ### AMQP and transport layers
 
@@ -85,7 +86,7 @@ HyrxMQ dependency is permitted to flow back into the Core.
 | File | Role |
 |---|---|
 | `main.mojo` | Non-listening/self-check entry point. |
-| `main_listen.mojo` | Standalone network listener entry point, configuration resolution, listener selection, volatile broker-state bootstrap and signal policy. |
+| `main_listen.mojo` | Standalone network listener entry point, configuration resolution, listener selection, persistence-mode bootstrap and signal policy. |
 | `broker.mojo` | Broker/product composition around the Hyrx engine. |
 | `amqp_service.mojo` | AMQP service facade over broker semantics; authentication, vhost permissions, exchanges, queues, consumers and AMQP methods. |
 | `config.mojo` | Typed configuration model, parsing, defaults and validation. |
