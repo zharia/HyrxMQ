@@ -57,6 +57,21 @@ The WSS integration step passed 8/8 probes in fast CI #1141. Recorded output fro
 
 
 
+### Repeat WSS sample — fast CI #1148
+
+| Metric | First sample (#1141) | Repeat sample (#1148) |
+|---|---:|---:|
+| Operations | 100 | 100 |
+| Payload | 256 bytes | 256 bytes |
+| Elapsed | 54.389 ms | 55.106 ms |
+| Throughput | 1,839 round trips/s | 1,815 round trips/s |
+| Batch p50 | 0.600845 ms/op | 0.529597 ms/op |
+| Batch p95 | 0.671884 ms/op | 0.792452 ms/op |
+| Node heap delta | +1,218,904 bytes | +1,165,008 bytes |
+| Node RSS delta | +11,726,848 bytes | +11,665,408 bytes |
+
+The repeat sample is within the initial WSS guardrails: throughput remains above 1,471 round trips/s, p95 remains below 0.8063 ms/op, heap delta below 2.5 MB and RSS delta below 24 MB.
+
 ## 3. Regression budget policy
 
 Use separate mode-specific regression gates and retain workload, runtime and runner metadata. Do not compare embedded operations/s with WSS round trips/s as though they were the same unit of work. The initial guardrails in section 4 are provisional engineering regression thresholds, not production capacity commitments. The next exact-head CI run supplies a repeat sample; recalibrate if runner variance makes the thresholds unstable.
