@@ -42,9 +42,9 @@ function methodNoWait(payload, classId, methodId) {
 
 class BrokerSocket {
   static latest;
-  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false, closeOnQueueDeclare = false, dispatchToChannel2 = false, sendCancelOnConsume = false, malformedStartTable = false, ignoreNoWait = false } = {}) {
+  constructor(url, protocols, { mechanisms = 'PLAIN AMQPLAIN', getEmpty = false, getEmptyReserved = '', closeOnQueueDeclare = false, dispatchToChannel2 = false, sendCancelOnConsume = false, malformedStartTable = false, ignoreNoWait = false } = {}) {
     this.url = url; this.protocols = protocols; this.protocol = '';
-    this.readyState = 0; this.sent = []; this.serverFrames = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.closeOnQueueDeclare = closeOnQueueDeclare; this.dispatchToChannel2 = dispatchToChannel2; this.sendCancelOnConsume = sendCancelOnConsume; this.malformedStartTable = malformedStartTable; this.ignoreNoWait = ignoreNoWait; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
+    this.readyState = 0; this.sent = []; this.serverFrames = []; this.mechanisms = mechanisms; this.getEmpty = getEmpty; this.getEmptyReserved = getEmptyReserved; this.closeOnQueueDeclare = closeOnQueueDeclare; this.dispatchToChannel2 = dispatchToChannel2; this.sendCancelOnConsume = sendCancelOnConsume; this.malformedStartTable = malformedStartTable; this.ignoreNoWait = ignoreNoWait; this.pendingConfirm = false; this.confirmMode = false; this.pendingReturn = null; this.pendingHeader = null;
     BrokerSocket.latest = this;
   }
   open() { this.protocol = HYRX_AMQP091_WEBSOCKET_SUBPROTOCOL; this.readyState = 1; this.onopen?.(); }
@@ -173,7 +173,7 @@ class BrokerSocket {
       this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 31, w => w.shortstr('consumer-1'))));
     } else if (classId === 60 && methodId === 70) {
       if (this.getEmpty) {
-        this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 72, w => w.shortstr(''))));
+        this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 72, w => w.shortstr(this.getEmptyReserved))));
       } else {
         this.serverSend(encodeFrame(AMQP_FRAME.METHOD, frame.channel, method(60, 71, w => {
           w.u64(7n); w.u8(0); w.shortstr('events'); w.shortstr('events.created'); w.u32(0);
@@ -583,4 +583,19 @@ test('WebSocket client refuses a server without SASL PLAIN', async () => {
   BrokerSocket.latest.open();
   await assert.rejects(connecting, /does not offer SASL PLAIN/);
   assert.equal(client.state, 'failed');
+});
+
+
+test('WebSocket client rejects a non-empty Basic.Get-Empty reserved field', async () => {
+  class InvalidReservedBrokerSocket extends BrokerSocket {
+    constructor(url, protocols) { super(url, protocols, { getEmpty: true, getEmptyReserved: 'legacy-cluster' }); }
+  }
+  const transport = new AMQPWebSocketTransport('ws://localhost/amqp', { WebSocketImpl: InvalidReservedBrokerSocket });
+  const client = new AMQPWebSocketClient(transport);
+  const opening = client.connect();
+  BrokerSocket.latest.open();
+  await opening;
+  const channel = await client.createChannel();
+  await assert.rejects(channel.get('events'), /basic.get-empty reserved field must be empty/);
+  await client.close();
 });
