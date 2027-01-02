@@ -36,7 +36,7 @@ Establish a reproducible, multi-dimensional performance profile for HyrxWASM and
 
 ## Methodological controls
 
-1. Raw WASM ABI buffers are preallocated outside the timed loop, matching the native Mojo benchmark's preconstructed message fixture as closely as possible.
+1. Raw WASM ABI buffers are preallocated outside the timed loop, and the message is published through a direct exchange binding. This matches the native Mojo benchmark's exchange-routing path more closely than the direct-queue API.
 2. The AMQP semantic-facade probe separately includes JS wrapper logic and delivery-body materialisation. It is not the raw-engine comparison.
 3. Both raw embedded tests use the same payload sizes, 2,000-operation warm-up, and interleaved publish/consume/ack sequence.
 4. WSS is a remote request/response measurement and is never compared numerically to an embedded engine operation.

@@ -44,7 +44,7 @@ Additional observations:
 - WASM linear-memory growth during each payload-size sample: 0 bytes.
 - Final WASM linear memory after fan-out tests: 4,128,768 bytes.
 
-**Fairness warning:** the AMQP facade path includes JS semantic processing and delivery-body materialisation. The HyrxMQ Mojo direct path does not copy delivery bodies to a host-language buffer. The first table is diagnostic only, not a pure engine comparison. A preallocated raw-WASM-ABI benchmark has been added for the repeat run.
+**Fairness warning:** the AMQP facade path includes JS semantic processing and delivery-body materialisation. The HyrxMQ Mojo direct path does not copy delivery bodies to a host-language buffer. The first table is diagnostic only, not a pure engine comparison. A preallocated raw-WASM-ABI benchmark has been added for the repeat run. Its first implementation used the direct-queue export, which bypassed the exchange-routing work in the native benchmark; the raw probe has therefore been corrected to publish through a direct exchange and binding before any raw-WASM/native ratio is reported.
 
 ## First-run defect
 

@@ -59,9 +59,13 @@ try {
   // Message fixture before timing publish -> consume -> acknowledge.
   for (const { bytes, iterations } of payloadSizes) {
     const queue = `raw-perf-${bytes}`;
+    const exchange = `raw-perf-exchange-${bytes}`;
+    const routingKey = 'perf.key';
     const payload = new Uint8Array(bytes);
     payload.fill(0x5a);
+    assert.equal(engine.declareExchange(exchange, 'direct'), 1);
     assert.equal(engine.declareQueue(queue), 1);
+    assert.equal(engine.bindQueue(queue, exchange, routingKey), 1);
     const consumer = BigInt(engine.consume(queue, 1));
     const exports = engine._exports();
     const allocCString = value => {
@@ -71,13 +75,13 @@ try {
       new Uint8Array(exports.memory.buffer, pointer, encoded.byteLength).set(encoded);
       return pointer;
     };
-    const queuePointer = allocCString(queue);
-    const routingPointer = allocCString('');
+    const exchangePointer = allocCString(exchange);
+    const routingPointer = allocCString(routingKey);
     const payloadPointer = exports.hyrx_alloc(bytes);
     assert.ok(payloadPointer > 0, 'raw ABI payload allocation failed');
     new Uint8Array(exports.memory.buffer, payloadPointer, bytes).set(payload);
     const rawCycle = () => {
-      assert.equal(exports.hyrx_publish_to_queue(routingPointer, payloadPointer, bytes, queuePointer), 1);
+      assert.equal(exports.hyrx_publish(routingPointer, payloadPointer, bytes, exchangePointer), 1);
       const tag = exports.hyrx_next_message(consumer);
       assert.notEqual(tag, 0n, 'raw ABI consumer did not receive the published message');
       assert.equal(exports.hyrx_acknowledge(consumer, tag), 1);
@@ -115,9 +119,11 @@ try {
     assert.equal(exports.hyrx_unregister_consumer(consumer), 1);
     assert.equal(engine.deleteQueue(queue), 0);
     assert.equal(engine.hasQueue(queue), 0);
+    assert.equal(engine.deleteExchange(exchange), 0);
+    assert.equal(engine.hasExchange(exchange), 0);
     exports.hyrx_free(payloadPointer);
     exports.hyrx_free(routingPointer);
-    exports.hyrx_free(queuePointer);
+    exports.hyrx_free(exchangePointer);
   }
 
   for (const { bytes, iterations } of payloadSizes) {
