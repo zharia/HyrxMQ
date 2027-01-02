@@ -47,6 +47,8 @@ static int check_model(const hyrx_engine_t *engine, const mq_model_t *m) {
         const mq_queue_model_t *expected = &m->queues[qi];
         if (!actual || hyrx_queue_total(actual) != total(expected) ||
             actual->unacked_count != expected->unacked_count || total(expected) > MQ_CAPACITY) return 0;
+        if (actual->unacked_head_tag != (expected->unacked_count ? expected->unacked[0].tag : 0) ||
+            actual->unacked_tail_tag != (expected->unacked_count ? expected->unacked[expected->unacked_count - 1].tag : 0)) return 0;
         for (uint32_t di = 0; di < expected->unacked_count; di++) {
             const mq_delivery_t *want = &expected->unacked[di];
             // Physical unacked slots are swap-removed; reference order is
@@ -54,7 +56,10 @@ static int check_model(const hyrx_engine_t *engine, const mq_model_t *m) {
             int actual_index = hyrx_queue_find_unacked(actual, want->tag);
             if (actual_index < 0) return 0;
             const hyrx_unacked_entry_t *got = &actual->unacked[actual_index];
+            uint64_t expected_prev = di ? expected->unacked[di - 1].tag : 0;
+            uint64_t expected_next = di + 1 < expected->unacked_count ? expected->unacked[di + 1].tag : 0;
             if (got->delivery_tag != want->tag || got->consumer_id != want->consumer_id ||
+                got->order_prev_tag != expected_prev || got->order_next_tag != expected_next ||
                 !got->msg || got->msg->message_id != want->message.id ||
                 got->msg->delivery_count != want->message.deliveries) return 0;
             uint32_t ci = 0;

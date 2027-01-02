@@ -68,6 +68,8 @@ static int check_model(const hyrx_engine_t *engine, const reference_model_t *mod
         queue->unacked_count != model->unacked_count ||
         hyrx_queue_total(queue) > MODEL_CAPACITY) return 0;
 
+    if (queue->unacked_head_tag != (model->unacked_count ? model->unacked[0].tag : 0) ||
+        queue->unacked_tail_tag != (model->unacked_count ? model->unacked[model->unacked_count - 1].tag : 0)) return 0;
     for (uint32_t i = 0; i < model->unacked_count; i++) {
         const model_delivery_t *expected = &model->unacked[i];
         // The production queue now swap-removes physical slots for O(1)
@@ -76,8 +78,11 @@ static int check_model(const hyrx_engine_t *engine, const reference_model_t *mod
         int actual_index = hyrx_queue_find_unacked(queue, expected->tag);
         if (actual_index < 0) return 0;
         const hyrx_unacked_entry_t *actual = &queue->unacked[actual_index];
+        uint64_t expected_prev = i ? model->unacked[i - 1].tag : 0;
+        uint64_t expected_next = i + 1 < model->unacked_count ? model->unacked[i + 1].tag : 0;
         if (actual->delivery_tag != expected->tag ||
             actual->consumer_id != expected->consumer_id ||
+            actual->order_prev_tag != expected_prev || actual->order_next_tag != expected_next ||
             !actual->msg || actual->msg->message_id != expected->message.id ||
             actual->msg->delivery_count != expected->message.deliveries) return 0;
         uint32_t owner = 0;
