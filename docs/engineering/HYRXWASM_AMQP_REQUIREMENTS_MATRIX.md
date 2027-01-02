@@ -56,7 +56,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 | Message | Message ID/correlation/reply metadata | IMPLEMENTED_SUBSET | Basic content header preserves message-id, correlation-id, reply-to and related properties | RabbitMQ differential verifies message-id, correlation-id and reply-to alongside the other broker-exposed Basic properties |  |
 | Publish | Mandatory unroutable return | IMPLEMENTED_SUBSET | Embedded API returns NO_ROUTE with original body/properties; WebSocket client assembles basic.return before confirm ack | RabbitMQ differential verifies reply code and returned body; empty-body and return interleaving boundaries remain |  |
 | Publish | Atomic multi-queue routing | EXISTS_NOT_AMQP_VERIFIED | ABI 1.6 `hyrx_publish_to_queues_with_envelope` preflights all queues and allocates all clones before mutation; headers exchange uses it | Full allocation, duplicate-destination and maximum-fanout partitions |
-| Publish | Publisher confirms | IMPLEMENTED_SUBSET | Embedded synchronous confirms and remote confirm.select/ack/nack cumulative/tag-zero semantics have semantic/mock-broker tests | Confirm delivery remains broker-scoped; no persistence or exactly-once guarantee is claimed |
+| Publish | Publisher confirms | IMPLEMENTED_SUBSET | Embedded synchronous confirms; remote Confirm.Select (85,10), Confirm.Ack (85,80) and Confirm.Nack (85,120) use the correct RabbitMQ extension class. Exact confirm frame identifiers have phase-7 wire tests. | Live WSS publisher-confirm test is pending exact-head CI; no persistence or exactly-once guarantee is claimed |
 | Transactions | Tx.select/commit/rollback | PROFILE_DECISION | Broker-managed transactions are available in WebSocket mode. Embedded mode explicitly excludes transactions because the engine lacks an atomic multi-message plus settlement commit primitive; capability reports false | No sequential emulation; revisit only with a native atomic transaction primitive |
 
 ## Consumers, delivery, QoS and settlement
@@ -80,7 +80,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 
 | Domain | Requirement | Status | Current implementation / evidence | Remaining acceptance work |
 |---|---|---|---|---|
-| Transport | Custom AMQP 0-9-1 WebSocket binding | EXISTS_NOT_AMQP_VERIFIED | Broker WSS listener and JS client negotiate `hyrx-amqp091`; live Node and Chromium clients completed AMQP connect/channel/declare/publish/get/ack/delete/close on the last green source head. New live tests cover confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery and strict Origin allowlisting. | Exact-head CI #1107 must pass; broader frame-loss/close/interleaving and external peer vectors remain.
+| Transport | Custom AMQP 0-9-1 WebSocket binding | EXISTS_NOT_AMQP_VERIFIED | Broker WSS listener and JS client negotiate `hyrx-amqp091`; live Node and Chromium clients completed AMQP connect/channel/declare/publish/get/ack/delete/close on the last green source head. New live tests cover confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery and strict Origin allowlisting. | Exact-head fast CI #1124 must pass after the Confirm.Ack/Confirm.Nack wire correction; broader frame-loss/close/interleaving and external peer vectors remain.
 | Transport | Arbitrary WebSocket message chunking | IMPLEMENTED_SUBSET | JS parser tests split/combine AMQP frames; WSS byte-stream adapter returns available bytes without quota deadlock; live WSS client tests pass | The client uses the negotiated AMQP frame limit and configured message-size bound |
 | Transport | Heartbeats and close mapping | IMPLEMENTED_SUBSET | Heartbeat send/monitor, close acknowledgement and WSS close-code mapping have deterministic and live transport coverage | No claim of automatic reconnection or durable delivery recovery |
 | Transport | Per-channel asynchronous event dispatch | EXISTS_NOT_AMQP_VERIFIED | Separate per-channel event queues/predicates for Basic deliver/return/cancel/ack/nack; live browser test exercises delivery, return and confirm interleaving | Additional async method classes and stress interleavings |
@@ -92,7 +92,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 
 The embedded semantic API is deliberately volatile and in-memory. Durable queues, persistence, crash recovery and disk-backed message retention are **EXCLUDED** from this PI's product contract. This does not excuse missing volatile AMQP semantics listed above.
 
-**Current assessment (2 January 2027):** substantial implementation exists through ABI 1.6 (42 exports). M0 baseline and profile decisions are complete; M1–M5 are implemented for the declared profile. M6 remains partial: 25 of 48 domain-level rows still require independent normative verification. M7 has live Node/Chromium round-trip evidence, with expanded confirms/returns/consumer/QoS/Origin probes pending exact-head CI. M8 has separate embedded/WSS performance instrumentation, but measured baselines and final handover remain open.
+**Current assessment (2 January 2027):** substantial implementation exists through ABI 1.6 (42 exports). M0 baseline and profile decisions are complete; M1–M5 are implemented for the declared profile. M6 remains partial: 25 of 48 domain-level rows still require independent normative verification. M7 has live Node/Chromium basic round-trip evidence; expanded confirms/returns/consumer/QoS/Origin probes and the confirm-class correction are pending exact-head CI #1124. M8 has separate embedded/WSS performance instrumentation, but measured baselines and final handover remain open.
 
 
 ## M2 exchange graph and alternate routing
@@ -109,7 +109,7 @@ Remote WebSocket exchange.bind/unbind methods are implemented. Non-empty queue d
 
 Qualification remains outstanding for the full normative vector set, external broker differential matrix and real browser-to-live-WSS workflow. No blanket AMQP conformance claim is made.
 
-The live WSS probe found that the nested field-table decoder rejected the broker's `connection.start` server-properties table. The codec has been corrected and has an exact nested-table wire vector; do not count the live AMQP round trip as passing until the next CI run confirms it.
+The nested field-table decoder issue that initially rejected the broker's `connection.start` server-properties table was corrected and covered by an exact nested-table wire vector. Live Node and Chromium basic AMQP round trips subsequently passed on source head `8052fe3673e55d16b11a42cd3e92ec834cc55b01`. The later expanded live-WSS test exposed and drove correction of publisher-confirm method IDs (Confirm.Ack/Nack class 85) and Origin test isolation; exact-head CI #1124 is pending.
 
 
 ## 2 January 2027 — qualification results
