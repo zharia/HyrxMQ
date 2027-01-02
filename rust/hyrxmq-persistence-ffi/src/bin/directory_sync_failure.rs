@@ -34,6 +34,11 @@ fn main() {
     assert_eq!(unsafe { hyrx_wal_sync(handle) }, HYRX_WAL_OK);
     unsafe { hyrx_wal_close(handle) };
 
+    // Activate the interposer only after WAL creation and initial sync. The
+    // first directory fsync during prefix reclamation is the intended fault.
+    let trigger = std::env::var("HYRX_DIRSYNC_TRIGGER").expect("trigger path");
+    fs::write(&trigger, b"inject").expect("create directory-fsync trigger");
+
     let wal_path = format!("{path}/wal");
     let before = fs::read_dir(&wal_path)
         .unwrap()
