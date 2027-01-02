@@ -48,6 +48,10 @@ reject_config() {
 reject_config invalid ""
 reject_config file ""
 reject_config rust-wal ""
-reject_config disabled "$tmp/unexpected"
+
+# An explicit disabled override must remain valid even when a file-backed
+# path is present in the underlying versioned configuration.
+HYRXMQ_STORAGE_MODE=disabled HYRXMQ_STORAGE_PATH="$tmp/dormant" "$BIN" config validate >"$tmp/disabled-override.log" 2>&1
+grep -Fq "storage_mode=disabled" "$tmp/disabled-override.log"
 
 echo "PERSISTENCE_MODE_CONFIGURATION=PASS"
