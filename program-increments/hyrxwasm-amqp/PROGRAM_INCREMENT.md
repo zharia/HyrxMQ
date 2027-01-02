@@ -720,7 +720,7 @@ Commits:
 | M4 — returns, confirms and transactions | COMPLETE FOR PROFILE | Mandatory returns and embedded synchronous outcomes; remote confirms and broker-managed transactions. Atomic embedded transactions remain excluded. |
 | M5 — operation facade and error contract | COMPLETE FOR PROFILE | Public embedded/remote APIs, stable structured AMQP errors, reply-code/scope/precedence contract and method traceability. |
 | M6 — normative conformance and differential qualification | PARTIAL | 53/53 methods and 122/122 fields are dispositioned (48/53 methods and 106/122 fields have implemented subsets; 5 methods and 16 fields are profiled). The requirements matrix still has 36 rows marked EXISTS_NOT_AMQP_VERIFIED; those require independent normative oracles and evidence. |
-| M7 — custom AMQP 0-9-1 WebSocket client | QUALIFIED SUBSET; FINAL E2E RUN PENDING | Browser test now covers confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery, ack/cancel and cleanup; strict Origin allowlist positive/negative tests are included. Exact-head CI #1103 remains pending. |
+| M7 — custom AMQP 0-9-1 WebSocket client | QUALIFIED SUBSET; FINAL E2E RUN PENDING | Browser test now covers confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery, ack/cancel and cleanup; strict Origin allowlist positive/negative tests are included. Exact-head fast CI #1109 is running; RabbitMQ differential run #3 is queued. |
 | M8 — documentation, release qualification and handover | IN PROGRESS | Public scope, conformance assessment, errata and changelog reconciled. Final exact-head CI, measured HyrxWASM embedded/WSS performance-resource budgets and release handover remain. |
 
 **PI disposition: OPEN.** M0–M5 are complete for the declared profile; M6 and M7 are qualified subsets with the explicitly stated limits; M8 remains open. The PI must not be closed until the new browser WSS test passes on the exact final source head, performance/resource evidence is recorded, and the final handover is complete. Embedded exclusions are product-profile boundaries, not unimplemented required features.
@@ -774,4 +774,4 @@ Commits:
 - `c4965cd843bd1b879a400e65a58920edcb0c8a68` — live WSS probe
 - `7521d4b4f12018bf896cf84994064ad4c996944c` — CI integration
 
-The exact-head fast CI run [1107](https://github.com/zharia/HyrxMQ/actions/runs/53227075331) is pending. No performance figures or regression budgets are claimed until that run emits measurements. M8 remains open for measured baseline review and owner-approved budgets.
+The latest exact-head fast CI run [1109](https://github.com/zharia/HyrxMQ/actions/runs/53227232817) is running. The expanded RabbitMQ differential suite is queued in [run #3](https://github.com/zharia/HyrxMQ/actions/runs/53227380574). No performance figures or regression budgets are claimed until that run emits measurements. M8 remains open for measured baseline review and owner-approved budgets.
