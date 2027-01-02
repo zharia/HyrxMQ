@@ -114,6 +114,9 @@ jobs:
       - name: Qualify WAL prefix reclamation process-crash boundaries
         run: bash scripts/checkpoint_reclaim_crash_harness.sh
 
+      - name: Qualify persistent ACK, requeue, redelivery and forced-restart recovery
+        run: bash scripts/persistence_delivery_recovery_harness.sh
+
   hyrxwasm-extended-soak:
     name: HyrxWASM extended runtime soak
     runs-on: ubuntu-latest
