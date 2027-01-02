@@ -33,6 +33,20 @@ test('field-table wire codec round-trips AMQP scalar and compound types', () => 
   assert.equal(decoded.get('nested').value.get('ok').value, true);
 });
 
+
+test('nested AMQP field tables use one length prefix at each table level', () => {
+  const nested = fieldTable({ ok: field('bool', true) });
+  const outer = encodeFieldTable(new Map([['nested', field('table', nested)]]));
+  // key length/key/tag, then exactly one nested table length and its entry.
+  assert.deepEqual([...outer], [
+    0, 0, 0, 13,
+    6, 110, 101, 115, 116, 101, 100, 70,
+    0, 0, 0, 4, 2, 111, 107, 116, 1
+  ]);
+  const decoded = decodeFieldTable(outer);
+  assert.equal(decoded.get('nested').value.get('ok').value, true);
+});
+
 test('AMQP long-string field values preserve arbitrary binary octets', () => {
   const bytes = new Uint8Array([0, 255, 128, 65]);
   const table = new Map([['opaque', field('longstr', bytes)]]);
