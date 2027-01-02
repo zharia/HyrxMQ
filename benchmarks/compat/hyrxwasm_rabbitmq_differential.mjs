@@ -192,7 +192,7 @@ try {
       type: 'invoice.created',
       userId: 'hyrx_ci',
       appId: 'hyrxwasm-differential',
-      clusterId: 'cluster-a'
+      reserved: ''
     };
     embeddedChannel.declareQueue(queue);
     await rabbitChannel.assertQueue(queue, { durable: false, exclusive: false, autoDelete: false });
@@ -230,11 +230,12 @@ try {
     rabbitChannel.ack(rabbitDelivery);
     await embeddedChannel.deleteQueue(queue, { ifEmpty: true });
     await rabbitChannel.deleteQueue(queue, { ifEmpty: true });
-    // RabbitMQ 4.1 does not expose cluster-id through amqplib's delivered
-    // properties object; clusterId remains covered by the local content-header
-    // codec vectors rather than being misreported as a broker differential.
-    assert.equal(embeddedDelivery.properties.clusterId, 'cluster-a');
-    process.stdout.write('PASS basic-properties: 13 RabbitMQ-exposed properties + local cluster-id\\n');
+    // AMQP 0-9-1 calls the final Basic property 'reserved' and requires it
+    // to be empty. amqplib retains the legacy clusterId API name; RabbitMQ
+    // does not expose the reserved slot on delivery, so compare its empty form.
+    assert.equal(embeddedDelivery.properties.reserved, '');
+    assert.equal(rabbitDelivery.properties.clusterId ?? '', '');
+    process.stdout.write('PASS basic-properties: 13 active properties + reserved-empty field\\n');
   }
 
   {
