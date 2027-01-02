@@ -74,9 +74,21 @@ The following receipts are useful starting evidence. They are not a substitute f
 | [Full qualification #31](https://github.com/zharia/HyrxMQ/actions/runs/53297306295) at the same revision | 7/7 jobs, 60 steps, PASS | Includes persistence E2E, HyrxWASM soak; not proof of physical device/power-loss behaviour |
 | [Four-client interoperability #31](https://github.com/zharia/HyrxMQ/actions/runs/53297306265) at the same revision | 35/35 steps, PASS | Pika, Node, Java and Go exercised feature matrix; exact advertised subset only |
 | [M1.1 adoption gates](engineering/M1.1_RUST_WAL_ADOPTION_GATES.md) | Documents Rust WAL integration, checkpoint/reclamation and process-crash/failure tests | Target-host A/B benchmark and sustained target-storage soak remain open in that record |
-| Supplementary performance run #48, [workflow](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) | Paired comparison succeeded; one-hour soak p99 degradation was 25.272% against 25.0% maximum | Treat as a failed soak qualification, not a pass; check any rerun's actual conclusion before updating status |
+| Performance run #48, [workflow](https://github.com/zharia/HyrxMQ/actions/runs/53282527558), [review](../../program-increments/v0.0.5/reports/M1.2_RUN48_PERFORMANCE_REVIEW.md), [raw artifact](https://github.com/zharia/HyrxMQ/actions/runs/53282527558/artifacts/18463439305) | Broker certification 10/10 PASS; paired same-host comparison PASS; one-hour soak FAIL at 25.2722% p99 degradation against 25.0% maximum | Source was 120 commits behind current qualification source; attempt 2 is pending with zero jobs. Diagnostic evidence only, not current-source qualification |
 
 The exact source revision and workflow run for every new result must be recorded in the ledger. If the default branch has moved, first establish the current HEAD and determine which prior results still apply.
+
+
+
+### Evidence reconciliation performed 2027-01-02
+
+The latest fast CI #31 job steps explicitly passed the supported-mode/invalid-combination configuration check; interop #31 passed the four-mode startup-event/field assertions. The storage-mode script also verifies the explicit `disabled` override ignores a dormant path and malformed dormant WAL tuning. This establishes meaningful implementation/test coverage for M11-01, but the current evidence does not demonstrate every required inaccessible/corrupt-storage startup case, so the gate remains OPEN.
+
+The exact-head full qualification #31 job passed the broker Rust-WAL checkpoint/restart harness, Router checkpoint-publication EIO propagation, WAL segment fsync EIO propagation, native-file SIGKILL recovery, read-only filesystem containment and EROFS append containment. The complete 7-job/60-step qualification and 5-job/105-step fast CI receipts are linked above. This supports the existing implementation but does not cover every M11-02/M11-03 acceptance row: notably the full ACK/requeue/redelivery semantics across restart for both durable backends, ENOSPC, and all directory-sync/recovery/reclamation failure points remain to be evidenced.
+
+The current qualification workflow runs phase 0–10 product tests and the named persistence E2E job. The older detailed checkpoint process-crash and prefix-reclamation matrices are recorded in the engineering history, but a fresh exact-head receipt for the full matrix is not present in qualification #31. M11-04 therefore remains OPEN until that matrix is re-run and linked.
+
+The run #48 performance artifact has now been inspected. Certification was 10/10 PASS; the paired same-host comparison passed (baseline R=1.045, current R=1.040, delta -0.005, five repetitions); however the 3,600-second soak failed p99 drift at 25.2722% versus the 25.0% maximum. RSS growth was 0.0%, FD growth 1, and the run recorded 360,000 latency operations with zero errors. Attempt 2 remains pending with no jobs. The workflow source `713e2c65f9152b3b0c5ab2dfaccc07135082efed` is 120 commits behind `5373748d380f08efd29861d5d2d909102324d6b2`; therefore none of these performance results closes a current-source performance gate. See [the detailed review](../../program-increments/v0.0.5/reports/M1.2_RUN48_PERFORMANCE_REVIEW.md).
 
 ## 5. M1.1 — Persistence correctness and backend qualification
 
@@ -307,29 +319,29 @@ M1.2 methodology and harness work may proceed alongside M1.1. Deployment automat
 
 ## 10. Live tracking ledger
 
-**Initial ledger state at specification creation:** 0/17 gates newly closed by this specification. This is not a claim that no implementation exists: existing code and historical evidence are recorded in Section 4 and the linked engineering documents. The gate states below reflect what remains to be demonstrated against this specification.
+**Current audited ledger state:** 0/17 mandatory gates are fully PASS under the acceptance criteria. This is not a claim that no implementation exists: implementation and sub-gate evidence are recorded above. Each gate remains OPEN, FAIL or BLOCKED until every acceptance criterion is satisfied on the required source revision and target environment.
 
-| Gate | Initial status | Completion evidence required |
+| Gate | Current status (2027-01-02 audit) | Evidence / precise outstanding condition |
 |---|---|---|
-| M11-01 | OPEN — revalidate exact head | Four-mode config/startup test report |
-| M11-02 | OPEN — reconcile existing tests | Exact-head semantic/recovery report |
-| M11-03 | OPEN — matrix incomplete | Complete fault matrix report |
-| M11-04 | OPEN — soak/repeated-cycle proof outstanding | Crash matrix and sustained-cycle report |
-| M11-05 | OPEN | Target-host A/B report and raw capture |
-| M11-06 | OPEN | 24-hour/100-cycle target-storage soak report |
-| M12-01 | OPEN | Benchmark methodology/provenance report |
-| M12-02 | OPEN | Exact-head separate Core/WASM/MQ benchmark report |
-| M12-03 | OPEN — prior run failed threshold | Passing rerun and raw capture |
-| M13-01 | OPEN — profile approval/storage provider needed | Approved profile and clean deployment evidence |
-| M13-02 | OPEN | Four-mode lifecycle/storage matrix |
-| M13-03 | OPEN | Successful restore drill and operator runbooks |
-| M13-04 | OPEN | Capacity report and observability verification |
-| M14-01 | OPEN | Reproducible build and immutable artefact provenance |
-| M14-02 | OPEN | SBOM, scan reports and finding disposition |
-| M14-03 | OPEN | Exact-candidate full qualification index |
-| M14-04 | OPEN | Recorded release approval and published artefacts |
+| M11-01 | OPEN — core mode contract exercised | Fast CI #31 config validation and interop #31 startup fields pass. Explicit disabled override is tested. Add runtime startup tests for inaccessible/corrupt selected durable storage and capture structured events for each mode. |
+| M11-02 | OPEN — core replay path implemented and exercised | Rust-WAL restart/checkpoint/ordinal continuation and native-file SIGKILL recovery pass. Complete the required ACK/requeue/redelivery/order matrix across both durable backends and link golden/corruption results at the current source. |
+| M11-03 | OPEN — injected subset passes | EIO checkpoint publication, WAL fsync EIO, EACCES and EROFS containment pass in qualification #31. ENOSPC and directory-sync/recovery/reclamation fault points remain unevidenced. |
+| M11-04 | OPEN — checkpoint/reclaim implementation present | Checkpoint codec and lifecycle tests exist; exact-head evidence for the full process-crash publication/deletion matrix and repeated-cycle boundedness is outstanding. |
+| M11-05 | BLOCKED — target host not declared | Capture requires intended deployment host, storage device/filesystem/mount options and a quiet workload window. Hosted-runner A/B is not a substitute. |
+| M11-06 | BLOCKED — target storage not declared | Requires selected production storage class/device and a 24-hour/100-cycle soak. No target storage environment has been supplied or qualified. |
+| M12-01 | OPEN — methodology incomplete | Benchmark methodology exists, but a complete inventory/provenance and open-loop overload methodology for the claimed production envelope is not yet evidenced. |
+| M12-02 | OPEN — useful results are stale-revision | Run #48 same-host comparator passed, but its source is 120 commits behind current qualification source. Re-run the full performance profile on current source and retain separate Core/WASM/MQ reports. |
+| M12-03 | FAIL — run #48 | 3,600-second soak p99 degradation 25.2722% > 25.0%; RSS 0.0%, FD growth 1, 360,000 ops, zero errors. Attempt 2 pending with no jobs; current-source rerun required. |
+| M13-01 | BLOCKED — profile/storage approval outstanding | Proposed single-instance profile exists; owner approval, selected storage provider and PVC/UID/GID qualification are outstanding. |
+| M13-02 | OPEN — volatile lifecycle only | Kubernetes lifecycle matrix passed on an earlier source revision. Persistent PVC attach/restart/recovery and four-mode clean-install lifecycle remain to be evidenced on the selected storage class. |
+| M13-03 | OPEN — runbook exists; restore drill absent | Operator runbook is published, but a consistent durable-backend backup/snapshot and clean restore drill with integrity reconciliation is not evidenced. |
+| M13-04 | OPEN — partial observability | Structured logs and current metrics exist. Production capacity envelope, measured resource headroom and full operational alert/metrics taxonomy remain open. |
+| M14-01 | OPEN | Base-image and build controls exist; actual versioned release binaries/images, checksums and source-to-image provenance for the RC are not produced. |
+| M14-02 | OPEN | Prior Kubernetes CI generated SBOM/scans for its tested image. Exact release-candidate artefact scan, complete finding disposition and provenance are outstanding. |
+| M14-03 | OPEN | No exact final RC has passed the full cross-workflow qualification matrix. |
+| M14-04 | BLOCKED — release authority | Owner approval and signed release decision cannot occur until mandatory gates, production profile and residual risks are closed. |
 
-**Progress calculation:** count only PASS gates. Programme completion percentage = PASS mandatory gates ÷ 17 × 100. Report workstream completion separately using its own PASS count and denominator. OPEN, FAIL and BLOCKED are not completed. A gate may be split into sub-gates in a follow-up revision only if the denominator and prior status are updated transparently.
+**Progress calculation:** count only PASS gates. Current programme completion = 0/17 = 0%. This strict gate-level percentage deliberately does not count partial implementation or stale-revision evidence. Report sub-gate evidence separately; OPEN, FAIL and BLOCKED are not completed. A gate may be split into sub-gates in a follow-up revision only if the denominator and prior status are updated transparently.
 
 ### Required progress report format
 
