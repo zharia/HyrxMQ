@@ -1,4 +1,4 @@
-> **HISTORICAL / NON-NORMATIVE.** This record belongs to an earlier persistence/storage engineering effort. HyrxMQ is now explicitly defined as an in-memory broker; persistence, durability, WALs, disk-backed state, restart recovery and backup/restore are outside product scope and are not current requirements or release gates. This record is retained for engineering provenance only and is subordinate to `docs/PROJECT_MANDATE.md`.
+> **HISTORICAL ENGINEERING RECORD.** This v0.0.4 milestone documents an earlier persistence implementation tranche. HyrxMQ persistence is now a supported capability under the 2 January 2027 mandate; the historical status and test receipts below are not current exact-head qualification. Current acceptance is tracked in `program-increments/v0.0.5/ROADMAP.md`.
 
 # M3: Persistence & Failure Durability
 
