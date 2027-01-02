@@ -162,37 +162,43 @@ def test_production_auth_policy() raises:
     check(True, "production auth accepts explicitly configured non-default credentials")
 
 
-def test_storage_backends_are_out_of_scope() raises:
-    for mode in ["memory", "file", "rust-wal"]:
+def test_storage_modes_are_supported_and_validated() raises:
+    var disabled = HyrxMQConfig()
+    disabled.validate()
+    check(disabled.storage_mode == "disabled", "persistence disabled by default")
+
+    var memory_entries = List[KeyValuePair]()
+    memory_entries.append(KeyValuePair("storage_mode", "memory"))
+    var memory_cfg = HyrxMQConfig.from_key_values(memory_entries^)
+    memory_cfg.validate()
+    check(memory_cfg.storage_mode == "memory", "memory journal mode is accepted")
+
+    for mode in ["file", "rust-wal"]:
         var entries = List[KeyValuePair]()
         entries.append(KeyValuePair("storage_mode", mode))
-        var rejected = False
-        try:
-            var cfg = HyrxMQConfig.from_key_values(entries^)
-            cfg.validate()
-        except:
-            rejected = True
-        check(rejected, "HyrxMQ rejects out-of-scope storage mode " + mode)
+        entries.append(KeyValuePair("storage_path", "build/test-storage"))
+        var cfg = HyrxMQConfig.from_key_values(entries^)
+        cfg.validate()
+        check(cfg.storage_mode == mode, "persistent backend is accepted: " + mode)
 
-    var path_entries = List[KeyValuePair]()
-    path_entries.append(KeyValuePair("storage_path", "build/unsupported"))
-    var path_rejected = False
+    var missing_path = HyrxMQConfig()
+    missing_path.storage_mode = "file"
+    var rejected = False
     try:
-        var path_cfg = HyrxMQConfig.from_key_values(path_entries^)
-        path_cfg.validate()
+        missing_path.validate()
     except:
-        path_rejected = True
-    check(path_rejected, "HyrxMQ rejects storage paths")
+        rejected = True
+    check(rejected, "file mode requires a storage path")
 
-    var checkpoint_entries = List[KeyValuePair]()
-    checkpoint_entries.append(KeyValuePair("storage_checkpoint_records", "1"))
-    var checkpoint_rejected = False
+    var memory_path = HyrxMQConfig()
+    memory_path.storage_mode = "memory"
+    memory_path.storage_path = "build/unused"
+    var memory_path_rejected = False
     try:
-        var checkpoint_cfg = HyrxMQConfig.from_key_values(checkpoint_entries^)
-        checkpoint_cfg.validate()
+        memory_path.validate()
     except:
-        checkpoint_rejected = True
-    check(checkpoint_rejected, "HyrxMQ rejects checkpoint settings")
+        memory_path_rejected = True
+    check(memory_path_rejected, "memory mode rejects an unused filesystem path")
 
 
 def main() raises:
@@ -205,6 +211,6 @@ def main() raises:
     test_versioned_config_rejects_missing_or_unknown_schema()
     test_bad_int_raises()
     test_validate()
-    test_storage_backends_are_out_of_scope()
+    test_storage_modes_are_supported_and_validated()
     test_production_auth_policy()
     print("PHASE7_CONFIG_TEST=PASS")
