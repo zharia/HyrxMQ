@@ -250,6 +250,7 @@ def test_confirm_acks_every_publish() raises:
     var r2 = publish_wire(svc, UInt64(7), UInt16(1), "", "t4.confirm.q", 4)
     check(r2.__bool__(), "second publish also acked")
     var w2 = r2.value().copy()
+    check(method_id_at(w2, 0) == CONFIRM_ACK(), "second publish also uses confirm.ack (85,80)")
     check(w2[11] == 0 and w2[18] == 2, "second confirm ack delivery-tag = 2")
     # NEGATIVE PROOF: a channel with NO confirm.select acks nothing.
     declare_queue_ok(svc, UInt64(7), UInt16(2), "t4.confirmq2")
