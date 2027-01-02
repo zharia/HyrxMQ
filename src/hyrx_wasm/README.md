@@ -552,3 +552,14 @@ embedded numbers. The broker matrix retained four `OK` cells but no completed
 UDS cell; the full paired matrix, historical source comparison and fresh
 one-hour soak are still required before accepting the overall performance
 increment.
+
+
+The initial baseline stage in run #43 completed, but used the previous
+comparator and is provisional: a subset with INCONCLUSIVE rows could still
+return exit 0. Commit [d0bb824](https://github.com/zharia/HyrxMQ/commit/d0bb82464b8a5a5b8a2e6f840e678769966b731b)
+adds strict completeness validation. Run #45
+(https://github.com/zharia/HyrxMQ/actions/runs/53280919581) is queued to
+validate the full historical/current capture. The new rule requires all five
+broker cells, six throughput sizes with five repetitions each and the single
+256-byte p99 latency sample per cell. The fresh one-hour soak in run #43 is
+separate evidence and remains in progress.

@@ -315,3 +315,24 @@ pair showed a 0.885 geometric throughput ratio and 256 B p50 of 166.508 µs
 (RabbitMQ) versus 225.505 µs (HyrxMQ). These values are from the same host but
 are not a full five-cell rating and do not establish a source regression.
 Do not compare them as a measured improvement over the EPYC run #30 table.
+
+
+## Strict comparison-gate correction — 2 January 2027
+
+Run #43 completed the paired broker matrix and same-runner baseline step, then
+entered the independent certification/soak stage. Its comparison used the
+older comparator and is provisional because that version could exit zero when
+some rows were marked INCONCLUSIVE.
+
+Commit [d0bb824](https://github.com/zharia/HyrxMQ/commit/d0bb82464b8a5a5b8a2e6f840e678769966b731b)
+adds `--require-complete` and changes the default comparator exit contract:
+missing cells or payload metrics produce exit 2 rather than a pass. Strict
+mode requires five broker cells, six throughput payload sizes with five
+repetitions each, and the 256-byte p99 latency sample per cell. This matches
+the actual harness (latency is collected at 256 B only, not at all six sizes).
+The regression tests explicitly cover missing cells, sizes, repetitions and
+latency probes.
+
+Strict-gate performance run [#45](https://github.com/zharia/HyrxMQ/actions/runs/53280919581)
+was queued against commit d0bb824. Run #43 remains in the one-hour soak stage;
+its pre-hardening comparison is not counted as strict-gate acceptance.

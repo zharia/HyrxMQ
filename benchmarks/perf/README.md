@@ -182,3 +182,12 @@ improvement factor.
 Run #39 was superseded during the one-hour soak. Its 10/10 TLS/plaintext
 certification pass is valid; it does not prove a fresh 3,600-second soak for
 the later optimisation revision.
+
+
+The strict comparison gate was added in commit `d0bb824` after review found
+that the former comparator could return exit 0 even when it printed
+INCONCLUSIVE rows. `--require-complete` now rejects incomplete historical
+or current captures: five cells, six throughput sizes, five repetitions per
+cell/size, plus the 256-byte p99 latency probe per cell. The initial run #43
+baseline step used the older comparator and remains provisional; run #45 is
+queued with the strict check.

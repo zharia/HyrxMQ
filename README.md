@@ -223,12 +223,18 @@ Workflow commit [20da956](https://github.com/zharia/HyrxMQ/commit/20da956a64638c
 now prevents cancellation of in-flight profiles and excludes documentation-
 only edits from the expensive profile triggers. It also runs certification
 tests and the one-hour soak independently of earlier measurement failures.
-Run [#43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492) was
-already running under the former workflow definition; corrected run
-[#44](https://github.com/zharia/HyrxMQ/actions/runs/53278407586) is queued
-on the new policy. Runs #41/#42 are not acceptance evidence. The last fully
-completed multi-payload comparison remains the `1702fad` profile until a
-fresh run completes all required stages.
+Run [#43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492) has
+completed the paired broker matrix and its baseline step, and is running the
+fresh certification/3,600-second soak. Its baseline comparison is provisional:
+it used the previous comparator, which could return success when some rows
+were INCONCLUSIVE. The strict comparator is committed in
+[d0bb824](https://github.com/zharia/HyrxMQ/commit/d0bb82464b8a5a5b8a2e6f840e678769966b731b);
+it requires all five cells, six throughput sizes with five repetitions each,
+and a 256-byte p99 latency sample per cell, and returns exit 2 for missing
+data. Strict-gate run [#45](https://github.com/zharia/HyrxMQ/actions/runs/53280919581)
+is queued. Pending run #44 was superseded and is not acceptance evidence.
+The last fully completed multi-payload comparison remains the `1702fad`
+profile until strict baseline validation and the fresh soak complete.
 
 ## Current development status (v0.0.5)
 

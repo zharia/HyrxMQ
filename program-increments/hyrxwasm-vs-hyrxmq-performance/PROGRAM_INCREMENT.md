@@ -228,12 +228,17 @@ listener. Commit
 moves the canonical `pixi run hyrxmq-listen` build before that probe. The WSS
 tail also has its own canonical listener-build prerequisite.
 
-Runs #41 and #42 were cancelled and are not accepted evidence. Run #43 began
-under the former cancellation policy; corrected run
-[#44](https://github.com/zharia/HyrxMQ/actions/runs/53278407586) is queued on
-the new policy. Remaining acceptance evidence: a complete paired broker
-matrix, the corrected same-runner pre-optimisation comparison, complete TLS
-certification and a fresh 3,600-second soak.
+Runs #41 and #42 were cancelled and are not accepted evidence. Run #43 has
+completed the broker matrix and its initial baseline step, and is running its
+fresh certification/3,600-second soak. Its baseline result is provisional
+because it used the older comparator, which could return success when some
+rows were INCONCLUSIVE. Commit
+[d0bb824](https://github.com/zharia/HyrxMQ/commit/d0bb82464b8a5a5b8a2e6f840e678769966b731b)
+adds strict coverage validation for all five cells, six throughput sizes with
+five repetitions each, and the 256-byte p99 latency sample per cell. Strict
+run [#45](https://github.com/zharia/HyrxMQ/actions/runs/53280919581) is queued;
+run #44 was superseded while pending. Remaining acceptance evidence is the
+strict same-runner comparison and a fresh successful one-hour soak.
 
 
 ## Partial exact-head fast-path measurement — run #41
