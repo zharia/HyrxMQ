@@ -130,9 +130,13 @@ def compare_cells(baseline, now):
             continue
         b_throughput = b.get('throughput') or {}
         n_throughput = n.get('throughput') or {}
-        for p in sorted(set(b_throughput) | set(n_throughput), key=int):
+        for p in sorted(set(REQUIRED_PAYLOADS) |
+                          set(b_throughput) | set(n_throughput), key=int):
             if p not in b_throughput or p not in n_throughput:
-                absent = 'baseline' if p not in b_throughput else 'now'
+                missing = [name for name, payloads in
+                           (('baseline', b_throughput), ('now', n_throughput))
+                           if p not in payloads]
+                absent = '+'.join(missing)
                 rows.append((cell, int(p), 'msgs_per_s', None, None, None,
                              f'INCONCLUSIVE ({absent} throughput payload absent)',
                              cell in HYRX_CELLS))
@@ -148,9 +152,13 @@ def compare_cells(baseline, now):
 
         b_latency = b.get('latency') or {}
         n_latency = n.get('latency') or {}
-        for p in sorted(set(b_latency) | set(n_latency), key=int):
+        for p in sorted({REQUIRED_LATENCY_PAYLOAD} |
+                          set(b_latency) | set(n_latency), key=int):
             if p not in b_latency or p not in n_latency:
-                absent = 'baseline' if p not in b_latency else 'now'
+                missing = [name for name, payloads in
+                           (('baseline', b_latency), ('now', n_latency))
+                           if p not in payloads]
+                absent = '+'.join(missing)
                 rows.append((cell, int(p), 'p99_us', None, None, None,
                              f'INCONCLUSIVE ({absent} latency payload absent)',
                              cell in HYRX_CELLS))
@@ -282,7 +290,7 @@ def main():
                     help='write --now as the new baseline and exit')
     ap.add_argument('--fail-on-host-mismatch', action='store_true')
     ap.add_argument('--require-complete', action='store_true',
-                    help='require all five broker cells, six payloads, and five repetitions')
+                    help='require five cells, six throughput sizes with five verified repetitions, and 256 B p99')
     ap.add_argument('--json-out', default=None)
     args = ap.parse_args()
 

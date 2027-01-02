@@ -94,6 +94,28 @@ class CompleteCaptureTests(unittest.TestCase):
             for row in rows
         ))
 
+    def test_payload_missing_from_both_captures_is_inconclusive(self):
+        baseline, current = complete_capture(), complete_capture("new-source")
+        del baseline["cells"]["hyrx-uds"]["throughput"]["65536"]
+        del current["cells"]["hyrx-uds"]["throughput"]["65536"]
+        rows = compare.compare_cells(baseline, current)
+        self.assertTrue(any(
+            row[0] == "hyrx-uds" and row[1] == 65536 and
+            row[2] == "msgs_per_s" and row[6].startswith("INCONCLUSIVE")
+            for row in rows
+        ))
+
+    def test_latency_missing_from_both_captures_is_inconclusive(self):
+        baseline, current = complete_capture(), complete_capture("new-source")
+        del baseline["cells"]["hyrx-uds"]["latency"]["256"]
+        del current["cells"]["hyrx-uds"]["latency"]["256"]
+        rows = compare.compare_cells(baseline, current)
+        self.assertTrue(any(
+            row[0] == "hyrx-uds" and row[1] == 256 and
+            row[2] == "p99_us" and row[6].startswith("INCONCLUSIVE")
+            for row in rows
+        ))
+
 
 class GateExitTests(unittest.TestCase):
     def test_missing_data_never_returns_pass(self):
