@@ -208,13 +208,40 @@ verification:
     cross_client_status: pass_manual_reconnect_for_node_java_go_in_interop_127
     evidence_report: program-increments/v0.0.5/reports/M6.2_RESTART_RECONNECT_CHURN.md
 
+latest_product_qualification:
+  workflow: .github/workflows/hyrx-qualification.yml
+  workflow_run: 53297306295
+  workflow_run_number: 31
+  conclusion: success
+  workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53297306295
+  source_commit: 5373748d380f08efd29861d5d2d909102324d6b2
+  jobs: 7
+  steps: 60
+  phases_0_through_10: pass
+  persistence_e2e: pass
+  hyrxwasm_250k_soak: pass
+latest_persistence_e2e:
+  workflow_run: 53297306295
+  conclusion: success
+  native_file_sigkill_recovery: pass
+  rust_wal_restart_checkpoint_recovery: pass
+  checkpoint_eio: pass
+  wal_fsync_eio: pass
+  eacces: pass
+  erofs: pass
+latest_storage_mode_startup_logging:
+  workflow_run: 53297306265
+  conclusion: success
+  modes: [disabled, memory, file, rust-wal]
+  events: [storage.mode.selected, listener.started]
+  fields: [storage_mode, journal_enabled, persistence_enabled]
 engineering_exit_review:
   report: program-increments/v0.0.5/reports/V0.0.5_ENGINEERING_EXIT_REVIEW.md
   roadmap_status: engineering_exit_complete
   disposition: implemented_and_qualified_within_recorded_scope
   production_release_approval: not_approved
   open_release_programme: docs/PRODUCTION_RELEASE_PATH.md
-  production_release_open_checklist_items: 21
+  production_release_open_checklist: docs/PRODUCTION_RELEASE_PATH.md
   owner_approval_and_target_host_capacity: outstanding
   wss_close_ordering: pass_fast_ci_723
   completed_release_documentation:
@@ -226,17 +253,17 @@ evidence:
   tests:
     command: pixi run test
     historical_claim: "52/0 PASS (2026 baseline; not current 2027 evidence)"
-    current_focused_regressions: "Fast CI #652 passed AMQP core/router, consumer-scoped unacked ownership, production image/authentication, TLS/WSS/credential rotation, metrics/logging, ACL, auth rate limits, parser and service fuzz, HyrxWASM and browser compatibility."
+    current_focused_regressions: "Fast CI #31 passed 5/5 jobs and 105 steps; full qualification #31 passed 7/7 jobs and 60 steps; four-client interop #31 passed 35/35 steps, including all four persistence-mode startup log assertions."
     source: docs/engineering/CURRENT_STATE.md
-    run_by_suite: "Historical baseline only; current full-suite receipt must be refreshed from clean checkout."
-    not_run_by_suite: "tests/fuzz, tests/performance, tests/unit, tests/_selftest (unless a named workflow explicitly includes them)"
+    run_by_suite: "Full product qualification #31 passed from a clean checkout; persistence E2E and HyrxWASM 250k soak are separate named workflow jobs."
+    not_run_by_suite: "Production workload, target-host storage A/B, production-volume soak and physical power-loss behaviour are not covered by hosted CI."
   gates:
     G1_semantic_correctness: pass_for_tested_contract
     G2_ownership_memory: pass
     G3_amqp_interop: pass_for_advertised_subset
     G4_persistence_recovery: exact_head_file_and_rust_wal_qualification_pass; production_volume_and_target_host_gates_open
     G5_security_isolation: pass-implemented-scope
-    G6_operations_observability: partial_pass_metrics_and_tls_shutdown_open
+    G6_operations_observability: partial_pass; production_semantic_readiness_and_additional_metrics_open
   performance:
     headline_ratio: 1.430
     source: docs/engineering/CURRENT_STATE.md:222
