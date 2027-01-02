@@ -4,7 +4,8 @@
 # Run:   HYRXMQ_USERS='user:strong-password' docker run --name hyrxmq -e HYRXMQ_USERS -p 5673:5672 hyrxmq
 #
 # The container runs the dedicated network listener, not the web demo
-# executable. Broker messages and topology exist only in process memory.
+# executable. Persistence defaults to disabled and can be enabled with a
+# supported storage mode and a writable /var/lib/hyrxmq mount.
 
 FROM ubuntu:26.04@sha256:2431ef40ba297198424288808116592542a461063c4abe97e2bbe048582b8d49 AS build
 
@@ -55,7 +56,7 @@ RUN apt-get update && apt-get -y upgrade && apt-get install -y --no-install-reco
       libgomp1 ca-certificates bash && \
     rm -rf /var/lib/apt/lists/*
 
-RUN groupadd --gid 10001 hyrx && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /app --shell /usr/sbin/nologin hyrx
+RUN groupadd --gid 10001 hyrx && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /app --shell /usr/sbin/nologin hyrx && mkdir -p /var/lib/hyrxmq && chown 10001:10001 /var/lib/hyrxmq
 
 WORKDIR /app
 COPY --from=build /app/build/hyrxmq-listen /app/build/hyrxmq-listen
@@ -68,6 +69,8 @@ EXPOSE 5672
 
 ENV HYRXMQ_HOST=0.0.0.0
 ENV HYRXMQ_PORT=5672
+ENV HYRXMQ_STORAGE_MODE=disabled
+ENV HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq
 ENV HYRXMQ_REQUIRE_EXPLICIT_AUTH=true
 ENV LD_LIBRARY_PATH=/usr/local/lib:/app/build
 
