@@ -25,7 +25,7 @@ establishes the Project identity, its member Applications, and their relationshi
 
 ## Scope
 
-**Product constraint:** HyrxMQ is an in-memory broker. Persistence, durable messaging, WAL/journal storage, disk-backed state, restart recovery, backup/restore and persistent volumes are explicitly outside product scope. This is an intentional exclusion, not an outstanding feature or release gate. Existing persistence-related code and records are historical/legacy artefacts only and do not amend the product boundary. See `docs/PROJECT_MANDATE.md` (normative).
+**Product constraint:** HyrxMQ is a complete broker with selectable `disabled`, `memory`, `file` and `rust-wal` modes. Persistence is disabled by default but is a supported capability; file-backed modes require a configured storage path and backend-specific qualification. HyrxWASM embedded execution remains in-memory-only. See `docs/PROJECT_MANDATE.md` (normative).
 
 
 Inside this Project:
