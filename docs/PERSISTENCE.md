@@ -9,15 +9,25 @@ run without a journal, or select `memory`, `file` or `rust-wal`. The native `fil
 `rust-wal` treats it as a WAL directory. Both require a writable parent volume. The listener reports the selected mode
 and whether a journal/durable backend is enabled in the pre-bind `storage.mode.selected` event and the subsequent `listener.started` event.
 
-## Candidate architecture
+## Runtime mode semantics
 
-- write-ahead log
-- append-only segments
-- indexes
-- checkpoints
-- recovery scanner
-- compaction policy if required
-- configurable durability mode
+| Mode | Journal | Survives process restart | Storage path |
+|---|---|---|---|
+| `disabled` | None | No | Ignored; may remain in a versioned baseline when explicitly overridden |
+| `memory` | Volatile in-memory journal | No | Ignored |
+| `file` | Native Mojo file journal | Yes, subject to the file backend's documented sync and recovery boundary | Required journal file path |
+| `rust-wal` | Rust segmented write-ahead log plus HyrxMQ checkpoint sidecar | Yes, subject to WAL sync and checkpoint/recovery contract | Required WAL directory |
+
+The broker defaults to `disabled`. `memory` is not disk persistence: it
+retains journal semantics within the process but loses all state at restart.
+`file` and `rust-wal` are explicit opt-ins. No mode silently falls back to
+another mode when its path or journal is unavailable.
+
+Startup emits `storage.mode.selected` before binding and `listener.started`
+after listener startup. Both events include `storage_mode`, `journal_enabled`
+and `persistence_enabled`. `journal_enabled` is true for `memory`, `file`
+and `rust-wal`; `persistence_enabled` is true only for `file` and `rust-wal`.
+These are separate facts and must not be conflated in dashboards or alerts.
 
 ## Implemented backends
 
