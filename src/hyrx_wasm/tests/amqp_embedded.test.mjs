@@ -5,7 +5,7 @@ import { field } from '../js/amqp_semantics.js';
 
 function fakeEngine() {
   const queues = new Set();
-  const exchanges = new Set(['', 'amq.direct', 'amq.fanout', 'amq.topic']);
+  const exchanges = new Set(['', 'amq.direct', 'amq.fanout', 'amq.topic', 'amq.headers']);
   const consumers = new Map();
   let nextConsumer = 1;
   let nextDelivery = 1;
@@ -62,6 +62,19 @@ test('embedded connection exposes offline channels and core topology operations'
   channel.close();
   connection.close();
   assert.equal(connection.closed, true);
+});
+
+test('predeclared AMQP exchanges cannot be deleted', () => {
+  const engine = fakeEngine();
+  const connection = new AMQPEmbeddedConnection(engine);
+  const channel = connection.createChannel();
+  for (const name of ['', 'amq.direct', 'amq.fanout', 'amq.topic', 'amq.headers']) {
+    assert.throws(() => channel.deleteExchange(name), error =>
+      error.replyCode === 403 && error.classId === 40 && error.methodId === 20
+    );
+    assert.equal(engine.hasExchange(name), true, `${name || '(default)'} remains present`);
+  }
+  connection.close();
 });
 
 test('embedded queue.purge removes ready messages and reports the purged count', () => {
