@@ -270,15 +270,15 @@ def case_bad_protocol_header() raises:
 # ---- E: a LEGAL frame still flows through a small configured frame_max ----
 
 def case_small_frame_max_still_serves() raises:
-    var listener = make_listener(1024, 1024)
-    check(listener.start(), "listener E started with frame_max=1024")
+    var listener = make_listener(1024, 4096)
+    check(listener.start(), "listener E started at the AMQP minimum frame_max=4096")
     var conn = TCPConnection.connect("127.0.0.1", listener.port())
     var slot = listener.accept_one()
     var codec = AMQPFrameCodec()
     do_handshake(conn, codec, listener, slot)
 
     var body = List[UInt8]()
-    for _ in range(900):
+    for _ in range(4000):
         body.append(0x41)
     conn.send_bytes(AMQPFrameCodec.encode_body_frame(UInt16(1), body^))
     check(
@@ -286,15 +286,15 @@ def case_small_frame_max_still_serves() raises:
         "a legal frame under a small ceiling is served, not rejected"
     )
 
-    # And one byte over that ceiling is refused on the same listener.
+    # And one byte over the AMQP minimum ceiling is refused on the same listener.
     var over = List[UInt8]()
-    hdr(over, UInt8(3), UInt16(1), UInt32(1025))
-    over.resize(len(over) + 1025, 0x42)
+    hdr(over, UInt8(3), UInt16(1), UInt32(4097))
+    over.resize(len(over) + 4097, 0x42)
     over.append(0xCE)
     conn.send_bytes(over^)
     check(
         listener.serve_one_frame(slot) == SERVE_FAILED(),
-        "1025 > frame_max=1024 is refused on the wire path"
+        "4097 > frame_max=4096 is refused on the wire path"
     )
     conn.close()
     probe_good_client(listener)
