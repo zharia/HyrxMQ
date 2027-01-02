@@ -55,6 +55,46 @@ try {
   assert.deepEqual([...delivery.body], [...payload]);
 
   channel.acknowledge(delivery.deliveryTag);
+
+  // Measure a bounded request/response workload over the live WSS byte stream.
+  // This is a reproducible CI baseline, not a production capacity claim.
+  const performancePayload = new Uint8Array(256);
+  performancePayload.fill(0x5a);
+  const batchCount = 5;
+  const operationsPerBatch = 20;
+  const samplesMs = [];
+  const memoryBefore = process.memoryUsage();
+  const totalStart = performance.now();
+  for (let batch = 0; batch < batchCount; batch++) {
+    const start = performance.now();
+    for (let i = 0; i < operationsPerBatch; i++) {
+      channel.publish('', queue, performancePayload);
+      const item = await channel.get(queue);
+      assert.ok(item, 'WSS benchmark Basic.Get must return the published message');
+      assert.equal(item.body.byteLength, performancePayload.byteLength);
+      channel.acknowledge(item.deliveryTag);
+    }
+    samplesMs.push(performance.now() - start);
+  }
+  const elapsedMs = performance.now() - totalStart;
+  const memoryAfter = process.memoryUsage();
+  const operations = batchCount * operationsPerBatch;
+  const sorted = samplesMs.map(value => value / operationsPerBatch).sort((a, b) => a - b);
+  const percentile = p => sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
+  process.stdout.write('HYRXWASM_AMQP_PERFORMANCE ' + JSON.stringify({
+    profile: 'remote-wss',
+    operations,
+    payloadBytes: performancePayload.byteLength,
+    elapsedMs: Number(elapsedMs.toFixed(3)),
+    operationsPerSecond: Math.round(operations * 1000 / elapsedMs),
+    batchLatencyMsPerOperation: {
+      p50: Number(percentile(0.50).toFixed(6)),
+      p95: Number(percentile(0.95).toFixed(6))
+    },
+    heapUsedDeltaBytes: memoryAfter.heapUsed - memoryBefore.heapUsed,
+    rssDeltaBytes: memoryAfter.rss - memoryBefore.rss
+  }) + '\n');
+
   const deleted = await channel.deleteQueue(queue, { ifEmpty: true });
   assert.equal(deleted.messageCount, 0);
 
