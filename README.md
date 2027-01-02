@@ -8,7 +8,7 @@ The architecture deliberately separates Hyrx Core, embedded APIs, transports, pr
 
 **Project site:** [HyrxMQ](https://hyrxmq.bytemoney.co.za/) · **Technical documentation:** [GitHub Pages](https://zharia.github.io/HyrxMQ/). Hyrx Core must not depend on HyrxMQ, AMQP, SCR, or any application-specific simulation.
 
-Normative product scope: [docs/PROJECT_MANDATE.md](docs/PROJECT_MANDATE.md). HyrxMQ is in-memory only; persistence is explicitly out of scope and is not a release obligation. Repository extraction provenance: [TRANSFER_PROVENANCE.md](TRANSFER_PROVENANCE.md).
+Normative product scope: [docs/PROJECT_MANDATE.md](docs/PROJECT_MANDATE.md). HyrxMQ is a complete broker with selectable persistence (`disabled`, `memory`, `file`, `rust-wal`); persistence can be disabled explicitly. HyrxWASM embedded execution remains in-memory-only. Repository extraction provenance: [TRANSFER_PROVENANCE.md](TRANSFER_PROVENANCE.md).
 
 ## Why Hyrx is innovative
 
@@ -279,7 +279,7 @@ additional exact-workflow confirmation, not an unresolved acceptance item.
   The versioned file overrides a positional port, while explicit
   `HYRXMQ_PORT` overrides both. The refined regression harness also passed in
   [fast CI #707](https://github.com/zharia/HyrxMQ/actions/runs/53193330768).
-- **Product state model:** messages and broker topology are volatile and exist only for the running process. Persistence, WAL/journal storage, checkpointing and restart recovery are explicitly outside product scope; legacy persistence experiments are not supported product features.
+- **Broker state model:** HyrxMQ supports volatile operation and persistent journal backends. Persistence defaults to `disabled` and can be enabled with `HYRXMQ_STORAGE_MODE=file` or `rust-wal` plus `HYRXMQ_STORAGE_PATH`; see [persistence](docs/PERSISTENCE.md). Startup logs state the effective mode. HyrxWASM embedded execution is separately in-memory-only.
 - **Performance:** see the benchmark dashboard above for separate Hyrx Core and HyrxMQ results, methodology and limitations.
 - **Kubernetes:** manifests validated live on kind (probes, rollout,
   graceful termination exit 0) on all three supported kind versions in
@@ -358,7 +358,7 @@ measurement remain a separate performance qualification activity.
 
 ### Run the standalone broker with Docker
 
-The container listens on AMQP port `5672` and requires an explicitly supplied credential table. The built-in development `admin/password` credentials are rejected. The development convenience task publishes it on host port `5673` to avoid colliding with a local RabbitMQ instance. HyrxMQ provides no broker-state persistence contract. Treat broker state as ephemeral and do not rely on any legacy storage artefact to survive process or container replacement.
+The container listens on AMQP port `5672` and requires an explicitly supplied credential table. The built-in development `admin/password` credentials are rejected. The development convenience task publishes it on host port `5673` to avoid colliding with a local RabbitMQ instance. HyrxMQ persistence is disabled by default. Enable a supported backend and mount durable storage when restart recovery is required; see the persistence and Kubernetes guides.
 
 ```sh
 pixi run docker-build
