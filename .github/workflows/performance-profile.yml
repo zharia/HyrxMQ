@@ -125,6 +125,47 @@ jobs:
           print("BROKER MATRIX COMPLETE:", ", ".join(required))
           PY
 
+      - name: Test certification fail-closed and TLS startup diagnostics
+        run: |
+          python3 -m unittest discover -s benchmarks/certification -p 'test_*.py' -v
+          python3 -m unittest discover -s benchmarks/perf -p 'test_*.py' -v
+
+      - name: Capture pre-optimisation baseline and compare on the same runner
+        env:
+          BENCH_PY: /tmp/amqp-venv/bin/python
+          BENCH_OUT: /tmp/hyrxmq-samehost-baseline.json
+          BENCH_BASELINE: /tmp/hyrxmq-no-baseline.json
+          BENCH_MAX_CELL_SECONDS: "30"
+          BENCH_PAYLOADS: "64,256,1024,4096,16384,65536"
+          BENCH_CELLS: "rabbit-tcp,hyrx-tcp-docker,hyrx-tcp-hostnet,hyrx-tcp-native,hyrx-uds"
+        run: |
+          set -euo pipefail
+          baseline_sha=844b86c6033c242de79135be67ecd2a3d2deddd0
+          baseline_dir=/tmp/hyrxmq-pre-optimisation
+          cleanup_baseline() {
+            git worktree remove --force "$baseline_dir" 2>/dev/null || true
+          }
+          trap cleanup_baseline EXIT
+          git worktree add --detach "$baseline_dir" "$baseline_sha"
+          git -C "$baseline_dir" submodule update --init --recursive
+          (
+            cd "$baseline_dir"
+            BENCH_PY="$BENCH_PY" \
+              BENCH_OUT="$BENCH_OUT" \
+              BENCH_BASELINE="$BENCH_BASELINE" \
+              BENCH_MAX_CELL_SECONDS="$BENCH_MAX_CELL_SECONDS" \
+              BENCH_PAYLOADS="$BENCH_PAYLOADS" \
+              BENCH_CELLS="$BENCH_CELLS" \
+              bash benchmarks/perf/run_all.sh
+          )
+          mkdir -p artifacts/performance
+          cp "$BENCH_OUT" artifacts/performance/hyrxmq-pre-optimisation-samehost.json
+          pixi run python benchmarks/perf/compare.py \
+            --baseline artifacts/performance/hyrxmq-pre-optimisation-samehost.json \
+            --now artifacts/performance/hyrxmq-rabbitmq-results.json \
+            --fail-on-host-mismatch \
+            --json-out artifacts/performance/same-host-regression-report.json
+
       - name: Run full HyrxMQ broker certification and one-hour soak
         env:
           SOAK_DURATION: "3600"

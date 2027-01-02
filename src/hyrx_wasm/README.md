@@ -444,3 +444,35 @@ The wrapper reuses a per-instance WASM scratch allocation for synchronous marsha
 ### Bounded topology and delivery indexes
 
 The embedded engine maintains bounded open-addressed indexes for queue names, exchange names and consumer IDs. Unacknowledged deliveries are indexed by delivery tag. ACK/NACK/discard use swap-removal for constant-time physical removal; delivery-tag neighbour links preserve logical delivery order independently, so consumer cancellation and requeue retain FIFO order. Index capacity is bounded by the engine's configured maximum topology/queue sizes; tombstones support safe deletion and key reuse. The native and reference-model tests check index repair and delivery-order invariants.
+
+
+## Performance profile — 2 January 2027
+
+The latest combined embedded/broker profile records **HyrxWASM ABI 1.7 with
+43 exports**, source revision `1702fad69325ca99a955b9e14a5a887494a5b03d`.
+On an AMD EPYC 9V45 runner with four logical CPUs, Node 24.24.0 and Mojo
+1.0.0, the raw WASM ABI delivered 267k–306k operations/s for 64 B–4 KiB
+payloads and 54.1k operations/s for 64 KiB. The JavaScript AMQP semantic
+facade delivered 103k–122k operations/s for 64 B–4 KiB and 35.5k operations/s
+for 64 KiB. Facade p50 ranged from 7.652 µs to 23.154 µs.
+
+The measured facade/raw ratio is 1.52–2.60×, depending on payload. This is
+not a like-for-like ABI call cost: the facade includes AMQP semantic validation,
+envelope/content-header encoding, JS/WASM marshalling, delivery materialisation
+and settlement. Linear memory did not grow during an individual payload-size
+sample. The module artifact measured 54,944 bytes; instantiate and
+initialisation took 153.538 ms.
+
+The embedded HyrxWASM benchmark is distinct from the remote WSS client probe.
+The embedded instance does not open a socket or connect to a broker. The live
+WSS probe used a remote HyrxMQ endpoint over TLS and measured 100 publish/get/
+ack cycles at 3,535 ops/s, p50 0.291 ms and p95 0.359 ms; 8/8 WSS checks passed.
+Do not compare those networked round-trip rates directly with embedded
+operations/s. Full methodology and qualification boundaries are recorded in
+[the combined performance profile](../../docs/engineering/HYRXWASM_VS_HYRXMQ_PERFORMANCE.md).
+
+The remaining optimisation target is the AMQP facade's marshalling and
+materialisation overhead. The profile quantifies that path; it does not imply
+that the raw ABI is the appropriate public application interface. The supported
+application boundary remains the JavaScript facade, while the raw ABI is
+trusted-host-only.

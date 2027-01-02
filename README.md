@@ -4,7 +4,7 @@
 
 **HyrxMQ** is the independently deployable AMQP 0-9-1 broker product built on Hyrx. This repository is the canonical home for both projects: Hyrx is the technology; HyrxMQ is its principal broker product.
 
-The architecture deliberately separates Hyrx Core, embedded APIs, transports, protocol adapters, and the HyrxMQ broker.
+The architecture deliberately separates Hyrx Core, embedded APIs, transports, protocol adapters, and the HyrxMQ broker. See the [source component map](docs/COMPONENTS.md) for the purpose and responsibility of each major directory and entry point.
 
 **Project site:** [HyrxMQ](https://hyrxmq.bytemoney.co.za/) · **Technical documentation:** [GitHub Pages](https://zharia.github.io/HyrxMQ/). Hyrx Core must not depend on HyrxMQ, AMQP, SCR, or any application-specific simulation.
 
@@ -134,6 +134,56 @@ HyrxMQ led the publish, publish/get and publisher-confirm workload groups; **Lav
 - [Thresholded broker performance certification](benchmarks/certification/README.md)
 
 The figures above are **measured historical baselines**, not release guarantees. Hyrx Core transport benchmarks, the three-broker comparison, and thresholded certification are separate test programmes; passing one does not imply passing the others. Every new headline should be accompanied by a dated report, source revision, host signature, reproducible command and raw results.
+
+### Current optimisation profile — 2 January 2027
+
+The latest optimisation profile measured HyrxWASM ABI 1.7 (43 exports) and
+HyrxMQ on AMD EPYC 9V45 / four logical CPUs, with Node 24.24.0, Python 3.14.4,
+Mojo 1.0.0, RabbitMQ 4.4.2 and Pika 1.4.4. Tested code revision:
+`1702fad69325ca99a955b9e14a5a887494a5b03d`. The exact-head performance run
+[#30](https://github.com/zharia/HyrxMQ/actions/runs/53254443396) passed its
+21 workflow steps; the full machine-readable evidence is in
+[artifact 18452508107](https://github.com/zharia/HyrxMQ/actions/runs/53254443396/artifacts/18452508107).
+
+**HyrxWASM embedded measurements (operations/s):**
+
+| Payload | Raw WASM ABI | AMQP semantic facade | Facade p50 |
+|---:|---:|---:|---:|
+| 64 B | 287,448 | 122,109 | 7.652 µs |
+| 256 B | 306,014 | 117,774 | 7.812 µs |
+| 1 KiB | 294,502 | 113,351 | 8.162 µs |
+| 4 KiB | 267,825 | 103,378 | 8.914 µs |
+| 64 KiB | 54,133 | 35,521 | 23.154 µs |
+
+The AMQP facade is 1.52–2.60× slower than the raw ABI across these samples;
+that difference includes semantic validation, marshalling, envelope/header
+work, delivery materialisation and settlement. WASM linear memory did not
+grow during any sample. The generated module was 54,944 bytes and
+instantiate-plus-initialise measured 153.538 ms.
+
+**HyrxMQ broker / RabbitMQ fair pair:** with the same Pika client, Docker-
+published TCP path, five repetitions and body verification, HyrxMQ achieved
+a 1.054 geometric throughput factor, a 0.985 p50 latency factor, and composite
+`R=1.020` (rep-aligned 95% CI [1.014, 1.023]). This is a modest ~2% composite
+advantage on a closed-loop, one-connection workload, not proof of open-loop
+capacity, concurrent scaling, durability or production readiness.
+
+The plaintext broker certification met all eight throughput/latency/memory
+thresholds; the one-hour soak processed 360,000 operations at 100/s with no
+errors, 0% RSS growth, one additional file descriptor at peak and -0.56% p99
+drift. Live WSS TLS qualification passed 8/8 checks. **The earlier AMQP/TCP
+TLS-overhead cell was skipped** because the certification harness enabled the
+broker's mTLS-default policy without supplying a client certificate. The
+harness now selects server-authenticated TLS explicitly for this benchmark
+only, retains startup diagnostics and fails closed on skipped required
+metrics. A same-runner historical comparison is also added; the previous
+checked-in baseline is cross-host and cannot support a regression claim.
+
+For component responsibilities, build/test entry points and benchmark
+interpretation, see [the component map](docs/COMPONENTS.md),
+[the current performance report](docs/engineering/HYRXWASM_VS_HYRXMQ_PERFORMANCE.md),
+[PI-HW-PERF-001](program-increments/hyrxwasm-vs-hyrxmq-performance/PROGRAM_INCREMENT.md),
+and the [benchmark methodology](benchmarks/perf/README.md).
 
 ## Current development status (v0.0.5)
 

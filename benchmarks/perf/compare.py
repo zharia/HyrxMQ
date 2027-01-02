@@ -37,8 +37,9 @@ THROUGHPUT_DROP_PCT = 10.0   # fail if a HyrxMQ cell loses more than this
 P99_RISE_PCT = 25.0          # fail if a HyrxMQ cell's p99 grows more than this
 RATING_DELTA = 0.10          # fail if |R - R_baseline| exceeds this
 RABBIT_DRIFT_WARN_PCT = 25.0 # reference broker moved -> environment warning only
-HOST_KEYS = ('cpu_model', 'nproc', 'pika_version', 'rabbit_version',
-             'hyrxmq_git_head')
+# Source revision is expected to differ in a code comparison; it is not a
+# hardware/runtime identity field. Report it separately from host mismatches.
+HOST_KEYS = ('cpu_model', 'nproc', 'pika_version', 'rabbit_version')
 HYRX_CELLS = ('hyrx-tcp-docker', 'hyrx-tcp-hostnet', 'hyrx-tcp-native',
               'hyrx-uds')
 
@@ -124,7 +125,15 @@ def compare_host(baseline, now):
     extra = {k: (hb.get(k), hn.get(k)) for k in ('kernel', 'governor',
                                                  'python')
              if hb.get(k) != hn.get(k)}
+    source_revision = {
+        'baseline': hb.get('hyrxmq_git_head'),
+        'now': hn.get('hyrxmq_git_head'),
+    }
+    source_revision['different'] = (
+        source_revision['baseline'] != source_revision['now']
+    )
     return {'changed': diffs, 'environment_changed': extra,
+            'source_revision': source_revision,
             'same': not diffs,
             'baseline_ts': baseline.get('started_utc'),
             'now_ts': now.get('started_utc')}
@@ -136,6 +145,11 @@ def report(baseline, now):
     host = compare_host(baseline, now)
 
     print(f'baseline {host["baseline_ts"]}  vs  now {host["now_ts"]}')
+    if host['source_revision']['different']:
+        print('source revisions: '
+              f"{host['source_revision']['baseline']!r} -> "
+              f"{host['source_revision']['now']!r} "
+              '(expected for a code comparison; not a host mismatch)')
     if not host['same']:
         print('!! HOST SIGNATURE CHANGED — the comparison is NOT trustworthy:')
         for k, (a, b) in host['changed'].items():

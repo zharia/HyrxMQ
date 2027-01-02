@@ -1,10 +1,8 @@
 # HyrxWASM vs HyrxMQ — performance profile
 
-**Status:** Diagnostic profile #13 completed; optimisation tranche implemented; exact-head broker/browser/performance qualification pending.
-**Current source:** `a118b8c4b9f052276c303823c4e0d80a91f07684` (ABI 1.7, 43 exports).
-**Current verification:** [Performance profile run 15](https://github.com/zharia/HyrxMQ/actions/runs/53249789925), source `0d1d98ccdb14b8bb7a22301a4db59bcdd0d7cb8a`. The broker matrix is running against the Docker working-directory correction; no pass is claimed before completion.
-**Diagnostic execution:** [Performance profile workflow #13](https://github.com/zharia/HyrxMQ/actions/runs/53248760430), source `6a0ad20a2205d93579016fe7f2ad98dfbc2e3e94`.
-**Diagnostic artifact:** [Raw measurements and environment](https://github.com/zharia/HyrxMQ/actions/runs/53248760430/artifacts/18445164293).
+**Status:** The optimisation tranche and exact-head profile #30 completed. The measured code revision is `1702fad69325ca99a955b9e14a5a887494a5b03d` (HyrxWASM ABI 1.7, 43 exports). The original profile's AMQP/TCP TLS-overhead cell was omitted because the harness did not select the documented non-mTLS test mode. The harness now sets the explicit test-only TLS policy, retains startup diagnostics and fails closed on skipped required measurements; the next exact-head run will qualify the correction. The performance workflow also captures a pre-optimisation baseline on the same runner before comparing results.
+**Latest measured execution:** [Performance profile run #30](https://github.com/zharia/HyrxMQ/actions/runs/53254443396), source `1702fad69325ca99a955b9e14a5a887494a5b03d`; [raw artifact 18452508107](https://github.com/zharia/HyrxMQ/actions/runs/53254443396/artifacts/18452508107).
+**Diagnostic history:** Earlier runs #13 and #15 are retained below as historical development evidence, not current-source performance results.
 
 ## Diagnostic environment
 
@@ -177,3 +175,23 @@ On the measured source SHA, all workflow runs completed successfully:
 2. Capture a historical fair-broker baseline on the same host signature as a future run, then rerun `compare.py` to obtain a meaningful regression delta.
 3. Further reduce the remaining 1.5–2.6× AMQP-facade/raw-ABI throughput gap; the current numbers quantify, but do not eliminate, that overhead.
 
+
+
+## Certification corrections and current gate
+
+The original performance profile showed plaintext broker certification and a
+one-hour soak passing, but the AMQP/TCP TLS-overhead cell was skipped. Root
+cause: the broker default `tls_verify_peer=true` denotes mutual TLS and
+requires a client certificate plus a configured CA; the benchmark client only
+presents the server-side self-signed test certificate. The harness now sets
+`HYRXMQ_TLS_VERIFY_PEER=false` only for this benchmark child process, which
+tests ordinary server-authenticated TLS without weakening production defaults.
+
+A missing required check now produces `INCOMPLETE`, and the certification
+command exits non-zero for every result other than a full `PASS`. TLS startup
+child logs are retained as `results/tls-startup-*.log`. Automated tests cover
+the test-only TLS policy, fail-closed verdict and persistent startup log.
+The profile workflow also captures pre-optimisation source
+`844b86c6033c242de79135be67ecd2a3d2deddd0` and compares it with current
+source on the same host and RabbitMQ/Pika runtime. Exact-head results are
+recorded in PI-HW-PERF-001 after the workflow completes.

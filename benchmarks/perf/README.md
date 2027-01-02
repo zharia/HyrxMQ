@@ -111,10 +111,21 @@ TLS, cross-machine comparability).
 Thresholds live in one block at the top of `compare.py`: HyrxMQ cell
 throughput drop > 10 %, HyrxMQ p99 rise > 25 %, |ΔR| > 0.10 → `REGRESSION`,
 exit 1. Missing/incomparable data → `INCONCLUSIVE`, exit 2 (never a silent
-pass). The host signature (CPU model, `nproc`, kernel, governor, python, pika,
-RabbitMQ version, HyrxMQ git HEAD) is recorded in both files: if it changed,
-the comparison is loudly warned about (`--fail-on-host-mismatch` → exit 3),
-because a cross-machine delta is not evidence of a code regression.
+pass). The host/runtime signature (CPU model, logical CPU count, Pika version and
+RabbitMQ version) is recorded in both files. A source revision change is
+expected in a code comparison and is reported separately; it is **not** a host
+mismatch. Kernel, governor and Python remain in the report as environment
+context. A true host/runtime signature mismatch is INCONCLUSIVE
+(`--fail-on-host-mismatch` → exit 3), because cross-machine deltas are not
+evidence of a source regression.
+
+The performance-profile workflow captures the pre-optimisation source
+`844b86c6033c242de79135be67ecd2a3d2deddd0` on the same runner, reuses the
+same RabbitMQ service and Pika runtime, and compares it with the current
+source run. It uploads both the baseline capture and
+`artifacts/performance/same-host-regression-report.json`. The checked-in
+`baseline.json` remains a historical reference; its older CPU/RabbitMQ
+signature must not be used to claim a cross-machine regression.
 
 ## Results
 

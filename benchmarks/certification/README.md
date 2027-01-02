@@ -3,7 +3,8 @@
 Thresholded performance certification and extended soak testing for the
 HyrxMQ broker (`build/hyrxmq-listen`). This directory is **not** part of the
 correctness suite: it is a long-running empirical measurement that produces a
-machine-readable report and a pass/fail verdict.
+machine-readable report and a three-state verdict: `PASS`, `FAIL`, or
+`INCOMPLETE`. Missing required measurements are never treated as a pass.
 
 Files:
 
@@ -58,10 +59,26 @@ Broker build knobs honoured: `HYRXMQ_HOST`, `HYRXMQ_PORT`,
 `src/hyrxmq/main_listen.mojo`). Credentials default to `admin` / `password`
 (`HYRX_USER` / `HYRX_PASS`).
 
-Client: `pika` if importable, otherwise a raw-socket fallback that measures the
-transport floor (TCP connect + AMQP protocol-header handshake latency and
-connection churn). In raw mode message-level metrics are reported `null` and
-their checks are `SKIP`, never invented.
+Client: `pika` is required for full certification. A raw-socket fallback
+measures only the transport floor (TCP connect + AMQP protocol-header
+handshake and connection churn); it cannot validate message throughput,
+latency, memory or TLS overhead. Missing metrics are `SKIP`, and the overall
+verdict is `INCOMPLETE`, never `PASS`.
+
+The TLS-overhead cell is ordinary server-authenticated TLS using the same
+broker binary and an ephemeral self-signed test certificate. The harness sets
+`HYRXMQ_TLS_VERIFY_PEER=false` in the TLS child process because the production
+default (`true`) is mutual TLS and requires a client certificate and CA
+bundle. This does not alter the production default. The Pika probe disables
+certificate validation only for this disposable self-signed benchmark
+endpoint; production clients must validate the broker certificate.
+
+A failed TLS startup retains its child output under
+`results/tls-startup-*.log`, with the relative path in the JSON report.
+TLS startup failure, missing OpenSSL, an explicit `--no-tls`, or unavailable
+Pika makes the full profile `INCOMPLETE` and exits non-zero. `--quick`
+reduces sample counts but still requires all scenarios. Use `--no-tls` only
+for a diagnostic plaintext-only run; it is not a full certification pass.
 
 ## Thresholds
 
@@ -83,9 +100,10 @@ their checks are `SKIP`, never invented.
 "soak_max_p99_degradation_pct": 25
 ```
 
-`certify.py` exits non-zero if any thresholded metric FAILs; an unmeasurable
-metric is `SKIP` (reported, not counted as pass or fail). `soak.py` exits
-non-zero on RSS growth, fd growth, p99 drift, or a broker that died mid-soak.
+`certify.py` exits zero only when every required check is measured and passes.
+Any failed check yields `FAIL`; any missing required check yields
+`INCOMPLETE` and a non-zero exit. `soak.py` exits non-zero on RSS growth,
+fd growth, p99 drift, or a broker that died mid-soak.
 
 ## Hardware assumptions
 
@@ -109,8 +127,9 @@ is skipped and the corresponding checks are SKIP.
 2. Ensure `pika` (optional; the scripts create `/tmp/hyrxmq-cert-venv` if not):
    `python3 -m venv /tmp/hyrxmq-cert-venv && /tmp/hyrxmq-cert-venv/bin/pip install 'pika==1.4.4'`
 3. Run: `bash benchmarks/certification/run_certification.sh`
-4. Inspect `results/certification-*.json` and `results/soak-*.json`; the
-   process exit code is the verdict (0 = PASS).
+4. Inspect `results/certification-*.json`, `results/soak-*.json` and any
+   `results/tls-startup-*.log`; the process exit code is authoritative
+   (0 = complete PASS; non-zero = FAIL or INCOMPLETE).
 
 The broker process is always torn down (shell `trap` on EXIT/INT/TERM; the
 Python drivers stop a broker they spawned, and never stop an attached one). No

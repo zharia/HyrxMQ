@@ -186,6 +186,7 @@ class Broker:
         self.pid = pid
         self.proc = None
         self.log_path = None
+        self._preserve_log = False
 
     def start(self):
         env = dict(os.environ)
@@ -195,6 +196,9 @@ class Broker:
             env["HYRXMQ_TLS_ENABLED"] = "true"
             env["HYRXMQ_TLS_CERT"] = self.cert or ""
             env["HYRXMQ_TLS_KEY"] = self.key or ""
+            # This benchmark is ordinary server-authenticated TLS, not mTLS.
+            # Production defaults remain unchanged and require mutual TLS.
+            env["HYRXMQ_TLS_VERIFY_PEER"] = "false"
         fd, self.log_path = tempfile.mkstemp(prefix="hyrxmq-cert-", suffix=".log")
         self._log = os.fdopen(fd, "w")
         self.proc = subprocess.Popen(
@@ -243,7 +247,9 @@ class Broker:
                 time.sleep(0.2)
         return False, f"timeout waiting for bind ({last})"
 
-    def stop(self):
+    def stop(self, preserve_log=False):
+        """Stop an owned broker; optionally retain its startup diagnostic."""
+        self._preserve_log = self._preserve_log or preserve_log
         if not self.owned or self.proc is None:
             return
         if self.proc.poll() is None:
@@ -257,7 +263,8 @@ class Broker:
             self._log.close()
         except Exception:
             pass
-        if self.log_path and os.path.exists(self.log_path):
+        if (not self._preserve_log and self.log_path
+                and os.path.exists(self.log_path)):
             try:
                 os.unlink(self.log_path)
             except OSError:
@@ -508,7 +515,7 @@ def _check(checks, name, value, limit, op):
     return verdict
 
 
-def evaluate(scenarios, tls_overhead, thresholds, mode):
+def evaluate(scenarios, tls_overhead, thresholds, mode, tls_required=True):
     checks = []
 
     def tp(key):
@@ -544,15 +551,18 @@ def evaluate(scenarios, tls_overhead, thresholds, mode):
     _check(checks, "memory_per_msg_bytes_1kb", mp.get("bytes_per_msg"),
            mem.get("max_memory_per_msg_bytes"), "<=")
 
-    if tls_overhead is not None:
-        _check(checks, "tls_overhead_pct", tls_overhead.get("overhead_pct"),
+    if tls_required:
+        _check(checks, "tls_overhead_pct",
+               None if tls_overhead is None else tls_overhead.get("overhead_pct"),
                tls.get("max_tls_overhead_pct"), "<=")
-        _check(checks, "tls_throughput_ratio", tls_overhead.get("ratio"),
+        _check(checks, "tls_throughput_ratio",
+               None if tls_overhead is None else tls_overhead.get("ratio"),
                tls.get("min_tls_throughput_ratio"), ">=")
 
     failed = [c for c in checks if c["verdict"] == "FAIL"]
     skipped = [c for c in checks if c["verdict"] == "SKIP"]
-    return checks, ("FAIL" if failed else "PASS"), failed, skipped
+    verdict = "FAIL" if failed else ("INCOMPLETE" if skipped else "PASS")
+    return checks, verdict, failed, skipped
 
 
 # ---------------------------------------------------------------------------
@@ -691,6 +701,7 @@ def main():
 
     tls_broker = None
     tempdir = None
+    tls_startup_log = None
     try:
         print(f"certify: mode={mode} binary={binary} "
               f"port={broker.port} attached={attached}")
@@ -713,8 +724,33 @@ def main():
                 tok, twhy = tls_broker.wait_ready(timeout=15.0)
                 if not tok:
                     notes.append(f"TLS broker not ready: {twhy}")
-                    print(f"  WARN: TLS broker not ready ({twhy}); "
-                          f"skipping TLS overhead", file=sys.stderr)
+                    # Preserve child output before ordinary cleanup.
+                    tls_broker.stop(preserve_log=True)
+                    log_tail = tls_broker.log_tail(12000)
+                    if tls_broker.log_path and os.path.exists(tls_broker.log_path):
+                        os.makedirs(RESULTS_DIR, exist_ok=True)
+                        stamp = datetime.datetime.now(
+                            datetime.timezone.utc
+                        ).strftime("%Y%m%dT%H%M%SZ")
+                        diagnostic_name = f"tls-startup-{stamp}.log"
+                        diagnostic_path = os.path.join(RESULTS_DIR, diagnostic_name)
+                        shutil.copyfile(tls_broker.log_path, diagnostic_path)
+                        tls_startup_log = os.path.relpath(
+                            diagnostic_path, HERE
+                        ).replace(os.sep, "/")
+                        notes.append(f"TLS startup log retained: {tls_startup_log}")
+                        # Remove the original temporary copy after retaining the
+                        # diagnostic in the certification results directory.
+                        try:
+                            os.unlink(tls_broker.log_path)
+                        except OSError:
+                            pass
+                    print(f"  ERROR: TLS broker not ready ({twhy})", file=sys.stderr)
+                    if log_tail:
+                        print("TLS broker startup log tail:\\n" + log_tail,
+                              file=sys.stderr)
+                    print("TLS overhead is INCOMPLETE; certification will fail closed",
+                          file=sys.stderr)
                 else:
                     counts, _ = choose_counts(args.quick)
                     tls_tp = pika_throughput(tls_broker.host, tls_broker.port,
@@ -742,8 +778,12 @@ def main():
             else:
                 notes.append("openssl unavailable and no --tls-cert/--tls-key; "
                              "TLS scenario skipped")
-                print("  TLS: openssl unavailable; scenario skipped",
+                print("  ERROR: openssl unavailable; TLS scenario skipped",
                       file=sys.stderr)
+        elif mode == "pika" and args.no_tls:
+            notes.append("TLS deliberately disabled with --no-tls; full certification is incomplete")
+            print("  WARN: --no-tls requested; full certification cannot PASS",
+                  file=sys.stderr)
     finally:
         if tls_broker is not None:
             tls_broker.stop()
@@ -752,8 +792,10 @@ def main():
         if not attached:
             broker.stop()
 
-    checks, verdict, failed, skipped = evaluate(scenarios, tls_overhead,
-                                                thresholds, mode)
+    checks, verdict, failed, skipped = evaluate(
+        scenarios, tls_overhead, thresholds, mode,
+        tls_required=(mode == "pika"),
+    )
     finished = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
     payload = {
@@ -768,6 +810,7 @@ def main():
                    "pid": broker.pid},
         "scenarios": scenarios,
         "tls_overhead": tls_overhead,
+        "tls_startup_log": tls_startup_log,
         "thresholds": thresholds,
         "checks": checks,
         "verdict": verdict,
@@ -786,7 +829,7 @@ def main():
         print(f"  note: {n}")
     print(f"\ncertification: {verdict}")
     print(f"results: {path}")
-    return 1 if verdict == "FAIL" else 0
+    return 0 if verdict == "PASS" else 1
 
 
 if __name__ == "__main__":
