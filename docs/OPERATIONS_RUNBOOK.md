@@ -73,7 +73,9 @@ kubectl -n hyrxmq create secret generic hyrxmq-credentials \
 The checked-in WSS TLS Secret is optional and not part of the first-release
 AMQP-only profile. Do not place private keys in a ConfigMap. The default
 ConfigMap explicitly selects `disabled`; to enable `file` or `rust-wal`, update
-the mode and mount a persistent volume at `/var/lib/hyrxmq`.
+the mode and mount a persistent volume at `/var/lib/hyrxmq`. For `file`, set
+`HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq/broker.wal`; for `rust-wal`, use the
+WAL directory `/var/lib/hyrxmq/wal`.
 
 Render the deployment against an actual, published immutable OCI digest:
 
