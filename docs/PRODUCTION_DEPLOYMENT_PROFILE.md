@@ -1,4 +1,4 @@
-> **Scope authority:** HyrxMQ is an in-memory broker. Persistence, durable storage, restart recovery, backup/restore and persistent volumes are outside product scope and are not production requirements. This profile is subordinate to [Project Mandate](PROJECT_MANDATE.md).
+> **Scope authority:** HyrxMQ supports selectable persistence; this profile defaults to persistence disabled unless an operator configures a supported backend and durable volume. See [Project Mandate](PROJECT_MANDATE.md).
 
 # HyrxMQ first production deployment profile
 
@@ -82,7 +82,7 @@ production image sets `HYRXMQ_PORT=5672` explicitly.
 
 ## 4. Volatile state and lifecycle contract
 
-HyrxMQ stores messages, queues, exchanges, consumers and delivery state in volatile process memory. Process termination, replacement or restart loses broker state; clients must republish/redeclare as appropriate. The product makes no persistence, durability, restart-recovery, backup/restore or persistent-volume promise. Kubernetes storage is neither required nor part of this product profile.
+The profile's default is `HYRXMQ_STORAGE_MODE=disabled`, so process termination loses broker state. HyrxMQ also supports `file` and `rust-wal` persistence when explicitly configured with a storage path and persistent volume. The chosen mode must be stated in the deployment profile and verified with backend-specific recovery tests.
 
 ## 5. Authentication and transport security
 
