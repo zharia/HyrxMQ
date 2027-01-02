@@ -38,11 +38,11 @@ function emit(result) {
 }
 
 const payloadSizes = [
-  { bytes: 64, iterations: 30000 },
-  { bytes: 256, iterations: 30000 },
-  { bytes: 1024, iterations: 20000 },
-  { bytes: 4096, iterations: 10000 },
-  { bytes: 65536, iterations: 2000 }
+  { bytes: 64, iterations: 98000 },
+  { bytes: 256, iterations: 98000 },
+  { bytes: 1024, iterations: 98000 },
+  { bytes: 4096, iterations: 48000 },
+  { bytes: 65536, iterations: 8000 }
 ];
 
 try {
@@ -54,6 +54,71 @@ try {
     initialWasmLinearMemoryBytes: engine._exports().memory.buffer.byteLength
   });
 
+  // Raw ABI baseline: buffers are allocated once outside the timed region.
+  // This is the closest analogue to HyrxMQ's Mojo benchmark, which builds its
+  // Message fixture before timing publish -> consume -> acknowledge.
+  for (const { bytes, iterations } of payloadSizes) {
+    const queue = `raw-perf-${bytes}`;
+    const payload = new Uint8Array(bytes);
+    payload.fill(0x5a);
+    assert.equal(engine.declareQueue(queue), 1);
+    const consumer = BigInt(engine.consume(queue, 1));
+    const exports = engine._exports();
+    const allocCString = value => {
+      const encoded = new TextEncoder().encode(value + '\\0');
+      const pointer = exports.hyrx_alloc(encoded.byteLength);
+      assert.ok(pointer > 0, 'raw ABI string allocation failed');
+      new Uint8Array(exports.memory.buffer, pointer, encoded.byteLength).set(encoded);
+      return pointer;
+    };
+    const queuePointer = allocCString(queue);
+    const routingPointer = allocCString('');
+    const payloadPointer = exports.hyrx_alloc(bytes);
+    assert.ok(payloadPointer > 0, 'raw ABI payload allocation failed');
+    new Uint8Array(exports.memory.buffer, payloadPointer, bytes).set(payload);
+    const rawCycle = () => {
+      assert.equal(exports.hyrx_publish_to_queue(routingPointer, payloadPointer, bytes, queuePointer), 1);
+      const tag = exports.hyrx_next_message(consumer);
+      assert.notEqual(tag, 0n, 'raw ABI consumer did not receive the published message');
+      assert.equal(exports.hyrx_acknowledge(consumer, tag), 1);
+    };
+    const warmup = Math.min(2000, iterations);
+    for (let i = 0; i < warmup; i++) rawCycle();
+    if (globalThis.gc) globalThis.gc();
+    const before = memory();
+    const samples = new Array(iterations);
+    const totalStart = performance.now();
+    for (let i = 0; i < iterations; i++) {
+      const start = performance.now();
+      rawCycle();
+      samples[i] = performance.now() - start;
+    }
+    const elapsedMs = performance.now() - totalStart;
+    if (globalThis.gc) globalThis.gc();
+    const after = memory();
+    emit({
+      profile: 'embedded-wasm-raw-abi-cycle',
+      api: 'preallocated-raw-wasm-abi',
+      payloadBytes: bytes,
+      warmupOperations: warmup,
+      operations: iterations,
+      elapsedMs: Number(elapsedMs.toFixed(3)),
+      operationsPerSecond: Math.round(iterations * 1000 / elapsedMs),
+      payloadMiBPerSecond: Number((iterations * bytes / (elapsedMs / 1000) / 1048576).toFixed(3)),
+      latency: stats(samples),
+      memoryBefore: before,
+      memoryAfter: after,
+      heapDeltaBytes: after.heapUsedBytes - before.heapUsedBytes,
+      rssDeltaBytes: after.rssBytes - before.rssBytes,
+      wasmLinearMemoryDeltaBytes: after.wasmLinearMemoryBytes - before.wasmLinearMemoryBytes
+    });
+    assert.equal(exports.hyrx_unregister_consumer(consumer), 1);
+    assert.equal(engine.deleteQueue(queue), 1);
+    exports.hyrx_free(payloadPointer);
+    exports.hyrx_free(routingPointer);
+    exports.hyrx_free(queuePointer);
+  }
+
   for (const { bytes, iterations } of payloadSizes) {
     const queue = `perf-${bytes}`;
     const payload = new Uint8Array(bytes);
@@ -62,7 +127,7 @@ try {
     const { consumerTag } = channel.consume(queue, { prefetch: 1 });
     assert.ok(consumerTag);
 
-    const warmup = Math.min(2000, Math.max(200, Math.floor(iterations / 5)));
+    const warmup = Math.min(2000, iterations);
     for (let i = 0; i < warmup; i++) {
       const result = channel.publish('', queue, payload);
       assert.equal(result.routed, 1);
@@ -91,7 +156,7 @@ try {
     const after = memory();
     const totalBytes = iterations * bytes;
     emit({
-      profile: 'embedded-wasm-cycle',
+      profile: 'embedded-wasm-amqp-facade-cycle',
       api: 'AMQPEmbeddedConnection',
       payloadBytes: bytes,
       warmupOperations: warmup,
