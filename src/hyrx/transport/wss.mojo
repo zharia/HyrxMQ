@@ -451,7 +451,11 @@ struct WSSConnection(Movable, AMQPConn):
         empty List — the AMQPConn EOF contract."""
         if max_bytes <= 0 or self._closed:
             return List[UInt8]()
-        while len(self._ready) < max_bytes and not self._closed:
+        # The AMQP caller asks for an upper bound, not an exact byte
+        # quota. Return as soon as at least one complete WS data frame has
+        # yielded bytes; waiting for max_bytes deadlocks sparse AMQP traffic
+        # (for example connection.start-ok) until the peer closes.
+        while len(self._ready) == 0 and not self._closed:
             var code = self._drain_frame()
             if code == -1:
                 break
