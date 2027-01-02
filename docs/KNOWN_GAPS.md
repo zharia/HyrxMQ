@@ -10,7 +10,7 @@ A passing test is evidence only for the exact boundary exercised.
 
 | ID | Severity / disposition | Gap or limitation | Current evidence | Required action / release treatment |
 |---|---|---|---|---|
-| KG-001 | **Release blocker — owner decision** | The proposed first-release contract has not been formally approved. | Single-node volatile AMQP/TCP profile, explicit authentication and supported Kubernetes minor range are documented and technically exercised. | Owner must approve the versioned support profile, non-goals and known-gap acceptance before release sign-off. |
+| KG-001 | **Release blocker — owner decision** | The proposed first-release contract has not been formally approved. | Single-node AMQP/TCP profile with persistence disabled by default and opt-in `file`/`rust-wal` backends, explicit authentication and supported Kubernetes minor range are documented and technically exercised. | Owner must approve the versioned support profile, non-goals and known-gap acceptance before release sign-off. |
 | KG-002 | **Release blocker — workload owner input** | No production workload target or measured capacity envelope has been approved. | Fast CI and protocol tests establish correctness at tested sizes; these are not representative production capacity benchmarks. | Supply representative publish/consume rates, payload distribution, fan-out, concurrent connections, latency objectives, burst profile and memory budget. Then measure throughput, p50/p95/p99, queue growth, RSS/cgroup headroom and saturation behaviour on the intended host. |
 | KG-003 | **Security sign-off required** | Production certificate lifecycle policy is incomplete: trust-store ownership, not-yet-valid handling policy, revocation expectations, renewal and rotation are not yet a documented operator contract. | All four client libraries passed positive AMQPS/mTLS with server validation and required client certificates in [interop run #169](https://github.com/zharia/HyrxMQ/actions/runs/53193330767). Expired server/client certificate rejection passed in [fast CI #711](https://github.com/zharia/HyrxMQ/actions/runs/53194959655). | Document CA issuance and trust ownership, supported expiry/revocation behaviour, renewal cadence, rotation/redeploy steps and incident response. TLS certificate hot reload is not provided; certificate replacement requires process restart/redeploy. |
 | KG-004 | **Qualified operational boundary** | TLS shutdown is bounded but intentionally abrupt when the serial OpenSSL read is blocked. | The TLS listener selects an async-signal-safe SIGTERM/SIGINT handler that calls `_exit(0)`; the idle-TLS-peer shutdown probe passed in [multi-client run #169](https://github.com/zharia/HyrxMQ/actions/runs/53193330767), with listener closure checked after process exit. | Document that TLS shutdown is OS-level process/socket termination, not a TLS `close_notify` handshake or message drain. Queues/unacked deliveries are discarded on process exit only in `disabled` and `memory` modes; file and Rust WAL recovery follows their documented journal/checkpoint semantics. Do not advertise graceful TLS shutdown. |
@@ -62,10 +62,14 @@ The principal current receipts are:
   verifies per-connection correlation across lifecycle, AMQP method-dispatch
   and selected broker-operation events for two concurrent sessions.
 
+| KG-011 | **Operations gap — not advertised** | Broker-managed backup/restore and point-in-time recovery tooling are not provided. | Native file and Rust WAL restart recovery, checkpoints and failure containment are qualified; these do not constitute a backup/restore workflow. | Document an offline/consistent snapshot procedure and restore validation for each backend before advertising backup/restore objectives. |
+| KG-012 | **Production workload qualification required** | Persistent-volume capacity, latency, filesystem semantics and provider-specific failure behaviour have not been qualified across production storage providers. | Local CI filesystem E2E covers restart, SIGKILL, EACCES, EROFS and fsync failure paths. | Qualify the actual production volume class, ownership, capacity, latency, sync semantics, monitoring and recovery objectives before deployment. |
+
 ## Explicit non-gaps
 
-The following are deliberate product-scope exclusions, not defects or
-unfinished deliverables: durable queues/messages, WAL/fsync, broker state
-surviving restart, state backup/restore, persistent volumes, replication,
+The following remain deliberate product-scope exclusions: replication,
 clustering, distributed failover and concurrent AMQP/admin-HTTP listener
-tiers. See [Project Mandate](PROJECT_MANDATE.md).
+tiers. Durable queues/messages, WAL/fsync, broker restart recovery and
+persistent-volume use are supported capabilities, not scope exclusions.
+Backup/restore automation and production-volume qualification remain tracked
+gaps above. See [Project Mandate](PROJECT_MANDATE.md).
