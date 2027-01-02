@@ -119,6 +119,12 @@ context. A true host/runtime signature mismatch is INCONCLUSIVE
 (`--fail-on-host-mismatch` → exit 3), because cross-machine deltas are not
 evidence of a source regression.
 
+The performance-profile workflow uses one concurrency slot per branch and
+supersedes stale runs when a newer revision is pushed. The latest run is
+therefore the authoritative qualification candidate; a cancelled older run
+must not be reported as evidence for the current source. This policy prevents
+a long soak on an obsolete revision from blocking current acceptance.
+
 The performance-profile workflow captures the pre-optimisation source
 `844b86c6033c242de79135be67ecd2a3d2deddd0` on the same runner, reuses the
 same RabbitMQ service and Pika runtime, and overlays the identical current
