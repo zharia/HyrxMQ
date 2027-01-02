@@ -41,6 +41,9 @@ test('basic properties validate protocol domains and retain typed headers', () =
   assert.throws(() => basicProperties({ deliveryMode: 3 }), RangeError);
   assert.throws(() => basicProperties({ madeUp: true }), TypeError);
   assert.throws(() => basicProperties({ timestamp: 1 }), TypeError);
+  assert.equal(basicProperties({ reserved: '' }).reserved, '');
+  assert.throws(() => basicProperties({ reserved: 'cluster-a' }), /reserved Basic property must be empty/);
+  assert.throws(() => basicProperties({ clusterId: 'cluster-a' }), /Unknown AMQP basic property/);
 });
 
 test('canonical messages defensively copy body bytes', () => {
