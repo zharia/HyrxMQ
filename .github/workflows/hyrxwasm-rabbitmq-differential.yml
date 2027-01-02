@@ -1,0 +1,62 @@
+name: HyrxWASM RabbitMQ semantic differential
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "benchmarks/compat/hyrxwasm_rabbitmq_differential.mjs"
+      - "src/hyrx_wasm/js/**"
+      - "src/hyrx_wasm/src/**"
+      - "src/hyrx_wasm/Makefile"
+      - ".github/workflows/hyrxwasm-rabbitmq-differential.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyrxwasm-rabbitmq-differential-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semantic-differential:
+    name: Embedded AMQP semantics versus RabbitMQ
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      rabbitmq:
+        image: rabbitmq:4.1-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: hyrx_ci
+          RABBITMQ_DEFAULT_PASS: hyrx_ci_password
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install WebAssembly build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build HyrxWASM module
+        run: make -C src/hyrx_wasm wasm
+
+      - name: Install pinned RabbitMQ client
+        run: npm install --prefix /tmp/hyrxwasm-differential amqplib@0.10.9
+
+      - name: Run embedded versus RabbitMQ semantic differential
+        env:
+          AMQP_DIFFERENTIAL_URL: amqp://hyrx_ci:hyrx_ci_password@127.0.0.1:5672/%2F
+        run: node benchmarks/compat/hyrxwasm_rabbitmq_differential.mjs
