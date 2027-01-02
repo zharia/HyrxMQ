@@ -1,5 +1,14 @@
 # v0.0.4 Milestones & Sprints
 
+> **Historical programme record — non-normative.** This document captures the
+> earlier v0.0.4 delivery plan and its point-in-time acceptance labels. Some
+> milestones describe persistence/durability and production-readiness goals
+> that were subsequently superseded by the current product mandate. They are
+> not current HyrxMQ requirements, release gates or claims of supported
+> capability. Use `docs/PROJECT_MANDATE.md`, `docs/COMPONENTS.md` and the
+> current `program-increments/` records for present scope and status.
+
+
 **Spec:** `spec.md` (15 phases, 62 sections)
 **Baseline:** v0.0.3 — commit `034a9c0`
 **Target:** Production Ready

@@ -33,4 +33,8 @@ See `../docs/FORMALIZATION.md` for semantic scope, explicit exclusions,
 known implementation gaps, proof-status vocabulary, and the refinement plan.
 
 The theorems establish properties of the abstract Lean model. They do not yet
-establish that the Mojo implementation refines that model.
+establish that the Mojo implementation refines that model. The model includes
+exploratory persistence/journal lifecycle semantics for formal study; this is
+not a statement that the HyrxMQ product broker is durable. The current product
+contract remains in-memory only, and persistence is explicitly out of scope.
+See `../docs/PROJECT_MANDATE.md` and the source component map.
