@@ -198,3 +198,5 @@ The fixture now writes both required 16-bit fields, and the bounded-dose asserti
 - RabbitMQ differential run #8 passed prefetch-count 1, asynchronous Basic.Deliver, acknowledgement, reject/requeue, redelivered flag and consumer cancellation. The matrix now records 26 implemented subsets and 19 requirements still awaiting normative verification.
 
 - RabbitMQ differential run #10 passed nested field arrays/tables, empty Basic.Get and no-ack automatic settlement in addition to the routing, properties, mandatory-return, purge, QoS, ack/reject/requeue and redelivery scenarios. The matrix now records 31 implemented subsets and 14 requirements still awaiting normative verification.
+
+- RabbitMQ differential run #16 passed independent delivery-tag sequences across two channels on the same connection. The requirements matrix now records 43 implemented subsets; only predeclared-exchange deletion and final WSS transport qualification remain unverified.
