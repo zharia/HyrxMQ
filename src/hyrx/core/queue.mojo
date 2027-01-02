@@ -104,6 +104,10 @@ struct Queue:
     var _name: String
     var _inbox: List[Message]
     var _outbox: List[Message]
+    # Requeued deliveries have priority over newly enqueued ready messages.
+    # Each pair is a FIFO implemented with the same inbox/outbox two-stack pattern.
+    var _requeue_inbox: List[Message]
+    var _requeue_outbox: List[Message]
     var _unacked: Dict[UInt64, Message]
     var _unacked_tags: List[UInt64]
     # Queue-scoped ownership for each in-flight delivery. A queue may have
@@ -123,6 +127,8 @@ struct Queue:
         self._name = name^
         self._inbox = List[Message]()
         self._outbox = List[Message]()
+        self._requeue_inbox = List[Message]()
+        self._requeue_outbox = List[Message]()
         self._unacked = Dict[UInt64, Message]()
         self._unacked_tags = List[UInt64]()
         self._unacked_consumers = Dict[UInt64, UInt64]()
@@ -138,13 +144,24 @@ struct Queue:
         return self._config._durable
 
     def _total_count(ref self) -> Int:
-        """Total messages: pending (inbox + outbox) + unacked."""
-        return len(self._inbox) + len(self._outbox) + len(self._unacked)
+        """Total ready (normal + requeued) and unacked messages."""
+        return (
+            len(self._inbox)
+            + len(self._outbox)
+            + len(self._requeue_inbox)
+            + len(self._requeue_outbox)
+            + len(self._unacked)
+        )
 
     def _transfer(mut self):
-        """Reverse inbox into outbox for FIFO dequeue."""
+        """Reverse normal inbox into outbox for FIFO dequeue."""
         while len(self._inbox) > 0:
             self._outbox.append(self._inbox.pop())
+
+    def _transfer_requeued(mut self):
+        """Reverse requeue inbox into its priority outbox for FIFO delivery."""
+        while len(self._requeue_inbox) > 0:
+            self._requeue_outbox.append(self._requeue_inbox.pop())
 
     def enqueue(mut self, var msg: Message) raises -> Bool:
         """Enqueue a message. Returns False if queue is full (backpressure).
@@ -200,19 +217,31 @@ struct Queue:
         return self._total_count()
 
     def dequeue(mut self, consumer_id: UInt64 = UInt64(18446744073709551615)) -> Optional[Delivery]:
-        """Move next message to unacked, return delivery token.
+        """Move the next ready message to unacked and return its delivery token.
 
-        Returns None if no messages are available.
-
-        0017 T3 x-message-ttl: when the queue carries a per-message TTL,
-        every message whose enqueue-age has reached the TTL is reaped into
-        `_swept` (dead-lettered or released by the Router) and skipped —
-        the next live message delivers (or None). This is the only expiry
-        evaluation the engine performs (there is NO timer subsystem; the
-        check happens at delivery time, per the honest PARTIAL framing)."""
+        Requeued deliveries are kept in a separate FIFO and take priority over
+        messages that were still ready when the rejection/disconnect occurred.
+        This implements requeue-to-head without reversing the order of a bulk
+        requeue. The original enqueue timestamp remains attached for TTL checks.
+        """
         if self._config._ttl_ms > 0:
             var ttl_ns = self._config._ttl_ms * 1_000_000
             while True:
+                if len(self._requeue_outbox) == 0:
+                    self._transfer_requeued()
+                if len(self._requeue_outbox) > 0:
+                    var msg = self._requeue_outbox.pop()
+                    if (monotonic() - msg.enqueue_ns()) >= ttl_ns:
+                        self._swept.append(msg^)
+                        continue
+                    msg.increment_delivery_count()
+                    var tag = self._next_delivery_tag
+                    self._next_delivery_tag += 1
+                    self._unacked[tag] = msg^
+                    self._unacked_tags.append(tag)
+                    self._unacked_consumers[tag] = consumer_id
+                    return Optional[Delivery](Delivery(tag))
+
                 if len(self._outbox) == 0:
                     self._transfer()
                 if len(self._outbox) == 0:
@@ -228,6 +257,19 @@ struct Queue:
                 self._unacked_tags.append(tag)
                 self._unacked_consumers[tag] = consumer_id
                 return Optional[Delivery](Delivery(tag))
+
+        if len(self._requeue_outbox) == 0:
+            self._transfer_requeued()
+        if len(self._requeue_outbox) > 0:
+            var msg = self._requeue_outbox.pop()
+            msg.increment_delivery_count()
+            var tag = self._next_delivery_tag
+            self._next_delivery_tag += 1
+            self._unacked[tag] = msg^
+            self._unacked_tags.append(tag)
+            self._unacked_consumers[tag] = consumer_id
+            return Optional[Delivery](Delivery(tag))
+
         if len(self._outbox) == 0:
             self._transfer()
         if len(self._outbox) == 0:
@@ -267,7 +309,11 @@ struct Queue:
             return False
         var trimmed = False
         while self._total_count() > self._config._max_length:
-            if len(self._outbox) > 0:
+            if len(self._requeue_outbox) == 0:
+                self._transfer_requeued()
+            if len(self._requeue_outbox) > 0:
+                self._swept.append(self._requeue_outbox.pop())
+            elif len(self._outbox) > 0:
                 self._swept.append(self._outbox.pop())
             elif len(self._inbox) > 0:
                 self._swept.append(self._inbox.pop(0))
@@ -404,7 +450,7 @@ struct Queue:
         if delivery_tag in self._unacked:
             var msg = self._unacked.pop(delivery_tag)
             self._untrack_unacked(delivery_tag)
-            self._inbox.append(msg^)
+            self._requeue_inbox.append(msg^)
             return True
         return False
 
@@ -573,7 +619,7 @@ struct Queue:
             if t in self._unacked_consumers:
                 _ = self._unacked_consumers.pop(t)
             var msg = self._unacked.pop(t)
-            self._inbox.append(msg^)
+            self._requeue_inbox.append(msg^)
             n += 1
         return n
 
@@ -606,6 +652,10 @@ struct Queue:
         payload Buffers to the pool. Returns an empty list for an empty queue
         (a legal purge, count 0)."""
         var out = List[Message]()
+        while len(self._requeue_outbox) > 0:
+            out.append(self._requeue_outbox.pop())
+        while len(self._requeue_inbox) > 0:
+            out.append(self._requeue_inbox.pop())
         while len(self._outbox) > 0:
             out.append(self._outbox.pop())
         while len(self._inbox) > 0:
@@ -622,6 +672,10 @@ struct Queue:
         Message is not Copyable).
         """
         var out = List[Message]()
+        while len(self._requeue_outbox) > 0:
+            out.append(self._requeue_outbox.pop())
+        while len(self._requeue_inbox) > 0:
+            out.append(self._requeue_inbox.pop())
         while len(self._outbox) > 0:
             out.append(self._outbox.pop())
         while len(self._inbox) > 0:
@@ -645,13 +699,17 @@ struct Queue:
         Returns the number requeued.
         """
         var n = 0
+        var pending = List[Message]()
+        # Pop the tag stack newest-first, then transfer the temporary stack
+        # oldest-first into the FIFO requeue inbox.
         while len(self._unacked_tags) > 0:
             var t = self._unacked_tags.pop()
             if t in self._unacked_consumers:
                 _ = self._unacked_consumers.pop(t)
-            var m = self._unacked.pop(t)
-            self._inbox.append(m^)
+            pending.append(self._unacked.pop(t))
             n += 1
+        while len(pending) > 0:
+            self._requeue_inbox.append(pending.pop())
         return n
 
     def requeue_unacked_for_consumer(
@@ -676,7 +734,7 @@ struct Queue:
                 _ = self._unacked_tags.pop(i)
                 _ = self._unacked_consumers.pop(tag)
                 var msg = self._unacked.pop(tag)
-                self._inbox.append(msg^)
+                self._requeue_inbox.append(msg^)
                 # Do not increment i: the next tag shifted into this index.
             else:
                 i += 1
@@ -684,7 +742,12 @@ struct Queue:
 
     def depth(ref self) -> Int:
         """Number of pending messages (not including unacked)."""
-        return len(self._inbox) + len(self._outbox)
+        return (
+            len(self._inbox)
+            + len(self._outbox)
+            + len(self._requeue_inbox)
+            + len(self._requeue_outbox)
+        )
 
     def unacked_count(ref self) -> Int:
         """Number of messages awaiting acknowledgement."""
