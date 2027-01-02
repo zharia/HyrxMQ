@@ -760,3 +760,18 @@ The current inventories have no unclassified method or field rows, but dispositi
 The requirements matrix currently contains 48 domain-level rows: 36 `EXISTS_NOT_AMQP_VERIFIED`, 9 `IMPLEMENTED_SUBSET`, 2 `PROFILE_DECISION` and 1 `EXCLUDED`. The 36 unverified rows are the outstanding M6 work. The existing RabbitMQ differential suite qualifies a selected routing/message/delivery subset; it does not discharge every one of those 36 obligations.
 
 **M6 remains PARTIAL.** No claim of complete normative conformance is made merely because the source inventory is complete or CI's existing selected tests pass.
+
+
+### 2027-01-02 — embedded and WSS performance instrumentation
+
+Added reproducible performance probes for the two execution modes:
+- `src/hyrx_wasm/tests/amqp_performance.mjs` measures 10,000 embedded WASM publish/deliver/ack operations with a 256-byte body after warm-up. It reports operations/second, batch p50/p95 latency, WASM linear-memory size/delta and Node heap/RSS deltas.
+- `src/hyrx_wasm/tests/wss_broker_integration.mjs` measures 100 sequential live-WSS publish/get/ack round trips with a 256-byte body. It reports throughput, batch p50/p95 latency and Node heap/RSS deltas.
+- `.github/workflows/hyrx-ci.yml` runs the embedded probe; the existing live WSS integration step runs the remote probe and retains its output in the job log.
+
+Commits:
+- `cd55e8da5439dd54d3f4bfc02fdc6878f8acf1e9` — embedded WASM probe
+- `c4965cd843bd1b879a400e65a58920edcb0c8a68` — live WSS probe
+- `7521d4b4f12018bf896cf84994064ad4c996944c` — CI integration
+
+The exact-head fast CI run [1107](https://github.com/zharia/HyrxMQ/actions/runs/53227075331) is pending. No performance figures or regression budgets are claimed until that run emits measurements. M8 remains open for measured baseline review and owner-approved budgets.
