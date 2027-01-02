@@ -84,6 +84,7 @@ jobs:
 
       - name: Run paired HyrxMQ and RabbitMQ broker matrix
         env:
+          BENCH_PY: /tmp/amqp-venv/bin/python
           BENCH_MAX_CELL_SECONDS: "30"
           BENCH_PAYLOADS: "64,256,1024,4096,16384,65536"
           BENCH_CELLS: "rabbit-tcp,hyrx-tcp-docker,hyrx-tcp-native,hyrx-uds"
@@ -102,11 +103,6 @@ jobs:
           python3 -m venv /tmp/amqp-venv
           /tmp/amqp-venv/bin/pip install --disable-pip-version-check 'pika==1.4.4'
           pixi run bench-fair 2>&1 | tee artifacts/performance/hyrxmq-rabbitmq-matrix.log
-        env:
-          BENCH_PY: /tmp/amqp-venv/bin/python
-          BENCH_MAX_CELL_SECONDS: "30"
-          BENCH_PAYLOADS: "64,256,1024,4096,16384,65536"
-          BENCH_CELLS: "rabbit-tcp,hyrx-tcp-docker,hyrx-tcp-native,hyrx-uds"
 
       - name: Run full HyrxMQ broker certification and one-hour soak
         env:

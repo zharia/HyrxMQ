@@ -13,7 +13,6 @@ assert.equal(await engine.init(1024, 'hyrx-wasm-performance-matrix'), true);
 const initMs = performance.now() - initStart;
 const connection = new AMQPEmbeddedConnection(engine);
 const channel = connection.createChannel();
-const encoder = new TextEncoder();
 
 function percentile(sorted, p) {
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))];
@@ -163,7 +162,7 @@ try {
       assert.equal(channel.cancel(item.consumerTag), true);
       assert.equal(channel.deleteQueue(item.queue).messageCount, 0);
     }
-    assert.equal(channel.deleteExchange(exchange).exchange, exchange);
+    assert.equal(channel.deleteExchange(exchange), true);
   }
 
   emit({
