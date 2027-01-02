@@ -113,7 +113,7 @@ try {
       wasmLinearMemoryDeltaBytes: after.wasmLinearMemoryBytes - before.wasmLinearMemoryBytes
     });
     assert.equal(exports.hyrx_unregister_consumer(consumer), 1);
-    assert.equal(engine.deleteQueue(queue), 1);
+    assert.equal(engine.deleteQueue(queue), 0);\n    assert.equal(engine.hasQueue(queue), 0);
     exports.hyrx_free(payloadPointer);
     exports.hyrx_free(routingPointer);
     exports.hyrx_free(queuePointer);
