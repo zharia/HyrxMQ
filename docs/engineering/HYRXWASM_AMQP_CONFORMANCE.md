@@ -58,7 +58,7 @@ The recorded source-head qualification is:
 - Live Node and Chromium clients completed AMQP 0-9-1 connect/channel/declare/publish/get/ack/delete/close over TLS WSS on that source head.
 - Restart/reconnect, multi-client AMQP interoperability and Kubernetes lifecycle qualification also passed on that head.
 
-A further browser-live-WSS tranche was committed as `5b935d838be9d0d0f82991d9f998f8a870e2db25`. It extends the Chromium test to cover QoS, asynchronous Basic.Deliver, reject/requeue, redelivery, acknowledgement and consumer cancellation. **That newer commit has no recorded CI result yet and is not counted as passed.**
+Further browser-live-WSS tests now cover publisher confirms, mandatory Basic.Return, QoS, asynchronous Basic.Deliver, reject/requeue, redelivery, acknowledgement and consumer cancellation. The TLS probe also verifies a strict Origin allowlist's accept/reject behaviour. Separate embedded-WASM and live-WSS performance probes report throughput, batch p50/p95 and memory deltas. Exact-head fast CI [run #1109](https://github.com/zharia/HyrxMQ/actions/runs/53227232817) is running; the expanded RabbitMQ differential suite [run #3](https://github.com/zharia/HyrxMQ/actions/runs/53227380574) is queued. Neither is counted as passed yet.
 
 ## 6. Remaining closure gates
 
