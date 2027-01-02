@@ -79,6 +79,7 @@ test('predeclared AMQP exchanges cannot be deleted', () => {
     assert.throws(() => channel.deleteExchange(name), error =>
       error.replyCode === 403 && error.classId === 40 && error.methodId === 20
     );
+    assert.equal(channel.closed, true, 'channel-scoped access refusal closes only the offending channel');
     assert.equal(engine.hasExchange(name), true, `${name || '(default)'} remains present`);
   }
   connection.close();
