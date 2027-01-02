@@ -8,7 +8,10 @@ HyrxMQ broker.
 
 **Release shape:** a single broker instance, deployed and supervised by
 Kubernetes (or an equivalent service manager), with explicitly configured
-listeners, security, resource limits and lifecycle policy. Broker state is volatile. Kubernetes provides placement and process orchestration; restarting a broker creates empty volatile broker state and does not provide replication or high availability.
+listeners, security, resource limits and lifecycle policy. Persistence is
+disabled by default but can be enabled with `file` or `rust-wal` and a
+persistent volume. Kubernetes provides placement and process orchestration;
+restarting a broker does not provide replication or high availability.
 
 **Authority:** this document defines production-release sequencing and gates.
 The [v0.0.5 roadmap](../program-increments/v0.0.5/ROADMAP.md) remains the
@@ -29,8 +32,9 @@ its exit evidence must be recorded and reviewed.
 5. **Bound the product.** The first production release is a standalone broker.
    Clustering, consensus, cross-node replication and distributed failover are
    not prerequisites.
-6. **Respect the volatile-state boundary.** Do not add storage, WAL, checkpoint,
-   backup, restore or broker-state migration requirements to this product.
+6. **Respect the storage-mode boundary.** Treat `disabled`/`memory` as volatile;
+   qualify file/WAL append, sync, checkpoint, recovery and volume failure
+   semantics before making durability claims.
 
 ## 2. Production release gates
 
@@ -50,14 +54,15 @@ not itself approve the production profile or publish a release image.
 runtime, with which ports, security policy and operational limits.
 
 - [ ] Approve the bounded first-release profile: one Linux x86_64 broker,
-  one process/replica, AMQP TCP as the mandatory transport, volatile in-memory
-  state, and no clustering or in-process admin HTTP promise.
+  one process/replica, AMQP TCP as the mandatory transport, persistence
+  disabled by default with opt-in file/WAL modes, and no clustering or
+  in-process admin HTTP promise.
 - [x] Requalify the production container, Service, probes and harness on AMQP
   port 5672; the developer host mapping remains 5673:5672 solely to avoid local
   RabbitMQ port conflicts (DP-01). Verified in Kubernetes matrix [run #76](https://github.com/zharia/HyrxMQ/actions/runs/53200557257).
 - [x] Pass kind lifecycle requalification with TCP socket probes against the
   AMQP listener in Kubernetes 1.36.8, 1.37.0 and 1.38.0 ([run #76](https://github.com/zharia/HyrxMQ/actions/runs/53200557257)). Semantic health remains a PR3 limitation.
-- [x] PVC/storage requirements excluded by product scope; no durable backend or persistent volume is required (DP-03/DP-05 superseded).
+- [ ] Qualify the optional PVC-backed `file`/`rust-wal` profile, including UID/GID 10001 write access and restart recovery. The default `disabled` profile remains PVC-free (DP-03/DP-05).
 - [x] Pass process-level CI proving production boot rejects missing credentials
   and the built-in `admin/password` credential (DP-04); reverified in
   [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600).
@@ -85,9 +90,9 @@ runtime identity; deployment profile; security boot policy; workload envelope;
 and signed scope/known-gaps record. No ambiguous security or availability
 claims.
 
-### PR1 — Persistence and durability (excluded)
+### PR1 — Persistence and durability (reactivated)
 
-**Disposition: NOT IN PRODUCT SCOPE; no work is required.** This gate is retired, not pending or incomplete. All historical WAL, disk-failure, fsync, durable-acknowledgement, restart-recovery and storage-backend acceptance criteria are excluded. Their code and test evidence remain historical artefacts only. Do not schedule or report them as HyrxMQ deliverables.
+**Disposition: OPEN.** HyrxMQ supports `disabled`, `memory`, `file` and `rust-wal` modes. The default profile is volatile, but the persistent backends are product capabilities and must pass exact-head journal, crash-recovery, checkpoint, disk-failure and persistent-volume qualification. Historical evidence is not a substitute for current runtime-path tests.
 
 ### PR2 — Security and isolation
 
