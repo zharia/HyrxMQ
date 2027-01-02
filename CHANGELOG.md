@@ -189,7 +189,7 @@ The fixture now writes both required 16-bit fields, and the bounded-dose asserti
 
 - Added separate embedded-WASM and live-WSS AMQP performance probes. CI records throughput, batch p50/p95 latency, WASM linear memory and host heap/RSS deltas; the first baseline run is pending and no unmeasured budget is claimed.
 
-- Expanded the independent RabbitMQ differential harness with headers x-match=any, default-exchange routing, all 14 Basic content properties, mandatory returns and queue purge. The expanded differential run #3 is queued; its result will determine which matrix rows can be promoted from EXISTS_NOT_AMQP_VERIFIED.
+- Expanded the independent RabbitMQ differential harness with headers x-match=any, default-exchange routing, 13 active Basic content properties plus the reserved empty field, mandatory returns and queue purge. The expanded differential run #3 is queued; its result will determine which matrix rows can be promoted from EXISTS_NOT_AMQP_VERIFIED.
 
 - Corrected publisher-confirm wire semantics: publisher confirmations use Basic.Ack (60,80) / Basic.Nack (60,120); Confirm class 85 contains only Select/Select-Ok. The remote client now dispatches the Basic methods correctly. Added protocol wire-frame tests.
 
