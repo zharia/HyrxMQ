@@ -55,7 +55,7 @@ Establish a reproducible, multi-dimensional performance profile for HyrxWASM and
 | 1 | Scope and comparison contract | Workload layers and comparability contract documented | Complete |
 | 2 | HyrxWASM embedded matrix | Actual-WASM raw ABI + AMQP facade for five payload sizes and fan-out 1/4/16/64; exact-head artifact retained | Complete |
 | 3 | HyrxMQ native matrix | Native direct benchmark plus TCP/UDS transport matrix captured | Complete |
-| 4 | Broker matrix | Five cells explicitly OK; five repetitions for each payload; all bodies verified; fair-pair R and confidence interval reported | Complete; historical cross-host baseline delta is inconclusive |
+| 4 | Broker matrix | Five cells explicitly OK; five repetitions for each payload; all bodies verified; fair-pair R and confidence interval reported | Complete; run #30's cross-host historical source delta is inconclusive; corrected same-runner source comparison pending |
 | 5 | Resource profile | WASM memory, module size/init, process RSS and one-hour broker resource samples retained | Complete |
 | 6 | WSS profile | Live TLS/WSS client, trust/hostname rejection, Origin checks and Chromium round trip; 8/8 checks | Complete |
 | 7 | Certification and soak | Earlier plaintext certification 8/8 thresholds and 3,600-second soak passed. AMQP/TCP TLS passed 10/10 checks in run #39 (9.82% overhead; ratio 0.9018). A fresh 3,600-second soak on the later fast-path revision remains required. | Partial — TLS accepted; fresh soak pending |

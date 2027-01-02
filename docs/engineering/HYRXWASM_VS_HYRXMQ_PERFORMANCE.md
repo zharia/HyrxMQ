@@ -158,7 +158,7 @@ The historical regression comparison printed `R 1.442 -> 1.020`, but the compara
 - Plaintext broker certification: **PASS**. Throughput was 11,743.9 msg/s at 1 KiB, 6,771.1 msg/s at 64 KiB and 722.6 msg/s at 1 MiB. Corresponding p99 latencies were 0.1258 ms, 0.1890 ms and 1.6198 ms. Memory probe measured 160 bytes/message.
 - One-hour broker soak: **PASS**, 3,600 seconds, 721 samples, 360,000 operations at 100 operations/s, 1 KiB payload, zero errors, broker alive at end. RSS remained 176,000 KiB (0.0% growth); file descriptors 8 at start/end (maximum 9); p99 changed from 0.2263 ms in the first half to 0.2251 ms in the second (-0.56%).
 - Live TLS/WSS: **8/8 PASS**. The HyrxWASM client completed 100 publish/get/ack round trips at 3,535 ops/s (256 B; p50 0.291 ms, p95 0.359 ms). Certificate trust/hostname rejection, TLS 1.3 upgrade and Origin allowlist checks passed; Chromium also completed the live WSS round trip.
-- **Outstanding TLS qualification:** the separate AMQP-over-TLS/TCP broker process exited with `rc=1`, so the certification harness skipped the TLS-overhead comparison. The WSS TLS results above are a different listener/configuration and do not substitute for that missing AMQP/TCP measurement.
+- AMQP/TCP TLS overhead was subsequently measured in [run #39](https://github.com/zharia/HyrxMQ/actions/runs/53273903310): **10/10 PASS**, 1 KiB plaintext 10,790 msg/s, TLS 9,730 msg/s, 9.82% overhead and throughput ratio 0.9018. The test selected server-authenticated TLS only for the disposable benchmark process; the production mTLS default remains unchanged. This is separate evidence from the 8/8 WSS checks.
 
 ### Exact-head CI disposition
 
@@ -171,9 +171,9 @@ On the measured source SHA, all workflow runs completed successfully:
 
 ### Remaining work
 
-1. Diagnose why the standalone AMQP/TCP TLS broker process exits with `rc=1`, then rerun and record the TLS throughput overhead. WSS TLS qualification has passed but is not a substitute.
-2. Capture a historical fair-broker baseline on the same host signature as a future run, then rerun `compare.py` to obtain a meaningful regression delta.
-3. Further reduce the remaining 1.5–2.6× AMQP-facade/raw-ABI throughput gap; the current numbers quantify, but do not eliminate, that overhead.
+1. Complete a fresh 3,600-second soak on the later default-exchange fast-path source. The earlier run #30 soak passed on its own source revision; run #39 passed TLS certification but was superseded during its soak.
+2. Complete and review the corrected same-runner pre-optimisation comparison. Run #39's attempt used a baseline whose Docker TCP cell failed with `channel_max exceeded`, so its aggregate result remains INCONCLUSIVE.
+3. Re-measure the current HyrxWASM AMQP facade after the guarded publish fast path before prioritising further facade optimisation. The 1.52–2.60× gap is the preceding source's measurement and must not be presented as the post-change result.
 
 
 
