@@ -8,7 +8,7 @@ The architecture deliberately separates Hyrx Core, embedded APIs, transports, pr
 
 **Project site:** [HyrxMQ](https://hyrxmq.bytemoney.co.za/) · **Technical documentation:** [GitHub Pages](https://zharia.github.io/HyrxMQ/). Hyrx Core must not depend on HyrxMQ, AMQP, SCR, or any application-specific simulation.
 
-Normative product scope: [docs/PROJECT_MANDATE.md](docs/PROJECT_MANDATE.md). HyrxMQ is a complete broker with selectable persistence (`disabled`, `memory`, `file`, `rust-wal`); persistence can be disabled explicitly. HyrxWASM embedded execution remains in-memory-only. Repository extraction provenance: [TRANSFER_PROVENANCE.md](TRANSFER_PROVENANCE.md).
+Normative product scope: [docs/PROJECT_MANDATE.md](docs/PROJECT_MANDATE.md). Completion path and measurable acceptance gates: [HyrxMQ completion specification](docs/engineering/HYRXMQ_COMPLETION_SPEC_2027-01.md). HyrxMQ is a complete broker with selectable persistence (`disabled`, `memory`, `file`, `rust-wal`); persistence can be disabled explicitly. HyrxWASM embedded execution remains in-memory-only. Repository extraction provenance: [TRANSFER_PROVENANCE.md](TRANSFER_PROVENANCE.md).
 
 ## Why Hyrx is innovative
 
