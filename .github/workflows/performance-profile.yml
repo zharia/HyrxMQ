@@ -60,27 +60,34 @@ jobs:
         run: |
           set -o pipefail
           make -C src/hyrx_wasm clean wasm
-          node --expose-gc src/hyrx_wasm/tests/performance_matrix.mjs | tee artifacts/performance/hyrxwasm-embedded.jsonl
+          /usr/bin/time -v node --expose-gc src/hyrx_wasm/tests/performance_matrix.mjs 2>&1 | tee artifacts/performance/hyrxwasm-embedded.log
 
       - name: Run HyrxMQ native in-process steady-state benchmark
         run: |
           set -o pipefail
-          pixi run bench-direct 2>&1 | tee artifacts/performance/hyrxmq-direct.log
+          /usr/bin/time -v pixi run bench-direct 2>&1 | tee artifacts/performance/hyrxmq-direct.log
 
       - name: Run HyrxMQ transport overhead matrix
         run: |
           set -o pipefail
-          pixi run bench-transport 2>&1 | tee artifacts/performance/hyrxmq-transport.log
+          /usr/bin/time -v pixi run bench-transport 2>&1 | tee artifacts/performance/hyrxmq-transport.log
 
       - name: Run HyrxMQ fan-out copy investigation
         run: |
           set -o pipefail
-          pixi run bench-fanout 2>&1 | tee artifacts/performance/hyrxmq-fanout.log
+          /usr/bin/time -v pixi run bench-fanout 2>&1 | tee artifacts/performance/hyrxmq-fanout.log
 
       - name: Run HyrxMQ phase profiling probe
         run: |
           set -o pipefail
-          pixi run bench-profile 2>&1 | tee artifacts/performance/hyrxmq-profiling.log
+          /usr/bin/time -v pixi run bench-profile 2>&1 | tee artifacts/performance/hyrxmq-profiling.log
+
+      - name: Run HyrxMQ persistence FFI A/B benchmark
+        env:
+          HYRXMQ_PERSISTENCE_BENCH_OUT: artifacts/performance/hyrxmq-persistence-ab.md
+        run: |
+          set -o pipefail
+          /usr/bin/time -v pixi run persistence-ffi-benchmark-capture 2>&1 | tee artifacts/performance/hyrxmq-persistence-ab.log
 
       - name: Run paired HyrxMQ and RabbitMQ broker matrix
         env:
@@ -102,19 +109,19 @@ jobs:
           test "$ready" -eq 1
           python3 -m venv /tmp/amqp-venv
           /tmp/amqp-venv/bin/pip install --disable-pip-version-check 'pika==1.4.4'
-          pixi run bench-fair 2>&1 | tee artifacts/performance/hyrxmq-rabbitmq-matrix.log
+          /usr/bin/time -v pixi run bench-fair 2>&1 | tee artifacts/performance/hyrxmq-rabbitmq-matrix.log
 
       - name: Run full HyrxMQ broker certification and one-hour soak
         env:
           SOAK_DURATION: "3600"
         run: |
           set -o pipefail
-          bash benchmarks/certification/run_certification.sh 2>&1 | tee artifacts/performance/hyrxmq-certification-soak.log
+          /usr/bin/time -v bash benchmarks/certification/run_certification.sh 2>&1 | tee artifacts/performance/hyrxmq-certification-soak.log
 
       - name: Run live WSS transport and HyrxWASM remote-client probe
         run: |
           set -o pipefail
-          pixi run python scripts/interop/wss_tls_probe.py 2>&1 | tee artifacts/performance/hyrxwasm-wss.log
+          /usr/bin/time -v pixi run python scripts/interop/wss_tls_probe.py 2>&1 | tee artifacts/performance/hyrxwasm-wss.log
 
       - name: Upload raw measurements and environment
         if: always()
