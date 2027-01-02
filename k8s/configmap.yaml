@@ -9,7 +9,7 @@ data:
   HYRXMQ_HOST: "0.0.0.0"
   HYRXMQ_PORT: "5672"
   HYRXMQ_STORAGE_MODE: "disabled"
-  HYRXMQ_STORAGE_PATH: "/var/lib/hyrxmq"
+  HYRXMQ_STORAGE_PATH: "/var/lib/hyrxmq/broker.wal"
   HYRXMQ_REQUIRE_EXPLICIT_AUTH: "true"
   HYRXMQ_NODE_NAME: "hyrxmq@localhost"
   HYRXMQ_HEARTBEAT_SECS: "60"
