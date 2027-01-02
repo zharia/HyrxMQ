@@ -117,6 +117,9 @@ jobs:
       - name: Qualify WAL prefix reclamation process-crash boundaries
         run: bash scripts/checkpoint_reclaim_crash_harness.sh
 
+      - name: Qualify 100 checkpoint, WAL reclamation and reopen cycles
+        run: bash scripts/checkpoint_cycle_soak_harness.sh
+
       - name: Qualify persistent ACK, requeue, redelivery and forced-restart recovery
         run: bash scripts/persistence_delivery_recovery_harness.sh
 
