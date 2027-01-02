@@ -190,15 +190,10 @@ def test_storage_modes_are_supported_and_validated() raises:
         rejected = True
     check(rejected, "file mode requires a storage path")
 
-    var memory_path = HyrxMQConfig()
-    memory_path.storage_mode = "memory"
-    memory_path.storage_path = "build/unused"
-    var memory_path_rejected = False
-    try:
-        memory_path.validate()
-    except:
-        memory_path_rejected = True
-    check(memory_path_rejected, "memory mode rejects an unused filesystem path")
+    var disabled_override = HyrxMQConfig()
+    disabled_override.storage_path = "build/configured-but-disabled"
+    disabled_override.validate()
+    check(disabled_override.storage_mode == "disabled", "disabled mode ignores a dormant storage path")
 
 
 def main() raises:
