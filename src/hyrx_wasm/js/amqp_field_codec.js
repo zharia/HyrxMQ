@@ -72,7 +72,7 @@ function encodeValue(w, item) {
       const body = new Writer(); for (const entry of v) encodeValue(body, entry);
       w.longstr(body.result()); break;
     }
-    case 'table': w.longstr(encodeFieldTable(v)); break;
+    case 'table': w.push(encodeFieldTable(v)); break;
     default: throw new TypeError(`Unsupported AMQP field type ${item.type}`);
   }
 }
@@ -104,7 +104,7 @@ function decodeValue(r, code) {
       while (sub.remaining) values.push(decodeValue(sub, String.fromCharCode(sub.u8())));
       return field('array', values);
     }
-    case 'F': return field('table', decodeFieldTable(r.longstr()));
+    case 'F': return field('table', decodeFieldTableFromReader(r));
     default: throw new TypeError(`Unknown AMQP field type code: ${code}`);
   }
 }
@@ -122,12 +122,7 @@ export function encodeFieldTable(table) {
   return out.result();
 }
 
-/** Decode an AMQP 0-9-1 field table including and validating its length prefix. */
-export function decodeFieldTable(input) {
-  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-  const outer = new Reader(bytes);
-  const body = outer.subreader(outer.u32());
-  if (outer.remaining) throw new TypeError('Trailing bytes after AMQP field table');
+function decodeFieldTableBody(body) {
   const entries = new Map();
   while (body.remaining) {
     const key = body.shortstr();
@@ -137,6 +132,19 @@ export function decodeFieldTable(input) {
     entries.set(key, decodeValue(body, code));
   }
   return fieldTable(entries);
+}
+
+function decodeFieldTableFromReader(reader) {
+  return decodeFieldTableBody(reader.subreader(reader.u32()));
+}
+
+/** Decode an AMQP 0-9-1 field table including and validating its length prefix. */
+export function decodeFieldTable(input) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const outer = new Reader(bytes);
+  const table = decodeFieldTableFromReader(outer);
+  if (outer.remaining) throw new TypeError('Trailing bytes after AMQP field table');
+  return table;
 }
 
 /** Encode an AMQP field array (uint32 byte length followed by typed values). */
