@@ -32,6 +32,7 @@ on:
       - "scripts/checkpoint_reclaim_crash_harness.sh"
       - "scripts/checkpoint_cycle_soak_harness.sh"
       - "scripts/directory_sync_failure_harness.sh"
+      - "scripts/storage_startup_failure_harness.sh"
       - "scripts/directory_sync_failure_inject.c"
       - "rust/hyrxmq-persistence-ffi/src/bin/directory_sync_failure.rs"
       - "rust/hyrxmq-persistence-ffi/src/bin/checkpoint_cycle_soak.rs"
