@@ -363,6 +363,7 @@ try {
   }
 
 
+  // Final channel-isolation vector: same-connection channels must not share tags.
   // Fresh channels on the same connections must maintain independent delivery
   // tag sequences, as AMQP delivery tags are channel-scoped.
   {
