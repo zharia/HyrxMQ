@@ -14,8 +14,9 @@ a statement that the current manifests already implement it.
 The first production release is one independent HyrxMQ broker process:
 
 - AMQP 0-9-1 over TCP is the sole mandatory client transport.
-- One broker process owns its volatile queues, exchanges, consumers and message state.
-- Kubernetes may schedule and restart that process. A restarted process begins with empty broker state; Kubernetes does not provide broker replication, transparent failover or shared queue state.
+- One broker process owns its queues, exchanges, consumers and message state under the explicitly selected storage mode (`disabled`, `memory`, `file` or `rust-wal`).
+- The default `disabled` profile is volatile and restarts empty. `memory` is also volatile. `file` and `rust-wal` recover journaled state from an explicitly mounted persistent volume.
+- Kubernetes may schedule and restart that process; it does not provide broker replication, transparent failover or shared queue state.
 - Broker clustering, cross-node replication, consensus and horizontal
   sharding are excluded.
 - WSS, UDS and admin HTTP are not part of the first production profile unless
@@ -49,7 +50,7 @@ has been selected as 1.36–1.38 and the tested patches 1.36.8, 1.37.0 and
 1.38.0 passed the kind lifecycle matrix in
 [run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624).
 Owner approval of that support statement remains required before PR0 closes.
-No storage-driver/filesystem matrix is required.
+A storage-driver/filesystem matrix is required before approving any production profile that enables `file` or `rust-wal`; the default `disabled` profile requires no PVC.
 
 ## 3. Network and listener contract
 
@@ -153,8 +154,8 @@ probe or scrape endpoint that the production binary does not serve.
 | DP-02 | Initial Kubernetes probes assumed HTTP 8080 although admin HTTP cannot run concurrently | Manifests and kind harness use TCP probes on AMQP 5672; rollout, readiness, resources and bounded pod termination passed in [kind run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624) | Closed (three-version qualification) |
 | DP-03 | The default Kubernetes profile had no durable storage | Persistence remains disabled by default; operators selecting `file` or `rust-wal` must supply a persistent volume and recovery qualification | Default volatile profile retained; durable profile requires operator configuration |
 | DP-04 | The broker retains a development default unless explicitly overridden | Docker image enables explicit-auth mode; process-level regression rejects missing credentials and built-in `admin/password`; reverified in [fast CI #657](https://github.com/zharia/HyrxMQ/actions/runs/53183536600). The checked-in Secret remains qualification-only | Closed (implementation/test); operator secret procedure remains PR2 |
-| DP-05 | Docker/Kubernetes storage-mode mismatch | Align the selected `HYRXMQ_STORAGE_MODE`, `HYRXMQ_STORAGE_PATH` and mounted volume; the checked-in manifest defaults to `disabled` | Configuration/documentation corrected; exact-head qualification pending |
-| DP-06 | Runtime persistence modes were incorrectly disabled | TCP, UDS and WSS now resolve `disabled`, `memory`, `file` and `rust-wal`; startup logs expose the effective mode. Config and recovery qualification is being restored on `main`. | Implementation committed; validation pending |
+| DP-05 | Docker/Kubernetes storage-mode mismatch | Align the selected `HYRXMQ_STORAGE_MODE`, `HYRXMQ_STORAGE_PATH` and mounted volume; the checked-in manifest defaults to `disabled` | Corrected and exact-head qualified in Hyrx qualification #31 and interop #31 |
+| DP-06 | Runtime persistence modes were incorrectly disabled | TCP, UDS and WSS now resolve `disabled`, `memory`, `file` and `rust-wal`; startup logs expose the effective mode. Config and recovery qualification is being restored on `main`. | Implemented; four-mode startup/configuration, restart recovery and injected failure paths passed exact-head qualification #31 |
 | DP-07 | Kubernetes previously used mutable `:latest` | Manifest template is a placeholder; `scripts/render_k8s_release.sh` rejects tags and requires `registry/name@sha256:<64 hex>`. Renderer and digest enforcement passed in kind [run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624); a real published application digest and source attestation remain PR6 | Implemented; release provenance open |
 | DP-08 | Kubernetes resource memory ceiling equals the 512Mi cgroup limit | Establish broker headroom from measured runtime overhead | PR0 / PR5 |
 | DP-09 | Supported Kubernetes versions were unspecified | Bounded policy targets minors 1.36, 1.37 and 1.38; exact tested patch releases 1.36.8, 1.37.0 and 1.38.0 all passed the kind lifecycle and security-scan matrix in [run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624). No older/EOL minor is in the support claim | Closed (qualification); final support-policy approval remains PR0 |
@@ -184,10 +185,11 @@ manifests.
 - [ ] Approve and version the final release contract and workload envelope.
 
 **PR0 status: OPEN — technical exit artefacts now largely complete.** The
-single-node volatile AMQP TCP baseline on 5672, production authentication
-guard, immutable-digest renderer, digest-pinned base image, severity-ranked
-known-gaps register and Kubernetes 1.36/1.37/1.38 matrix are implemented and
-qualified in [run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624).
+single-node AMQP TCP baseline on 5672, selectable persistence modes, production
+authentication guard, immutable-digest renderer, digest-pinned base image,
+severity-ranked known-gaps register and Kubernetes 1.36/1.37/1.38 matrix are
+implemented and qualified. Persistence recovery is exact-head qualified in
+[Hyrx qualification #31](https://github.com/zharia/HyrxMQ/actions/runs/53297306295); production-volume qualification remains open.
 The remaining PR0 blockers are owner approval of the final support/contract
 wording and PR5 production workload/capacity targets. The actual application
 image digest and signed provenance belong to PR6.
