@@ -855,3 +855,13 @@ This entry supersedes the prior statement that fast CI #1151 was still pending.
 - The current source includes the credentials correction. No green exact-head fast-CI result has yet been observed for the current main head. The next stable run must be allowed to complete without further commits/cancellation before M8 can close.
 
 **Current PI disposition: OPEN — release qualification only.** M0–M6 remain complete for the declared profile; M7 live integration and WSS repeat performance evidence remain recorded. M8 is not complete until a stable exact-head full CI run, embedded performance repeat and final handover are evidenced.
+
+### 2027-01-02 — fast CI #1163 root-cause correction
+
+Fast CI #1163 (run [53231576776](https://github.com/zharia/HyrxMQ/actions/runs/53231576776)) on `b148a3a16ae93a9bffd6a323d4f418432bbececc` passed browser compatibility, broker image and Build/Router regression. In the native/module job, native regression, ASan/UBSan, six fuzz campaigns, WASM build, package dry-run/content checks and JS syntax checks passed. The semantic-model suite failed on one test because the fixture called nonexistent `client.createChannel()` at line 599; the client API is `client.openChannel(channelId)`.
+
+Corrected the test to `client.openChannel(1)` and committed [074a8f33](https://github.com/zharia/HyrxMQ/commit/074a8f33dac009d5e0cc8079d9a19179dde3a11e). This changes test code only; it does not alter production behaviour. The fix is not yet validated: no Actions run is associated with this commit. The available GitHub controls do not expose workflow dispatch, and a commit created through the repository contents connector did not trigger push CI. Owner action required: dispatch `Hyrx fast CI` on `main` at `074a8f33` and inspect the complete result.
+
+Multi-client interoperability (#580, run [53231576782](https://github.com/zharia/HyrxMQ/actions/runs/53231576782)), restart/reconnect and Kubernetes lifecycle workflows passed on parent `b148a3a`; the only delta in `074a8f33` is the test API correction. Embedded performance, actual-WASM, extended soak and memory-exhaustion steps were skipped in #1163 because the semantic test failed first. They must execute on the corrected head.
+
+**Current PI disposition: OPEN — one test correction committed, final execution/qualification pending.** Do not claim M8 complete until the corrected exact-head fast CI is green and the embedded performance/soak evidence is retained.
