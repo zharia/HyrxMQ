@@ -345,3 +345,11 @@ The public ABI was version 1.5 with 41 exports at the discard tranche; ABI 1.6 n
 ## ABI 1.6 — atomic multi-queue routing
 
 ABI 1.6 adds `hyrx_publish_to_queues_with_envelope`. The engine resolves and deduplicates all destination queues, preflights queue capacity, clones the full message envelope for every destination, and only then mutates queue state. The embedded headers exchange uses this primitive, preventing partial delivery when a later matching queue is missing, full or cannot allocate. Native, raw-ABI and actual-WASM smoke tests cover successful routing and rollback. Full CI and exhaustive allocation/duplicate-destination qualification remain pending.
+
+
+
+## Final full-CI qualification — ABI 1.6 and AMQP profile
+
+Fast CI #1166 passed all four jobs on `febb2e31c661cba3d488f11070cb18e7ece8ae23`. The native/module job passed native regression, ASan/UBSan, six seeded fuzz campaigns, canonical semantic tests, actual-WASM API smoke, 250,000-cycle soak and bounded 16 MiB memory exhaustion/recovery. The package dry-run/content check and browser compatibility job passed. This supersedes earlier pending-CI statements for the accumulated ABI 1.6 and HyrxWASM AMQP changes.
+
+This full-CI result does not remove the documented finite-model boundaries, trusted-host raw-pointer boundary or separate production deployment approval requirements.
