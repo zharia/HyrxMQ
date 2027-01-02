@@ -116,11 +116,15 @@ The raw ABI is trusted-host-only. The supported application boundary is the
 JavaScript facade. The embedded engine remains single-threaded and per-instance;
 shared-memory WASM and cross-instance synchronisation are not part of ABI 1.x.
 
-### Browser management surface — `src/hyrxmq_web/`
+### Browser management application — `src/hyrxmq_web/`
 
-- `hyrxmq_web.mojo` embeds a real broker instance and serves the same-origin
-  read-only management API (`/health`, `/ready`, `/stats`, `/queues`,
-  `/exchanges`) as well as the generated frontend bundle.
+`hyrxmq-web` is an optional companion executable, not an HTTP feature of the
+standalone `hyrxmq-listen` process. Its `hyrxmq_web.mojo` entry point creates
+its own `HyrxMQBroker`, starts an AMQP listener, and binds a separate
+`HYRXMQ_WEB_PORT` HTTP service. The service exposes the read-only routes
+`GET /health`, `GET /ready`, `GET /stats`, `GET /queues` and
+`GET /exchanges`; it does not expose a Prometheus `/metrics` endpoint.
+
 - `frontend/src/main.tsx` mounts the React application;
   `App.tsx` owns the theme/shell; `Dashboard.tsx` contains the five
   observational views; `api.ts` defines typed API responses and polling;
