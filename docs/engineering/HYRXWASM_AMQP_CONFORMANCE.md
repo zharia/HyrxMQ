@@ -65,3 +65,15 @@ Fast CI #1163 (run [53231576776](https://github.com/zharia/HyrxMQ/actions/runs/5
 This is a test-harness API mismatch, not a demonstrated production AMQP defect. The corrected test has not yet been executed by GitHub Actions: no workflow run is associated with `074a8f33` in the current run listing. Trigger `Hyrx fast CI` manually on that exact main revision before treating the test correction, embedded performance repeat or full release qualification as passed. Multi-client interoperability, restart/reconnect and Kubernetes lifecycle workflows passed on parent `b148a3a`; the correction changes only a test call.
 
 The previously documented credential/localhost setup corrections remain in place. Do not treat the #1163 failure as a credentials failure; its actual error was `client.createChannel is not a function`.
+
+## 8. Final exact-source acceptance evidence — 2 January 2027
+
+The Basic.Get-Empty reserved-field regression fixture was corrected to use the public `AMQPWebSocketClient.openChannel(1)` API. The production client and transport were unchanged.
+
+Fast CI passed in full on both the corrected source and its package-documentation successor:
+- [#1164](https://github.com/zharia/HyrxMQ/actions/runs/53233771615), `074a8f33dac009d5e0cc8079d9a19179dde3a11e`: all four jobs successful.
+- [#1165](https://github.com/zharia/HyrxMQ/actions/runs/53233817543), `ae74399666a9ae54a76ba435ab2f6b7b06867503`: all four jobs successful.
+
+The native/module job passed 80/80 canonical semantic tests, native tests, ASan/UBSan, six seeded fuzz campaigns, WASM compilation, npm package dry-run/content validation, actual-WASM smoke, 250,000-cycle soak and bounded memory-exhaustion/recovery. Browser compatibility passed on Chromium, Firefox and WebKit. Build/Router and ephemeral broker-image jobs also passed, including WSS/TLS, authentication, volatile-state reset and heartbeat checks.
+
+The exact-source multi-client interoperability runs #581 (`074a8f33`) and #582 (`ae743996`) passed; Kubernetes lifecycle runs #479 and #480 passed on those same respective commits; restart/reconnect run #470 passed on `ae743996`. The declared Hyrx profile remains the conformance claim; these results do not imply blanket AMQP 0-9-1 broker parity.
