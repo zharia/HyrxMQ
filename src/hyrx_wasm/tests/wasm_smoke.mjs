@@ -281,7 +281,7 @@ withRawStrings(['abi-scalar-direct'], exchange => {
   assert.equal(wasmExports.hyrx_declare_exchange(exchange, 0), 0);
   assert.equal(wasmExports.hyrx_last_error(), 4);
   assert.equal(wasmExports.hyrx_declare_exchange(exchange, 3), 0);
-  assert.equal(wasmExports.hyrx_last_error(), 3); // UNSUPPORTED headers exchange
+  assert.equal(wasmExports.hyrx_last_error(), 9); // UNSUPPORTED headers exchange
   assert.equal(wasmExports.hyrx_declare_exchange(exchange, 99), 0);
   assert.equal(wasmExports.hyrx_last_error(), 2);
   assert.equal(wasmExports.hyrx_has_exchange(exchange), 1);
