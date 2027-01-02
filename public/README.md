@@ -1,13 +1,52 @@
 # HyrxMQ
 
-HyrxMQ is a native Mojo AMQP broker built on Hyrx, a low-cost messaging engine designed for direct, local, and network communication.
+HyrxMQ is the standalone native Mojo broker assembly built on **Hyrx**, a
+messaging engine designed to keep the message operation independent of the
+transport used to reach it.
 
-It is a standalone Linux product. It does not require the simulation project that originally motivated some of its workloads.
+Hyrx provides the in-process message model, queues, exchanges, routing,
+delivery and settlement semantics. Applications can use the embedded engine
+without a broker process or network hop. HyrxMQ composes those semantics into
+a broker service and exposes AMQP 0-9-1 for network interoperability. The
+project is a standalone Linux product; it does not require the simulation
+project that originally motivated some early workloads.
+
+## Architectural boundary
+
+- **Hyrx Core** owns canonical message and delivery semantics.
+- **Embedded API** exposes those semantics in-process.
+- **AMQP 0-9-1** is an external protocol adapter, not the Core's internal
+  message model.
+- **Transport implementations** move bytes over supported transport paths;
+  transport details must not leak into Core.
+- **HyrxMQ** is the broker assembly: configuration, AMQP service, listeners,
+  health/status, logging and shutdown.
+- **HyrxWASM** packages the engine for WebAssembly. Its JavaScript facade is
+  the supported application interface; the raw ABI is a trusted-host boundary.
+
+The current HyrxMQ broker is **in-memory only**. Storage/checkpoint and
+persistence FFI work in the repository is an isolated interface/engineering
+seam, not a claim that the broker provides a durable WAL or restart recovery.
 
 ## Why Hyrx?
 
-Most messaging systems start from network communication. Hyrx starts from the messaging operation itself.
+Most messaging stacks begin at the network. Hyrx begins with the messaging
+operation itself. A local message can therefore use a direct in-process route
+without paying for socket, framing and network serialisation costs
+unnecessarily. When interoperability is needed, HyrxMQ adds the AMQP protocol
+and selected transports around the same Core semantics.
 
-That means a local message can use a direct in-process path without paying for serialization, sockets, or network framing unnecessarily.
+## Technical navigation
 
-When network interoperability is needed, HyrxMQ can expose AMQP 0-9-1.
+- [Repository README and latest measured results](../README.md)
+- [Source component map](../docs/COMPONENTS.md)
+- [Product mandate](../docs/PROJECT_MANDATE.md)
+- [HyrxWASM distribution and interface](../src/hyrx_wasm/README.md)
+- [HyrxMQ vs HyrxWASM performance profile](../docs/engineering/HYRXWASM_VS_HYRXMQ_PERFORMANCE.md)
+- [AMQP broker performance methodology](../benchmarks/perf/README.md)
+- [Broker certification and soak methodology](../benchmarks/certification/README.md)
+
+The current full comparative measurements are recorded against their exact
+source revision and workload. Later optimisation commits are not silently
+attributed those older numbers; use the linked profile and its CI artifact for
+the measured revision and qualification boundaries.
