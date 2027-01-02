@@ -85,13 +85,15 @@ def _resolve_storage_mode(mut cfg: HyrxMQConfig) raises -> Int:
         cfg.storage_checkpoint_records = _int_env_override(
             "HYRXMQ_CHECKPOINT_RECORDS", cfg.storage_checkpoint_records
         )
+    var segment_bytes = getenv("HYRXMQ_WAL_SEGMENT_BYTES", "")
+    if len(segment_bytes.bytes()) > 0 and cfg.storage_mode != "rust-wal":
+        raise "main_listen: HYRXMQ_WAL_SEGMENT_BYTES is only valid with rust-wal storage"
+    if cfg.storage_mode == "rust-wal" and len(segment_bytes.bytes()) > 0:
+        if _int_env_override("HYRXMQ_WAL_SEGMENT_BYTES", 67108864) <= 0:
+            raise "main_listen: HYRXMQ_WAL_SEGMENT_BYTES must be positive"
     if cfg.storage_mode == "disabled":
-        if len(cfg.storage_path.strip().bytes()) != 0:
-            raise "main_listen: HYRXMQ_STORAGE_PATH requires an enabled storage mode"
         return STORAGE_MODE_DISABLED()
     if cfg.storage_mode == "memory":
-        if len(cfg.storage_path.strip().bytes()) != 0:
-            raise "main_listen: HYRXMQ_STORAGE_PATH is not used by memory storage"
         return STORAGE_MODE_MEMORY()
     if cfg.storage_mode == "file":
         if len(cfg.storage_path.strip().bytes()) == 0:
