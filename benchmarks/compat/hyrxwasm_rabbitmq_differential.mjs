@@ -206,7 +206,11 @@ try {
     assert.deepEqual([...embeddedDelivery.body], [...rabbitDelivery.content]);
     for (const key of ['contentType', 'contentEncoding', 'deliveryMode', 'priority', 'correlationId',
       'replyTo', 'expiration', 'messageId', 'timestamp', 'type', 'userId', 'appId', 'clusterId']) {
-      assert.equal(embeddedDelivery.properties[key], rabbitDelivery.properties[key], key);
+      if (key === 'timestamp') {
+        assert.equal(BigInt(embeddedDelivery.properties[key]), BigInt(rabbitDelivery.properties[key]), key);
+      } else {
+        assert.equal(embeddedDelivery.properties[key], rabbitDelivery.properties[key], key);
+      }
     }
     assert.equal(embeddedDelivery.properties.headers.get('attempt')?.value, rabbitDelivery.properties.headers.attempt);
     assert.equal(embeddedDelivery.properties.headers.get('region')?.value, rabbitDelivery.properties.headers.region);
