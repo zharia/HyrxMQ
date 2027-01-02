@@ -16,7 +16,9 @@ With the default `HYRXMQ_STORAGE_MODE=disabled`, the broker requires no writable
 runtime directory for queue, exchange, message, consumer, delivery or
 acknowledgement state; that state is volatile. The broker also supports
 `memory`, `file` and `rust-wal` modes. The `file` and `rust-wal` modes use
-`HYRXMQ_STORAGE_PATH` and require a writable volume at that path. The checked-in
+`HYRXMQ_STORAGE_PATH` and require a writable parent volume. The native
+`file` backend expects a file path (for example `/var/lib/hyrxmq/broker.wal`);
+`rust-wal` expects a directory path (for example `/var/lib/hyrxmq/wal`). The checked-in
 Kubernetes profile keeps persistence disabled and does not attach a PVC; an
 operator enabling a disk-backed mode must add and qualify the corresponding
 volume mount. The pod security context uses `fsGroup: 10001` for writable
