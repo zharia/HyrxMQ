@@ -139,7 +139,19 @@ The following dispositions describe the current product profile. IMPLEMENTED_SUB
 
 ## Extension method disposition
 
-The RabbitMQ publisher-confirm extension (confirm.select/ack/nack) and Basic.Nack extension are implemented in the remote client; the embedded API exposes synchronous in-process confirms and negative settlement. RabbitMQ exchange.bind/exchange.unbind methods are implemented in the remote client and embedded routing graph. These extension methods are intentionally separate from the 53-method core AMQP 0-9-1 inventory above. Non-empty exchange-binding arguments remain unsupported in embedded mode.
+The following extension methods are intentionally separate from the 53-method core AMQP 0-9-1 inventory above:
+
+| Class | Method | Method ID | Direction | Disposition |
+|---|---|---:|---|---|
+| basic | nack | (60,120) | client → broker | RabbitMQ extension; remote client and embedded negative settlement implemented. |
+| confirm | select | (85,10) | client → broker | RabbitMQ publisher-confirm extension; remote client implemented. |
+| confirm | select-ok | (85,11) | broker → client | RabbitMQ publisher-confirm extension; remote client implemented. |
+| confirm | ack | (85,80) | broker → client | Correct publisher-confirm acknowledgement class; broker emits Confirm.Ack after accepted publish and remote client dispatches it. |
+| confirm | nack | (85,120) | broker → client | Correct publisher-confirm rejection class; broker emits Confirm.Nack for rejected publish and remote client dispatches it. |
+| exchange | bind | (40,30) | client → broker | Remote client and embedded routing graph implemented. |
+| exchange | unbind | (40,40) | client → broker | Remote client and embedded routing graph implemented. |
+
+Publisher confirms MUST use Confirm.Ack/Confirm.Nack (class 85), not Basic.Ack/Basic.Nack (class 60). Basic.Ack/Basic.Nack remain the consumer-delivery settlement methods. The embedded API exposes synchronous in-process publish outcomes rather than a wire-level confirm stream. Non-empty exchange-binding arguments remain unsupported in embedded mode.
 
 ## Error contract and final disposition
 
