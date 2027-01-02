@@ -267,3 +267,9 @@ cell/payload. Missing repetitions, a missing 256-byte p99 sample, absent
 throughput data, or any body mismatch returns INCONCLUSIVE (exit 2). The
 machine-readable INCONCLUSIVE report retains the exact issues and the two host
 signatures for review.
+
+
+The strict capture validator additionally requires the machine/runtime
+identity fields needed for a trustworthy same-runner result: CPU model/count,
+architecture, kernel, Python, Pika version, RabbitMQ version/image and code
+revision. Governor is compared when present but may be empty on hosted runners.

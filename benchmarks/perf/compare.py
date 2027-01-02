@@ -50,10 +50,19 @@ REQUIRED_CELLS = tuple(rating_mod.CELL_ORDER)
 REQUIRED_PAYLOADS = ('64', '256', '1024', '4096', '16384', '65536')
 REQUIRED_LATENCY_PAYLOAD = '256'
 REQUIRED_REPETITIONS = 5
+REQUIRED_HOST_FIELDS = (
+    'cpu_model', 'nproc', 'machine', 'kernel', 'python',
+    'pika_version', 'rabbit_version', 'rabbit_image', 'hyrxmq_git_head',
+)
 
 def capture_issues(data, label='capture'):
     """Return missing/invalid cells, payloads or samples in a benchmark capture."""
     issues = []
+    host = data.get('host') or {}
+    for field in REQUIRED_HOST_FIELDS:
+        value = host.get(field)
+        if value is None or value == '':
+            issues.append(f'{label}: host identity field {field} missing')
     cells = data.get('cells') or {}
     for name in REQUIRED_CELLS:
         record = cells.get(name)

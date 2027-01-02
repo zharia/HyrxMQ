@@ -346,3 +346,10 @@ cannot be promoted into a performance comparison even if it contains five
 finite throughput samples. When capture validation fails, the comparator
 writes an INCONCLUSIVE JSON report containing the precise coverage/body
 verification issues and both host signatures, then exits 2.
+
+
+The final completeness contract also requires both captures to carry the
+machine/runtime identity fields used by the host comparator: CPU model/count,
+architecture, kernel, Python, Pika version, RabbitMQ version/image and source
+revision. CPU governor is compared when supplied but is not mandatory because
+hosted runners may expose an empty governor value.

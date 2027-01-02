@@ -198,3 +198,10 @@ record. A broker cell with five measured rates but any delivered-body mismatch
 is incomplete. If strict capture validation fails, the JSON output records
 `verdict: INCONCLUSIVE`, the missing/failed requirements, and both host
 signatures before exit 2.
+
+
+The strict completeness gate also requires the core host/runtime identity
+fields (CPU model/count, architecture, kernel, Python, Pika, RabbitMQ
+version/image and source revision) to be present on both captures. An empty
+CPU-governor string is permitted and compared as recorded; not every hosted
+runner exposes a governor setting.

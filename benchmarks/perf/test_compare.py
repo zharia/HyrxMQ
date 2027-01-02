@@ -59,6 +59,13 @@ class CompleteCaptureTests(unittest.TestCase):
     def test_complete_capture_has_no_issues(self):
         self.assertEqual(compare.capture_issues(complete_capture(), "test"), [])
 
+    def test_missing_host_identity_is_incomplete(self):
+        current = complete_capture()
+        del current["host"]["rabbit_image"]
+        issues = compare.capture_issues(current, "current")
+        self.assertTrue(any("host identity field rabbit_image missing" in issue
+                            for issue in issues))
+
     def test_missing_required_cell_is_incomplete(self):
         current = complete_capture()
         del current["cells"]["hyrx-uds"]
