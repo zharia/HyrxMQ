@@ -244,3 +244,11 @@ The JavaScript engine facade exposes `discard`; the embedded AMQP facade now map
 ABI 1.6 adds hyrx_publish_to_queues_with_envelope, an additive export that atomically routes one complete Hyrx message envelope to an explicit destination set. The engine resolves and preflights every unique queue, verifies capacity, clones the complete message (payload, metadata and Basic content properties) for every destination, and only then mutates queue state. A missing/full destination or clone-allocation failure leaves every destination unchanged.
 
 HyrxEngine exposes publishToQueues; the embedded headers exchange now uses this native batch primitive instead of sequential per-queue publish calls. This removes the previous partial-delivery risk when a headers binding matches multiple queues. Native engine tests cover full-queue rollback and each clone-allocation boundary; raw ABI tests cover missing-destination preflight; actual-WASM smoke verifies successful two-queue routing and no partial route on failure. Full CI qualification is pending.
+
+
+
+## Final ABI 1.6 CI disposition
+
+The accumulated ABI 1.6 source and HyrxWASM AMQP profile passed final fast CI [#1166](https://github.com/zharia/HyrxMQ/actions/runs/53235128979) on `febb2e31c661cba3d488f11070cb18e7ece8ae23`. Native regression, ASan/UBSan, six fuzz campaigns, canonical semantic tests, actual-WASM API smoke, 250,000-cycle soak and bounded-memory exhaustion/recovery passed. The final result supersedes earlier statements that ABI 1.6 full CI qualification remained pending.
+
+The finite qualification limits and explicit untested edge partitions in this matrix remain in force; a green CI run is evidence for the declared test envelope, not proof of all possible executions.
