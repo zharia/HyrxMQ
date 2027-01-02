@@ -73,8 +73,8 @@ for file in "${files[@]}"; do
             pass=$((pass + 1))
         else
             printf 'FAIL  %s (expected assertion failure; exit=%s)\n' "$file" "$rc"
-            tail -10 "$out" | sed 's/^/   out| /'
-            tail -10 "$err" | sed 's/^/  err| /'
+            tail -40 "$out" | sed 's/^/   out| /'
+            tail -40 "$err" | sed 's/^/  err| /'
             fail=$((fail + 1))
             failed_files+=("$file")
         fi
