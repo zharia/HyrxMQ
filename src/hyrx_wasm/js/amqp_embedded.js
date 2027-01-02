@@ -64,6 +64,9 @@ function alternateExchangeName(argumentsTable) {
   return value.value;
 }
 
+const EMPTY_PUBLISH_PROPERTIES = Object.freeze({});
+const DEFAULT_PUBLISH_OPTIONS = Object.freeze({ properties: EMPTY_PUBLISH_PROPERTIES });
+
 let nextEmbeddedConnectionId = 1;
 const ENGINE_STATES = new WeakMap();
 
@@ -309,6 +312,42 @@ export class AMQPEmbeddedConnection {
 
   _assertOpen() {
     if (this.closed) throw new AMQPError(AMQP_REPLY.CONNECTION_FORCED, 'Connection is closed', 0, 0, 'connection');
+  }
+}
+
+class AMQPEmbeddedDelivery {
+  constructor(channel, {
+    consumerTag, deliveryTag, redelivered, body, properties, metadata, noAck
+  }) {
+    this.consumerTag = consumerTag;
+    this.deliveryTag = deliveryTag;
+    this.redelivered = redelivered;
+    this.body = body;
+    this.properties = properties;
+    this.metadata = metadata;
+    this._channel = channel;
+    this._noAck = noAck;
+    Object.freeze(this);
+  }
+
+  acknowledge() {
+    if (this._noAck) {
+      throw new AMQPError(
+        AMQP_REPLY.PRECONDITION_FAILED,
+        'no-ack delivery cannot be acknowledged', 60, 80
+      );
+    }
+    return this._channel.acknowledge(this.deliveryTag);
+  }
+
+  reject(requeue = true) {
+    if (this._noAck) {
+      throw new AMQPError(
+        AMQP_REPLY.PRECONDITION_FAILED,
+        'no-ack delivery cannot be rejected', 60, 90
+      );
+    }
+    return this._channel.reject(this.deliveryTag, requeue);
   }
 }
 
@@ -645,15 +684,17 @@ export class AMQPEmbeddedChannel {
     return true; // Embedded publish operations complete synchronously.
   }
 
-  publish(exchange, routingKey, body, { mandatory = false, immediate = false, properties = {} } = {}) {
+  publish(exchange, routingKey, body, options = DEFAULT_PUBLISH_OPTIONS) {
+    const { mandatory = false, immediate = false, properties = EMPTY_PUBLISH_PROPERTIES } = options;
     return this._operation(() => {
       if (typeof mandatory !== 'boolean' || typeof immediate !== 'boolean') this._fail(AMQP_REPLY.SYNTAX_ERROR, 'mandatory and immediate must be boolean', 60, 40);
       if (immediate) this._fail(AMQP_REPLY.NOT_IMPLEMENTED, 'The deprecated immediate publish flag is not supported', 60, 40);
       // Hot path for the common default-exchange, empty-properties publish.
       // Every non-default property or AMQP option remains on the full validator path.
       if (exchange === '' && mandatory === false && immediate === false &&
-          properties !== null && typeof properties === 'object' &&
-          !Array.isArray(properties) && Object.keys(properties).length === 0 &&
+          (properties === EMPTY_PUBLISH_PROPERTIES ||
+            (properties !== null && typeof properties === 'object' &&
+             !Array.isArray(properties) && Object.keys(properties).length === 0)) &&
           typeof routingKey === 'string' &&
           (body instanceof ArrayBuffer || ArrayBuffer.isView(body))) {
         const bodySize = body.byteLength;
@@ -661,7 +702,8 @@ export class AMQPEmbeddedChannel {
           throw new RangeError('payload exceeds the 16 MiB HyrxWASM limit');
         }
         this._emptyContentHeaderView.setBigUint64(4, BigInt(bodySize), false);
-        if (this.engine.hasQueue(routingKey)) this._assertQueueAccess(routingKey, 60, 40);
+        const queueMetadata = this.connection.queueMetadata.get(routingKey);
+        if (queueMetadata?.exclusive) this._assertQueueAccess(routingKey, 60, 40);
         const count = this.engine.publishToQueue(
           routingKey, body, routingKey, this._emptyContentHeaderMetadata
         );
@@ -685,7 +727,9 @@ export class AMQPEmbeddedChannel {
       if (this.connection.exchangeMetadata.get(exchange)?.internal) {
         this._fail(AMQP_REPLY.ACCESS_REFUSED, 'Clients cannot publish directly to an internal exchange', 60, 40);
       }
-      if (exchange === '' && this.engine.hasQueue(routingKey)) this._assertQueueAccess(routingKey, 60, 40);
+      if (exchange === '' && this.connection.queueMetadata.get(routingKey)?.exclusive) {
+        this._assertQueueAccess(routingKey, 60, 40);
+      }
       const contentProperties = encodeBasicContentHeader(canonical.properties, BigInt(canonical.body.byteLength));
       const metadata = { contentProperties };
       let count = 0;
@@ -778,14 +822,16 @@ export class AMQPEmbeddedChannel {
       if (redeliveryIndex >= 0) {
         [prior] = this.redeliveryQueue.splice(redeliveryIndex, 1);
         engineTag = prior.engineTag;
-        body = this.engine.readPayload(consumer.id, engineTag);
-        metadata = this.engine.readMetadata(consumer.id, engineTag);
+        const snapshot = this.engine.readDelivery(consumer.id, engineTag);
+        body = snapshot.body;
+        metadata = snapshot.metadata;
         redelivered = true;
       } else {
         engineTag = this.engine.nextMessage(consumer.id);
         if (!engineTag) return null;
-        body = this.engine.readPayload(consumer.id, engineTag);
-        metadata = this.engine.readMetadata(consumer.id, engineTag);
+        const snapshot = this.engine.readDelivery(consumer.id, engineTag);
+        body = snapshot.body;
+        metadata = snapshot.metadata;
       }
       const bodySize = body.byteLength;
       const decodedHeader = metadata.contentProperties.length
@@ -813,15 +859,14 @@ export class AMQPEmbeddedChannel {
           consumerId: consumer.id, engineTag, consumerTag, queue: consumer.queue, autoCancel: false, bodySize
         });
       }
-      return Object.freeze({
+      return new AMQPEmbeddedDelivery(this, {
         consumerTag,
         deliveryTag,
         redelivered: redelivered || metadata.deliveryCount > 1,
         body,
         properties: decodedHeader?.properties ?? basicProperties(),
         metadata,
-        acknowledge: () => consumer.noAck ? this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'no-ack delivery cannot be acknowledged', 60, 80) : this.acknowledge(deliveryTag),
-        reject: (requeue = true) => consumer.noAck ? this._fail(AMQP_REPLY.PRECONDITION_FAILED, 'no-ack delivery cannot be rejected', 60, 90) : this.reject(deliveryTag, requeue)
+        noAck: consumer.noAck
       });
     });
   }
