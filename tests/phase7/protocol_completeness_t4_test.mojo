@@ -10,7 +10,7 @@
 #       (nothing is served after the refusal); no connection state created.
 #   2.  auth: good admin/password → connection.tune (10,30), heartbeat=60.
 #   3.  confirm.select → select-ok; EVERY completed publish is Basic.Ack (60,80)
-#       (60,80) with the 1-based per-channel counter, multiple=0, tags 1,2;
+#       with the 1-based per-channel counter, multiple=0, tags 1,2;
 #       WITHOUT the select the same publish produces NO reply (negative).
 #   4.  tx.select → select-ok; publishes STAGE (router storage stays empty —
 #       negative asserted); tx.commit pushes them through; tx.rollback
