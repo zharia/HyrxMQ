@@ -37,6 +37,7 @@ def start_wss_broker():
         "HYRXMQ_STORAGE_MODE": "disabled",
         "HYRXMQ_ADMIN_HTTP": "0",
         "HYRXMQ_USERS": "admin:ci-test-only-credential",
+        "HYRXMQ_LOG_LEVEL": "DEBUG",
         "HYRXMQ_REQUIRE_EXPLICIT_AUTH": "true",
     })
     proc = subprocess.Popen([BIN], stdout=log, stderr=subprocess.STDOUT, env=env)
