@@ -334,6 +334,90 @@ def test_max_length_overflow_reject() raises:
     check(first[0] == 0xC1, "overflow-reject: head survives intact")
 
 
+def test_requeue_priority_and_fifo_order() raises:
+    """NACK and consumer teardown requeue ahead of ready messages in order."""
+    var broker = _broker(1024)
+    _ = broker.declare_queue("requeue-priority")
+    for value in (UInt8(0x71), UInt8(0x72), UInt8(0x73), UInt8(0x74)):
+        _ = broker.publish_to_queue_with_props(
+            "requeue-priority", _b(value), UInt16(0), _no_props()
+        )
+
+    var cid = broker.consume_register("requeue-priority")
+    var first = broker.deliver(cid).value()
+    check(broker.read_payload(cid, first.delivery_tag())[0] == 0x71,
+          "requeue: first delivery is A")
+    check(broker.nack(cid, first.delivery_tag(), True),
+          "requeue: single NACK accepts requeue")
+
+    var first_again = broker.deliver(cid).value()
+    check(broker.read_payload(cid, first_again.delivery_tag())[0] == 0x71,
+          "requeue: NACKed A precedes still-ready B")
+    check(broker.redelivered(cid, first_again.delivery_tag()),
+          "requeue: NACKed A carries redelivered state")
+    check(broker.ack(cid, first_again.delivery_tag()),
+          "requeue: redelivered A acknowledged")
+
+    var second = broker.deliver(cid).value()
+    var third = broker.deliver(cid).value()
+    check(broker.read_payload(cid, second.delivery_tag())[0] == 0x72,
+          "requeue: next ready message is B")
+    check(broker.read_payload(cid, third.delivery_tag())[0] == 0x73,
+          "requeue: next ready message is C")
+    check(broker.nack_through(cid, third.delivery_tag(), True) == 2,
+          "requeue: bulk NACK requeues B and C")
+
+    var second_again = broker.deliver(cid).value()
+    var third_again = broker.deliver(cid).value()
+    var fourth = broker.deliver(cid).value()
+    check(broker.read_payload(cid, second_again.delivery_tag())[0] == 0x72,
+          "requeue: bulk NACK preserves B before C")
+    check(broker.read_payload(cid, third_again.delivery_tag())[0] == 0x73,
+          "requeue: bulk NACK preserves C after B")
+    check(broker.read_payload(cid, fourth.delivery_tag())[0] == 0x74,
+          "requeue: requeued B and C precede still-ready D")
+    check(broker.redelivered(cid, second_again.delivery_tag()),
+          "requeue: bulk B is marked redelivered")
+    check(broker.redelivered(cid, third_again.delivery_tag()),
+          "requeue: bulk C is marked redelivered")
+    _ = broker.ack(cid, second_again.delivery_tag())
+    _ = broker.ack(cid, third_again.delivery_tag())
+    _ = broker.ack(cid, fourth.delivery_tag())
+
+
+def test_consumer_disconnect_requeue_priority() raises:
+    """Disconnect requeues unacked messages before ready messages in FIFO order."""
+    var broker = _broker(1024)
+    _ = broker.declare_queue("disconnect-requeue")
+    for value in (UInt8(0x81), UInt8(0x82), UInt8(0x83)):
+        _ = broker.publish_to_queue_with_props(
+            "disconnect-requeue", _b(value), UInt16(0), _no_props()
+        )
+    var cid = broker.consume_register("disconnect-requeue")
+    var first = broker.deliver(cid).value()
+    var second = broker.deliver(cid).value()
+    check(broker.read_payload(cid, first.delivery_tag())[0] == 0x81,
+          "disconnect requeue: first delivery is A")
+    check(broker.read_payload(cid, second.delivery_tag())[0] == 0x82,
+          "disconnect requeue: second delivery is B")
+    check(broker.unregister_consumer(cid),
+          "disconnect requeue: unregister releases consumer")
+    var replacement = broker.consume_register("disconnect-requeue")
+    var a = broker.deliver(replacement).value()
+    var b = broker.deliver(replacement).value()
+    var c = broker.deliver(replacement).value()
+    check(broker.read_payload(replacement, a.delivery_tag())[0] == 0x81,
+          "disconnect requeue: A returns first")
+    check(broker.read_payload(replacement, b.delivery_tag())[0] == 0x82,
+          "disconnect requeue: B returns second")
+    check(broker.read_payload(replacement, c.delivery_tag())[0] == 0x83,
+          "disconnect requeue: ready C remains after requeued messages")
+    check(broker.redelivered(replacement, a.delivery_tag()),
+          "disconnect requeue: A marked redelivered")
+    check(broker.redelivered(replacement, b.delivery_tag()),
+          "disconnect requeue: B marked redelivered")
+
+
 def test_dead_letter_exchange() raises:
     """x-dead-letter-exchange: a nack(requeue=false) routes to the DLX."""
     var broker = _broker(1024)
@@ -387,6 +471,8 @@ def main() raises:
     test_message_ttl_expiry()
     test_max_length_drop_head()
     test_max_length_overflow_reject()
+    test_requeue_priority_and_fifo_order()
+    test_consumer_disconnect_requeue_priority()
     test_dead_letter_exchange()
     test_purge_empties_queue()
     print("CORRECTNESS_MATRIX_TEST=PASS")
