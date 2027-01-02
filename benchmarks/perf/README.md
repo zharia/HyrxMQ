@@ -121,8 +121,10 @@ evidence of a source regression.
 
 The performance-profile workflow captures the pre-optimisation source
 `844b86c6033c242de79135be67ecd2a3d2deddd0` on the same runner, reuses the
-same RabbitMQ service and Pika runtime, and compares it with the current
-source run. It uploads both the baseline capture and
+same RabbitMQ service and Pika runtime, and overlays the identical current
+benchmark harness, cell helper, UDS client, runner and rating code into the
+historical worktree. Only target broker source/build context differs. It
+uploads the baseline capture and
 `artifacts/performance/same-host-regression-report.json`. The checked-in
 `baseline.json` remains a historical reference; its older CPU/RabbitMQ
 signature must not be used to claim a cross-machine regression.

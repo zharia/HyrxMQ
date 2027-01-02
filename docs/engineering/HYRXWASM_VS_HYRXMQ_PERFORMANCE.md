@@ -193,5 +193,7 @@ child logs are retained as `results/tls-startup-*.log`. Automated tests cover
 the test-only TLS policy, fail-closed verdict and persistent startup log.
 The profile workflow also captures pre-optimisation source
 `844b86c6033c242de79135be67ecd2a3d2deddd0` and compares it with current
-source on the same host and RabbitMQ/Pika runtime. Exact-head results are
-recorded in PI-HW-PERF-001 after the workflow completes.
+source on the same host and RabbitMQ/Pika runtime. It overlays identical
+current benchmark harness, cell helper, UDS client, runner and rating code
+into the historical worktree; only target broker source/build context differs.
+Exact-head results are recorded in PI-HW-PERF-001 after the workflow completes.

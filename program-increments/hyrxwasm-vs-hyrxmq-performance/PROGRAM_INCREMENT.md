@@ -172,10 +172,13 @@ mTLS defaults are unchanged. Missing required TLS metrics now make
 certification `INCOMPLETE` and produce a non-zero exit. TLS startup output is
 retained in the certification results directory.
 
-The performance workflow now includes regression tests for the certification
-policy and comparator, then checks pre-optimisation source
+The performance workflow now includes regression tests for certification and
+comparator semantics, then checks pre-optimisation source
 `844b86c6033c242de79135be67ecd2a3d2deddd0` on the same runner and against
-the same RabbitMQ/Pika runtime as the current source. Source SHA is reported
-separately from host identity, so the deliberate old/current code difference
-does not invalidate the comparison. Exact numeric deltas are not asserted
-until that workflow has completed.
+the same RabbitMQ/Pika runtime as the current source. It overlays the exact
+same current benchmark harness, cell helper, UDS client, runner and rating
+code into the historical worktree; only target broker source/build context
+differs. Source SHA is reported separately from host identity. Machine/runtime
+identity includes CPU, logical CPU count, architecture, kernel, governor,
+Python, Pika and RabbitMQ version/image. Exact numeric deltas are not asserted
+until the workflow completes.

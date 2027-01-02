@@ -39,7 +39,10 @@ RATING_DELTA = 0.10          # fail if |R - R_baseline| exceeds this
 RABBIT_DRIFT_WARN_PCT = 25.0 # reference broker moved -> environment warning only
 # Source revision is expected to differ in a code comparison; it is not a
 # hardware/runtime identity field. Report it separately from host mismatches.
-HOST_KEYS = ('cpu_model', 'nproc', 'pika_version', 'rabbit_version')
+HOST_KEYS = (
+    'cpu_model', 'nproc', 'machine', 'kernel', 'governor', 'python',
+    'pika_version', 'rabbit_version', 'rabbit_image',
+)
 HYRX_CELLS = ('hyrx-tcp-docker', 'hyrx-tcp-hostnet', 'hyrx-tcp-native',
               'hyrx-uds')
 
@@ -122,8 +125,9 @@ def compare_host(baseline, now):
     hb, hn = baseline.get('host', {}), now.get('host', {})
     diffs = {k: (hb.get(k), hn.get(k)) for k in HOST_KEYS
              if hb.get(k) != hn.get(k)}
-    extra = {k: (hb.get(k), hn.get(k)) for k in ('kernel', 'governor',
-                                                 'python')
+    # Retain load as a diagnostic; stable machine/runtime fields above gate
+    # whether the two runs are genuinely comparable.
+    extra = {k: (hb.get(k), hn.get(k)) for k in ('loadavg_1m',)
              if hb.get(k) != hn.get(k)}
     source_revision = {
         'baseline': hb.get('hyrxmq_git_head'),

@@ -148,8 +148,18 @@ jobs:
           trap cleanup_baseline EXIT
           git worktree add --detach "$baseline_dir" "$baseline_sha"
           git -C "$baseline_dir" submodule update --init --recursive
+          # Run both source revisions through byte-identical benchmark machinery.
+          # These files are measurement/orchestration code, not target broker
+          # implementation. The baseline worktree retains its historical source,
+          # Dockerfile, Pixi manifest and vendored build inputs.
+          for path in benchmarks/perf/harness.py benchmarks/perf/index.py \
+                      benchmarks/perf/pika_uds.py benchmarks/perf/docker_hyrx.py \
+                      benchmarks/perf/run_all.sh; do
+            cp "$GITHUB_WORKSPACE/$path" "$baseline_dir/$path"
+          done
           (
             cd "$baseline_dir"
+            set +e
             BENCH_PY="$BENCH_PY" \
               BENCH_OUT="$BENCH_OUT" \
               BENCH_BASELINE="$BENCH_BASELINE" \
@@ -157,6 +167,14 @@ jobs:
               BENCH_PAYLOADS="$BENCH_PAYLOADS" \
               BENCH_CELLS="$BENCH_CELLS" \
               bash benchmarks/perf/run_all.sh
+            baseline_rc=$?
+            set -e
+            # Exit 2 means no prior baseline; accept it only if the raw run exists.
+            if [ "$baseline_rc" -ne 0 ] && [ "$baseline_rc" -ne 2 ]; then
+              echo "Historical benchmark failed with exit code $baseline_rc"
+              exit "$baseline_rc"
+            fi
+            test -s "$BENCH_OUT"
           )
           mkdir -p artifacts/performance
           cp "$BENCH_OUT" artifacts/performance/hyrxmq-pre-optimisation-samehost.json

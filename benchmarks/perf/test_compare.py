@@ -10,16 +10,20 @@ class HostIdentityTests(unittest.TestCase):
             "started_utc": "2027-01-01T00:00:00Z",
             "host": {
                 "cpu_model": "Example CPU", "nproc": 4,
-                "pika_version": "1.4.4", "rabbit_version": "4.4.2",
-                "hyrxmq_git_head": "old1234", "kernel": "7.0",
+                "machine": "x86_64", "kernel": "7.0", "governor": "performance",
+                "python": "3.14.4", "pika_version": "1.4.4",
+                "rabbit_version": "4.4.2", "rabbit_image": "rabbitmq:4-management",
+                "hyrxmq_git_head": "old1234",
             },
         }
         current = {
             "started_utc": "2027-01-02T00:00:00Z",
             "host": {
                 "cpu_model": "Example CPU", "nproc": 4,
-                "pika_version": "1.4.4", "rabbit_version": "4.4.2",
-                "hyrxmq_git_head": "new5678", "kernel": "7.0",
+                "machine": "x86_64", "kernel": "7.0", "governor": "performance",
+                "python": "3.14.4", "pika_version": "1.4.4",
+                "rabbit_version": "4.4.2", "rabbit_image": "rabbitmq:4-management",
+                "hyrxmq_git_head": "new5678",
             },
         }
         result = compare.compare_host(baseline, current)
@@ -28,6 +32,23 @@ class HostIdentityTests(unittest.TestCase):
         self.assertTrue(result["source_revision"]["different"])
         self.assertEqual(result["source_revision"]["baseline"], "old1234")
         self.assertEqual(result["source_revision"]["now"], "new5678")
+
+    def test_kernel_change_is_detected(self):
+        baseline = {"host": {
+            "cpu_model": "Example CPU", "nproc": 4, "machine": "x86_64",
+            "kernel": "7.0", "governor": "performance", "python": "3.14.4",
+            "pika_version": "1.4.4", "rabbit_version": "4.4.2",
+            "rabbit_image": "rabbitmq:4-management",
+        }}
+        current = {"host": {
+            "cpu_model": "Example CPU", "nproc": 4, "machine": "x86_64",
+            "kernel": "7.1", "governor": "performance", "python": "3.14.4",
+            "pika_version": "1.4.4", "rabbit_version": "4.4.2",
+            "rabbit_image": "rabbitmq:4-management",
+        }}
+        result = compare.compare_host(baseline, current)
+        self.assertFalse(result["same"])
+        self.assertEqual(result["changed"]["kernel"], ("7.0", "7.1"))
 
     def test_actual_host_signature_change_is_detected(self):
         baseline = {"host": {"cpu_model": "CPU A", "nproc": 4}}
