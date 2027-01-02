@@ -827,3 +827,18 @@ The matrix now records 31 `IMPLEMENTED_SUBSET` rows and 14 `EXISTS_NOT_AMQP_VERI
 ### WSS performance result — fast CI #1141
 
 The live WSS probe passed 8/8 checks. Its 100 × 256-byte publish/get/ack workload completed in 54.389 ms (1,839 round trips/s), batch p50 0.600845 ms/op, p95 0.671884 ms/op, Node heap delta +1,218,904 bytes and RSS delta +11,726,848 bytes. These measurements and initial mode-specific guardrails are recorded in [HYRXWASM_AMQP_PERFORMANCE_BASELINE.md](../../docs/engineering/HYRXWASM_AMQP_PERFORMANCE_BASELINE.md). The next exact-head run is the repeat sample; the figures are CI baselines, not production capacity claims.
+
+
+### 2027-01-02 — authoritative release-handover reconciliation
+
+This section supersedes all earlier historical checkpoint statements in this file where they conflict with the current disposition below. Earlier entries are retained as an audit trail, not as current status.
+
+- **M0–M5:** complete for the declared Hyrx profile.
+- **M6:** complete for the declared profile. The requirements matrix has 48/48 domain rows dispositioned: 45 implemented subsets, 2 profile decisions, 1 exclusion and 0 unverified. All 53 methods and 122 fields are dispositioned. This is not blanket AMQP broker certification.
+- **M7:** live Node/Chromium WSS integration passed 8/8 probes in fast CI #1141 and the #1148 qualification tranche. Publisher confirms use Basic.Ack (60,80) and Basic.Nack (60,120); Confirm class 85 contains Select/Select-Ok only. The RabbitMQ differential suite has passed runs #7, #8, #10 and #16. The predeclared-exchange deletion guard passed in the Build and Router job of fast CI #1148.
+- **M8:** remains open. WSS performance repeat sample #1148 is within provisional guardrails; the embedded repeat sample, final exact-head complete CI, and final release-owner handover remain to be evidenced.
+- **Failure correction:** fast CI #1148 (run 53230073410) overall failed in the HyrxWASM native/module job because one test constructed an insecure localhost WebSocket transport without `allowInsecureLocalhost: true`; 79/80 tests passed. The test now explicitly opts in. This was a test-fixture policy error, not a reason to weaken the production WSS secure-URL requirement.
+- **Exact-head discipline:** fast CI #1151 (run 53230683295) was observed in progress on `129a3419098d320e3e9c2428839fe98daffc638e`. It does not qualify any later commit. The current `main` head must have a complete green run of its own.
+- **Package:** `hyrx-wasm` 0.2.0 is source-prepared, including the Apache-2.0 licence and package-content CI gate; it has not been published.
+
+**Current disposition: OPEN — release qualification only.** Do not mark PI-HW-AMQP-001 complete, publish the package or claim a final handover until the exact-current-head fast CI, embedded/WSS repeat performance checks and handover checklist are all satisfied.
