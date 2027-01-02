@@ -92,3 +92,10 @@ The transport suite MUST cover:
 - WSS certificate validation and Origin allow-list behaviour.
 
 The browser client and broker-side WSS listener must pass the same binding suite before M7 can be marked complete.
+
+
+## 8. Final binding qualification — 2 January 2027
+
+The final documentation-head fast CI [#1166](https://github.com/zharia/HyrxMQ/actions/runs/53235128979) passed all four jobs. Live WSS integration passed 8/8 probes, including TLS certificate/hostname validation, custom subprotocol negotiation, AMQP session establishment, Node and Chromium publish/get/ack, publisher confirms, mandatory returns, QoS, asynchronous consume/delivery, reject/requeue/redelivery and strict Origin allowlisting. The browser compatibility job also passed Chromium, Firefox and WebKit.
+
+The binding remains a Hyrx-specific AMQP 0-9-1 byte-stream binding using `hyrx-amqp091`; it is not RFC 7395, AMQP 1.0 WebSocket Binding or an IANA-registered standard.
