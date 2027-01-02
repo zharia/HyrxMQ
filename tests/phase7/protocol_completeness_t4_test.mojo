@@ -29,6 +29,8 @@ from hyrxmq.amqp_service import (
 )
 from hyrx.amqp.constants import (
     MethodID,
+    CONFIRM_ACK,
+    CONFIRM_NACK,
 )
 from hyrx.amqp.frame_codec import AMQPFrame, AMQPFrameCodec
 
@@ -206,6 +208,12 @@ def test_auth_accepts_default_user() raises:
     check(svc.advertised_heartbeat() == 60, "advertised = config")
 
 
+def test_confirm_method_class_ids() raises:
+    """Publisher confirms use the AMQP confirm class, not Basic methods."""
+    check(CONFIRM_ACK() == MethodID(85, 80), "confirm.ack is (85,80)")
+    check(CONFIRM_NACK() == MethodID(85, 120), "confirm.nack is (85,120)")
+
+
 def test_confirm_acks_every_publish() raises:
     """confirm.select → select-ok; EVERY completed publish is confirm.ack with
     the 1-based per-channel counter, multiple=0; WITHOUT the select the same
@@ -377,6 +385,7 @@ def test_heartbeat_frame_echoed() raises:
 def main() raises:
     test_auth_refuses_unknown_password()
     test_auth_accepts_default_user()
+    test_confirm_method_class_ids()
     test_confirm_acks_every_publish()
     test_tx_commit_and_rollback()
     test_tx_plus_confirm_acks_at_commit()
