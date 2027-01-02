@@ -2,8 +2,7 @@
 
 ## Scope
 
-Security is part of product correctness. The current product is a single-node,
-volatile in-memory AMQP broker. Security claims below describe tested broker
+Security is part of product correctness. The current product is a single-node AMQP broker with selectable persistence; the default configuration disables persistence. Security claims below describe tested broker
 controls; they do not imply that every control has completed production
 qualification.
 
