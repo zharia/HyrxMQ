@@ -452,3 +452,17 @@ security-updated and persisted after successful validation: Vite **8.4.6**,
 Oxlint **0 warnings / 0 errors**, and TypeScript/Vite production build passed.
 The dashboard now distinguishes the HTTP management address from the AMQP
 listener port and no longer fabricates per-connection rows or channel counts.
+
+
+### Partial fast-path measurement retained from run #41
+
+The cancelled [run #41](https://github.com/zharia/HyrxMQ/actions/runs/53276953190)
+still retained a complete five-payload WASM matrix and an 8/8 WSS probe in
+[artifact 18456354713](https://github.com/zharia/HyrxMQ/actions/runs/53276953190/artifacts/18456354713).
+On an Intel Xeon 6975P-C / four-logical-CPU runner, raw ABI rates were
+292.4k–292.6k ops/s at 64–256 B, 278.3k at 1 KiB, 253.7k at 4 KiB and
+61.2k at 64 KiB. The AMQP facade measured 143.4k, 139.4k, 130.6k, 112.6k and
+29.9k ops/s respectively, with zero WASM linear-memory growth during each
+sample. The same artifact records a 2,438 ops/s WSS probe (p50 0.404 ms,
+p95 0.537 ms). These are partial per-host results, not a full broker matrix,
+a regression verdict or a like-for-like improvement over run #30.

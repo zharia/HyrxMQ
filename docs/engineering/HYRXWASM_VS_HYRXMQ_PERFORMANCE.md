@@ -274,3 +274,41 @@ Run #43 was already active under the former cancellation policy when commit
 [#44](https://github.com/zharia/HyrxMQ/actions/runs/53278407586) is queued
 under the non-cancelling policy. No full performance result or soak is
 claimed from cancelled runs #41 or #42.
+
+### Partial exact-head measurement — run #41
+
+The cancelled [run #41](https://github.com/zharia/HyrxMQ/actions/runs/53276953190)
+retained a completed embedded WASM matrix and live WSS log in
+[artifact 18456354713](https://github.com/zharia/HyrxMQ/actions/runs/53276953190/artifacts/18456354713).
+The measured source was `6bdbd41e09161eecda93fccde321b43c9f740ea4`, on
+Intel Xeon 6975P-C / four logical CPUs, Linux 7.0.0-1021-aws, Node 24.24.0,
+Python 3.14.4 and Mojo 1.0.0. The generated module remained 54,944 bytes;
+instantiate-plus-initialise was 136.605 ms.
+
+| Payload | Raw WASM ABI ops/s | Embedded AMQP facade ops/s | Facade p50 | Facade p95 |
+|---:|---:|---:|---:|---:|
+| 64 B | 292,555 | 143,437 | 6.115 µs | 12.827 µs |
+| 256 B | 292,445 | 139,379 | 6.251 µs | 14.339 µs |
+| 1 KiB | 278,329 | 130,604 | 6.653 µs | 15.068 µs |
+| 4 KiB | 253,708 | 112,577 | 7.715 µs | 17.192 µs |
+| 64 KiB | 61,198 | 29,889 | 28.074 µs | 48.516 µs |
+
+The measured facade/raw ratio was 2.04–2.25× in this runner sample. WASM
+linear-memory delta was zero during every individual payload-size sample.
+Fan-out at 256 B measured 97,212 / 46,028 / 13,803 / 3,400 messages/s for
+1 / 4 / 16 / 64 destinations respectively; delivery rates were
+97,212 / 184,112 / 220,843 / 217,581 deliveries/s.
+
+The same artifact records **8/8 live WSS checks passing**, including TLS 1.3,
+wrong-host and unrelated-trust-anchor rejection, Origin allowlisting and a
+Chromium publish/get/ack round trip. The 100-cycle JavaScript WSS probe measured
+2,438 round trips/s, p50 0.404 ms and p95 0.537 ms.
+
+This is partial evidence, not a completed full profile. The broker matrix
+recorded four cells as `OK` (RabbitMQ TCP, Hyrx Docker TCP, host-network TCP
+and native TCP), but the UDS cell did not complete; the workflow was cancelled
+before baseline/certification/soak acceptance. Its limited RabbitMQ-vs-Docker
+pair showed a 0.885 geometric throughput ratio and 256 B p50 of 166.508 µs
+(RabbitMQ) versus 225.505 µs (HyrxMQ). These values are from the same host but
+are not a full five-cell rating and do not establish a source regression.
+Do not compare them as a measured improvement over the EPYC run #30 table.

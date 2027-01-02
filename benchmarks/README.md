@@ -78,3 +78,16 @@ current full performance workflow, not extrapolation from the earlier table.
 Long-running certification and profiling are intentionally separate from the
 fast correctness suite. A successful unit or fast-CI run is not a substitute
 for the performance, TLS, interoperability or soak acceptance gates.
+
+
+## Partial fast-path measurement record
+
+[Run #41 artifact 18456354713](https://github.com/zharia/HyrxMQ/actions/runs/53276953190/artifacts/18456354713)
+contains a complete five-payload HyrxWASM raw-ABI/embedded-facade matrix and
+an 8/8 WSS probe for source `6bdbd41`, on Intel Xeon 6975P-C / four logical
+CPUs. Raw ABI measured 292.4k–292.6k ops/s for 64–256 B, 278.3k at 1 KiB,
+253.7k at 4 KiB and 61.2k at 64 KiB; the AMQP facade measured 143.4k, 139.4k,
+130.6k, 112.6k and 29.9k ops/s respectively. Each individual WASM workload
+reported zero linear-memory growth. This is a partial run artifact, not a
+completed full performance-profile acceptance: its broker matrix lacked a
+completed UDS cell and its baseline/certification/soak stages did not run.

@@ -231,3 +231,24 @@ under the former cancellation policy; corrected run
 the new policy. Remaining acceptance evidence: a complete paired broker
 matrix, the corrected same-runner pre-optimisation comparison, complete TLS
 certification and a fresh 3,600-second soak.
+
+
+## Partial exact-head fast-path measurement — run #41
+
+Although [run #41](https://github.com/zharia/HyrxMQ/actions/runs/53276953190)
+was cancelled later in the broker/transport matrix, its artifact
+[18456354713](https://github.com/zharia/HyrxMQ/actions/runs/53276953190/artifacts/18456354713)
+contains a completed five-payload WASM matrix and WSS probe. The source was
+`6bdbd41`, measured on Intel Xeon 6975P-C / four logical CPUs.
+
+Raw ABI rates (64 B, 256 B, 1 KiB, 4 KiB, 64 KiB) were 292,555 / 292,445 /
+278,329 / 253,708 / 61,198 ops/s. Embedded AMQP facade rates were 143,437 /
+139,379 / 130,604 / 112,577 / 29,889 ops/s, with zero individual-sample
+WASM linear-memory growth. WSS passed 8/8 checks; its 100-cycle 256 B probe
+measured 2,438 ops/s, p50 0.404 ms and p95 0.537 ms.
+
+The broker matrix only retained four successful cells and did not complete
+UDS. The workflow was cancelled before the same-runner baseline, certification
+and soak. This artifact is useful partial evidence for the fast path, but it
+does not change the PI disposition: **7/8 milestones accepted (87.5%)**, with
+the fresh one-hour soak and controlled source comparison outstanding.

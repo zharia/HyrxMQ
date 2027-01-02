@@ -518,3 +518,37 @@ Remaining facade cost includes general AMQP validation/property handling,
 delivery metadata decoding and owned-body materialisation. The raw ABI is not
 the recommended application interface: the supported boundary remains the
 JavaScript facade, while the raw ABI is trusted-host-only.
+
+
+## Partial current-source profile — run #41
+
+[Run #41](https://github.com/zharia/HyrxMQ/actions/runs/53276953190) was
+cancelled later in its broker/transport workflow, but its embedded WASM matrix
+and WSS probe completed and were retained in
+[artifact 18456354713](https://github.com/zharia/HyrxMQ/actions/runs/53276953190/artifacts/18456354713).
+This is partial evidence for the 2 January 2027 fast-path source, not a
+completed full profile.
+
+Environment: Intel Xeon 6975P-C, four logical CPUs, Linux 7.0.0-1021-aws,
+Node 24.24.0, Python 3.14.4 and Mojo 1.0.0. WASM module size remained 54,944
+bytes; instantiate/initialise measured 136.605 ms.
+
+| Payload | Raw ABI ops/s | AMQP facade ops/s | Facade p50 |
+|---:|---:|---:|---:|
+| 64 B | 292,555 | 143,437 | 6.115 µs |
+| 256 B | 292,445 | 139,379 | 6.251 µs |
+| 1 KiB | 278,329 | 130,604 | 6.653 µs |
+| 4 KiB | 253,708 | 112,577 | 7.715 µs |
+| 64 KiB | 61,198 | 29,889 | 28.074 µs |
+
+Facade/raw measured ratios were 2.04–2.25×; each individual sample recorded
+zero WASM linear-memory growth. The 256 B fan-out probe measured 97,212,
+46,028, 13,803 and 3,400 messages/s at 1, 4, 16 and 64 destinations.
+
+The WSS probe passed 8/8 checks and completed 100 256 B cycles at 2,438 ops/s
+(p50 0.404 ms, p95 0.537 ms), including a Chromium browser round trip. These
+results are not directly comparable with the previous EPYC runner's WSS or
+embedded numbers. The broker matrix retained four `OK` cells but no completed
+UDS cell; the full paired matrix, historical source comparison and fresh
+one-hour soak are still required before accepting the overall performance
+increment.
