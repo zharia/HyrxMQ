@@ -92,7 +92,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 
 The embedded semantic API is deliberately volatile and in-memory. Durable queues, persistence, crash recovery and disk-backed message retention are **EXCLUDED** from this PI's product contract. This does not excuse missing volatile AMQP semantics listed above.
 
-**Current assessment:** substantial implementation exists through ABI 1.6 (42 exports), but PI-HW-AMQP-001 is not complete. M0 errata disposition, exhaustive M1–M6 normative qualification, live custom-binding M7 interoperability and M8 release/handover remain open.
+**Current assessment (2 January 2027):** substantial implementation exists through ABI 1.6 (42 exports). M0 baseline and profile decisions are complete; M1–M5 are implemented for the declared profile. M6 remains partial: 36 of 48 domain-level rows still require independent normative verification. M7 has live Node/Chromium round-trip evidence, with expanded confirms/returns/consumer/QoS/Origin probes pending exact-head CI. M8 has separate embedded/WSS performance instrumentation, but measured baselines and final handover remain open.
 
 
 ## M2 exchange graph and alternate routing
