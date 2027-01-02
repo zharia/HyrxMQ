@@ -390,6 +390,26 @@ jobs:
       - name: Build raw HyrxWASM module
         run: make -C src/hyrx_wasm wasm
 
+      - name: Validate publishable HyrxWASM package contents
+        working-directory: src/hyrx_wasm
+        run: |
+          npm pack --dry-run --json > "$RUNNER_TEMP/hyrx-wasm-pack.json"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
+          const report = JSON.parse(await readFile(process.env.RUNNER_TEMP + '/hyrx-wasm-pack.json', 'utf8'));
+          assert.equal(report.length, 1, 'npm pack must report exactly one package');
+          const files = new Set(report[0].files.map(file => file.path));
+          for (const path of [
+            'package.json', 'LICENSE', 'README.md', 'CHANGELOG.md',
+            'js/hyrx.js', 'js/amqp_semantics.js', 'js/amqp_field_codec.js',
+            'js/amqp_embedded.js', 'js/amqp_content_header.js',
+            'js/amqp_frame_codec.js', 'js/amqp_websocket.js',
+            'js/amqp_websocket_client.js', 'dist/hyrx.wasm'
+          ]) assert.ok(files.has(path), 'package is missing ' + path);
+          console.log('HYRXWASM_NPM_PACKAGE=PASS files=' + files.size + ' version=' + report[0].version);
+          NODE
+
       - name: Check JavaScript wrapper syntax
         uses: actions/setup-node@v4
         with:
