@@ -319,6 +319,36 @@ try {
     process.stdout.write('PASS consumer-qos-settlement: prefetch, ack, reject/requeue, redelivery, cancel\\n');
   }
 
+
+  {
+    const queue = `${prefix}.noack.q`;
+    embeddedChannel.declareQueue(queue);
+    await rabbitChannel.assertQueue(queue, { durable: false, exclusive: false, autoDelete: false });
+    assert.equal(embeddedChannel.get(queue), null, 'empty Basic.Get returns no delivery');
+    assert.equal(await rabbitChannel.get(queue, { noAck: false }), false, 'empty RabbitMQ Basic.Get returns false');
+    const { consumerTag } = embeddedChannel.consume(queue, { noAck: true });
+    let resolveRabbit;
+    const rabbitDeliveryPromise = new Promise(resolve => { resolveRabbit = resolve; });
+    const rabbitConsumer = await rabbitChannel.consume(queue, message => {
+      if (message) resolveRabbit(message);
+    }, { noAck: true });
+    const payload = new TextEncoder().encode('no-ack-delivery');
+    embeddedChannel.publish('', queue, payload);
+    rabbitChannel.publish('', queue, Buffer.from(payload));
+    await rabbitChannel.waitForConfirms();
+    const embeddedDelivery = embeddedChannel.nextDelivery(consumerTag);
+    const rabbitDelivery = await rabbitDeliveryPromise;
+    assert.ok(embeddedDelivery);
+    assert.equal(new TextDecoder().decode(embeddedDelivery.body), rabbitDelivery.content.toString());
+    assert.equal(embeddedChannel.purgeQueue(queue).messageCount, 0, 'embedded no-ack auto-settles');
+    assert.equal((await rabbitChannel.purgeQueue(queue)).messageCount, 0, 'RabbitMQ no-ack auto-settles');
+    embeddedChannel.cancel(consumerTag);
+    await rabbitChannel.cancel(rabbitConsumer.consumerTag);
+    await embeddedChannel.deleteQueue(queue, { ifEmpty: true });
+    await rabbitChannel.deleteQueue(queue, { ifEmpty: true });
+    process.stdout.write('PASS no-ack-and-get-empty: auto-settlement and empty-get semantics\\n');
+  }
+
   process.stdout.write('HYRXWASM_RABBITMQ_DIFFERENTIAL=PASS\\n');
 } finally {
   try { await rabbitChannel.close(); } catch {}
