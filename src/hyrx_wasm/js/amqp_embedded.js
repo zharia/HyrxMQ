@@ -841,7 +841,7 @@ export class AMQPEmbeddedChannel {
       } else {
         engineTag = this.engine.nextMessage(consumer.id);
         if (!engineTag) return null;
-        const snapshot = this.engine.readDelivery(consumer.id, engineTag);
+        const snapshot = this._readDeliverySnapshot(consumer.id, engineTag);
         body = snapshot.body;
         metadata = snapshot.metadata;
       }
