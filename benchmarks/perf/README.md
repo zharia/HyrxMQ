@@ -205,3 +205,11 @@ fields (CPU model/count, architecture, kernel, Python, Pika, RabbitMQ
 version/image and source revision) to be present on both captures. An empty
 CPU-governor string is permitted and compared as recorded; not every hosted
 runner exposes a governor setting.
+
+## Accepted same-runner comparison — run #43
+
+Run [#43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492) captured the immediate pre-optimisation revision `0d1d98c` and current revision `cca902c` on the same Intel Xeon 6975P-C runner (4 logical CPUs), kernel 7.0.0-1021-aws, Python 3.14.4, Pika 1.4.4 and RabbitMQ 4.4.2 / `rabbitmq:4-management`. The source SHA changes by design; all host identity fields match.
+
+Both captures have all five cells, six payload sizes, five repetitions per cell/size, finite positive rates, `all_verified=true`, and the required 256-byte p99 probe. Both pass the strict completeness rules with **zero issues**. The matched same-host rating is **R=0.983 -> R=0.955**, delta **-0.028** against the +/-0.10 non-regression threshold; current 95% CI [0.9521, 0.9613]. All 28 Hyrx-gated throughput/p99 rows pass. The measurement is a single-connection closed-loop comparison; current R is below 1, so it is not a claim of beating RabbitMQ.
+
+Full raw capture: [artifact 18461690204](https://github.com/zharia/HyrxMQ/actions/runs/53278112492/artifacts/18461690204). The follow-up formal strict-gate workflow #48 remains an additional CI confirmation; it does not change the strict completeness result already established from the #43 captures.

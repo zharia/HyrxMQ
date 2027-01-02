@@ -577,3 +577,19 @@ against comparator commit `713e2c6`. It checks the five broker cells, six
 throughput sizes and five repetitions, body verification, the single 256-byte
 p99 latency probe, and the host/source identity fields. The earlier pending
 strict-gate attempts #45–#47 were superseded by later completeness changes.
+
+## Latest complete embedded profile — run #43
+
+[Performance profile #43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492), source `cca902cc7ba1478c8a0bf1be60a8b939572f942a`, completed 24/24 workflow steps. Raw bundle: [artifact 18461690204](https://github.com/zharia/HyrxMQ/actions/runs/53278112492/artifacts/18461690204).
+
+| Payload | Raw ABI ops/s | AMQP embedded facade ops/s | Facade p50 |
+|---:|---:|---:|---:|
+| 64 B | 289,406 | 144,765 | 6.118 µs |
+| 256 B | 292,074 | 139,895 | 6.251 µs |
+| 1 KiB | 278,310 | 132,488 | 6.616 µs |
+| 4 KiB | 253,389 | 115,189 | 7.684 µs |
+| 64 KiB | 61,280 | 29,908 | 27.977 µs |
+
+The module was 54,944 bytes; instantiate plus initialise was 58.082 ms. WASM linear memory did not grow within any individual payload sample. The facade/raw ratio is 2.00–2.20x. This is the measured semantic/marshalling cost; the supported JavaScript facade remains the application interface.
+
+The full broker matrix, strict same-runner comparison, 10/10 certification, fresh one-hour soak and 8/8 WSS checks are documented in the combined performance report and PI-HW-PERF-001. The comparison rating changed from R=0.983 to R=0.955 (delta -0.028, accepted +/-0.10 non-regression threshold), but remains below RabbitMQ parity for the measured closed-loop one-connection workload.

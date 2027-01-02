@@ -135,7 +135,7 @@ HyrxMQ led the publish, publish/get and publisher-confirm workload groups; **Lav
 
 The figures above are **measured historical baselines**, not release guarantees. Hyrx Core transport benchmarks, the three-broker comparison, and thresholded certification are separate test programmes; passing one does not imply passing the others. Every new headline should be accompanied by a dated report, source revision, host signature, reproducible command and raw results.
 
-### Current optimisation profile — 2 January 2027
+### Previous full comparative profile — source 1702fad
 
 The latest optimisation profile measured HyrxWASM ABI 1.7 (43 exports) and
 HyrxMQ on AMD EPYC 9V45 / four logical CPUs, with Node 24.24.0, Python 3.14.4,
@@ -489,3 +489,31 @@ The strict same-runner comparison now additionally checks the harness's
 INCONCLUSIVE result, not a throughput datapoint. Incomplete captures produce
 a machine-readable report with the missing/failed requirements and host
 signatures, then exit 2.
+
+### Latest full profile and accepted evidence — run #43, 2 January 2027
+
+The latest complete profile is [run #43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492), source `cca902cc7ba1478c8a0bf1be60a8b939572f942a`. It passed **24/24 workflow steps**. Full raw bundle: [artifact 18461690204](https://github.com/zharia/HyrxMQ/actions/runs/53278112492/artifacts/18461690204).
+
+**Embedded HyrxWASM ABI 1.7 and AMQP facade:**
+
+| Payload | Raw ABI ops/s | AMQP facade ops/s | Facade p50 |
+|---:|---:|---:|---:|
+| 64 B | 289,406 | 144,765 | 6.118 µs |
+| 256 B | 292,074 | 139,895 | 6.251 µs |
+| 1 KiB | 278,310 | 132,488 | 6.616 µs |
+| 4 KiB | 253,389 | 115,189 | 7.684 µs |
+| 64 KiB | 61,280 | 29,908 | 27.977 µs |
+
+The module was 54,944 bytes; instantiate plus initialise was 58.082 ms. WASM linear memory did not grow during any individual payload-size sample. The facade/raw rate ratio was about 2.00–2.20x. This is the remaining embedded semantic/marshalling optimisation target; the JavaScript facade remains the supported application boundary.
+
+**Native HyrxMQ:** 1,319,495 / 1,113,023 / 476,900 / 145,058 / 9,653 operations/s at 64 B / 256 B / 1 KiB / 4 KiB / 64 KiB respectively. Median cycle latency ranged from 432 ns to 535 ns. This in-process workload is not directly comparable with networked AMQP throughput.
+
+**Same-runner broker regression gate:** the five cells, six payload sizes and five repetitions per cell/size completed; every message body was verified. Both baseline and current captures passed the current strict completeness contract with zero issues and no host-signature mismatch. The same-host rating changed from **R=0.983** to **R=0.955** (delta **-0.028**, accepted threshold +/-0.10; current rep-aligned 95% CI [0.9521, 0.9613]). All 28 Hyrx-gated throughput/p99 rows passed. This is a non-regression result, not a performance win: R=0.955 remains below RabbitMQ parity for this closed-loop, single-connection workload.
+
+**Certification:** 10/10 threshold checks PASS. At 1 KiB, plaintext throughput was 9,765.3 msg/s and server-authenticated TLS 9,102.2 msg/s: **6.79% TLS overhead**, ratio **0.9321**. 64 KiB throughput was 5,723.9 msg/s; 1 MiB was 559.1 msg/s. p99 was 0.144 / 0.2044 / 1.9882 ms for 1 KiB / 64 KiB / 1 MiB; p99.9 at 1 KiB was 0.3179 ms; measured memory was 32 bytes/message. Production mTLS defaults remain unchanged.
+
+**Fresh soak:** 3,600 seconds at 100 operations/s with 1 KiB payload; 360,000 measured latency operations, zero errors and broker alive at completion. Across 721 samples, RSS remained 175,952 KiB (0% growth); file descriptors ranged from 8 to 9 (growth 1); p99 improved from 0.8898 ms to 0.8712 ms (-2.09%). All soak gates passed.
+
+**Live WSS:** 8/8 checks passed; 100 256-byte publish/get/ack cycles at 3,565 ops/s, p50 0.224 ms, p95 0.428 ms, including trust/hostname rejection, Origin allowlist and Chromium round-trip checks.
+
+The formal strict-comparator CI run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) remains active as an additional confirmation. Run #43's completed baseline/current captures have already been rechecked against the same strict completeness rules. The performance programme is **8/8 milestones accepted**; remaining work is optimisation beyond the accepted gate, not an open correctness or stability failure.

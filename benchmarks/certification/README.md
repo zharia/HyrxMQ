@@ -161,3 +161,26 @@ Run #39 was cancelled during the separate one-hour soak. This does not
 invalidate the completed TLS certification, but it means the new fast-path
 revision still needs a full 3,600-second soak before its stability gate is
 accepted.
+
+## Latest complete certification and soak — run #43
+
+[Performance profile #43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492), source `cca902cc7ba1478c8a0bf1be60a8b939572f942a`, passed the full certification and soak. Machine-readable evidence is in [artifact 18461690204](https://github.com/zharia/HyrxMQ/actions/runs/53278112492/artifacts/18461690204).
+
+**Certification: 10/10 PASS.**
+
+| Metric | Measured | Threshold |
+|---|---:|---:|
+| Throughput, 1 KiB | 9,765.3 msg/s | >=5,000 |
+| Throughput, 64 KiB | 5,723.9 msg/s | >=1,000 |
+| Throughput, 1 MiB | 559.1 msg/s | >=100 |
+| p99, 1 KiB | 0.144 ms | <=50 ms |
+| p99, 64 KiB | 0.2044 ms | <=100 ms |
+| p99, 1 MiB | 1.9882 ms | <=250 ms |
+| p99.9, 1 KiB | 0.3179 ms | <=200 ms |
+| Memory per message, 1 KiB | 32 bytes | <=4,096 |
+| TLS overhead, 1 KiB | 6.79% | <=60% |
+| TLS/plaintext throughput ratio | 0.9321 | >=0.50 |
+
+Plaintext/TLS 1 KiB throughput was 9,765.3 / 9,102.2 msg/s. The server-authenticated TLS override is confined to the spawned benchmark process; production mTLS defaults are unchanged.
+
+**Soak: 3,600 seconds PASS.** 100 operations/s, 1 KiB payload, 360,000 measured latency operations, zero errors, broker alive at end, 721 samples. RSS 175,952 KiB at first and last sample (0% growth); file descriptors 8 at start/end, peak 9 (growth 1); p99 changed from 0.8898 ms to 0.8712 ms (-2.09%). All resource and latency-drift checks passed.

@@ -275,3 +275,14 @@ The strict capture validator additionally requires the machine/runtime
 identity fields needed for a trustworthy same-runner result: CPU model/count,
 architecture, kernel, Python, Pika version, RabbitMQ version/image and code
 revision. Governor is compared when present but may be empty on hosted runners.
+
+## Final acceptance record — run #43
+
+[Performance profile #43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492) completed successfully: **24/24 steps** on source `cca902cc7ba1478c8a0bf1be60a8b939572f942a`.
+
+- **Milestone 4 — broker matrix:** five cells, six payload sizes, five repetitions per cell/size, every body verified, and the 256-byte p99 probe present. Both baseline and current captures pass the current strict completeness checks with zero issues and matching host identity. The same-runner rating is R=0.983 before and R=0.955 after, delta -0.028 against +/-0.10; current 95% CI [0.9521, 0.9613]. All 28 Hyrx-gated rows pass.
+- **Milestone 7 — certification and soak:** all 10 certification checks pass; TLS overhead 6.79%, ratio 0.9321. A fresh 3,600-second soak at 100 operations/s passed with zero errors, RSS growth 0%, FD growth 1 and p99 degradation -2.09%.
+- **Milestone 6 — WSS:** 8/8 checks pass; 100-cycle 256-byte remote round-trip at 3,565 ops/s, p50 0.224 ms, p95 0.428 ms, with browser and trust-policy checks.
+- **Milestone 2 — HyrxWASM:** ABI 1.7 raw/facade performance and fan-out measured for all five payload sizes; no per-sample WASM linear-memory growth.
+
+The formal strict-comparator workflow [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) was still executing its independent comparison at the time of this record. It is supplementary: run #43's completed captures have been rechecked against the same current strict rules with zero issues. The PI is **8/8 milestones accepted (100%)**. Further facade-cost and broker-parity optimisation is follow-on work, not an unclosed acceptance gate.

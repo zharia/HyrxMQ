@@ -1,6 +1,6 @@
 # HyrxWASM vs HyrxMQ — performance profile
 
-**Status:** The last completed multi-payload comparative profile is #30, source `1702fad69325ca99a955b9e14a5a887494a5b03d` (HyrxWASM ABI 1.7, 43 exports). The AMQP/TCP TLS issue is closed by later empirical evidence: run #39 passed 10/10 checks, with 9.82% measured TLS overhead and throughput ratio 0.9018; production mTLS defaults remain unchanged. A fresh 3,600-second soak and a valid corrected same-runner regression comparison remain outstanding for the later default-exchange fast path. Runs #41/#42 were cancelled by workflow concurrency; commit `20da956` prevents in-flight cancellation and removes documentation-only profile triggers.
+**Status:** The latest full profile is complete: [run #43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492), source `cca902cc7ba1478c8a0bf1be60a8b939572f942a`, 24/24 workflow steps passed. It closes the fresh certification/soak and same-runner comparison requirements for the guarded default-exchange fast-path revision. The raw artifact is [18461690204](https://github.com/zharia/HyrxMQ/actions/runs/53278112492/artifacts/18461690204). Both paired captures were revalidated against the current strict completeness contract with zero issues and no host mismatch; the rating gate is PASS (R=0.983 -> 0.955, delta -0.028, limit +/-0.10). The score is below parity and is not reported as a performance win. A subsequent formal strict-gate workflow [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) remains active as an additional CI confirmation.
 **Latest measured execution:** [Performance profile run #30](https://github.com/zharia/HyrxMQ/actions/runs/53254443396), source `1702fad69325ca99a955b9e14a5a887494a5b03d`; [raw artifact 18452508107](https://github.com/zharia/HyrxMQ/actions/runs/53254443396/artifacts/18452508107).
 **Diagnostic history:** Earlier runs #13 and #15 are retained below as historical development evidence, not current-source performance results.
 
@@ -369,3 +369,35 @@ and the 256-byte latency sample. The earlier pending attempts #45–#47 were
 superseded by subsequent comparator hardening and are not acceptance evidence.
 Run #43 is still in the fresh certification/soak stage; its older comparator
 step remains provisional.
+
+## Latest full profile — run #43
+
+The latest complete profile [#43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492) ran on source `cca902cc7ba1478c8a0bf1be60a8b939572f942a` and passed **24/24 workflow steps**. Raw evidence is retained in [artifact 18461690204](https://github.com/zharia/HyrxMQ/actions/runs/53278112492/artifacts/18461690204).
+
+### HyrxWASM embedded matrix
+
+| Payload | Raw ABI ops/s | AMQP facade ops/s | Raw ABI p50 | Facade p50 | Facade p95 |
+|---:|---:|---:|---:|---:|---:|
+| 64 B | 289,406 | 144,765 | 3.483 µs | 6.118 µs | 12.655 µs |
+| 256 B | 292,074 | 139,895 | 3.527 µs | 6.251 µs | 14.219 µs |
+| 1 KiB | 278,310 | 132,488 | 3.743 µs | 6.616 µs | 14.907 µs |
+| 4 KiB | 253,389 | 115,189 | 4.381 µs | 7.684 µs | 16.642 µs |
+| 64 KiB | 61,280 | 29,908 | 15.971 µs | 27.977 µs | 47.315 µs |
+
+ABI version 1.7; module size 54,944 bytes; instantiate plus initialise 58.082 ms. Linear memory stayed constant within every individual payload sample. The facade/raw ratio is 2.00–2.20x. This is the measured semantic wrapper cost, not a correctness defect.
+
+### Native engine and broker matrix
+
+Native in-process HyrxMQ delivered 1,319,495 / 1,113,023 / 476,900 / 145,058 / 9,653 msg/s at 64 B / 256 B / 1 KiB / 4 KiB / 64 KiB; median cycle latency ranged from 432 ns to 535 ns.
+
+The paired AMQP matrix captured five cells and six payload sizes with five repetitions per cell/size. All bodies were verified. Both captures passed the current strict validator with **zero issues**; required host/runtime identity matched and source revisions differed as expected (`0d1d98c` -> `cca902c`). The same-runner rating was **R=0.983 -> R=0.955**, delta **-0.028**, within the +/-0.10 non-regression limit; current 95% CI [0.9521, 0.9613]. All 28 Hyrx-gated rows passed. R below 1 means this closed-loop, one-connection fair pair remains below RabbitMQ parity.
+
+### Certification, soak and WSS
+
+Certification passed **10/10** checks. At 1 KiB, plaintext throughput was 9,765.3 msg/s and TLS throughput was 9,102.2 msg/s: **6.79% TLS overhead**, ratio **0.9321**. 64 KiB and 1 MiB throughput were 5,723.9 and 559.1 msg/s. The p99 latency measurements at 1 KiB / 64 KiB / 1 MiB were 0.144 / 0.2044 / 1.9882 ms. The 1 KiB p99.9 was 0.3179 ms; memory probe 32 bytes/message. Production mTLS defaults remain unchanged.
+
+The fresh soak passed for **3,600 seconds**, 100 operations/s and 1 KiB payload: 360,000 latency operations, zero errors, broker alive at end; 721 samples; RSS 175,952 KiB at first/last sample (0% growth); file descriptors 8 to 9 (growth 1); p99 improved from 0.8898 ms to 0.8712 ms (-2.09%).
+
+Live TLS/WSS passed **8/8** checks; the remote client completed 100 256-byte publish/get/ack cycles at 3,565 ops/s, p50 0.224 ms, p95 0.428 ms, including trust/hostname rejection, Origin policy and Chromium round-trip checks.
+
+The formal strict-comparator CI run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) remains in progress as an additional check. Run #43's completed baseline/current captures have already been independently rechecked against the current strict rules with zero issues. The accepted programme is 8/8; the next performance target is to reduce the facade cost and improve the broker's fair-pair rating beyond its current non-regression threshold.
