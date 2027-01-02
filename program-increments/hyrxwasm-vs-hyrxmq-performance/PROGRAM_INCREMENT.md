@@ -260,3 +260,10 @@ UDS. The workflow was cancelled before the same-runner baseline, certification
 and soak. This artifact is useful partial evidence for the fast path, but it
 does not change the PI disposition: **7/8 milestones accepted (87.5%)**, with
 the fresh one-hour soak and controlled source comparison outstanding.
+
+
+The strict comparator now checks `all_verified=true` for each measured
+cell/payload. Missing repetitions, a missing 256-byte p99 sample, absent
+throughput data, or any body mismatch returns INCONCLUSIVE (exit 2). The
+machine-readable INCONCLUSIVE report retains the exact issues and the two host
+signatures for review.

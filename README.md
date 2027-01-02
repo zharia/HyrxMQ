@@ -472,3 +472,10 @@ On an Intel Xeon 6975P-C / four-logical-CPU runner, raw ABI rates were
 sample. The same artifact records a 2,438 ops/s WSS probe (p50 0.404 ms,
 p95 0.537 ms). These are partial per-host results, not a full broker matrix,
 a regression verdict or a like-for-like improvement over run #30.
+
+
+The strict same-runner comparison now additionally checks the harness's
+`all_verified=true` flag for every cell/payload. A body mismatch is an
+INCONCLUSIVE result, not a throughput datapoint. Incomplete captures produce
+a machine-readable report with the missing/failed requirements and host
+signatures, then exit 2.

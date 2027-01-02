@@ -563,3 +563,9 @@ validate the full historical/current capture. The new rule requires all five
 broker cells, six throughput sizes with five repetitions each and the single
 256-byte p99 latency sample per cell. The fresh one-hour soak in run #43 is
 separate evidence and remains in progress.
+
+
+The strict post-optimisation broker comparison requires complete throughput
+repetitions, `all_verified=true` for every measured payload, and the 256-byte
+p99 latency probe for every broker cell. This prevents a body-integrity defect
+from being hidden by an otherwise plausible operations/second figure.

@@ -191,3 +191,10 @@ or current captures: five cells, six throughput sizes, five repetitions per
 cell/size, plus the 256-byte p99 latency probe per cell. The initial run #43
 baseline step used the older comparator and remains provisional; run #45 is
 queued with the strict check.
+
+
+The strict comparator also requires `all_verified=true` on every throughput
+record. A broker cell with five measured rates but any delivered-body mismatch
+is incomplete. If strict capture validation fails, the JSON output records
+`verdict: INCONCLUSIVE`, the missing/failed requirements, and both host
+signatures before exit 2.

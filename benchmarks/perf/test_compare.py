@@ -11,7 +11,8 @@ def complete_capture(source="source-a", cpu="Example CPU"):
         cells[cell] = {
             "status": "OK",
             "throughput": {
-                p: {"per_rep": [{"msgs_per_s": 1000.0} for _ in range(5)]}
+                p: {"per_rep": [{"msgs_per_s": 1000.0} for _ in range(5)],
+                    "all_verified": True}
                 for p in payloads
             },
             # The maintained harness collects p99 latency for 256 B only.

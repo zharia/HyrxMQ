@@ -336,3 +336,13 @@ latency probes.
 Strict-gate performance run [#45](https://github.com/zharia/HyrxMQ/actions/runs/53280919581)
 was queued against commit d0bb824. Run #43 remains in the one-hour soak stage;
 its pre-hardening comparison is not counted as strict-gate acceptance.
+
+
+### Body-integrity gate
+
+Strict comparison also requires the benchmark harness's `all_verified=true`
+flag for every cell/payload throughput record. A cell with a body mismatch
+cannot be promoted into a performance comparison even if it contains five
+finite throughput samples. When capture validation fails, the comparator
+writes an INCONCLUSIVE JSON report containing the precise coverage/body
+verification issues and both host signatures, then exits 2.

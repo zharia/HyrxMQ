@@ -81,6 +81,8 @@ def capture_issues(data, label='capture'):
                          item.get('msgs_per_s') <= 0
                          for item in reps):
                     issues.append(f'{label}: {name}/{payload} invalid throughput sample')
+                if isinstance(sample, dict) and sample.get('all_verified') is not True:
+                    issues.append(f'{label}: {name}/{payload} body verification incomplete')
         latency_sample = latency.get(REQUIRED_LATENCY_PAYLOAD)
         p99 = ((latency_sample or {}).get('summary') or {}).get('p99_us') \
             if isinstance(latency_sample, dict) else None
@@ -315,6 +317,19 @@ def main():
             print('CAPTURE INCOMPLETE:')
             for issue in issues:
                 print('  - ' + issue)
+            if args.json_out:
+                os.makedirs(os.path.dirname(os.path.abspath(args.json_out)), exist_ok=True)
+                with open(args.json_out, 'w') as fh:
+                    json.dump({
+                        'verdict': 'INCONCLUSIVE',
+                        'issues': issues,
+                        'baseline_host': baseline.get('host', {}),
+                        'current_host': now.get('host', {}),
+                        'required_cells': REQUIRED_CELLS,
+                        'required_throughput_payloads': REQUIRED_PAYLOADS,
+                        'required_repetitions': REQUIRED_REPETITIONS,
+                        'required_latency_payload': REQUIRED_LATENCY_PAYLOAD,
+                    }, fh, indent=1)
             return 2
 
     rows, rt, host, failed, inconclusive = report(baseline, now)
