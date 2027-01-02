@@ -207,12 +207,15 @@ reported 61,086 operations/s, p50 15.768 µs and p95 23.799 µs with no WASM
 linear-memory growth. These are smoke/probe figures, not yet a replacement
 for the full comparative profile above.
 
-The new full profile, including AMQP/TCP TLS overhead and the same-runner
-historical comparison, is running against the current source/documentation
-revision [#38](https://github.com/zharia/HyrxMQ/actions/runs/53276052592)
-(`462c3ca4015fb8a23996bc9749cc31df82798fde`). Its result is not yet
-available. The historical table above therefore remains the last completed
-full comparative measurement.
+The first follow-up full-profile attempt [#38](https://github.com/zharia/HyrxMQ/actions/runs/53276052592)
+was cancelled during the paired broker matrix, before certification and the
+same-host baseline stages ran. Its unconditional WSS tail step then exposed a
+missing listener-build prerequisite. The workflow now builds the listener
+explicitly before WSS qualification and runs the WSS probe only when that
+build succeeds. The certification runner's standalone build fallback also
+uses the canonical Pixi task. The historical table above remains the last
+completed full comparative measurement; no new performance result is claimed
+from cancelled run #38.
 
 ## Current development status (v0.0.5)
 

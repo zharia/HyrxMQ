@@ -212,8 +212,13 @@ jobs:
           npm install --prefix /tmp/hyrxwasm-browser playwright@1.66.1
           /tmp/hyrxwasm-browser/node_modules/.bin/playwright install --with-deps chromium
 
-      - name: Run live WSS transport and HyrxWASM remote-client probe
+      - name: Build listener binary for live WSS qualification
+        id: wss_listener_build
         if: always()
+        run: pixi run hyrxmq-listen
+
+      - name: Run live WSS transport and HyrxWASM remote-client probe
+        if: ${{ always() && steps.wss_listener_build.outcome == 'success' }}
         run: |
           set -o pipefail
           /usr/bin/time -v pixi run python scripts/interop/wss_tls_probe.py 2>&1 | tee artifacts/performance/hyrxwasm-wss.log

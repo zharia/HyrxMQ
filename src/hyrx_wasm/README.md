@@ -36,11 +36,14 @@ exchanges, properties, mandatory returns and other options remain on the
 general semantic validation path. The actual-WASM conformance tests cover the
 empty header, body size and publisher-confirm sequence.
 
-The full profile [run #38](https://github.com/zharia/HyrxMQ/actions/runs/53276052592)
-is the current gate for the updated multi-payload performance table, repaired
-AMQP/TCP TLS overhead certification and controlled same-runner historical
-comparison. It was still running when this record was updated; no result is
-claimed until its artifact and final conclusion are available.
+The first full-profile follow-up [run #38](https://github.com/zharia/HyrxMQ/actions/runs/53276052592)
+was cancelled during the paired broker matrix before TLS certification,
+same-runner comparison and the one-hour soak. Its unconditional WSS tail
+step then found that the listener binary was absent. The workflow now builds
+the listener explicitly before running WSS and gates that probe on successful
+build. A new exact-head profile is required for the updated performance and
+TLS acceptance results; the earlier matrix remains the last completed full
+measurement.
 
 ### Qualification evidence
 

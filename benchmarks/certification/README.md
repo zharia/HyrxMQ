@@ -134,3 +134,12 @@ is skipped and the corresponding checks are SKIP.
 The broker process is always torn down (shell `trap` on EXIT/INT/TERM; the
 Python drivers stop a broker they spawned, and never stop an attached one). No
 existing benchmark file is modified by these drivers.
+
+
+## Listener build contract
+
+The certification runner builds an absent listener using the canonical
+`pixi run hyrxmq-listen` task. This is intentional: the task stages
+`libflare_tls.so` and compiles the bounded-shutdown shim before linking the
+listener binary. A bare Mojo compile omits required runtime/linker inputs and
+is not an equivalent broker build.
