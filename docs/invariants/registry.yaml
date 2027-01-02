@@ -92,8 +92,8 @@ invariants:
     implementation: "src/hyrx/core/queue.mojo:368-375"
     tests: "tests/phase2/queue_test.mojo, tests/phase2/routing_matrix_test.mojo"
     status: proven
-    evidence: "reject moves message from _unacked to _inbox; delivery_count incremented on re-dequeue"
-    known_limitations: "Requeues to TAIL (D9), not head like RabbitMQ"
+    evidence: "reject moves the owned message from _unacked to the priority requeue FIFO; delivery_count increments on re-dequeue; bulk/disconnect preserve delivery order"
+    known_limitations: "Exact-head regression and persistent AMQP harness must pass before release gate closure"
 
   # --- Routing ---
   - id: R1
@@ -157,7 +157,7 @@ invariants:
     implementation: "src/hyrx/core/queue.mojo:100-572"
     tests: "tests/phase2/queue_test.mojo"
     status: proven
-    evidence: "Deterministic state machine: _inbox, _outbox, _unacked"
+    evidence: "Deterministic state machine: normal _inbox/_outbox, priority _requeue_inbox/_requeue_outbox, _unacked"
     known_limitations: ""
 
   - id: Q2
