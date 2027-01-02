@@ -274,7 +274,18 @@ def test_channel_max_renegotiation_enforced() raises:
         "channel 1 under channel_max=2 opens normally",
     )
 
-    # channel 3 (>= negotiated channel_max 2) => 504 CHANNEL_ERROR.
+    # channel 2 (= negotiated channel_max 2) is the inclusive upper bound.
+    _ = conn.send_bytes(_method_wire(UInt16(2), CHANNEL_OPEN(), List[UInt8]()))
+    check(
+        listener.serve_one_frame(slot) == SERVE_DISPATCHED(),
+        "channel 2 open dispatched",
+    )
+    check(
+        _mid_of(_read_method_payload(conn, codec)) == CHANNEL_OPEN_OK(),
+        "channel 2 equal to channel_max=2 opens normally",
+    )
+
+    # channel 3 (> negotiated channel_max 2) => 504 CHANNEL_ERROR.
     _ = conn.send_bytes(_method_wire(UInt16(3), CHANNEL_OPEN(), List[UInt8]()))
     check(
         listener.serve_one_frame(slot) == SERVE_DISPATCHED(),

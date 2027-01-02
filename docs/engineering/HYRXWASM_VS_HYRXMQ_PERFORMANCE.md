@@ -48,7 +48,7 @@ Additional observations:
 
 ## First-run defect
 
-The native direct benchmark, transport matrix, fan-out copy probe and phase profiler passed after correcting stale `HeaderArgs()` arguments in the benchmark harnesses. The RabbitMQ readiness probe was corrected to run as the `rabbitmq` service user. The next failure was in `benchmarks/perf/run_all.sh`: it built `main_listen.mojo` without the shutdown-signal shim. The harness now invokes the canonical `pixi run hyrxmq-listen` task, which links the required shutdown shim and TLS runtime library.
+The native direct benchmark, transport matrix, fan-out copy probe and phase profiler passed after correcting stale `HeaderArgs()` arguments in the benchmark harnesses. The canonical broker build and RabbitMQ readiness checks now pass. The matrix then exposed a protocol-boundary defect: the broker treated `channel_max` as exclusive and rejected channel 1 when the negotiated maximum was 1. It also exposed a Docker-image omission: dynamically loaded `libflare_tls.so` was not copied into the benchmark container. Both are corrected, and the workflow now rejects incomplete broker matrices instead of accepting a green harness exit with failed cells.
 
 ## Final comparative results
 

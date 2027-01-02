@@ -92,9 +92,10 @@ jobs:
       - name: Run paired HyrxMQ and RabbitMQ broker matrix
         env:
           BENCH_PY: /tmp/amqp-venv/bin/python
+          BENCH_OUT: artifacts/performance/hyrxmq-rabbitmq-results.json
           BENCH_MAX_CELL_SECONDS: "30"
           BENCH_PAYLOADS: "64,256,1024,4096,16384,65536"
-          BENCH_CELLS: "rabbit-tcp,hyrx-tcp-docker,hyrx-tcp-native,hyrx-uds"
+          BENCH_CELLS: "rabbit-tcp,hyrx-tcp-docker,hyrx-tcp-hostnet,hyrx-tcp-native,hyrx-uds"
         run: |
           set -euo pipefail
           docker run -d --name node-rabbitmq \
@@ -110,6 +111,19 @@ jobs:
           python3 -m venv /tmp/amqp-venv
           /tmp/amqp-venv/bin/pip install --disable-pip-version-check 'pika==1.4.4'
           /usr/bin/time -v pixi run bench-fair 2>&1 | tee artifacts/performance/hyrxmq-rabbitmq-matrix.log
+          python3 - <<'PY'
+          import json, sys
+          path = "artifacts/performance/hyrxmq-rabbitmq-results.json"
+          data = json.load(open(path, encoding="utf-8"))
+          required = ["rabbit-tcp", "hyrx-tcp-docker", "hyrx-tcp-hostnet", "hyrx-tcp-native", "hyrx-uds"]
+          cells = data.get("cells", {})
+          bad = {name: (cells.get(name) or {}).get("status", "MISSING")
+                 for name in required if (cells.get(name) or {}).get("status") != "OK"}
+          if bad:
+              print("BROKER MATRIX INCOMPLETE:", json.dumps(bad, sort_keys=True))
+              sys.exit(1)
+          print("BROKER MATRIX COMPLETE:", ", ".join(required))
+          PY
 
       - name: Run full HyrxMQ broker certification and one-hour soak
         env:
@@ -118,7 +132,15 @@ jobs:
           set -o pipefail
           /usr/bin/time -v bash benchmarks/certification/run_certification.sh 2>&1 | tee artifacts/performance/hyrxmq-certification-soak.log
 
+      - name: Collect certification and broker raw results
+        if: always()
+        run: |
+          mkdir -p artifacts/performance/certification
+          cp -a benchmarks/certification/results/. artifacts/performance/certification/ 2>/dev/null || true
+          cp -a benchmarks/perf/regression_report.json artifacts/performance/ 2>/dev/null || true
+
       - name: Run live WSS transport and HyrxWASM remote-client probe
+        if: always()
         run: |
           set -o pipefail
           /usr/bin/time -v pixi run python scripts/interop/wss_tls_probe.py 2>&1 | tee artifacts/performance/hyrxwasm-wss.log

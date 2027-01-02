@@ -2215,10 +2215,10 @@ struct AMQPService:
             # CHANNEL_ERROR and does NOT open.
             if not self._channel_is_open(conn_id, chan):
                 # NEGOTIATED channel_max (amqp0-9-1 §2.3.5.3): a channel
-                # number at or above the negotiated ceiling is a channel error
+                # number above the negotiated ceiling is a channel error
                 # 504 CHANNEL_ERROR and the channel is NOT opened.
                 var neg_cm = self.negotiated_channel_max(conn_id)
-                if neg_cm > 0 and Int(chan) >= neg_cm:
+                if neg_cm > 0 and Int(chan) > neg_cm:
                     self._mark_channel_closed(conn_id, chan)
                     return self._channel_error(
                         chan,
@@ -4528,7 +4528,7 @@ struct AMQPService:
     def negotiated_channel_max(ref self, conn_id: UInt64) raises -> Int:
         """The connection's negotiated channel_max; 0 before tune-ok.
 
-        channel.open rejects a channel number >= this value with the
+        channel.open rejects a channel number > this value with the
         normative 504 CHANNEL_ERROR ("channel_max exceeded").
         """
         if conn_id not in self._conns:

@@ -82,6 +82,15 @@ def build_context(dest=None):
     os.makedirs(os.path.join(dest, 'bin'), exist_ok=True)
     os.makedirs(os.path.join(dest, 'lib'), exist_ok=True)
     shutil.copy2(BIN, os.path.join(dest, 'bin', 'hyrxmq-listen'))
+    # Flare's TLS FFI is loaded dynamically by the listener and therefore may
+    # not appear in ldd output. The host build task stages it beside the broker;
+    # copy it explicitly so the container has the same runtime dependency.
+    flare_tls = os.path.join(REPO_ROOT, 'build', 'libflare_tls.so')
+    if not os.path.isfile(flare_tls):
+        flare_tls = os.path.join(REPO_ROOT, 'vendor', 'libflare_tls.so')
+    if not os.path.isfile(flare_tls):
+        raise RuntimeError('libflare_tls.so is required but was not staged by hyrxmq-listen')
+    shutil.copy2(flare_tls, os.path.join(dest, 'lib', 'libflare_tls.so'))
     for lib in required_libs():
         dst = os.path.join(dest, 'lib', os.path.basename(lib))
         if not os.path.exists(dst):

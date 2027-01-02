@@ -78,7 +78,7 @@ WASM fan-out at 256 B: 1 destination = 51,348 messages/s; 4 = 21,963; 16 = 6,202
 
 **Fairness warning:** the AMQP-facade timings include JS semantic processing and delivery-body materialisation. HyrxMQ's Mojo benchmark times the engine cycle without copying the delivery body to a host-language buffer. Do not interpret the raw throughput ratio as a pure WASM-vs-native engine ratio.
 
-The native direct benchmark, transport matrix, fan-out copy probe, phase profiler and persistence A/B all passed. RabbitMQ readiness was corrected to run diagnostics as the `rabbitmq` service user. The next failure was in `benchmarks/perf/run_all.sh`: its listen-broker build omitted the shutdown-signal shim. The harness now uses the canonical `pixi run hyrxmq-listen` task, which links the required shim and TLS runtime library.
+The native direct, transport, fan-out, phase profiler and persistence A/B probes pass. The paired broker matrix exposed two additional product/runtime defects: `channel_max` was enforced as an exclusive rather than inclusive upper bound (rejecting channel 1 when max=1), and the Docker benchmark image omitted dynamically loaded `libflare_tls.so`. Both are corrected; the workflow now gates on all five broker cells being explicitly `OK` and retains the raw matrix and certification logs.
 
 ## Execution commands
 
