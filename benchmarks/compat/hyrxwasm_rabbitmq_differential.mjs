@@ -186,7 +186,7 @@ try {
       replyTo: 'reply.queue',
       expiration: '60000',
       messageId: 'msg-17',
-      timestamp: 1700000000,
+      timestamp: 1700000000n,
       type: 'invoice.created',
       userId: 'hyrx_ci',
       appId: 'hyrxwasm-differential',
@@ -196,7 +196,7 @@ try {
     await rabbitChannel.assertQueue(queue, { durable: false, exclusive: false, autoDelete: false });
     embeddedChannel.publish('', queue, payload, { properties });
     rabbitChannel.publish('', queue, Buffer.from(payload), {
-      ...properties, headers: { attempt: 3, region: 'eu-west' }
+      ...properties, timestamp: Number(properties.timestamp), headers: { attempt: 3, region: 'eu-west' }
     });
     await rabbitChannel.waitForConfirms();
     const embeddedDelivery = embeddedChannel.get(queue);
