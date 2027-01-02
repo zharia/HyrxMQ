@@ -181,12 +181,12 @@ struct HyrxMQConfig:
     var node_name: String
     # 0017 T4: SASL PLAIN credentials table (default: admin/password).
     var users: List[UserRecord]
-    # Historical storage fields retained only for old research/test
-    # compatibility. HyrxMQ supports volatile in-memory state only;
-    # validate() rejects non-disabled modes, storage paths and checkpoints.
+    # Broker persistence policy: disabled (default), memory, file or rust-wal.
+    # The storage path is dormant in disabled/memory modes; file expects a
+    # journal file and rust-wal expects a WAL directory.
     var storage_mode: String
     var storage_path: String
-    # Historical field; only zero is accepted by product configuration.
+    # Checkpoint cadence is supported only by the rust-wal backend.
     var storage_checkpoint_records: Int
 
     # TCP-tier TLS (optional, off by default). When tls_enabled is True
