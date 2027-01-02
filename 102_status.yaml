@@ -5,15 +5,18 @@ entity_type: project
 name: HyrxMQ
 status: implemented
 definition_status: adopted
-last_updated: 2027-01-01
+last_updated: 2027-01-02
 product_scope:
-  state_model: in_memory_volatile
-  persistence: excluded
-  durability: excluded
-  restart_recovery: excluded
-  backup_restore: excluded
-  persistent_volumes: excluded
+  state_model: selectable_volatile_or_persistent
+  storage_modes: [disabled, memory, file, rust-wal]
+  default_storage_mode: disabled
+  persistence: supported_opt_in
+  durability: backend_specific_and_qualification_bounded
+  restart_recovery: file_and_rust_wal
+  backup_restore: operator_procedure_required_not_broker_managed
+  persistent_volumes: required_only_for_file_and_rust_wal
   scope_authority: docs/PROJECT_MANDATE.md
+  hyrxwasm_embedded_state_model: in_memory_only
   historical_persistence_artifacts_are_product_requirements: false
 milestones: []
 
@@ -43,9 +46,9 @@ baseline:
   commit_count_at_adoption: 86
 
 evidence_reconciliation:
-  status: required
-  reason: "The extracted evidence snapshot has not yet been rerun from a clean clone of the independent repository."
-  source_commit: 5fd75b6aaffe5d7a2c673cc2c94145358fc5563f
+  status: verified_by_clean_github_actions_checkouts
+  reason: "Exact-head fast CI, full qualification and four-client interop ran from clean GitHub Actions checkouts on the corrected source revision."
+  source_commit: 5373748d380f08efd29861d5d2d909102324d6b2
 
 implementation:
   language: mojo
@@ -94,17 +97,19 @@ verification:
     browser_compatibility_chromium_firefox_webkit: passed
     includes: "Cumulative Prometheus histogram bucket correction and regression test."
   latest_fast_ci:
-    workflow_run: 53201182358
-    workflow_run_number: 723
+    workflow_run: 53297306316
+    workflow_run_number: 31
     conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53201182358
-    source_commit: 285277cd73ceec41fdda35fba065aa3ed27f276e
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53297306316
+    source_commit: 5373748d380f08efd29861d5d2d909102324d6b2
+    jobs: 5
+    steps: 105
     broker_build_and_router_regression: passed
     wss_injected_pem_tls_integration: passed
     ephemeral_broker_image_and_authentication: passed
-    hyrxwasm_native_sanitizer_fuzz_and_250k_soak: passed
-    browser_compatibility_chromium_firefox_webkit: passed
-    includes: "Normal-path WSS close-ordering regression, partial WebSocket frame buffering across 4 KiB carrier reads, and full fast-CI qualification."
+    hyrxwasm_native_module_and_browser_compatibility: passed
+    dashboard_build: passed
+    includes: "All-mode persistence configuration validation and full fast-CI qualification."
   latest_wss_close_ordering:
     source_commit: 285277cd73ceec41fdda35fba065aa3ed27f276e
     previous_runs:
@@ -153,11 +158,11 @@ verification:
     vulnerability_disposition: "No HIGH/CRITICAL findings under CI threshold; residual Medium/Low findings require triage or risk-owned exception."
   latest_client_matrix:
     workflow: .github/workflows/hyrx-client-interop.yml
-    workflow_run: 53200557279
-    workflow_run_number: 170
+    workflow_run: 53297306265
+    workflow_run_number: 31
     workflow_conclusion: success
-    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53200557279
-    source_commit: 71d2a0a8b63a8ef18b567c1b0dfae88cf9e3e4fa
+    workflow_url: https://github.com/zharia/HyrxMQ/actions/runs/53297306265
+    source_commit: 5373748d380f08efd29861d5d2d909102324d6b2
     clients: [pika, amqplib, rabbitmq-java-client, amqp091-go]
     advertised_subset_status: pass
     all_four_clients_tls_mtls: pass
@@ -229,7 +234,7 @@ evidence:
     G1_semantic_correctness: pass_for_tested_contract
     G2_ownership_memory: pass
     G3_amqp_interop: pass_for_advertised_subset
-    G4_persistence_recovery: historical_non_product_evidence
+    G4_persistence_recovery: exact_head_file_and_rust_wal_qualification_pass; production_volume_and_target_host_gates_open
     G5_security_isolation: pass-implemented-scope
     G6_operations_observability: partial_pass_metrics_and_tls_shutdown_open
   performance:
