@@ -538,6 +538,13 @@ def main() raises:
         journal_enabled_json = "true"
     if storage_mode == STORAGE_MODE_FILE() or storage_mode == STORAGE_MODE_RUST_WAL():
         storage_enabled_json = "true"
+    emit_log(
+        "INFO", "storage", "storage.mode.selected",
+        "\\\"storage_mode\\\":\\\"" + storage_label + "\\\","
+        + "\\\"journal_enabled\\\":" + journal_enabled_json
+        + ",\\\"persistence_enabled\\\":" + storage_enabled_json,
+        "process",
+    )
     if tls_on:
         if not install_shutdown_signal_handler_exit():
             raise "main_listen: failed to install bounded TLS SIGTERM/SIGINT handlers"
