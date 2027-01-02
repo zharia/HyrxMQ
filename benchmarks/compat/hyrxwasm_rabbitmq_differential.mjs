@@ -259,6 +259,66 @@ try {
     process.stdout.write(`PASS queue-purge: ${embeddedPurged} ready messages\\n`);
   }
 
+
+  // Compare asynchronous delivery, prefetch-count flow control, settlement,
+  // reject/requeue redelivery and cancellation against RabbitMQ.
+  {
+    const queue = `${prefix}.consumer.q`;
+    embeddedChannel.declareQueue(queue);
+    await rabbitChannel.assertQueue(queue, { durable: false, exclusive: false, autoDelete: false });
+    embeddedChannel.qos({ prefetchCount: 1, global: false });
+    await rabbitChannel.prefetch(1, false);
+    const { consumerTag } = embeddedChannel.consume(queue, { noAck: false });
+    let resolveNextRabbit;
+    const nextRabbitDelivery = () => new Promise(resolve => { resolveNextRabbit = resolve; });
+    const rabbitConsumer = await rabbitChannel.consume(queue, message => {
+      if (message && resolveNextRabbit) {
+        const resolve = resolveNextRabbit;
+        resolveNextRabbit = undefined;
+        resolve(message);
+      }
+    }, { noAck: false });
+
+    const firstRabbitPromise = nextRabbitDelivery();
+    for (const body of ['consumer-one', 'consumer-two']) {
+      const payload = new TextEncoder().encode(body);
+      embeddedChannel.publish('', queue, payload);
+      rabbitChannel.publish('', queue, Buffer.from(payload));
+    }
+    await rabbitChannel.waitForConfirms();
+    const firstEmbedded = embeddedChannel.nextDelivery(consumerTag);
+    const firstRabbit = await firstRabbitPromise;
+    assert.ok(firstEmbedded);
+    assert.equal(new TextDecoder().decode(firstEmbedded.body), firstRabbit.content.toString());
+    assert.equal(embeddedChannel.nextDelivery(consumerTag), null, 'prefetch=1 must hold second embedded delivery');
+
+    const secondRabbitPromise = nextRabbitDelivery();
+    embeddedChannel.acknowledge(firstEmbedded.deliveryTag);
+    rabbitChannel.ack(firstRabbit);
+    const secondEmbedded = embeddedChannel.nextDelivery(consumerTag);
+    const secondRabbit = await secondRabbitPromise;
+    assert.ok(secondEmbedded);
+    assert.equal(new TextDecoder().decode(secondEmbedded.body), secondRabbit.content.toString());
+
+    const redeliveryRabbitPromise = nextRabbitDelivery();
+    embeddedChannel.reject(secondEmbedded.deliveryTag, true);
+    rabbitChannel.nack(secondRabbit, false, true);
+    const redeliveredEmbedded = embeddedChannel.nextDelivery(consumerTag);
+    const redeliveredRabbit = await redeliveryRabbitPromise;
+    assert.ok(redeliveredEmbedded);
+    assert.equal(redeliveredEmbedded.redelivered, true);
+    assert.equal(redeliveredRabbit.fields.redelivered, true);
+    assert.equal(new TextDecoder().decode(redeliveredEmbedded.body), redeliveredRabbit.content.toString());
+
+    embeddedChannel.acknowledge(redeliveredEmbedded.deliveryTag);
+    rabbitChannel.ack(redeliveredRabbit);
+    embeddedChannel.cancel(consumerTag);
+    await rabbitChannel.cancel(rabbitConsumer.consumerTag);
+    await embeddedChannel.deleteQueue(queue, { ifEmpty: true });
+    await rabbitChannel.deleteQueue(queue, { ifEmpty: true });
+    process.stdout.write('PASS consumer-qos-settlement: prefetch, ack, reject/requeue, redelivery, cancel\\n');
+  }
+
   process.stdout.write('HYRXWASM_RABBITMQ_DIFFERENTIAL=PASS\\n');
 } finally {
   try { await rabbitChannel.close(); } catch {}
