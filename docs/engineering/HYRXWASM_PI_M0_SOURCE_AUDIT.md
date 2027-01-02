@@ -1,6 +1,6 @@
 # PI-HW-AMQP-001 — M0 Source and Normative Baseline Audit
 
-**Status:** M0 source inventory completed; normative classification and implementation decision remain in progress.  
+**Status:** Historical M0 source snapshot (1 January 2027); superseded by the current normative baseline, method/field traceability, product profile and PI execution log.  
 **Audit basis:** repository default branch at audit time; source inspected directly.  
 **Programme:** [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md)
 
