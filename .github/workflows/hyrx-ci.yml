@@ -38,6 +38,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  hyrxmq-web-ui-build:
+    name: HyrxMQ web dashboard build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/hyrxmq_web/frontend/package-lock.json
+
+      - name: Install, lint and build the management dashboard
+        working-directory: src/hyrxmq_web/frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+
   build-and-router-regression:
     name: Build and Router regression
     runs-on: ubuntu-latest
