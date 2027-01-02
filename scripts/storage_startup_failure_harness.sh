@@ -109,9 +109,9 @@ CORRUPT="$TMP/corrupt-rustwal"
 rust/hyrxmq-persistence-ffi/target/release/checkpoint_reclaim_crash seed "$CORRUPT"
 python3 - "$CORRUPT" <<'PY'
 import pathlib, sys
-files = list((pathlib.Path(sys.argv[1]) / "wal").glob("*.log"))
-assert files, "seed did not create WAL segment"
-path = files[-1]
+files = sorted((pathlib.Path(sys.argv[1]) / "wal").glob("*.log"))
+assert len(files) >= 3, f"seed did not rotate across enough WAL segments: {len(files)}"
+path = files[0]
 data = bytearray(path.read_bytes())
 assert len(data) > 30, "seeded segment unexpectedly short"
 data[-1] ^= 0x80
