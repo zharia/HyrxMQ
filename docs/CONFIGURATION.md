@@ -237,7 +237,10 @@ HYRXMQ_HEARTBEAT_SECS overrides the AMQP heartbeat interval advertised by connec
 | `rust-wal` | Rust WAL adapter with checkpoint/recovery support. | `HYRXMQ_STORAGE_PATH`; optional `HYRXMQ_WAL_SEGMENT_BYTES` and `HYRXMQ_CHECKPOINT_RECORDS`. |
 
 Example volatile deployment: `HYRXMQ_STORAGE_MODE=disabled`.
-Example native file persistence: `HYRXMQ_STORAGE_MODE=file HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq`.
-Example Rust WAL: `HYRXMQ_STORAGE_MODE=rust-wal HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq/wal`.
+Example native file persistence: `HYRXMQ_STORAGE_MODE=file HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq/broker.wal`.
+Example Rust WAL: `HYRXMQ_STORAGE_MODE=rust-wal HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq/wal` (directory).
 
 The effective mode is emitted before binding in `storage.mode.selected`, then repeated in `listener.started`; fields distinguish `journal_enabled` from durable `persistence_enabled`. A successful configuration validation reports `storage_mode` without exposing secrets.
+
+
+**Path shape:** the native `file` backend treats `storage_path` as a single journal file (for example `/var/lib/hyrxmq/broker.wal`). The `rust-wal` backend treats it as a WAL directory (for example `/var/lib/hyrxmq/wal`). Mount the parent data directory, not the file itself.
