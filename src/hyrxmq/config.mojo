@@ -655,13 +655,19 @@ struct HyrxMQConfig:
         for i in range(len(self.users)):
             if len(self.users[i].username.bytes()) == 0:
                 raise "config: user entry has an empty username"
-        # HyrxMQ is a volatile in-memory broker. Storage backends retained
-        # elsewhere in the repository are historical research, not runtime
-        # configuration or supported product capabilities.
-        if self.storage_mode != "disabled":
-            raise "config: HyrxMQ supports only volatile in-memory state; storage backends are out of scope"
-        if len(self.storage_path.strip().bytes()) != 0:
-            raise "config: storage_path is unsupported for the in-memory broker"
+        # Persistence is a supported broker capability. Disabled remains the
+        # default; persistent backends require an explicit path.
+        if self.storage_mode != "disabled" and self.storage_mode != "memory" and self.storage_mode != "file" and self.storage_mode != "rust-wal":
+            raise "config: invalid storage_mode (disabled|memory|file|rust-wal)"
+        if self.storage_mode == "disabled" or self.storage_mode == "memory":
+            if len(self.storage_path.strip().bytes()) != 0:
+                raise "config: storage_path is only valid for file or rust-wal storage"
+        elif len(self.storage_path.strip().bytes()) == 0:
+            raise "config: file and rust-wal storage require storage_path"
+        if self.storage_checkpoint_records < 0:
+            raise "config: storage_checkpoint_records must not be negative"
+        if self.storage_mode != "rust-wal" and self.storage_checkpoint_records != 0:
+            raise "config: storage_checkpoint_records is only valid for rust-wal storage"
         # TCP-tier TLS invariants: tls_enabled=True requires both cert and key;
         # tls_enabled=False requires both paths empty. Certificate-validation
         # policy: allowing self-signed certs is only meaningful while peer
