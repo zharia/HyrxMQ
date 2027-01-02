@@ -1,11 +1,10 @@
-> **HISTORICAL / NON-NORMATIVE.** This adapter belongs to an earlier persistence/storage engineering effort. HyrxMQ is an in-memory broker; persistence, durability, WALs, disk-backed state, restart recovery and backup/restore are outside product scope and are not current requirements or release gates. Retained for engineering provenance only; subordinate to `docs/PROJECT_MANDATE.md`.
+> **SUPPORTED HyrxMQ BACKEND.** This adapter is integrated into `MessageJournal.rust_wal` and selected with `HYRXMQ_STORAGE_MODE=rust-wal`. HyrxMQ defaults to `disabled`; file-backed modes are opt-in. HyrxWASM embedded execution remains in-memory-only. Exact-head qualification status is tracked by the v0.0.5 roadmap and CI.
 
-# HyrxMQ persistence FFI spike
+# HyrxMQ Rust WAL persistence adapter
 
-This crate is an evaluation adapter, not yet the production HyrxMQ storage
-backend. It wraps the Rust durability crate behind a narrow C ABI so the
-Mojo broker can use a mature physical WAL implementation without moving
-AMQP-specific journal semantics into Rust.
+This crate provides the physical WAL adapter used by HyrxMQ's selectable
+`rust-wal` backend. It wraps the Rust durability crate behind a narrow C ABI;
+Mojo retains AMQP-specific journal semantics and recovery materialisation.
 
 ## Ownership boundary
 
@@ -126,8 +125,10 @@ The isolated workflow passed on 2026-12-08:
   recovery parity checks pass.
 
 
-This verifies the Linux C ABI and direct Mojo native-link/call path. It does
-not yet integrate the adapter into the production broker storage path.
+The Linux C ABI and direct Mojo native-link/call path are integrated into
+`src/hyrx/core/storage.mojo` through `MessageJournal.rust_wal`. The production
+listener selects this backend when `HYRXMQ_STORAGE_MODE=rust-wal`; the default
+remains `disabled`.
 
 The migration and checkpoint adoption requirements are tracked in
 `docs/engineering/M1.1_RUST_WAL_ADOPTION_GATES.md`. The versioned
@@ -136,8 +137,8 @@ The migration and checkpoint adoption requirements are tracked in
 snapshot golden fixture, full topology round-trip coverage and CRC-corruption
 rejection. Codec, filtered replay and seeded RecoveryBuilder parity passed in
 [Persistence FFI run 48035519017](https://github.com/zharia/HyrxMQ/actions/runs/48035519017).
-The codec is not yet connected to durable sidecar publication or segment
-reclamation. The Mojo
+The versioned checkpoint codec is connected to sidecar publication and Rust
+WAL prefix reclamation through the broker checkpoint lifecycle. The Mojo
 `RecoveryBuilder.seed()` operation now restores a validated topology and
 rebuilds the global live-message owner index for applying a checkpoint suffix.
 A smoke test compares seeded suffix recovery against full replay, including
@@ -145,9 +146,10 @@ redelivery of a message already present in the checkpoint. The semantic-parity t
 [Persistence FFI run 48034114839](https://github.com/zharia/HyrxMQ/actions/runs/48034114839).
 
 A reusable Mojo binding exists at `src/hyrx/core/persistence_ffi.mojo`.
-The broker still uses its existing native Mojo storage implementation.
+`MessageJournal` supports both native `file` and Rust `rust-wal` backends; the
+operator selects the backend explicitly at startup.
 
-## Preliminary A/B benchmark
+## Historical A/B benchmark evidence
 
 A Mojo benchmark compares the existing native FileStorage path with RustWal
 using the same HyrxMQ frame workload. It runs five fresh, isolated directory
@@ -171,26 +173,25 @@ gate. Repeat on an otherwise idle target machine and compare multiple complete
 runs before making an adoption decision. A benchmark runtime failure must be
 investigated rather than interpreted as a throughput result.
 
-## Deliberate omissions
+## Current qualification requirements
 
-This spike now includes a restartable legacy-journal staging importer and
-semantic verifier, but does not yet:
+The backend is integrated, but integration is not itself proof of every
+durability property. Current product qualification requires:
 
-- publish durable backend-selection metadata or alter startup authority;
-- integrate the adapter into the production Mojo storage path or replace FileStorage;
-- prove crash recovery under process termination at every write/rotation
-  boundary;
-- implement checkpoint snapshots or safe segment reclamation;
-- preserve the generic FileSystemOps seam through a Rust Directory
-  implementation;
-- establish stable performance characteristics against the current Mojo WAL.
-  The five-sample A/B harness uses isolated per-sample directories, matching
-  file-plus-containing-directory sync barriers, and reports paired sample
-  timings. Hosted-runner results are too variable for an adoption decision.
+- exact-head listener startup tests for `disabled`, `memory`, `file` and
+  `rust-wal`, including the selected mode in startup logs;
+- Rust WAL restart/checkpoint/ordinal-continuity tests and native-file SIGKILL
+  recovery tests;
+- append/sync failure containment, including read-only and EROFS injection;
+- verification that the configured persistent volume and ownership model are
+  correct for the deployment;
+- target-host repeated A/B measurements before making performance claims.
 
-Those are adoption gates, not assumed capabilities. Do not delete or rewrite
-the existing HyrxMQ journal until a production cutover and rollback path is
-implemented and verified.
+The qualification workflow runs these listener-level harnesses on `main`.
+Hosted-runner A/B results remain diagnostic; use the exact target host for
+performance adoption decisions. Do not infer a stable-storage acknowledgement
+from `hyrx_wal_append` alone: the broker's sync/checkpoint policy is the
+durability boundary.
 
 
 ## Legacy journal migration verifier
@@ -213,5 +214,4 @@ predates the checkpoint. The full suite's latest execution is pending.
 
 This is a migration verifier, not a production migration command. It does not
 publish backend-selection metadata, change startup authority, or provide the
-full process-kill matrix at every migration boundary. The old journal remains
-authoritative and the production broker backend is unchanged.
+full process-kill matrix at every migration boundary. This verifier does not switch the active backend or automatically migrate a live broker. The selected runtime backend remains controlled by `HYRXMQ_STORAGE_MODE`.
