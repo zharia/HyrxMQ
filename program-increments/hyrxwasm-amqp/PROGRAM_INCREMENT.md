@@ -1,7 +1,7 @@
 # HyrxWASM AMQP Semantics and WebSocket Integration
 
 **Programme ID:** PI-HW-AMQP-001  
-**Status:** Closure qualification in progress — implementation is complete for the declared profile; final browser WSS and release gates remain open  
+**Status:** COMPLETE — 9/9 milestones (100%) for the declared Hyrx profile. Final exact-head fast CI #1168 and final-head interoperability, lifecycle and restart/reconnect workflows passed.  
 **Owner:** Hyrx / HyrxMQ engineering  
 **Target component:** `src/hyrx_wasm` and its shared semantic implementation  
 **Normative protocol target:** AMQP 0-9-1, with explicitly selected and documented extensions  
@@ -667,7 +667,7 @@ New semantic tests cover recursive exchange-to-exchange routing, cycle rejection
 - The live WSS/TLS probe passed plaintext rejection, hostname mismatch rejection, unrelated trust-anchor rejection, TLS 1.3 and the WebSocket 101 upgrade. The subsequent AMQP start handshake exposed the nested field-table length-prefix defect. The field codec now encodes nested table values with one AMQP length prefix and decodes them directly from the parent reader; an exact nested-table wire vector was added.
 - The current source head includes this nested-table fix. Its CI run is queued behind repository lifecycle jobs; live WSS publish/get/ack has not yet been requalified against the corrected codec.
 
-**Current PI disposition remains OPEN.** The latest green evidence covers native/WASM, semantic and browser compatibility gates, but the corrected live WSS handshake, browser-to-live-WSS, external RabbitMQ differential suite, remaining M5/M6 acceptance vectors and M8 release/handover are still outstanding.
+**Historical checkpoint — superseded by the final closure record below.** The latest green evidence covers native/WASM, semantic and browser compatibility gates, but the corrected live WSS handshake, browser-to-live-WSS, external RabbitMQ differential suite, remaining M5/M6 acceptance vectors and M8 release/handover are still outstanding.
 ### 2027-01-02 — qualification evidence and remaining closure gate
 
 - The normative AMQP 0-9-1 PDF/XML source baseline is pinned to immutable upstream commit `b8e975a762b8677263ebbbba1e70654b5263af81`, with Git blob identities, SHA-256 digests and byte lengths. The 30-item errata crosswalk is recorded.
@@ -841,7 +841,7 @@ This section supersedes all earlier historical checkpoint statements in this fil
 - **Exact-head discipline:** fast CI #1151 (run 53230683295) was observed in progress on `129a3419098d320e3e9c2428839fe98daffc638e`. It does not qualify any later commit. The current `main` head must have a complete green run of its own.
 - **Package:** `hyrx-wasm` 0.2.0 is source-prepared, including the Apache-2.0 licence and package-content CI gate; it has not been published.
 
-**Current disposition: OPEN — release qualification only.** Do not mark PI-HW-AMQP-001 complete, publish the package or claim a final handover until the exact-current-head fast CI, embedded/WSS repeat performance checks and handover checklist are all satisfied.
+**Historical checkpoint — superseded by the final closure record below.** Do not mark PI-HW-AMQP-001 complete, publish the package or claim a final handover until the exact-current-head fast CI, embedded/WSS repeat performance checks and handover checklist are all satisfied.
 
 
 ### 2027-01-02 — final CI rerun correction and exact-head status
@@ -854,7 +854,7 @@ This entry supersedes the prior statement that fast CI #1151 was still pending.
 - Fast CI #1157 was triggered on `51cb40cc1f62322d4bfdcb621bd46805d3817b62` and was also cancelled before qualification completed. Runs #1152, #1153, #1155 and #1156 were likewise cancelled as the branch advanced.
 - The current source includes the credentials correction. No green exact-head fast-CI result has yet been observed for the current main head. The next stable run must be allowed to complete without further commits/cancellation before M8 can close.
 
-**Current PI disposition: OPEN — release qualification only.** M0–M6 remain complete for the declared profile; M7 live integration and WSS repeat performance evidence remain recorded. M8 is not complete until a stable exact-head full CI run, embedded performance repeat and final handover are evidenced.
+**Historical checkpoint — superseded by the final closure record below.** M0–M6 remain complete for the declared profile; M7 live integration and WSS repeat performance evidence remain recorded. M8 is not complete until a stable exact-head full CI run, embedded performance repeat and final handover are evidenced.
 
 ### 2027-01-02 — fast CI #1163 root-cause correction
 
@@ -902,3 +902,12 @@ Final-head independent workflows passed: multi-client interoperability #583, Kub
 The final embedded sample measured 53,678 ops/s, p95 0.031285 ms/op, zero WASM linear-memory growth. The final WSS sample measured 2,242 round trips/s, p95 0.539201 ms/op. Both passed the documented guardrails. The performance baseline retains the three embedded repeats and three WSS repeats and explains the evidence-based embedded threshold recalibration.
 
 **Final milestone accounting:** M0–M8 = 9/9 complete (100%); M8 acceptance satisfied. All 48 normative/profile requirements are dispositioned: 45 implemented subsets, 2 profile decisions, 1 explicit exclusion, 0 unverified. The PI is **CLOSED / COMPLETE** for the declared Hyrx profile. Package `hyrx-wasm` 0.2.0 remains source-prepared and unpublished; publication is outside this PI and requires separate release-owner approval.
+
+
+### 2027-01-02 — final-main exact-head verification
+
+The final main head `b8a333c4586de693f2f05ec4f346018de8171218` passed [Hyrx fast CI #1168](https://github.com/zharia/HyrxMQ/actions/runs/53235983747), all four jobs successful. Final-head multi-client interoperability #585, Kubernetes lifecycle #483 and restart/reconnect #473 also passed.
+
+The final embedded sample measured 50,675 ops/s, p95 0.036328 ms/op and zero WASM linear-memory growth. The WSS sample measured 1,812 round trips/s, p95 0.673756 ms/op. Both satisfy the documented guardrails. This final-main run confirms the completion documentation and package README correction.
+
+**Authoritative PI disposition: COMPLETE — 9/9 milestones (100%).** Earlier dated entries are retained as the audit trail; their open/pending status statements are historical checkpoints superseded by this closure record.
