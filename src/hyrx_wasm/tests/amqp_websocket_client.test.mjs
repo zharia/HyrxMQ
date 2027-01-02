@@ -596,7 +596,7 @@ test('WebSocket client rejects a non-empty Basic.Get-Empty reserved field', asyn
   const opening = client.connect();
   BrokerSocket.latest.open();
   await opening;
-  const channel = await client.createChannel();
+  const channel = await client.openChannel(1);
   await assert.rejects(channel.get('events'), /basic.get-empty reserved field must be empty/);
   await client.close();
 });
