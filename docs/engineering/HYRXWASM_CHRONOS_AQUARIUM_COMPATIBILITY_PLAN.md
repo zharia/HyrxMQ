@@ -16,11 +16,11 @@ Use cross-simulation organism migration as a demanding, concrete browser/WASM wo
 
 The target is **AMQP 0-9-1 only**. Extend existing implementation where justified; do not expand into another protocol or claim complete AMQP conformance without a separate qualification programme.
 
-**Important topology distinction:** the existing HyrxWASM JavaScript wrapper exposes an embedded in-memory queue API; that alone does not provide a network connection between browser tabs or devices. HyrxMQ's WSS transport is a broker-side listener. Hyrx also contains example client implementations for its supported transports. Those in-repository examples are the first reference implementation for this work: M0 must inventory them, identify their transport abstractions and protocol responsibilities, and determine which patterns can be reused for the browser/WSS path. Do not begin by introducing an unrelated client architecture. M0 must then determine whether the cleanest supported topology is (a) a browser AMQP 0-9-1 client connecting directly to the HyrxMQ WSS endpoint while HyrxWASM remains the local embedded/test engine, or (b) adding a narrowly scoped AMQP 0-9-1-over-WSS client/transport capability to HyrxWASM. The examples are evidence of existing client patterns, not proof that a browser AMQP 0-9-1 client or WSS interoperability is already implemented. Only use an external standards-compatible browser client as a supplementary interoperability fixture if the in-repository examples do not already cover the required browser path.
+**Current topology:** embedded HyrxWASM remains a local in-process engine with no network dependency. A separate JavaScript AMQP 0-9-1 client connects to the HyrxMQ WSS listener using the custom `hyrx-amqp091` subprotocol and `/ws` endpoint. This is a repository-specific byte-stream binding, not RFC 7395 or the OASIS AMQP 1.0 WebSocket Binding. The live Node and Chromium client evidence and remaining profile qualification are tracked by PI-HW-AMQP-001.
 
-## Priority reset — stabilise HyrxWASM first
+## Historical prerequisite — stabilise HyrxWASM first
 
-The immediate work is **HyrxWASM itself**, not remote transport, WebSocket, AMQP client work or Chronos Aquarium integration. HyrxWASM must first become a coherent, memory-safe, correctly behaving embedded messaging component with an accurate public contract and repeatable tests. No networking is to be added during this prerequisite.
+The original priority was to stabilise the embedded engine before adding remote transport. That prerequisite has been substantially implemented. Remote WSS work is now tracked in PI-HW-AMQP-001 and must not be treated as absent; the current work remains profile qualification and release handover.
 
 ### Source-audit defects requiring resolution
 
