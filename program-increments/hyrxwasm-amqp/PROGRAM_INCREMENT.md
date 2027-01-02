@@ -842,3 +842,16 @@ This section supersedes all earlier historical checkpoint statements in this fil
 - **Package:** `hyrx-wasm` 0.2.0 is source-prepared, including the Apache-2.0 licence and package-content CI gate; it has not been published.
 
 **Current disposition: OPEN — release qualification only.** Do not mark PI-HW-AMQP-001 complete, publish the package or claim a final handover until the exact-current-head fast CI, embedded/WSS repeat performance checks and handover checklist are all satisfied.
+
+
+### 2027-01-02 — final CI rerun correction and exact-head status
+
+This entry supersedes the prior statement that fast CI #1151 was still pending.
+
+- Fast CI #1151 (run 53230683295, commit `129a3419098d320e3e9c2428839fe98daffc638e`) failed in the HyrxWASM native/module job. The failing JavaScript test was the non-empty Basic.Get-Empty reserved-field rejection fixture: after the localhost opt-in correction, the fixture still instantiated `AMQPWebSocketClient` without the required username/password. The remaining 79/80 JavaScript tests passed; browser compatibility passed.
+- The fixture now supplies `username: 'u'` and `password: 'p'` while retaining `allowInsecureLocalhost: true`. This preserves the production WSS secure-URL policy and fixes the test setup.
+- Fast CI #1154 was queued against the corrected source commit `72b8853c3d0b1db44d847f8ef51e15555728a391`, but was cancelled before jobs completed by subsequent commits.
+- Fast CI #1157 was triggered on `51cb40cc1f62322d4bfdcb621bd46805d3817b62` and was also cancelled before qualification completed. Runs #1152, #1153, #1155 and #1156 were likewise cancelled as the branch advanced.
+- The current source includes the credentials correction. No green exact-head fast-CI result has yet been observed for the current main head. The next stable run must be allowed to complete without further commits/cancellation before M8 can close.
+
+**Current PI disposition: OPEN — release qualification only.** M0–M6 remain complete for the declared profile; M7 live integration and WSS repeat performance evidence remain recorded. M8 is not complete until a stable exact-head full CI run, embedded performance repeat and final handover are evidenced.
