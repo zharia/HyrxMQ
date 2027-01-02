@@ -721,7 +721,7 @@ Commits:
 | M5 — operation facade and error contract | COMPLETE FOR PROFILE | Public embedded/remote APIs, stable structured AMQP errors, reply-code/scope/precedence contract and method traceability. |
 | M6 — normative conformance and differential qualification | PARTIAL | 53/53 methods and 122/122 fields are dispositioned (48/53 methods and 106/122 fields have implemented subsets; 5 methods and 16 fields are profiled). The requirements matrix still has 36 rows marked EXISTS_NOT_AMQP_VERIFIED; those require independent normative oracles and evidence. |
 | M7 — custom AMQP 0-9-1 WebSocket client | QUALIFIED SUBSET; FINAL E2E RUN PENDING | Browser test now covers confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery, ack/cancel and cleanup; strict Origin allowlist positive/negative tests are included. Exact-head fast CI #1109 is running; RabbitMQ differential run #3 is queued. |
-| M8 — documentation, release qualification and handover | IN PROGRESS | Public scope, conformance assessment, errata and changelog reconciled. Final exact-head CI, measured HyrxWASM embedded/WSS performance-resource budgets and release handover remain. |
+| M8 — documentation, release qualification and handover | IN PROGRESS | Public scope, conformance assessment, errata and changelog reconciled. Final exact-head CI, measured WSS performance baseline, calibrated mode-specific regression budgets and release handover remain. The embedded baseline is recorded in [HYRXWASM_AMQP_PERFORMANCE_BASELINE.md](../../docs/engineering/HYRXWASM_AMQP_PERFORMANCE_BASELINE.md). |
 
 **PI disposition: OPEN.** M0–M5 are complete for the declared profile; M6 and M7 are qualified subsets with the explicitly stated limits; M8 remains open. The PI must not be closed until the new browser WSS test passes on the exact final source head, performance/resource evidence is recorded, and the final handover is complete. Embedded exclusions are product-profile boundaries, not unimplemented required features.
 
@@ -775,3 +775,10 @@ Commits:
 - `7521d4b4f12018bf896cf84994064ad4c996944c` — CI integration
 
 The latest exact-head fast CI run [1109](https://github.com/zharia/HyrxMQ/actions/runs/53227232817) is running. The expanded RabbitMQ differential suite is queued in [run #3](https://github.com/zharia/HyrxMQ/actions/runs/53227380574). No performance figures or regression budgets are claimed until that run emits measurements. M8 remains open for measured baseline review and owner-approved budgets.
+
+
+### Embedded performance result — fast CI #1109
+
+The embedded WASM probe passed: 10,000 publish/deliver/ack operations with 256-byte payloads in 116.991 ms (85,477 operations/s), batch p50 0.008622 ms/op, p95 0.020094 ms/op, and zero WebAssembly linear-memory growth (1,310,720 bytes before and after). Node heap delta was +794,080 bytes and RSS delta +3,063,808 bytes. The reproducible workload and caveats are recorded in [HYRXWASM_AMQP_PERFORMANCE_BASELINE.md](../../docs/engineering/HYRXWASM_AMQP_PERFORMANCE_BASELINE.md).
+
+The live WSS integration step also passed in #1109; its detailed metric line is still awaiting the completed job log. No performance regression thresholds are claimed until both modes are recorded and CI variance is assessed.
