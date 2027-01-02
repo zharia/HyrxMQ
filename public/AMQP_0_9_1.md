@@ -1,9 +1,30 @@
-# AMQP 0-9-1
+# AMQP 0-9-1 and HyrxWASM
 
-HyrxMQ targets AMQP 0-9-1 for external interoperability. The AMQP wire-protocol endpoint is the HyrxMQ network broker, not every component in this repository.
+HyrxMQ implements AMQP 0-9-1 at its broker endpoint. HyrxWASM has a distinct but related purpose: it provides an embedded, in-process AMQP-semantic API for web applications and a browser-compatible client for the repository-specific AMQP 0-9-1-over-WebSocket binding.
 
-**HyrxWASM is not an AMQP 0-9-1 client, server, or protocol implementation.** It is an embedded in-memory messaging engine with a direct JavaScript-to-WASM ABI. It has no AMQP frame/session state machine or network transport. AMQP conformance is therefore not applicable to HyrxWASM's declared scope; do not describe it as AMQP-compliant or partially AMQP-compliant. See the [HyrxWASM AMQP conformance assessment](../docs/engineering/HYRXWASM_AMQP_CONFORMANCE.md).
+## HyrxWASM execution modes
 
-AMQP 0-9-1 and AMQP 1.0 are different protocols. Do not assume compatibility with AMQP 1.0 from AMQP 0-9-1 support.
+- **Embedded:** messaging operations run directly against the in-memory Hyrx engine. No TCP socket, broker process, DNS lookup or network availability is required.
+- **Remote WebSocket:** the JavaScript client carries AMQP 0-9-1 protocol bytes over WSS using the custom `hyrx-amqp091` subprotocol at `/ws`. This is a Hyrx-specific binding, not RFC 7395 and not the OASIS AMQP 1.0 WebSocket Binding.
 
-Consult the project compatibility matrix for the currently supported features and RabbitMQ extensions. Broker interoperability evidence applies to the broker-side protocol implementation and must not be attributed to the embedded HyrxWASM engine.
+Both modes use the same AMQP message and field codecs. The remote client delegates broker-managed topology, transactions, confirms and delivery behaviour to the connected AMQP 0-9-1 server; the embedded API implements the declared in-process profile.
+
+## Declared embedded profile
+
+The embedded API supports the profile documented in [HYRXWASM_AMQP_PROFILE.md](../docs/engineering/HYRXWASM_AMQP_PROFILE.md), including direct/fanout/topic/headers routing, the default exchange, exchange and queue lifecycle, typed message properties and field tables, consumers, get/delivery, QoS, acknowledgement/rejection/recovery, mandatory returns and synchronous in-process publish outcomes.
+
+The following are explicit embedded exclusions, not silently approximated features:
+
+- persistent queues, durable recovery and disk-backed state;
+- consumer `no-local`, because publisher logical-connection identity is not part of the canonical envelope;
+- arbitrary queue declaration and exchange-binding argument tables beyond the documented supported subset;
+- atomic AMQP transactions, because the native engine has no atomic multi-message plus settlement transaction primitive;
+- deprecated `basic.recover-async` and the unsupported `basic.publish.immediate` behaviour.
+
+The WebSocket client supports broker-managed transactions and the applicable remote AMQP methods. Remote support is not a claim that the embedded profile implements the same broker-side feature.
+
+## Qualification and conformance claims
+
+The programme of record is [PI-HW-AMQP-001](../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md). The normative source, errata interpretation, 53-method/122-field traceability, error contract and current test evidence are linked from the [conformance assessment](../docs/engineering/HYRXWASM_AMQP_CONFORMANCE.md).
+
+Passing a selected compatibility profile does not establish blanket AMQP 0-9-1 broker conformance. In-scope features must be backed by independent semantic tests and the declared profile exclusions must remain visible. HyrxWASM is not an AMQP 1.0 implementation.
