@@ -40,7 +40,8 @@ async function waitForHttp() {
       url: process.env.HYRX_WSS_URL ?? 'wss://localhost:5699/ws',
       username: process.env.HYRX_WSS_USERNAME ?? 'admin',
       password: process.env.HYRX_WSS_PASSWORD ?? 'ci-test-only-credential',
-      queue: `hyrxwasm-browser-wss-${process.pid}-${Date.now()}`,\n      exchange: `hyrxwasm-browser-wss-ex-${process.pid}-${Date.now()}`,
+      queue: `hyrxwasm-browser-wss-${process.pid}-${Date.now()}`,
+      exchange: `hyrxwasm-browser-wss-ex-${process.pid}-${Date.now()}`,
       body: 'HyrxWASM Chromium browser AMQP 0-9-1 over WSS'
     };
     const result = await page.evaluate(async config => {
