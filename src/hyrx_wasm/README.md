@@ -423,7 +423,7 @@ The implementation and substantive qualification gates are complete for the decl
 
 ### PI-HW-AMQP-001 — final closure, 2 January 2027
 
-<badge color="success">Complete — 9/9 milestones</badge>
+**Status: Complete — 9/9 milestones (100%).**
 
 The final documentation head `febb2e31c661cba3d488f11070cb18e7ece8ae23` passed [Hyrx fast CI #1166](https://github.com/zharia/HyrxMQ/actions/runs/53235128979), all four jobs successful. The final-head multi-client interoperability #583, Kubernetes lifecycle #481 and restart/reconnect #471 workflows also passed.
 
