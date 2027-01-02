@@ -103,7 +103,7 @@ def _resolve_storage_mode(mut cfg: HyrxMQConfig) raises -> Int:
         return STORAGE_MODE_RUST_WAL()
     raise "main_listen: invalid HYRXMQ_STORAGE_MODE '" + cfg.storage_mode + "' (disabled|memory|file|rust-wal)"
 
-def _attach_storage_journal(mut listener: AMQPListener, mode: Int) raises:
+def _attach_storage_journal(mut listener: AMQPListener, mode: Int, storage_path: String) raises:
     """Wire the storage journal into the TCP listener (the bootstrap wire).
 
     disabled = NO storage class at all (zero fs activity — the default tier
@@ -115,7 +115,7 @@ def _attach_storage_journal(mut listener: AMQPListener, mode: Int) raises:
     if mode == STORAGE_MODE_MEMORY():
         listener.attach_journal(MessageJournal.memory())
         return
-    var path = getenv("HYRXMQ_STORAGE_PATH", "")
+    var path = storage_path.copy()
     if mode == STORAGE_MODE_RUST_WAL():
         var segment_limit = getenv("HYRXMQ_WAL_SEGMENT_BYTES", "67108864")
         listener.attach_journal(MessageJournal.rust_wal(path^, UInt64(Int(segment_limit))))
@@ -125,7 +125,7 @@ def _attach_storage_journal(mut listener: AMQPListener, mode: Int) raises:
     _ = listener.recover_journal()
 
 
-def _attach_storage_journal_uds(mut listener: UDSAMQPListener, mode: Int) raises:
+def _attach_storage_journal_uds(mut listener: UDSAMQPListener, mode: Int, storage_path: String) raises:
     """UDS twin of _attach_storage_journal (the SAME knobs/semantics)."""
     if mode == STORAGE_MODE_DISABLED():
         return
@@ -143,7 +143,7 @@ def _attach_storage_journal_uds(mut listener: UDSAMQPListener, mode: Int) raises
 
 
 def _attach_storage_journal_wss(
-    mut listener: WSSAMQPListener[SystemFileSystemOps], mode: Int
+    mut listener: WSSAMQPListener[SystemFileSystemOps], mode: Int, storage_path: String
 ) raises:
     """WSS twin of _attach_storage_journal (the SAME knobs/semantics)."""
     if mode == STORAGE_MODE_DISABLED():
@@ -378,8 +378,8 @@ def _build_config(ignore_cli_args: Bool = False) raises -> HyrxMQConfig:
 
     _apply_environment_config(cfg)
 
-    # Reject legacy storage environment knobs and in-file storage selection.
-    _ = _resolve_storage_mode()
+    # Resolve persistence settings from the versioned file and environment.
+    _ = _resolve_storage_mode(cfg)
     _resolve_tls_config(cfg)
     _resolve_wss_config(cfg)
     _resolve_admin_http(cfg)
@@ -485,12 +485,13 @@ def _run_wss_maybe(var cfg: HyrxMQConfig, storage_mode: Int) raises -> Bool:
     var node = cfg.node_name
     var host = cfg.listen_host
     var storage_label = cfg.storage_mode
+    var storage_path = cfg.storage_path.copy()
     var storage_enabled_json = "false"
     if storage_mode != STORAGE_MODE_DISABLED():
         storage_enabled_json = "true"
     var ops = SystemFileSystemOps()
     var wlistener = WSSAMQPListener[SystemFileSystemOps](cfg^, ops^)
-    _attach_storage_journal_wss(wlistener, storage_mode)
+    _attach_storage_journal_wss(wlistener, storage_mode, storage_path)
     if not wlistener.start():
         raise "main_listen: wss listener failed to start"
     emit_log(
@@ -522,6 +523,7 @@ def main() raises:
     var tls_on = cfg.tls_enabled
     var storage_mode = _resolve_storage_mode(cfg)
     var storage_label = cfg.storage_mode
+    var storage_path = cfg.storage_path.copy()
     var storage_enabled_json = "false"
     if storage_mode != STORAGE_MODE_DISABLED():
         storage_enabled_json = "true"
@@ -553,7 +555,7 @@ def main() raises:
     var uds_path = getenv("HYRXMQ_UDS_PATH", "")
     if len(uds_path.bytes()) > 0:
         var ulistener = UDSAMQPListener(uds_path^, cfg^)
-        _attach_storage_journal_uds(ulistener, storage_mode)
+        _attach_storage_journal_uds(ulistener, storage_mode, storage_path.copy())
         if not ulistener.start():
             raise "main_listen: uds listener failed to start"
         emit_log(
@@ -573,7 +575,7 @@ def main() raises:
     var tls_allow_self_signed = cfg.tls_allow_self_signed
     var tls_ca_path = cfg.tls_ca_path.copy()
     var listener = AMQPListener(cfg^)
-    _attach_storage_journal(listener, storage_mode)
+    _attach_storage_journal(listener, storage_mode, storage_path.copy())
     # TCP-tier TLS (optional): enabled via config tls_enabled + cert/key
     # paths. Plaintext remains the default (unconfigured => byte-identical).
     if tls_on:
