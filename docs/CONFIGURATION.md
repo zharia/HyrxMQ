@@ -48,8 +48,10 @@ It rejects unknown keys, malformed or out-of-range values, contradictory
 listener/security settings, unreadable certificate files, invalid persistence
 combinations and invalid resource bounds. Persistence modes are `disabled`
 (default), `memory`, `file` and `rust-wal`. `file` and `rust-wal` require a
-storage path; `disabled` and `memory` reject one. Checkpoint cadence is valid
-only for `rust-wal`. Diagnostics identify the failing setting without
+storage path; `disabled` and `memory` ignore a dormant storage path so an
+explicit volatile override can suppress a file-backed baseline. Checkpoint
+cadence is valid only for `rust-wal`; Rust-WAL segment sizing is also
+Rust-WAL-only. `file` rejects both Rust-WAL-only settings. Diagnostics identify the failing setting without
 disclosing credential values.
 
 The end-to-end acceptance probe passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523),
@@ -117,8 +119,13 @@ Persistence is configured with `storage_mode`, `storage_path` and
 variables `HYRXMQ_STORAGE_MODE`, `HYRXMQ_STORAGE_PATH` and
 `HYRXMQ_CHECKPOINT_RECORDS`. Environment values override file values.
 `HYRXMQ_WAL_SEGMENT_BYTES` controls Rust WAL segment size (default 64 MiB).
-The default is `disabled`; set `file` or `rust-wal` only with a path. The
-startup event reports both `storage_mode` and `persistence_enabled`.
+The default is `disabled`; set `file` or `rust-wal` only with a path. The pre-bind `storage.mode.selected` event and the subsequent
+`listener.started` event both report `storage_mode`, `journal_enabled` and
+`persistence_enabled`. `disabled` reports `false/false`; `memory` reports
+`true/false`; `file` and `rust-wal` report `true/true`. Here
+`journal_enabled` means a journal implementation is attached (including an
+in-memory journal), while `persistence_enabled` means broker state is backed
+by a disk-persistent backend.
 
 All configuration values are read at process startup. A changed config file
 or environment value requires a broker restart/redeploy. The sole supported
