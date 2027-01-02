@@ -666,3 +666,12 @@ New semantic tests cover recursive exchange-to-exchange routing, cycle rejection
 | M8 — release and handover | NOT COMPLETE | Final green CI on exact source head, measured resource/performance budgets, release notes, support matrix and handover report |
 
 **PI disposition: OPEN.** Implementation scope is now explicit, but semantic-suite failures and incomplete M5/M6/M7/M8 acceptance evidence prevent closure. The next gate is a stable, uncancelled CI run on the final batched implementation head; fix every failing test before proceeding to final differential/browser qualification.
+### 2027-01-02 — actual-WASM qualification and live WSS codec correction
+
+- The semantic suite completed **71/71 passing**.
+- The actual-WASM and JavaScript API smoke suite passed after fixing `HyrxEngine.purgeQueue()` to use the wrapper's actual allocator/export helpers, interpreting the WASM `uint32` error sentinel as signed `i32`, and correcting stale test assumptions.
+- The **250,000-cycle actual-WASM soak**, accounting invariants, stable linear-memory check and bounded-memory exhaustion/recovery all passed. Native regression, ASan/UBSan, all seeded native/queue/routing/topology/metadata fuzz campaigns, and Chromium/Firefox/WebKit compatibility passed.
+- The live WSS/TLS probe passed plaintext rejection, hostname mismatch rejection, unrelated trust-anchor rejection, TLS 1.3 and the WebSocket 101 upgrade. The subsequent AMQP start handshake exposed the nested field-table length-prefix defect. The field codec now encodes nested table values with one AMQP length prefix and decodes them directly from the parent reader; an exact nested-table wire vector was added.
+- The current source head includes this nested-table fix. Its CI run is queued behind repository lifecycle jobs; live WSS publish/get/ack has not yet been requalified against the corrected codec.
+
+**Current PI disposition remains OPEN.** The latest green evidence covers native/WASM, semantic and browser compatibility gates, but the corrected live WSS handshake, browser-to-live-WSS, external RabbitMQ differential suite, remaining M5/M6 acceptance vectors and M8 release/handover are still outstanding.
