@@ -152,6 +152,25 @@ def run_hyrxwasm_client():
     return result.returncode == 0, detail or "node client exited %d" % result.returncode
 
 
+def run_hyrxwasm_browser_client():
+    env = dict(os.environ)
+    env.update({
+        "HYRX_WSS_URL": "wss://localhost:%d/ws" % PORT,
+        "HYRX_WSS_USERNAME": "admin",
+        "HYRX_WSS_PASSWORD": "ci-test-only-credential",
+        "NODE_PATH": "/tmp/hyrxwasm-browser/node_modules",
+    })
+    result = subprocess.run(
+        ["node", "src/hyrx_wasm/tests/browser_wss_smoke.cjs"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    detail = (result.stdout + result.stderr).strip()
+    return result.returncode == 0, detail or "Chromium client exited %d" % result.returncode
+
+
 def main():
     if not os.path.exists(BIN):
         raise SystemExit("BINARY MISSING: build with pixi run hyrxmq-listen")
@@ -207,6 +226,12 @@ def main():
             with open(log_path, encoding="utf-8", errors="replace") as fh:
                 detail += "\nBROKER LOG TAIL:\n" + fh.read()[-6000:]
         record("HyrxWASM JavaScript client completes AMQP 0-9-1 publish/get/ack over live WSS", ok, detail)
+
+        ok, detail = run_hyrxwasm_browser_client()
+        if not ok and log_path and os.path.exists(log_path):
+            with open(log_path, encoding="utf-8", errors="replace") as fh:
+                detail += "\\nBROKER LOG TAIL:\\n" + fh.read()[-6000:]
+        record("Chromium browser completes AMQP 0-9-1 publish/get/ack over live WSS", ok, detail)
         return 0 if table() else 1
     finally:
         stop_wss_broker(proc, log_path)
