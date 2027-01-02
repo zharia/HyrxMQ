@@ -418,7 +418,10 @@ def _run_config_validate() raises:
     print("port=" + String(cfg.port))
     print("node_name=" + cfg.node_name)
     print("vhost=" + cfg.vhost)
-    print("tls_enabled=" + ("true" if cfg.tls_enabled else "false"))\n    print("storage_mode=" + cfg.storage_mode)\n    print("storage_path_configured=" + ("true" if len(cfg.storage_path.bytes()) > 0 else "false"))\n    print("storage_checkpoint_records=" + String(cfg.storage_checkpoint_records))
+    print("tls_enabled=" + ("true" if cfg.tls_enabled else "false"))
+    print("storage_mode=" + cfg.storage_mode)
+    print("storage_path_configured=" + ("true" if len(cfg.storage_path.bytes()) > 0 else "false"))
+    print("storage_checkpoint_records=" + String(cfg.storage_checkpoint_records))
     print("configured_users=" + String(len(cfg.users)))
     print("max_connections=" + String(cfg.max_connections))
     print("frame_max=" + String(cfg.frame_max))
@@ -481,6 +484,10 @@ def _run_wss_maybe(var cfg: HyrxMQConfig, storage_mode: Int) raises -> Bool:
     the 0023 receipt, never faked."""
     var node = cfg.node_name
     var host = cfg.listen_host
+    var storage_label = cfg.storage_mode
+    var storage_enabled_json = "false"
+    if storage_mode != STORAGE_MODE_DISABLED():
+        storage_enabled_json = "true"
     var ops = SystemFileSystemOps()
     var wlistener = WSSAMQPListener[SystemFileSystemOps](cfg^, ops^)
     _attach_storage_journal_wss(wlistener, storage_mode)
@@ -488,7 +495,9 @@ def _run_wss_maybe(var cfg: HyrxMQConfig, storage_mode: Int) raises -> Bool:
         raise "main_listen: wss listener failed to start"
     emit_log(
         "INFO", "listener", "listener.started",
-        "\"transport\":\"wss\",\"port\":" + String(wlistener.port()),
+        "\"transport\":\"wss\",\"port\":" + String(wlistener.port())
+        + ",\"storage_mode\":\"" + storage_label + "\""
+        + ",\"persistence_enabled\":" + storage_enabled_json,
         "process",
     )
     wlistener.serve_forever()
@@ -510,7 +519,12 @@ def main() raises:
     # the async-signal-safe immediate-exit handler for TLS listeners: the OS
     # closes the volatile process and all sockets promptly. Plaintext retains
     # the poll-driven close-all path and its active-peer teardown guarantee.
-    var tls_on = cfg.tls_enabled\n    var storage_mode = _resolve_storage_mode(cfg)\n    var storage_label = cfg.storage_mode\n    var storage_enabled_json = "false"\n    if storage_mode != STORAGE_MODE_DISABLED():\n        storage_enabled_json = "true"
+    var tls_on = cfg.tls_enabled
+    var storage_mode = _resolve_storage_mode(cfg)
+    var storage_label = cfg.storage_mode
+    var storage_enabled_json = "false"
+    if storage_mode != STORAGE_MODE_DISABLED():
+        storage_enabled_json = "true"
     if tls_on:
         if not install_shutdown_signal_handler_exit():
             raise "main_listen: failed to install bounded TLS SIGTERM/SIGINT handlers"
@@ -544,7 +558,8 @@ def main() raises:
             raise "main_listen: uds listener failed to start"
         emit_log(
             "INFO", "listener", "listener.started",
-            "\"transport\":\"uds\"",
+            "\"transport\":\"uds\",\"storage_mode\":\"" + storage_label + "\""
+            + ",\"persistence_enabled\":" + storage_enabled_json,
             "process",
         )
         ulistener.serve_forever()
@@ -586,7 +601,9 @@ def main() raises:
     emit_log(
         "INFO", "listener", "listener.started",
         "\"transport\":\"tcp\",\"port\":" + String(listener.port())
-        + ",\"tls_enabled\":" + tls_enabled_json,
+        + ",\"tls_enabled\":" + tls_enabled_json
+        + ",\"storage_mode\":\"" + storage_label + "\""
+        + ",\"persistence_enabled\":" + storage_enabled_json,
         "process",
     )
     listener.serve_forever()
