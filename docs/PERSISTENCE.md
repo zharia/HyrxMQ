@@ -88,7 +88,7 @@ production qualification:
 - Process killed immediately before/after real fsync and during replay —
   **TESTED** within the process-crash model; this is not a host power-loss or
   physical-device failure test.
-- Router checkpoint-publication EIO containment — **TESTED** in fast CI.
+- Router checkpoint-publication EIO containment — **TESTED** by the dedicated `LD_PRELOAD` harness; current exact-head qualification is pending.
 - Full broker-level disk-full, permission, read-only and fsync matrix across
   remaining maintenance and journal paths — **OPEN**.
 - Sustained rotation/checkpoint/recovery soak on the intended deployment
