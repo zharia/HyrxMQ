@@ -76,8 +76,9 @@
 #   passive declare replays the REAL counts (message_count = ready depth,
 #   consumer_count = live consumers; declare of a MISSING queue/exchange or a
 #   type/flag-inequivalent redeclare gets the normative 404 / 405 / 406
-#   channel-error close with failing cls/mid). durable is a metadata FLAG only
-#   (no disk persistence — milestone 0018), exclusive queues are owned by the
+#   channel-error close with failing cls/mid). durable marks topology for
+#   journal persistence when a disk-backed MessageJournal is selected; in
+#   disabled/memory modes it remains process-local. Exclusive queues are owned by the
 #   declaring client connection (auto-delete on close, 405 for foreign
 #   consume/get/ddeclare), auto_delete deletes on the last-consumer/unbind
 #   event (basic.cancel now unregisters the engine consumer — the old
@@ -2308,7 +2309,8 @@ struct AMQPService:
         #     the existing exchange's type → 406 PRECONDITION_FAILED
         #     (inequivalent arg 'type').
         #   durable: FLAG ONLY (in-memory metadata; the report layer notes
-        #     milestone 0018 persistence — NO disk persistence is claimed).
+        #     the selected MessageJournal mode determines whether durable topology
+        #     is journaled; disabled/memory modes remain process-local).
         #   auto_delete: delete on the LAST unbind (exchange.unbind and
         #     queue.unbind paths both count bindings before dropping).
         if mid == EXCHANGE_DECLARE():
@@ -2433,7 +2435,8 @@ struct AMQPService:
         #       the normative channel.close (reply-code=404, reply-text=
         #       "NOT_FOUND - no queue '<name>' in vhost '/'", failing
         #       cls/mid = (50,10)).
-        #     durable: FLAG ONLY (in-memory; NO disk persistence claimed;
+        #     durable: topology flag; durable declarations are journaled only when
+        #     the selected MessageJournal mode supports disk persistence;
         #       milestone 0018 owns real storage).
         #     exclusive: CLIENT-connection-owned — declare from ANOTHER
         #       connection → 405 RESOURCE_LOCKED channel.close; the queue
