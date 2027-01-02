@@ -3,7 +3,7 @@
 **Programme:** PI-HW-AMQP-001  
 **Baseline run:** [Hyrx fast CI #1109](https://github.com/zharia/HyrxMQ/actions/runs/53227232817)  
 **Environment:** GitHub-hosted Linux runner, Node.js 22, WebAssembly WASI module  
-**Status:** Embedded baseline measured; remote WSS baseline pending extraction from the same run.
+**Status:** Initial embedded and WSS baselines recorded; WSS repeat sample passed provisional guardrails; embedded repeat and exact-final-head qualification remain pending.
 
 ## 1. Embedded WASM
 
