@@ -58,10 +58,10 @@ Establish a reproducible, multi-dimensional performance profile for HyrxWASM and
 | 4 | Broker matrix | Five cells explicitly OK; five repetitions for each payload; all bodies verified; fair-pair R and confidence interval reported | Complete; historical cross-host baseline delta is inconclusive |
 | 5 | Resource profile | WASM memory, module size/init, process RSS and one-hour broker resource samples retained | Complete |
 | 6 | WSS profile | Live TLS/WSS client, trust/hostname rejection, Origin checks and Chromium round trip; 8/8 checks | Complete |
-| 7 | Certification and soak | Plaintext broker certification 8/8 thresholds and 3,600-second soak pass; TLS overhead previously skipped due to missing non-mTLS test override. Harness fix and strict incomplete-state gate require exact-head rerun. | Pending rerun after harness correction |
+| 7 | Certification and soak | Earlier plaintext certification 8/8 thresholds and 3,600-second soak passed. AMQP/TCP TLS passed 10/10 checks in run #39 (9.82% overhead; ratio 0.9018). A fresh 3,600-second soak on the later fast-path revision remains required. | Partial — TLS accepted; fresh soak pending |
 | 8 | Analysis and report | Exact-head raw artifact, matched tables, ratio/CI, host-mismatch interpretation and outstanding work documented | Complete |
 
-**Progress:** 7/8 milestones accepted (87.5%) pending one exact-head performance workflow. Prior 3,600-second soak, plaintext thresholds, paired broker matrix and WSS checks passed. The TLS startup cause is known: the harness failed to override the broker's mutual-TLS default despite using a client without a client certificate. The fix is scoped to benchmark process configuration; production security defaults remain unchanged. The same-runner baseline now compares pre-optimisation and current code without treating source SHA as a host-identity field.
+**Progress:** 7/8 milestones accepted (87.5%); milestone 7 is the sole partial milestone because a fresh one-hour soak for the later fast-path revision has not passed. AMQP/TCP TLS is no longer outstanding: run #39 passed 10/10 checks with 9.82% measured overhead and no change to the production mTLS policy. The earlier run #30 soak remains valid only for its own source revision. The corrected same-runner pre-optimisation comparison is still required; run #39's comparison is inconclusive because its historical Docker TCP cell failed.
 
 
 ## First-run diagnostic evidence
@@ -204,3 +204,30 @@ the historical worktree; a completed comparison and one-hour soak remain
 outstanding. Accordingly the PI retains **7/8 accepted milestones (87.5%)**;
 the final profile/stability milestone is not accepted until both measurements
 complete and are reviewed.
+
+
+## Workflow orchestration correction — 2 January 2027
+
+The repeated full-profile cancellations were traced to
+`concurrency.cancel-in-progress: true`: every newer main push could terminate
+the active paired benchmark or soak. Documentation-only changes also matched
+the broad path filters. Commit
+[20da956](https://github.com/zharia/HyrxMQ/commit/20da956a64638c28a48a3b351361bb559bec62a2)
+sets `cancel-in-progress: false`, narrows push paths to runtime source,
+executable benchmark/certification machinery, build manifests and the workflow
+itself, and makes the certification regression tests and one-hour certification
+stage independent of earlier measurement failures.
+
+The clean historical worktree exposed a separate UDS ordering defect:
+`run_all.sh` attempted its local UDS readiness probe before building the
+listener. Commit
+[d6615b9](https://github.com/zharia/HyrxMQ/commit/d6615b9cbb8063e731777f6e6fc88160f4044299)
+moves the canonical `pixi run hyrxmq-listen` build before that probe. The WSS
+tail also has its own canonical listener-build prerequisite.
+
+Runs #41 and #42 were cancelled and are not accepted evidence. Run #43 began
+under the former cancellation policy; corrected run
+[#44](https://github.com/zharia/HyrxMQ/actions/runs/53278407586) is queued on
+the new policy. Remaining acceptance evidence: a complete paired broker
+matrix, the corrected same-runner pre-optimisation comparison, complete TLS
+certification and a fresh 3,600-second soak.

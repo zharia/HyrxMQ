@@ -1,6 +1,6 @@
 # HyrxWASM vs HyrxMQ — performance profile
 
-**Status:** The optimisation tranche and exact-head profile #30 completed. The measured code revision is `1702fad69325ca99a955b9e14a5a887494a5b03d` (HyrxWASM ABI 1.7, 43 exports). The original profile's AMQP/TCP TLS-overhead cell was omitted because the harness did not select the documented non-mTLS test mode. The harness now sets the explicit test-only TLS policy, retains startup diagnostics and fails closed on skipped required measurements; the next exact-head run will qualify the correction. The performance workflow also captures a pre-optimisation baseline on the same runner before comparing results.
+**Status:** The last completed multi-payload comparative profile is #30, source `1702fad69325ca99a955b9e14a5a887494a5b03d` (HyrxWASM ABI 1.7, 43 exports). The AMQP/TCP TLS issue is closed by later empirical evidence: run #39 passed 10/10 checks, with 9.82% measured TLS overhead and throughput ratio 0.9018; production mTLS defaults remain unchanged. A fresh 3,600-second soak and a valid corrected same-runner regression comparison remain outstanding for the later default-exchange fast path. Runs #41/#42 were cancelled by workflow concurrency; commit `20da956` prevents in-flight cancellation and removes documentation-only profile triggers.
 **Latest measured execution:** [Performance profile run #30](https://github.com/zharia/HyrxMQ/actions/runs/53254443396), source `1702fad69325ca99a955b9e14a5a887494a5b03d`; [raw artifact 18452508107](https://github.com/zharia/HyrxMQ/actions/runs/53254443396/artifacts/18452508107).
 **Diagnostic history:** Earlier runs #13 and #15 are retained below as historical development evidence, not current-source performance results.
 
@@ -245,3 +245,32 @@ The resulting lock includes Vite 8.4.6 and source-map-js 1.3.0; the high-severit
 audit gate reported zero vulnerabilities. Dashboard lint is clean, and the
 production TypeScript/Vite build passes. See the frontend README for build,
 API and product-scope details.
+
+
+## Workflow cancellation and recovery — 2 January 2027
+
+Runs #41 and #42 were cancelled while long broker/transport measurements were
+active. The cause was confirmed in the checked-in workflow:
+`concurrency.cancel-in-progress: true` allowed every later main push to
+terminate the running profile. Broad path filters also caused README and
+report-only edits to launch a new full profile.
+
+The workflow is now corrected in
+[commit 20da956](https://github.com/zharia/HyrxMQ/commit/20da956a64638c28a48a3b351361bb559bec62a2):
+`cancel-in-progress: false`; push filters now target runtime source,
+executable benchmark/certification scripts, build manifests and the workflow
+itself, not documentation-only edits. Certification regression tests and the
+3,600-second certification/soak stage run independently with `always()`.
+The same-runner comparison still requires a successful paired broker matrix.
+
+A separate clean-worktree defect was fixed in
+[commit d6615b9](https://github.com/zharia/HyrxMQ/commit/d6615b9cbb8063e731777f6e6fc88160f4044299):
+`run_all.sh` now builds the listener with the canonical Pixi task before the
+UDS readiness probe. The WSS tail similarly has an explicit canonical listener
+build and runs the probe only when that build succeeds.
+
+Run #43 was already active under the former cancellation policy when commit
+20da956 landed. Corrected run
+[#44](https://github.com/zharia/HyrxMQ/actions/runs/53278407586) is queued
+under the non-cancelling policy. No full performance result or soak is
+claimed from cancelled runs #41 or #42.

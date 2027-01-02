@@ -171,13 +171,16 @@ capacity, concurrent scaling, durability or production readiness.
 The plaintext broker certification met all eight throughput/latency/memory
 thresholds; the one-hour soak processed 360,000 operations at 100/s with no
 errors, 0% RSS growth, one additional file descriptor at peak and -0.56% p99
-drift. Live WSS TLS qualification passed 8/8 checks. **The earlier AMQP/TCP
-TLS-overhead cell was skipped** because the certification harness enabled the
-broker's mTLS-default policy without supplying a client certificate. The
-harness now selects server-authenticated TLS explicitly for this benchmark
-only, retains startup diagnostics and fails closed on skipped required
-metrics. A same-runner historical comparison is also added; the previous
-checked-in baseline is cross-host and cannot support a regression claim.
+drift. Live WSS TLS qualification passed 8/8 checks. AMQP/TCP TLS is now
+measured: [run #39](https://github.com/zharia/HyrxMQ/actions/runs/53273903310)
+passed 10/10 certification checks, measuring 10,790 msg/s plaintext and
+9,730 msg/s with server-authenticated TLS (9.82% overhead; ratio 0.9018).
+The test-only mode does not weaken the production mTLS default. Run #39 was
+superseded during its one-hour soak, so a fresh 3,600-second soak for the
+later HyrxWASM fast path remains required. Its historical same-host
+comparison is inconclusive because the old baseline's Docker TCP cell failed;
+the workflow now uses the corrected immediate-pre-optimisation revision and
+identical benchmark scripts.
 
 For component responsibilities, build/test entry points and benchmark
 interpretation, see [the component map](docs/COMPONENTS.md),
@@ -207,15 +210,25 @@ reported 61,086 operations/s, p50 15.768 µs and p95 23.799 µs with no WASM
 linear-memory growth. These are smoke/probe figures, not yet a replacement
 for the full comparative profile above.
 
-The first follow-up full-profile attempt [#38](https://github.com/zharia/HyrxMQ/actions/runs/53276052592)
-was cancelled during the paired broker matrix, before certification and the
-same-host baseline stages ran. Its unconditional WSS tail step then exposed a
-missing listener-build prerequisite. The workflow now builds the listener
-explicitly before WSS qualification and runs the WSS probe only when that
-build succeeds. The certification runner's standalone build fallback also
-uses the canonical Pixi task. The historical table above remains the last
-completed full comparative measurement; no new performance result is claimed
-from cancelled run #38.
+The follow-up full profiles exposed orchestration defects, not product
+failures. Runs [#41](https://github.com/zharia/HyrxMQ/actions/runs/53276953190)
+and [#42](https://github.com/zharia/HyrxMQ/actions/runs/53277910151) were
+cancelled during UDS/transport measurement because the workflow used
+`cancel-in-progress: true`; README/report edits also matched its broad path
+filter. The UDS runner has since been reordered to build the listener before
+the clean-worktree preflight, and the WSS probe has an explicit canonical
+listener-build prerequisite.
+
+Workflow commit [20da956](https://github.com/zharia/HyrxMQ/commit/20da956a64638c28a48a3b351361bb559bec62a2)
+now prevents cancellation of in-flight profiles and excludes documentation-
+only edits from the expensive profile triggers. It also runs certification
+tests and the one-hour soak independently of earlier measurement failures.
+Run [#43](https://github.com/zharia/HyrxMQ/actions/runs/53278112492) was
+already running under the former workflow definition; corrected run
+[#44](https://github.com/zharia/HyrxMQ/actions/runs/53278407586) is queued
+on the new policy. Runs #41/#42 are not acceptance evidence. The last fully
+completed multi-payload comparison remains the `1702fad` profile until a
+fresh run completes all required stages.
 
 ## Current development status (v0.0.5)
 

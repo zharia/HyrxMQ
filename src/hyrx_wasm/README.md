@@ -506,10 +506,15 @@ operations/s. Full methodology and qualification boundaries are recorded in
 
 A guarded fast path now removes avoidable normalisation and empty-header
 allocation from the common default-exchange binary-publish case. Its full
-multi-payload effect is being measured by the current performance workflow;
-the earlier 1.52–2.60× ratio remains the last completed full profile, not a
-post-optimisation result. Remaining facade cost includes the general AMQP
-validation/property path, delivery metadata decoding and owned-body
-materialisation. The raw ABI is not the recommended application interface:
-the supported boundary remains the JavaScript facade, while the raw ABI is
-trusted-host-only.
+multi-payload effect is not yet measured in a completed profile; the earlier
+1.52–2.60× ratio remains the last completed full profile, not a post-
+optimisation result. AMQP/TCP TLS certification later passed 10/10 threshold
+checks in run #39 (9.82% overhead; throughput ratio 0.9018), but that run was
+superseded during the one-hour soak. Runs #41 and #42 were cancelled by the
+old performance workflow concurrency policy; commit
+[20da956](https://github.com/zharia/HyrxMQ/commit/20da956a64638c28a48a3b351361bb559bec62a2)
+prevents those cancellations and removes documentation-only triggers.
+Remaining facade cost includes general AMQP validation/property handling,
+delivery metadata decoding and owned-body materialisation. The raw ABI is not
+the recommended application interface: the supported boundary remains the
+JavaScript facade, while the raw ABI is trusted-host-only.

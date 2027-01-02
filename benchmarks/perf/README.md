@@ -120,10 +120,12 @@ context. A true host/runtime signature mismatch is INCONCLUSIVE
 evidence of a source regression.
 
 The performance-profile workflow uses one concurrency slot per branch and
-supersedes stale runs when a newer revision is pushed. The latest run is
-therefore the authoritative qualification candidate; a cancelled older run
-must not be reported as evidence for the current source. This policy prevents
-a long soak on an obsolete revision from blocking current acceptance.
+**does not cancel an in-flight run** when newer source is pushed. A later
+revision waits in the pending slot; documentation-only edits do not trigger a
+full performance profile. This preserves complete paired measurements and a
+3,600-second soak against the exact checked-out source instead of terminating
+long-running work. Always cite the exact run SHA; a queued run is not
+acceptance evidence.
 
 The performance-profile workflow captures the immediate parent of the first
 HyrxWASM performance-optimisation commit (commit `160166f`) as its
