@@ -204,3 +204,5 @@ The fixture now writes both required 16-bit fields, and the bounded-dose asserti
 - Live Node/Chromium WSS integration passed in fast CI #1141 with Confirm.Ack/Nack, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery and strict Origin allowlist checks. The requirements matrix now records 44 implemented subsets; one predeclared-exchange deletion regression awaits exact-head CI #1145.
 
 - Recorded separate embedded and WSS performance baselines and initial mode-specific regression guardrails. Embedded baseline: 85,477 ops/s, p95 0.020094 ms/op, zero WASM linear-memory growth; WSS baseline: 1,839 round trips/s, p95 0.671884 ms/op. Repeat-sample validation remains open.
+
+- M6 normative conformance closed for the declared profile: all 48 requirement rows are dispositioned (45 implemented subsets, 2 profile decisions, 1 exclusion; zero unverified). The predeclared-exchange deletion guard passed in fast CI #1148. Final full-suite CI #1151 is pending after fixing an explicit localhost opt-in in a WSS unit test.
