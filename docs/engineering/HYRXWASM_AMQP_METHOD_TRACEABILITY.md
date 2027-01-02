@@ -146,12 +146,11 @@ The following extension methods are intentionally separate from the 53-method co
 | basic | nack | (60,120) | client → broker | RabbitMQ extension; remote client and embedded negative settlement implemented. |
 | confirm | select | (85,10) | client → broker | RabbitMQ publisher-confirm extension; remote client implemented. |
 | confirm | select-ok | (85,11) | broker → client | RabbitMQ publisher-confirm extension; remote client implemented. |
-| confirm | ack | (85,80) | broker → client | Correct publisher-confirm acknowledgement class; broker emits Confirm.Ack after accepted publish and remote client dispatches it. |
-| confirm | nack | (85,120) | broker → client | Correct publisher-confirm rejection class; broker emits Confirm.Nack for rejected publish and remote client dispatches it. |
+
 | exchange | bind | (40,30) | client → broker | Remote client and embedded routing graph implemented. |
 | exchange | unbind | (40,40) | client → broker | Remote client and embedded routing graph implemented. |
 
-Publisher confirms MUST use Confirm.Ack/Confirm.Nack (class 85), not Basic.Ack/Basic.Nack (class 60). Basic.Ack/Basic.Nack remain the consumer-delivery settlement methods. The embedded API exposes synchronous in-process publish outcomes rather than a wire-level confirm stream. Non-empty exchange-binding arguments remain unsupported in embedded mode.
+Publisher confirms use Basic.Ack (60,80) and Basic.Nack (60,120) on the publishing channel. The Confirm class (85) contains only Confirm.Select (85,10) and Confirm.Select-Ok (85,11); it does not define Confirm.Ack or Confirm.Nack. Basic.Ack/Basic.Nack therefore serve both publisher-confirm notification and consumer-delivery settlement, distinguished by channel state and sequence/delivery-tag context. The embedded API exposes synchronous in-process publish outcomes rather than a wire-level confirm stream. Non-empty exchange-binding arguments remain unsupported in embedded mode.
 
 ## Error contract and final disposition
 
