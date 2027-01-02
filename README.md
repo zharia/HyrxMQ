@@ -186,7 +186,7 @@ Canonical engineering state: `CHANGELOG.md`, `RELEASE_NOTES.md` and
 
 
 
-HyrxWASM is the embedded in-memory engine binding, intended to expose AMQP-compatible messaging semantics directly to web applications without TCP or a broker process. Its AMQP semantic and future AMQP-over-WebSocket work is tracked in [PI-HW-AMQP-001](program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md); the [package guide](src/hyrx_wasm/README.md) records the current implementation envelope. Embedded semantics are the first deliverable; remote WSS integration is a subsequent transport milestone.
+HyrxWASM exposes an embedded in-memory AMQP-semantic API to web applications without TCP or a broker process, and a browser-compatible AMQP 0-9-1 client over the custom `hyrx-amqp091` WSS binding. Both modes, their distinct execution responsibilities and explicit embedded exclusions are recorded in [PI-HW-AMQP-001](program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md), the [product profile](docs/engineering/HYRXWASM_AMQP_PROFILE.md) and the [package guide](src/hyrx_wasm/README.md). The remote WSS client is not RFC 7395 or AMQP 1.0.
 
 The v0.0.5 engineering backlog is tracked in
 [`program-increments/v0.0.5/ROADMAP.md`](program-increments/v0.0.5/ROADMAP.md).
