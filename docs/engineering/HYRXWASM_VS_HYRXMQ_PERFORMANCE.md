@@ -404,7 +404,7 @@ The fresh soak passed for **3,600 seconds**, 100 operations/s and 1 KiB payload:
 
 Live TLS/WSS passed **8/8** checks; the remote client completed 100 256-byte publish/get/ack cycles at 3,565 ops/s, p50 0.224 ms, p95 0.428 ms, including trust/hostname rejection, Origin policy and Chromium round-trip checks.
 
-The formal strict-comparator CI run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) remains in progress as an additional check. Run #43's completed baseline/current captures have already been independently rechecked against the current strict rules with zero issues. The accepted programme is 8/8; the next performance target is to reduce the facade cost and improve the broker's fair-pair rating beyond its current non-regression threshold.
+The supplementary strict-comparator CI run [#48](https://github.com/zharia/HyrxMQ/actions/runs/53282527558) completed the same-host paired comparison successfully (R 1.045 -> 1.040, delta -0.005; matching host identity), but its one-hour soak narrowly failed the p99-degradation gate at 25.272% versus 25.0%. RSS growth was 0% and FD growth was 1. The failed job has been re-run to establish repeatability. This does not supersede the accepted full profile #43, whose own 3,600-second soak passed. The accepted programme remains 8/8 for its defined #43 acceptance source; target-host capacity and subsequent facade/broker optimisation remain follow-on work.
 
 
 ## Broker-score attribution correction — 2 January 2027
