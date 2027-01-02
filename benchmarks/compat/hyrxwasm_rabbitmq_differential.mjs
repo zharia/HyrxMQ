@@ -362,6 +362,51 @@ try {
     process.stdout.write('PASS no-ack-and-get-empty: auto-settlement and empty-get semantics\\n');
   }
 
+
+  // Fresh channels on the same connections must maintain independent delivery
+  // tag sequences, as AMQP delivery tags are channel-scoped.
+  {
+    const embeddedA = embeddedConnection.createChannel();
+    const embeddedB = embeddedConnection.createChannel();
+    const rabbitA = await rabbitConnection.createConfirmChannel();
+    const rabbitB = await rabbitConnection.createConfirmChannel();
+    const queueA = `${prefix}.channel-a.q`;
+    const queueB = `${prefix}.channel-b.q`;
+    embeddedA.declareQueue(queueA);
+    embeddedB.declareQueue(queueB);
+    await rabbitA.assertQueue(queueA, { durable: false, exclusive: false, autoDelete: false });
+    await rabbitB.assertQueue(queueB, { durable: false, exclusive: false, autoDelete: false });
+    const payloadA = new TextEncoder().encode('channel-a');
+    const payloadB = new TextEncoder().encode('channel-b');
+    embeddedA.publish('', queueA, payloadA);
+    embeddedB.publish('', queueB, payloadB);
+    rabbitA.publish('', queueA, Buffer.from(payloadA));
+    rabbitB.publish('', queueB, Buffer.from(payloadB));
+    await Promise.all([rabbitA.waitForConfirms(), rabbitB.waitForConfirms()]);
+    const embeddedDeliveryA = embeddedA.get(queueA);
+    const embeddedDeliveryB = embeddedB.get(queueB);
+    const rabbitDeliveryA = await rabbitA.get(queueA, { noAck: false });
+    const rabbitDeliveryB = await rabbitB.get(queueB, { noAck: false });
+    assert.ok(embeddedDeliveryA && embeddedDeliveryB && rabbitDeliveryA && rabbitDeliveryB);
+    assert.equal(Number(embeddedDeliveryA.deliveryTag), 1);
+    assert.equal(Number(embeddedDeliveryB.deliveryTag), 1);
+    assert.equal(rabbitDeliveryA.fields.deliveryTag, 1);
+    assert.equal(rabbitDeliveryB.fields.deliveryTag, 1);
+    embeddedDeliveryA.acknowledge();
+    embeddedDeliveryB.acknowledge();
+    rabbitA.ack(rabbitDeliveryA);
+    rabbitB.ack(rabbitDeliveryB);
+    await embeddedA.deleteQueue(queueA, { ifEmpty: true });
+    await embeddedB.deleteQueue(queueB, { ifEmpty: true });
+    await rabbitA.deleteQueue(queueA, { ifEmpty: true });
+    await rabbitB.deleteQueue(queueB, { ifEmpty: true });
+    await embeddedA.close();
+    await embeddedB.close();
+    await rabbitA.close();
+    await rabbitB.close();
+    process.stdout.write('PASS channel-scope: independent delivery tags on two channels\\n');
+  }
+
   process.stdout.write('HYRXWASM_RABBITMQ_DIFFERENTIAL=PASS\\n');
 } finally {
   try { await rabbitChannel.close(); } catch {}
