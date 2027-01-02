@@ -506,7 +506,6 @@ def _run_wss_maybe(var cfg: HyrxMQConfig, storage_mode: Int) raises -> Bool:
         "\"transport\":\"wss\",\"port\":" + String(wlistener.port())
         + ",\"storage_mode\":\"" + storage_label + "\""
         + ",\"journal_enabled\":" + journal_enabled_json
-        + ",\"journal_enabled\":" + journal_enabled_json
         + ",\"persistence_enabled\":" + storage_enabled_json,
         "process",
     )
@@ -618,6 +617,7 @@ def main() raises:
         "\"transport\":\"tcp\",\"port\":" + String(listener.port())
         + ",\"tls_enabled\":" + tls_enabled_json
         + ",\"storage_mode\":\"" + storage_label + "\""
+        + ",\"journal_enabled\":" + journal_enabled_json
         + ",\"persistence_enabled\":" + storage_enabled_json,
         "process",
     )
