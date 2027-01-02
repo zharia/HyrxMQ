@@ -35,7 +35,9 @@ permissions:
 
 concurrency:
   group: hyrx-fast-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  # Keep main's acceptance queue current; obsolete source runs must not block
+  # validation of the latest commit.
+  cancel-in-progress: true
 
 jobs:
   hyrxmq-web-ui-build:
