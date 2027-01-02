@@ -10,7 +10,37 @@ Each `HyrxEngine` instance owns its own engine state. Embedded operation does no
 
 HyrxWASM has passed the current stabilisation qualification tranche, including deterministic regression, native sanitizers, six seeded coverage-guided fuzz campaigns, actual-WASM lifecycle tests, allocator churn, bounded-memory exhaustion/recovery and an extended runtime soak. This is strong test evidence for the defined in-memory operating envelope; it is not a claim of formal verification, universal correctness, crash-free operation or financial-sector certification.
 
-**Latest full-repository qualification CI:** [run #531133 / 53113366185](https://github.com/zharia/HyrxMQ/actions/runs/53113366185), source commit `b26b7157fd9ca245b809746f06a0d55675db08f1`. All four jobs passed: HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, production broker image and Build/Router regression. Final documentation reconciliation then passed all four jobs in [CI #53113890729](https://github.com/zharia/HyrxMQ/actions/runs/53113890729). This run qualifies ABI-12 zero-size allocation failure and recovery at full bounded-memory exhaustion, ABI-11 allocator invalid-free guards, exact/oversized payload and header buffers, empty-topology listing and destructive queue/exchange deletion semantics, in addition to ABI-10 maximum prefetch, UINT64_MAX identity, 16/17-header boundaries and direct/routed live-delivery allocation-failure sweeps.
+**Earlier stabilisation qualification checkpoint:** [run #531133 / 53113366185](https://github.com/zharia/HyrxMQ/actions/runs/53113366185), source commit `b26b7157fd9ca245b809746f06a0d55675db08f1`. All four jobs passed: HyrxWASM native/WASM/fuzz/soak, Chromium/Firefox/WebKit browser compatibility, production broker image and Build/Router regression. The subsequent documentation reconciliation also passed all four jobs in [CI #53113890729](https://github.com/zharia/HyrxMQ/actions/runs/53113890729). These are earlier component-stabilisation checkpoints, not the latest repository-head qualification. They cover ABI-12 zero-size allocation failure/recovery, ABI-11 allocator invalid-free guards, exact/oversized payload and header buffers, empty-topology listing and destructive queue/exchange deletion, plus ABI-10 prefetch, UINT64_MAX identity, 16/17-header boundaries and direct/routed allocation-failure sweeps.
+
+### Current repository follow-up — 2 January 2027
+
+The later mainline follow-up is recorded against optimisation revision
+`5b58a86c4d184835c2f53859b81327aa2b550af7`. Its exact-head gates passed:
+
+- [Fast CI](https://github.com/zharia/HyrxMQ/actions/runs/53273152336): all four jobs passed, 94/94 successful steps. The native/WASM job passed 83/83 Node semantic tests, all six seeded fuzz campaigns and the 250,000-cycle actual-WASM soak; browser compatibility passed 11/11.
+- [Multi-client interoperability](https://github.com/zharia/HyrxMQ/actions/runs/53273152311): 35/35 steps passed, including Pika, Node, Java and Go AMQP/mTLS, reconnect and in-flight recovery paths.
+- [Restart/reconnect churn](https://github.com/zharia/HyrxMQ/actions/runs/53273152342): 12/12 steps passed.
+- [Kubernetes lifecycle](https://github.com/zharia/HyrxMQ/actions/runs/53273152345): v1.36.8 and v1.37.0 each passed 15 checks with one expected kind node-image build skip; v1.38.0 passed 16/16.
+- [Semantic differential](https://github.com/zharia/HyrxMQ/actions/runs/53273152316): passed against RabbitMQ.
+
+The 256-byte embedded AMQP smoke probe recorded 61,086 operations/s, p50
+15.768 µs and p95 23.799 µs over 10,000 cycles, with zero WASM linear-memory
+growth (1,376,256 bytes before and after). It is a short smoke probe, not a
+replacement for the full multi-payload comparison.
+
+The follow-up optimisation adds a guarded fast path for binary publishes to
+the default exchange when Basic properties are empty. It reuses the canonical
+14-byte AMQP Basic content header, bypasses redundant general-purpose message
+normalisation and avoids per-publish empty metadata allocations. Non-default
+exchanges, properties, mandatory returns and other options remain on the
+general semantic validation path. The actual-WASM conformance tests cover the
+empty header, body size and publisher-confirm sequence.
+
+The full profile [run #38](https://github.com/zharia/HyrxMQ/actions/runs/53276052592)
+is the current gate for the updated multi-payload performance table, repaired
+AMQP/TCP TLS overhead certification and controlled same-runner historical
+comparison. It was still running when this record was updated; no result is
+claimed until its artifact and final conclusion are available.
 
 ### Qualification evidence
 
@@ -471,8 +501,12 @@ Do not compare those networked round-trip rates directly with embedded
 operations/s. Full methodology and qualification boundaries are recorded in
 [the combined performance profile](../../docs/engineering/HYRXWASM_VS_HYRXMQ_PERFORMANCE.md).
 
-The remaining optimisation target is the AMQP facade's marshalling and
-materialisation overhead. The profile quantifies that path; it does not imply
-that the raw ABI is the appropriate public application interface. The supported
-application boundary remains the JavaScript facade, while the raw ABI is
+A guarded fast path now removes avoidable normalisation and empty-header
+allocation from the common default-exchange binary-publish case. Its full
+multi-payload effect is being measured by the current performance workflow;
+the earlier 1.52–2.60× ratio remains the last completed full profile, not a
+post-optimisation result. Remaining facade cost includes the general AMQP
+validation/property path, delivery metadata decoding and owned-body
+materialisation. The raw ABI is not the recommended application interface:
+the supported boundary remains the JavaScript facade, while the raw ABI is
 trusted-host-only.

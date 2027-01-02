@@ -99,18 +99,37 @@ must not become a second message store or a separate routing authority.
 
 ### HyrxWASM — `src/hyrx_wasm/`
 
-- `src/hyrx_wasm/src/`: native source compiled to the WebAssembly module and
-  the raw ABI implementation/declarations.
-- `src/hyrx_wasm/js/`: supported JavaScript API, semantic AMQP facade,
-  delivery/body materialisation and WSS remote-client integration.
-- `src/hyrx_wasm/wit/`: Component Model interface proposal; the current raw
-  module build does not generate its ABI from WIT.
-- `src/hyrx_wasm/tests/`: native/WASM contract and lifecycle tests.
-- `src/hyrx_wasm/Makefile`, `package.json`: build and package metadata.
+| Path | Purpose |
+|---|---|
+| `src/` | Native engine and ABI implementation compiled into the WASM module; ABI declarations and allocation/ownership contract. |
+| `js/hyrx.js` | Low-level JavaScript binding: module lifecycle, ABI version gate, reusable scratch allocation, message/topology calls and owned payload copies. |
+| `js/amqp_semantics.js` | Canonical JS AMQP message/property model, typed field values, field tables, reply codes and capability declaration. |
+| `js/amqp_content_header.js` | AMQP Basic class content-property header encode/decode and width validation. |
+| `js/amqp_field_codec.js` | Typed AMQP field-table wire codec. |
+| `js/amqp_embedded.js` | In-process AMQP semantic facade over HyrxEngine: topology, routing, publish/get/consume, QoS, delivery settlement, returns and confirms. It has no network dependency. |
+| `js/amqp_websocket.js`, `js/amqp_websocket_client.js` | Remote AMQP frame/handshake handling and WSS client transport; separate from embedded operation. |
+| `wit/` | Component Model interface proposal; current raw module build does not generate its ABI from WIT. |
+| `tests/` | Native/WASM contract tests, fuzz harnesses, browser smoke, performance matrices, WSS broker integration and lifecycle/soak tests. |
+| `Makefile`, `package.json` | Native/WASM build and package metadata. |
 
 The raw ABI is trusted-host-only. The supported application boundary is the
 JavaScript facade. The embedded engine remains single-threaded and per-instance;
 shared-memory WASM and cross-instance synchronisation are not part of ABI 1.x.
+
+### Browser management surface — `src/hyrxmq_web/`
+
+- `hyrxmq_web.mojo` embeds a real broker instance and serves the same-origin
+  read-only management API (`/health`, `/ready`, `/stats`, `/queues`,
+  `/exchanges`) as well as the generated frontend bundle.
+- `frontend/src/main.tsx` mounts the React application;
+  `App.tsx` owns the theme/shell; `Dashboard.tsx` contains the five
+  observational views; `api.ts` defines typed API responses and polling;
+  `theme.ts` owns the dark Hyrx palette.
+- The dashboard is not a second message store or broker authority. Its
+  connections view is aggregate-only; it does not claim per-connection
+  remote-address or channel inspection. Its own
+  [frontend README](../src/hyrxmq_web/frontend/README.md) documents endpoints,
+  configuration, build and current UI limits.
 
 ### Engineering evidence
 

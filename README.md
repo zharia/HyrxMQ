@@ -208,10 +208,11 @@ linear-memory growth. These are smoke/probe figures, not yet a replacement
 for the full comparative profile above.
 
 The new full profile, including AMQP/TCP TLS overhead and the same-runner
-historical comparison, is running against the current documentation/workflow
-revision [#39](https://github.com/zharia/HyrxMQ/actions/runs/53273903310).
-Its result is not yet available. The historical table above therefore remains
-the last completed full comparative measurement.
+historical comparison, is running against the current source/documentation
+revision [#38](https://github.com/zharia/HyrxMQ/actions/runs/53276052592)
+(`462c3ca4015fb8a23996bc9749cc31df82798fde`). Its result is not yet
+available. The historical table above therefore remains the last completed
+full comparative measurement.
 
 ## Current development status (v0.0.5)
 
