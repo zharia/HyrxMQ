@@ -24,7 +24,7 @@ This document distinguishes protocol semantics from the capabilities of each exe
 - Reuses the AMQP frame, field-table and content-header codecs; WebSocket message boundaries are not AMQP frame boundaries.
 - Delegates broker-side topology, consumer, settlement, transaction and durability semantics to the connected AMQP 0-9-1 server.
 - The current client authentication mechanism is SASL PLAIN. TLS certificate verification is provided by the browser/runtime WebSocket implementation; the client does not disable certificate validation.
-- The live WSS integration probe currently verifies TLS certificate/hostname rejection and the WebSocket 101 upgrade. The AMQP connection-start handshake exposed a nested field-table framing defect; the codec fix is committed but the full publish/get/ack round trip is awaiting requalification. This is not yet a browser-to-live-WSS qualification.
+- The live WSS integration probe verifies TLS certificate/hostname rejection, the custom subprotocol upgrade and AMQP 0-9-1 session establishment. On source commit `8052fe3673e55d16b11a42cd3e92ec834cc55b01`, live Node and Chromium clients completed connect, channel open, queue declaration, publish, get, acknowledgement, queue deletion and orderly close. A subsequent Chromium test commit (`5b935d838be9d0d0f82991d9f998f8a870e2db25`) extends live browser coverage to QoS, asynchronous consume/delivery, reject/requeue, redelivery and cancellation; its CI result is tracked in the programme and is not yet counted as passed.
 
 ## Embedded capability profile
 
