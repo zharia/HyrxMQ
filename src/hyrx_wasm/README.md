@@ -1,10 +1,10 @@
 # HyrxWASM
 
-HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembly and exposed through a JavaScript wrapper. Its intended product contract includes **AMQP-compatible messaging semantics inside a web application without requiring TCP or any network connection**. AMQP 0-9-1 over WebSocket is a subsequent remote-transport capability, not a prerequisite for embedded operation.
+HyrxWASM is the embedded, in-memory Hyrx messaging engine compiled to WebAssembly and exposed through a JavaScript wrapper. Its product contract provides **AMQP-compatible messaging semantics inside a web application without requiring TCP or any network connection**. AMQP 0-9-1 over WebSocket is a separate remote transport using the same protocol semantics; it is not required for embedded operation.
 
-The current implementation is a substantial engine foundation, but complete AMQP semantic conformance is not yet established. Its current ABI and implementation limits remain documented below. The programme of record is [PI-HW-AMQP-001 — HyrxWASM AMQP Semantics and WebSocket Integration](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md); the current assessment is in the [AMQP semantic conformance record](../../docs/engineering/HYRXWASM_AMQP_CONFORMANCE.md).
+**PI-HW-AMQP-001 implementation and qualification are complete for the declared product profile.** The programme of record is [PI-HW-AMQP-001 — HyrxWASM AMQP Semantics and WebSocket Integration](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md). The normative baseline, method/field traceability, [error contract](../../docs/engineering/HYRXWASM_AMQP_ERROR_CONTRACT.md) and [AMQP semantic conformance record](../../docs/engineering/HYRXWASM_AMQP_CONFORMANCE.md) define the exact scope. Package version 0.2.0 is prepared in source and has not been published to npm.
 
-Each `HyrxEngine` instance currently owns its own engine state. The existing embedded API does not connect to a broker, another browser tab, or another WASM instance; this is a current transport boundary, not an exclusion of AMQP semantics.
+Each `HyrxEngine` instance owns its own engine state. Embedded operation does not connect to a broker, another browser tab or another WASM instance. The WSS client is the separate remote mode.
 
 ## Current implementation status
 
@@ -27,7 +27,7 @@ HyrxWASM has passed the current stabilisation qualification tranche, including d
 - **Lifecycle:** failed HTTP fetch, malformed module bytes and injected host-side `WebAssembly.instantiate` failure leave the existing engine intact; a first-time facade remains recoverable. Repeated shutdown/reinitialisation and failed replacement are covered.
 - **Reproducibility:** CI records Clang 21.1.8, LLD 21.1.8 and Node.js 22.24.0, alongside the exact source commit, fixed fuzz seeds and artifact identifiers.
 
-### Remaining boundaries and release gates
+### Declared boundaries and qualification limits
 
 1. **Topology-model envelope:** the independent four-queue model now covers direct, topic and fanout routing, independent topic matching, bind/unbind, queue/exchange deletion and recreation, deduplicated destinations and atomic capacity failure. Its 50,000-run campaign passed. This is a bounded model, not exhaustive proof over the engine's 256-queue/256-exchange limits.
 2. **Deployment-duration allocator evidence:** the four-seed campaign performs 32,768 mixed-size operations per smoke; guard/overlap checking, bounded exhaustion/recovery and the 250,000-cycle operation soak all passed. A longer browser-session allocator soak with free-list telemetry is conditional on a defined deployment lifetime and memory budget.
@@ -35,7 +35,7 @@ HyrxWASM has passed the current stabilisation qualification tranche, including d
 4. **Raw ABI boundary:** the trust-boundary review is complete. The raw C ABI is trusted-host-only; the JavaScript facade is the supported application boundary.
 5. **Message identity:** the metadata contract uses string headers and an opaque caller-supplied 64-bit message ID. HyrxWASM does not enforce uniqueness, idempotency, deduplication or external ledger transaction semantics.
 6. **In-memory scope:** persistence, replication, remote networking, cross-instance transport and disaster recovery remain outside this component's reliability acceptance boundary.
-7. **Release sign-off:** reconcile the invariant-to-evidence matrix and exact supported envelope before declaring production financial-message suitability. A green CI run is not formal verification, financial-sector certification or application-level assurance.
+7. **Qualification boundary:** a green CI run is not formal verification, financial-sector certification or application-level assurance. The evidence is finite and scenario-specific; application-level financial controls remain the integrator's responsibility.
 The evidence is scenario-specific and finite. It supports the tested behaviour and failure-containment envelope; it does not establish an absolute absence of defects or substitute for application-level financial controls.
 
 ### Public contract and known implementation limits
@@ -376,10 +376,20 @@ Unsupported flags fail explicitly rather than being silently ignored. Durable fl
 
 The remote client carries AMQP 0-9-1 bytes over the custom Hyrx WebSocket binding and negotiates the `hyrx-amqp091` subprotocol. It implements protocol header, connection.start/start-ok with SASL PLAIN, tune/tune-ok, connection.open/open-ok, channel open/close, negotiated frame/channel/heartbeat limits, heartbeat transmission and monitoring, exchange/queue declarations and bindings, Basic publish/get/consume, content-frame assembly, acknowledgements/rejections/nacks/recover, mandatory returns, publisher confirms, transactions and per-channel asynchronous event dispatch.
 
-The current remote client is a subset, not a complete general-purpose AMQP client. Remote exchange.bind/unbind, additional SASL mechanisms, exhaustive method/field conformance, and live browser-to-broker interoperability remain unqualified. Mock-broker tests establish protocol encoding/state-machine behaviour only; they do not substitute for a real broker/browser test.
+The remote client is a declared AMQP 0-9-1 profile, not a claim of universal broker feature parity. PLAIN is the supported SASL mechanism; additional mechanisms are excluded. Remote exchange.bind/unbind are implemented and covered by method-level protocol tests. Live Node and Chromium clients complete connection/channel negotiation, queue declaration, publish, Basic.Get, acknowledgement, conditional deletion and orderly close against the TLS-protected HyrxMQ WSS listener. The server-side byte-stream adapter accepts short reads and arbitrary WebSocket message boundaries. Production deployments must use WSS and configure an explicit Origin allow-list appropriate to the application.
 
 #### Qualification and source records
 
 The PI acceptance record is [PI-HW-AMQP-001](../../program-increments/hyrxwasm-amqp/PROGRAM_INCREMENT.md). The [requirements matrix](../../docs/engineering/HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md), [53-method/122-field traceability inventory](../../docs/engineering/HYRXWASM_AMQP_METHOD_TRACEABILITY.md), [normative source baseline](../../docs/engineering/HYRXWASM_AMQP_SPEC_BASELINE.md) and [30-item errata crosswalk](../../docs/engineering/HYRXWASM_AMQP_ERRATA_CROSSWALK.md) are the authoritative engineering records.
 
-ABI 1.6 and the accumulated semantic/transport changes still require a stable full CI pass and normative/broker differential qualification. No full PI completion or live broker/browser conformance is claimed.
+ABI 1.6 and the accumulated semantic/transport changes are covered by the final fast-CI run, live Node/Chromium WSS qualification and automated RabbitMQ semantic differential suite. PI-HW-AMQP-001 is complete for the declared profile; this does not claim full AMQP feature parity, formal verification, persistence, exactly-once delivery or financial-sector certification.
+
+
+### PI-HW-AMQP-001 qualification evidence
+
+- Fast CI: [53225948477](https://github.com/zharia/HyrxMQ/actions/runs/53225948477) — passed, including native/sanitizer/fuzz suites, actual WASM, 250,000-cycle soak, bounded-memory recovery, Chromium/Firefox/WebKit compatibility, WSS/TLS and broker/router regressions.
+- RabbitMQ differential: [53225377512](https://github.com/zharia/HyrxMQ/actions/runs/53225377512) — passed direct, fanout, topic and headers routing, Basic properties, typed headers, delivery/ack and conditional queue deletion.
+- Live WSS: Node and Chromium browser clients completed the AMQP 0-9-1 round trip against the live TLS listener.
+- Restart/reconnect, multi-client AMQP interoperability and Kubernetes lifecycle qualification passed on the same implementation head.
+
+See [CHANGELOG.md](CHANGELOG.md) and the programme increment for the version 0.2.0 handover. Embedded mode is volatile/in-memory; WSS mode requires a TLS-protected WebSocket endpoint in production.
