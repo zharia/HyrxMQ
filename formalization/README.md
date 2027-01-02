@@ -33,8 +33,9 @@ See `../docs/FORMALIZATION.md` for semantic scope, explicit exclusions,
 known implementation gaps, proof-status vocabulary, and the refinement plan.
 
 The theorems establish properties of the abstract Lean model. They do not yet
-establish that the Mojo implementation refines that model. The model includes
-exploratory persistence/journal lifecycle semantics for formal study; this is
-not a statement that the HyrxMQ product broker is durable. The current product
-contract remains in-memory only, and persistence is explicitly out of scope.
-See `../docs/PROJECT_MANDATE.md` and the source component map.
+establish that the Mojo implementation refines that model. Persistence/journal
+lifecycle semantics are part of the HyrxMQ broker's supported capability set,
+but the formal model alone does not prove implementation correctness or a
+particular durability guarantee. Backend-specific claims require executable
+qualification. HyrxWASM embedded execution remains in-memory-only. See
+`../docs/PROJECT_MANDATE.md` and the source component map.
