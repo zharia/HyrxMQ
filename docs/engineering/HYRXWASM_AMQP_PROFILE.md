@@ -94,3 +94,8 @@ The profile is a deliberately bounded AMQP 0-9-1 semantic surface, not a claim o
 - WSS frame-loss, reconnect and close-race permutations beyond the live TLS, Origin, frame-stream and browser round-trip suite.
 
 These are explicit qualification exclusions, not silently accepted semantics. The implemented subset remains subject to the exact test and differential evidence in [the requirements matrix](HYRXWASM_AMQP_REQUIREMENTS_MATRIX.md). Unsupported operations/arguments fail closed. The profile makes no persistence, durable-recovery, exactly-once, full AMQP feature-parity or standard-AMQP-over-WebSocket claim.
+
+
+## Final main-head disposition
+
+Final main commit `b8a333c4586de693f2f05ec4f346018de8171218` passed fast CI #1168, multi-client interoperability #585, Kubernetes lifecycle #483 and restart/reconnect #473. PI-HW-AMQP-001 is complete (9/9 milestones) for the declared Hyrx profile. The exclusions and non-claims in this profile remain unchanged.
