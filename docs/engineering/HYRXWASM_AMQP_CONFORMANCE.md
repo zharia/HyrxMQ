@@ -57,3 +57,11 @@ Unsupported operations fail explicitly. The WSS client delegates broker-managed 
 4. Reconcile all public status documents and the package README with the final observed evidence.
 
 Closure means completion and qualification of the declared Hyrx profile, with every exclusion explicit. It does not mean blanket AMQP 0-9-1 broker conformance or npm publication.
+
+## 7. Latest exact-head regression correction — 2 January 2027
+
+Fast CI #1163 (run [53231576776](https://github.com/zharia/HyrxMQ/actions/runs/53231576776), commit `b148a3a16ae93a9bffd6a323d4f418432bbececc`) passed browser compatibility, broker-image qualification and Build/Router regression. Its native/module job passed native regression, sanitizers, six fuzz campaigns, WASM compilation, package-content validation and JS syntax checks, then failed in one semantic-model test. The failing fixture called nonexistent `AMQPWebSocketClient.createChannel()`; the actual public method is `openChannel(channelId)`. The fixture now calls `client.openChannel(1)` in commit [074a8f33](https://github.com/zharia/HyrxMQ/commit/074a8f33dac009d5e0cc8079d9a19179dde3a11e).
+
+This is a test-harness API mismatch, not a demonstrated production AMQP defect. The corrected test has not yet been executed by GitHub Actions: no workflow run is associated with `074a8f33` in the current run listing. Trigger `Hyrx fast CI` manually on that exact main revision before treating the test correction, embedded performance repeat or full release qualification as passed. Multi-client interoperability, restart/reconnect and Kubernetes lifecycle workflows passed on parent `b148a3a`; the correction changes only a test call.
+
+The previously documented credential/localhost setup corrections remain in place. Do not treat the #1163 failure as a credentials failure; its actual error was `client.createChannel is not a function`.
