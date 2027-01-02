@@ -1,12 +1,9 @@
 # HyrxMQ known gaps and release dispositions
 
-**Updated:** 1 January 2027 — current evidence reconciled through 1 January 2027  
+**Updated:** 2 January 2027 — current evidence reconciled through 2 January 2027  
 **Authority:** subordinate to [Project Mandate](PROJECT_MANDATE.md) and the
 [Production Release Path](PRODUCTION_RELEASE_PATH.md).  
-**Product contract:** one independent, single-process, volatile in-memory
-AMQP broker. Persistence, durable storage, restart recovery, backup/restore,
-persistent volumes, clustering and cross-node failover are not product
-requirements and do not appear below as unfinished work.
+**Product contract:** one independent, single-process AMQP broker with selectable `disabled`, `memory`, `file` and `rust-wal` modes. Persistence is disabled by default but is a supported capability; backend-specific recovery and durability guarantees require evidence. Clustering and cross-node failover remain outside scope.
 
 This register distinguishes implementation gaps from release decisions.
 A passing test is evidence only for the exact boundary exercised.
