@@ -112,6 +112,10 @@ fn main() {
         expected_ordinal += 1;
         assert_eq!(unsafe { hyrx_wal_sync(reopened) }, HYRX_WAL_OK);
         unsafe { hyrx_wal_close(reopened) };
+        assert!(
+            segment_count(path) <= 2,
+            "probe append exceeded bounded two-segment transient at cycle {cycle}"
+        );
 
         // The probe is itself covered by the next cycle's checkpoint. Keeping
         // it means the newest segment is retained and ordinal continuity is
