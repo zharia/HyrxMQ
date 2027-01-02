@@ -217,3 +217,13 @@ The fixture now writes both required 16-bit fields, and the bounded-dose asserti
 - Diagnosed fast CI #1163's sole native/module failure: the Basic.Get-Empty reserved-field test called nonexistent `AMQPWebSocketClient.createChannel()` instead of the supported `openChannel(channelId)` API.
 - Corrected the fixture to call `client.openChannel(1)` in commit [074a8f33](https://github.com/zharia/HyrxMQ/commit/074a8f33dac009d5e0cc8079d9a19179dde3a11e). Production code and WSS security policy are unchanged.
 - The correction awaits a manually dispatched exact-head fast-CI run; embedded performance, actual-WASM soak and memory-exhaustion steps were skipped in #1163 after the test failure.
+
+
+### HyrxWASM AMQP final exact-source qualification — 2027-01-02
+
+- Corrected the Basic.Get-Empty reserved-field test to call the supported `client.openChannel(1)` API; production code and WSS security policy are unchanged.
+- Fast CI #1164 and #1165 passed all four jobs on the corrected source and package-documentation successor.
+- Confirmed 80/80 canonical semantic tests, native regression, ASan/UBSan, six fuzz campaigns, package dry-run, actual-WASM API smoke, 250,000-cycle soak and bounded memory exhaustion/recovery.
+- Confirmed Chromium/Firefox/WebKit compatibility, broker-image qualification, Build/Router regression and 8/8 live WSS probes in both runs.
+- Multi-client interoperability #581/#582, Kubernetes lifecycle #479/#480 and restart/reconnect #470 passed.
+- Recorded two embedded and two WSS performance repeats. Recalibrated provisional embedded guardrails to the repeat reference after confirming the measured hot-path source files were unchanged from the historical baseline.
