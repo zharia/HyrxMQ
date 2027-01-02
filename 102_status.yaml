@@ -278,3 +278,18 @@ unknowns:
     statement: "SDP identity/relationship conventions absent in repository before adoption"
   - id: UNK-HYRXMQ-004
     statement: "Provenance mismatch across engineering and benchmark documents"
+
+completion_specification:
+  id: HYRXMQ-COMP-2027-01
+  path: docs/engineering/HYRXMQ_COMPLETION_SPEC_2027-01.md
+  status: active
+  created_commit: 609b0b63e6c270ff683756110dcd776f61bf07ed
+  mandatory_gate_count: 17
+  completed_gate_count: 0
+  completion_percent: 0
+  note: "Initial tracking baseline; existing implementation and historical CI evidence are recorded in the specification but do not close exact-head/target-environment gates."
+  workstreams:
+    M1.1_persistence: [M11-01, M11-02, M11-03, M11-04, M11-05, M11-06]
+    M1.2_performance: [M12-01, M12-02, M12-03]
+    M1.3_deployment: [M13-01, M13-02, M13-03, M13-04]
+    M1.4_release: [M14-01, M14-02, M14-03, M14-04]
