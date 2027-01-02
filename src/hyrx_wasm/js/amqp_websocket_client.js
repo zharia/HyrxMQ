@@ -400,7 +400,15 @@ export class AMQPWebSocketClient {
 
   async _expectMethod(classId, methodId, channel) {
     while (true) {
-      const frame = await this._nextFrame(channel);
+      let frame;
+      try {
+        frame = await this._nextFrame(channel);
+      } catch (error) {
+        if (error?.message === 'Timed out waiting for AMQP server frame') {
+          throw new Error(`Timed out waiting for AMQP method ${classId}.${methodId} on channel ${channel}`);
+        }
+        throw error;
+      }
       if (frame.type === AMQP_FRAME.HEARTBEAT) continue;
       if (frame.type !== AMQP_FRAME.METHOD || frame.payload.length < 4) {
         throw new AMQPError(AMQP_REPLY.UNEXPECTED_FRAME, `Unexpected AMQP frame type ${frame.type} on channel ${frame.channel} (${frame.payload.length} payload bytes) while waiting for ${classId}.${methodId}`, classId, methodId, channel === 0 ? 'connection' : 'channel');
