@@ -2,6 +2,13 @@
 
 ## Unreleased (development)
 
+### HyrxWASM AMQP profile qualification
+- Advanced PI-HW-AMQP-001 through the declared embedded AMQP 0-9-1 semantic profile and custom `hyrx-amqp091` WSS client. The current profile, normative source pin, 53-method/122-field traceability, error contract and exclusions are documented under `docs/engineering/HYRXWASM_AMQP_*`.
+- Recorded fast CI #1092 and RabbitMQ differential #53225377512 against source commit `8052fe3673e55d16b11a42cd3e92ec834cc55b01`; live Node and Chromium WSS connect/publish/get/ack round trips passed on that head.
+- Extended the Chromium live-WSS probe to cover QoS, asynchronous consume/delivery, reject/requeue, redelivery, acknowledgement and cancellation. Qualification of that extension is pending the CI run for commit `5b935d838be9d0d0f82991d9f998f8a870e2db25`.
+- Embedded persistence, no-local, arbitrary queue/binding arguments and atomic transactions remain explicit profile exclusions; no blanket AMQP broker-conformance claim is made.
+
+
 ### Added
 - Versioned `config_version = 1` configuration files and the validation-only
   `hyrxmq-listen config validate` command, with deterministic file/environment
