@@ -97,7 +97,7 @@ Every invariant below is either:
 
 **Statement:** A delivery progresses through: enqueue → dequeue (tag assigned) → consume (tag returned) → read_payload → acknowledge OR reject. State transitions are explicit.
 
-**Implementation:** Queue tracks messages in `_inbox` → `_outbox` → `_unacked[tag]`. Acknowledge removes from `_unacked`; reject moves back to `_inbox`.
+**Implementation:** Queue tracks normal ready messages in `_inbox` / `_outbox`, requeued deliveries in `_requeue_inbox` / `_requeue_outbox`, and claimed deliveries in `_unacked[tag]`. Acknowledge removes from `_unacked`; reject moves the original message into the priority requeue FIFO.
 
 **Tests:** `tests/phase2/queue_test.mojo`, `tests/phase2/consumer_test.mojo`, `tests/phase2/routing_matrix_test.mojo`
 
@@ -131,13 +131,13 @@ Every invariant below is either:
 
 ### D5: Delivery cancellation/rejection has defined semantics
 
-**Statement:** `reject(delivery_tag)` requeues the message to the tail of the inbox, preserving its payload and incrementing delivery_count on next dequeue.
+**Statement:** `reject(delivery_tag)` moves the original message into the priority requeue FIFO, ahead of the normal ready backlog. Bulk requeue preserves delivery order; delivery_count increments on the next dequeue.
 
-**Implementation:** Queue.reject (queue.mojo:368-375) moves message from `_unacked` to `_inbox`. Queue.dequeue increments `delivery_count`.
+**Implementation:** Queue.reject and the bulk/consumer cleanup paths move the owned message from `_unacked` to `_requeue_inbox`; `_transfer_requeued` reverses it into `_requeue_outbox` for FIFO priority delivery. Queue.dequeue increments `delivery_count`.
 
 **Tests:** `tests/phase2/queue_test.mojo`, `tests/phase2/routing_matrix_test.mojo`
 
-**Status:** PROVEN (note: requeue-to-tail differs from RabbitMQ requeue-to-head — see D9)
+**Status:** IMPLEMENTED; exact-head regression qualification pending (decision 0008)
 
 ---
 
@@ -227,7 +227,7 @@ match, no match, default, extra headers).
 
 **Statement:** Given the same sequence of enqueue/dequeue/ack/reject operations, a Queue reaches the same state every time.
 
-**Implementation:** Queue is a deterministic state machine: `_inbox`, `_outbox`, `_unacked`, `_next_delivery_tag`.
+**Implementation:** Queue is a deterministic state machine: normal `_inbox`/`_outbox`, priority `_requeue_inbox`/`_requeue_outbox`, `_unacked`, and `_next_delivery_tag`.
 
 **Tests:** `tests/phase2/queue_test.mojo`
 
@@ -237,7 +237,7 @@ match, no match, default, extra headers).
 
 ### Q2: Enqueue/dequeue semantics are explicit
 
-**Statement:** `enqueue` moves a message into `_inbox`. `dequeue` transfers from `_outbox` to `_unacked`, returning a Delivery token. When `_outbox` is empty, `_inbox` is reversed into `_outbox` (two-stack FIFO).
+**Statement:** `enqueue` moves a new message into `_inbox`. `dequeue` first drains the priority requeue FIFO, then the normal FIFO, moving the selected message into `_unacked`. Both FIFOs use two-stack reversal.
 
 **Implementation:** Queue.enqueue (queue.mojo:143-158), Queue.dequeue (queue.mojo:196-234).
 
@@ -249,7 +249,7 @@ match, no match, default, extra headers).
 
 ### Q3: Queue limits are enforced
 
-**Statement:** `QueueConfig._capacity` bounds total messages (inbox + outbox + unacked). `QueueConfig._max_length` enforces x-max-length with drop-head trimming.
+**Statement:** `QueueConfig._capacity` bounds total messages (normal ready + requeue-priority ready + unacked). `QueueConfig._max_length` enforces x-max-length with drop-head trimming.
 
 **Implementation:** Queue.enqueue checks `_total_count() >= _config._capacity` (queue.mojo:151). `_trim_to_max` enforces x-max-length (queue.mojo:249-269).
 
@@ -275,7 +275,7 @@ match, no match, default, extra headers).
 
 **Statement:** Registering or unregistering a consumer does not modify queue contents. Unregistering requeues unacked messages.
 
-**Implementation:** Router.register_consumer / unregister_consumer modify `_consumers` and `_queue_consumers` indexes only. unregister_consumer calls `Queue.requeue_unacked()` (queue.mojo:542-558).
+**Implementation:** Router.register_consumer / unregister_consumer modify `_consumers` and `_queue_consumers` indexes only. unregister_consumer calls `Queue.requeue_unacked_for_consumer()` and appends those messages to the priority requeue FIFO (queue.mojo:542-558).
 
 **Tests:** `tests/phase2/consumer_test.mojo`, `tests/phase2/bounded_resource_test.mojo::test_unregister_leaves_unacked_message_owned_by_queue`
 
