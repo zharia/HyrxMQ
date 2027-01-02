@@ -37,7 +37,7 @@ The first production release is one independent HyrxMQ broker process:
 | Rust toolchain | Rust 1.85.0 for image build | Dockerfile pins 1.85.0; adapter MSRV is 1.85 |
 | Deployment orchestrator | Kubernetes | kind lifecycle matrix passed on Kubernetes 1.36.8, 1.37.0 and 1.38.0 in [run #54](https://github.com/zharia/HyrxMQ/actions/runs/53183536624); this qualifies the selected 1.36–1.38 minor range for the exercised deployment profile |
 | Replica count | Exactly one | Deployment uses one replica and `Recreate` |
-| Broker state | Volatile process memory | State is lost on process termination; no PVC or storage backend is required |
+| Broker state | Selectable `disabled`, `memory`, `file` or `rust-wal` | `disabled` is the manifest default and needs no PVC; `memory` is volatile; `file`/`rust-wal` require an explicitly mounted writable PVC and recover journaled state after restart |
 
 The production build pins the Ubuntu 26.04 multi-platform base-image digest
 and must pin the exact source revision, compiler/toolchain versions and
