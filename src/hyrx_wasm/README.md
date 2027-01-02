@@ -418,3 +418,17 @@ Fast CI [#1164](https://github.com/zharia/HyrxMQ/actions/runs/53233771615) and [
 Multi-client interoperability #581/#582, Kubernetes lifecycle #479/#480 and restart/reconnect #470 passed. Embedded performance repeats measured 51,306 and 48,889 ops/s with zero WASM linear-memory growth; WSS repeats measured 2,380 and 2,780 round trips/s. The initial embedded baseline was not representative of current runner samples; the performance record documents the source comparison and recalibrated provisional guardrails.
 
 The implementation and substantive qualification gates are complete for the declared Hyrx profile. The final remaining step is one green fast-CI run covering this documentation update. The package remains source-prepared at 0.2.0 and unpublished; publication is a separate release-owner action.
+
+
+
+### PI-HW-AMQP-001 — final closure, 2 January 2027
+
+<badge color="success">Complete — 9/9 milestones</badge>
+
+The final documentation head `febb2e31c661cba3d488f11070cb18e7ece8ae23` passed [Hyrx fast CI #1166](https://github.com/zharia/HyrxMQ/actions/runs/53235128979), all four jobs successful. The final-head multi-client interoperability #583, Kubernetes lifecycle #481 and restart/reconnect #471 workflows also passed.
+
+Acceptance evidence includes 80/80 canonical semantic tests, native regression, ASan/UBSan, six seeded fuzz campaigns, package dry-run/content validation, actual-WASM API smoke, 250,000-cycle soak, bounded-memory exhaustion/recovery, Chromium/Firefox/WebKit compatibility, broker-image qualification and Build/Router regression. Live WSS integration passed 8/8 probes.
+
+Final embedded performance measured 53,678 ops/s, p95 0.031285 ms/op and zero WASM linear-memory growth. Final WSS performance measured 2,242 round trips/s, p95 0.539201 ms/op. Both pass the documented guardrails. The full three-sample record is in [HYRXWASM_AMQP_PERFORMANCE_BASELINE.md](../../docs/engineering/HYRXWASM_AMQP_PERFORMANCE_BASELINE.md).
+
+The declared Hyrx AMQP profile is complete; this is not blanket AMQP 0-9-1 broker conformance. Embedded persistence, no-local, arbitrary argument-table and atomic transaction exclusions remain explicit. Package version 0.2.0 is source-prepared and unpublished; publication requires separate release-owner approval.
