@@ -663,3 +663,53 @@ test('empty queue deletion and zero-valued exchange deletion are successful', ()
   assert.throws(() => channel.deleteExchange('amq.headers'), error => error.replyCode === 403);
   connection.close();
 });
+
+test('embedded AMQP error contract preserves reply scope and failing method identity', () => {
+  const connection = new AMQPEmbeddedConnection(fakeEngine());
+  const expectError = (operation, replyCode, classId, methodId, scope = 'channel') => {
+    assert.throws(operation, error => {
+      assert.equal(error.name, 'AMQPError');
+      assert.equal(error.replyCode, replyCode);
+      assert.equal(error.classId, classId);
+      assert.equal(error.methodId, methodId);
+      assert.equal(error.scope, scope);
+      return true;
+    });
+  };
+  const passive = connection.createChannel();
+  expectError(() => passive.declareQueue('missing', { passive: true }), 404, 50, 10);
+  assert.equal(passive.closed, true);
+  const argumentsChannel = connection.createChannel();
+  expectError(() => argumentsChannel.declareQueue('arg-q', {
+    arguments: new Map([['x-custom', field('longstr', 'unsupported')]])
+  }), 540, 50, 10);
+  assert.equal(argumentsChannel.closed, true);
+  const equivalent = connection.createChannel();
+  equivalent.declareQueue('equivalent-error-q');
+  expectError(() => equivalent.declareQueue('equivalent-error-q', { durable: true }), 406, 50, 10);
+  assert.equal(equivalent.closed, true);
+  const defaultBinding = connection.createChannel();
+  defaultBinding.declareQueue('default-binding-error-q');
+  expectError(() => defaultBinding.bindQueue('default-binding-error-q', '', 'key'), 403, 50, 20);
+  assert.equal(defaultBinding.closed, true);
+  const qos = connection.createChannel();
+  expectError(() => qos.qos({ prefetchCount: 65536 }), 406, 60, 10);
+  assert.equal(qos.closed, true);
+  const cancel = connection.createChannel();
+  expectError(() => cancel.cancel('unknown-consumer'), 404, 60, 30);
+  assert.equal(cancel.closed, true);
+  const acknowledgement = connection.createChannel();
+  expectError(() => acknowledgement.acknowledge(999), 406, 60, 80);
+  assert.equal(acknowledgement.closed, true);
+  const transaction = connection.createChannel();
+  expectError(() => transaction.txSelect(), 540, 90, 10);
+  assert.equal(transaction.closed, true);
+  const localValidation = connection.createChannel();
+  assert.throws(() => localValidation.publish('', 'missing', new Uint8Array([1]), {
+    properties: { priority: 256 }
+  }), RangeError);
+  assert.equal(localValidation.closed, false,
+    'host-language value validation is not a broker channel exception');
+  connection.close();
+  expectError(() => connection.createChannel(), 320, 0, 0, 'connection');
+});

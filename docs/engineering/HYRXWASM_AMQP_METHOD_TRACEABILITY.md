@@ -99,7 +99,7 @@ The following dispositions describe the current product profile. IMPLEMENTED_SUB
 | channel | flow-ok (21) | — | 1 | — | PROFILED | Channel.Flow is not implemented in the embedded or remote client profile. |
 | channel | close (40) | 1 | 4 | `close-ok` | IMPLEMENTED_SUBSET | Connection/channel bootstrap, negotiated tune, open and close paths have mock-broker tests; secure and flow are profiled separately. |
 | channel | close-ok (41) | 1 | 0 | — | IMPLEMENTED_SUBSET | Connection/channel bootstrap, negotiated tune, open and close paths have mock-broker tests; secure and flow are profiled separately. |
-| exchange | declare (10) | 1 | 9 | `declare-ok` | IMPLEMENTED_SUBSET | Embedded declaration/deletion and direct/fanout/topic/headers routing; remote wire methods exist. Non-empty arguments and exchange-to-exchange bindings remain open. |
+| exchange | declare (10) | 1 | 9 | `declare-ok` | IMPLEMENTED_SUBSET | Embedded direct/fanout/topic/headers declarations, alternate-exchange and equivalence checks; non-alternate declaration arguments are profiled out. |
 | exchange | declare-ok (11) | 1 | 0 | — | IMPLEMENTED_SUBSET | Embedded declaration/deletion and direct/fanout/topic/headers routing; remote wire methods exist. Non-empty arguments and exchange-to-exchange bindings remain open. |
 | exchange | delete (20) | 1 | 4 | `delete-ok` | IMPLEMENTED_SUBSET | Embedded declaration/deletion and direct/fanout/topic/headers routing; remote wire methods exist. Non-empty arguments and exchange-to-exchange bindings remain open. |
 | exchange | delete-ok (21) | 1 | 0 | — | IMPLEMENTED_SUBSET | Embedded declaration/deletion and direct/fanout/topic/headers routing; remote wire methods exist. Non-empty arguments and exchange-to-exchange bindings remain open. |
@@ -111,14 +111,14 @@ The following dispositions describe the current product profile. IMPLEMENTED_SUB
 | queue | unbind-ok (51) | 1 | 0 | — | IMPLEMENTED_SUBSET | Embedded generated/volatile/exclusive/auto-delete queue lifecycle, bind/unbind/purge/delete; remote wire methods exist. Non-empty arguments remain open. |
 | queue | purge (30) | 1 | 3 | `purge-ok` | IMPLEMENTED_SUBSET | Embedded generated/volatile/exclusive/auto-delete queue lifecycle, bind/unbind/purge/delete; remote wire methods exist. Non-empty arguments remain open. |
 | queue | purge-ok (31) | 1 | 1 | — | IMPLEMENTED_SUBSET | Embedded generated/volatile/exclusive/auto-delete queue lifecycle, bind/unbind/purge/delete; remote wire methods exist. Non-empty arguments remain open. |
-| queue | delete (40) | 1 | 5 | `delete-ok` | IMPLEMENTED_SUBSET | Embedded generated/volatile/exclusive/auto-delete queue lifecycle, bind/unbind/purge/delete; remote wire methods exist. Non-empty arguments remain open. |
+| queue | delete (40) | 1 | 5 | `delete-ok` | IMPLEMENTED_SUBSET | Embedded lifecycle and if-unused/if-empty checks; remote wire flags use if-unused bit 0, if-empty bit 1, no-wait bit 2. |
 | queue | delete-ok (41) | 1 | 1 | — | IMPLEMENTED_SUBSET | Embedded generated/volatile/exclusive/auto-delete queue lifecycle, bind/unbind/purge/delete; remote wire methods exist. Non-empty arguments remain open. |
 | basic | qos (10) | 1 | 3 | `qos-ok` | IMPLEMENTED_SUBSET | Embedded per-consumer/channel-global byte and count budgets; remote size/count/global encoding. |
-| basic | qos-ok (11) | 1 | 0 | — | IMPLEMENTED_SUBSET | Embedded count-based QoS and remote size/count/global encoding; embedded byte-based enforcement remains open. |
+| basic | qos-ok (11) | 1 | 0 | — | IMPLEMENTED_SUBSET | Embedded per-consumer/channel-global byte and count budgets are enforced; remote size/count/global encoding is tested. |
 | basic | consume (20) | 1 | 8 | `consume-ok` | IMPLEMENTED_SUBSET | Consume/delivery is implemented; no-local is an explicit embedded profile exclusion and non-empty consumer arguments remain unsupported. |
-| basic | consume-ok (21) | 1 | 1 | — | IMPLEMENTED_SUBSET | Consume/delivery is implemented; embedded no-local and non-empty consumer arguments remain open. |
-| basic | cancel (30) | 1 | 2 | `cancel-ok` | IMPLEMENTED_SUBSET | Client and broker-initiated cancellation are handled; no-wait partitions remain to be qualified. |
-| basic | cancel-ok (31) | 1 | 1 | — | IMPLEMENTED_SUBSET | Client and broker-initiated cancellation are handled; no-wait partitions remain to be qualified. |
+| basic | consume-ok (21) | 1 | 1 | — | IMPLEMENTED_SUBSET | Consume/delivery is implemented; no-local and non-empty consumer arguments are explicit embedded-profile exclusions. |
+| basic | cancel (30) | 1 | 2 | `cancel-ok` | IMPLEMENTED_SUBSET | Client and broker-initiated cancellation are handled; remote no-wait is encoded and tested, while embedded cancellation is synchronous. |
+| basic | cancel-ok (31) | 1 | 1 | — | IMPLEMENTED_SUBSET | Broker cancellation and client cancel-ok parsing are tested; no-wait suppresses only the synchronous reply. |
 | basic | publish (40) | — | 5 | — | IMPLEMENTED_SUBSET | Embedded routing, Basic properties, mandatory returns and synchronous confirms; immediate delivery is explicitly unsupported. |
 | basic | return (50) | — | 4 | — | IMPLEMENTED_SUBSET | Implemented in the current embedded/remote subset; see field matrix for field-specific restrictions. |
 | basic | deliver (60) | — | 5 | — | IMPLEMENTED_SUBSET | Implemented in the current embedded/remote subset; see field matrix for field-specific restrictions. |
@@ -129,7 +129,7 @@ The following dispositions describe the current product profile. IMPLEMENTED_SUB
 | basic | reject (90) | — | 2 | — | IMPLEMENTED_SUBSET | Implemented in the current embedded/remote subset; see field matrix for field-specific restrictions. |
 | basic | recover-async (100) | — | 1 | — | PROFILED | Deprecated asynchronous recover is not used; synchronous Basic.Recover 110/111 is selected. |
 | basic | recover (110) | — | 1 | — | IMPLEMENTED_SUBSET | Embedded recover(true) requeues and recover(false) re-delivers to original consumer; remote synchronous Basic.Recover 110/111. |
-| basic | recover-ok (111) | 1 | 0 | — | IMPLEMENTED_SUBSET | Embedded recover(true); remote synchronous Basic.Recover 110/111. Embedded recover(false) original-recipient semantics remain open. |
+| basic | recover-ok (111) | 1 | 0 | — | IMPLEMENTED_SUBSET | Embedded recover(true) requeues; recover(false) redelivers to the original registered consumer with a new tag (Basic.Get deliveries are requeued). |
 | tx | select (10) | 1 | 0 | `select-ok` | IMPLEMENTED_SUBSET | Remote broker-managed transaction methods are implemented; embedded transactions are explicitly excluded pending an atomic native transaction primitive. |
 | tx | select-ok (11) | 1 | 0 | — | IMPLEMENTED_SUBSET | Remote transaction methods are implemented; embedded atomic transactions remain open. |
 | tx | commit (20) | 1 | 0 | `commit-ok` | IMPLEMENTED_SUBSET | Remote transaction methods are implemented; embedded atomic transactions remain open. |
@@ -140,3 +140,7 @@ The following dispositions describe the current product profile. IMPLEMENTED_SUB
 ## Extension method disposition
 
 The RabbitMQ publisher-confirm extension (confirm.select/ack/nack) and Basic.Nack extension are implemented in the remote client; the embedded API exposes synchronous in-process confirms and negative settlement. RabbitMQ exchange.bind/exchange.unbind methods are implemented in the remote client and embedded routing graph. These extension methods are intentionally separate from the 53-method core AMQP 0-9-1 inventory above. Non-empty exchange-binding arguments remain unsupported in embedded mode.
+
+## Error contract and final disposition
+
+The method-level reply-code, failing class/method identity, channel/connection scope, closure and precedence rules are defined in [HYRXWASM_AMQP_ERROR_CONTRACT.md](HYRXWASM_AMQP_ERROR_CONTRACT.md). The current test suite covers representative errors for every major method family. Methods/fields marked PROFILED are explicit product exclusions, not unimplemented obligations.

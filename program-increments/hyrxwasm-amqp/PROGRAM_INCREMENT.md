@@ -675,3 +675,14 @@ New semantic tests cover recursive exchange-to-exchange routing, cycle rejection
 - The current source head includes this nested-table fix. Its CI run is queued behind repository lifecycle jobs; live WSS publish/get/ack has not yet been requalified against the corrected codec.
 
 **Current PI disposition remains OPEN.** The latest green evidence covers native/WASM, semantic and browser compatibility gates, but the corrected live WSS handshake, browser-to-live-WSS, external RabbitMQ differential suite, remaining M5/M6 acceptance vectors and M8 release/handover are still outstanding.
+### 2027-01-02 — qualification evidence and remaining closure gate
+
+- The normative AMQP 0-9-1 PDF/XML source baseline is pinned to immutable upstream commit `b8e975a762b8677263ebbbba1e70654b5263af81`, with Git blob identities, SHA-256 digests and byte lengths. The 30-item errata crosswalk is recorded.
+- The field-array encoder now applies typed canonicalisation before encoding, preventing silent integer truncation. Scalar and nested field-value vectors cover the supported RabbitMQ field-tag profile.
+- The live WSS failure was traced to the WSS byte-stream reader waiting for its entire requested quota. It now returns available decoded bytes immediately. A second live test exposed reversed queue.delete if-unused/if-empty bit constants; those constants now follow AMQP 0-9-1 ordering.
+- Fast CI [53224528776](https://github.com/zharia/HyrxMQ/actions/runs/53224528776) passed on commit `8052fe3673e55d16b11a42cd3e92ec834cc55b01`, including native/ASan/UBSan, six fuzz campaigns, actual WASM, 250,000-cycle soak, memory exhaustion/recovery, three-browser compatibility, WSS/TLS, channel.flow and SASL secure-ok.
+- Live Node and Chromium browser WSS round trips passed on that head.
+- RabbitMQ differential [53225377512](https://github.com/zharia/HyrxMQ/actions/runs/53225377512) passed for direct/fanout/topic/headers, Basic properties, typed headers, delivery/ack and queue deletion.
+- Restart/reconnect, multi-client AMQP interoperability and Kubernetes lifecycle qualification passed on the same implementation head.
+
+The previous status block is superseded by this evidence. M0–M7 are implemented and qualified for the declared product profile. M8 is in final documentation/release reconciliation; its last gate is a green fast CI run on the final documentation/error-contract commit. The embedded exclusions (durability/persistence, no-local, arbitrary queue/consumer arguments and atomic transactions) remain explicit and are not represented as full broker equivalence.
