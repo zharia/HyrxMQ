@@ -5,12 +5,30 @@ on:
   push:
     branches: [main]
     paths:
-      - "src/hyrx_wasm/**"
-      - "benchmarks/**"
-      - "docs/engineering/HYRXWASM_VS_HYRXMQ_PERFORMANCE.md"
-      - "program-increments/hyrxwasm-vs-hyrxmq-performance/**"
+      # Product/runtime code and WASM semantic/ABI implementation.
+      - "src/hyrx/core/**"
+      - "src/hyrx/amqp/**"
+      - "src/hyrx/transport/**"
+      - "src/hyrxmq/**"
+      - "src/hyrx_wasm/src/**"
+      - "src/hyrx_wasm/js/**"
+      - "src/hyrx_wasm/wit/**"
+      - "src/hyrx_wasm/tests/**"
+      - "src/hyrx_wasm/Makefile"
+      - "src/hyrx_wasm/package.json"
+      - "vendor/flare/**"
+      # Executable benchmark, certification and WSS probe machinery only.
+      - "benchmarks/**/*.mojo"
+      - "benchmarks/**/*.py"
+      - "benchmarks/**/*.sh"
+      - "benchmarks/**/thresholds.json"
+      - "benchmarks/**/requirements-note.txt"
+      - "scripts/interop/wss_tls_probe.py"
+      - "scripts/interop/tls_probe.py"
+      - "scripts/interop/tls_server_auth_probe.py"
       - "pixi.toml"
       - "pixi.lock"
+      - "Dockerfile"
       - ".github/workflows/performance-profile.yml"
 
 permissions:
@@ -18,9 +36,11 @@ permissions:
 
 concurrency:
   group: hyrx-performance-profile-${{ github.ref }}
-  # A newer main revision supersedes an older benchmark run. This prevents a
-  # stale soak from blocking the profile that corresponds to the current code.
-  cancel-in-progress: true
+  # A full profile contains long paired measurements and a one-hour soak.
+  # Never cancel an in-flight run when documentation, dependency automation
+  # or another source commit lands. The newer run waits in the single pending
+  # slot and validates its own exact source revision.
+  cancel-in-progress: false
 
 jobs:
   performance-profile:
@@ -92,6 +112,7 @@ jobs:
           /usr/bin/time -v pixi run persistence-ffi-benchmark-capture 2>&1 | tee artifacts/performance/hyrxmq-persistence-ab.log
 
       - name: Run paired HyrxMQ and RabbitMQ broker matrix
+        id: paired_broker_matrix
         env:
           BENCH_PY: /tmp/amqp-venv/bin/python
           BENCH_OUT: artifacts/performance/hyrxmq-rabbitmq-results.json
@@ -128,11 +149,13 @@ jobs:
           PY
 
       - name: Test certification fail-closed and TLS startup diagnostics
+        if: always()
         run: |
           python3 -m unittest discover -s benchmarks/certification -p 'test_*.py' -v
           python3 -m unittest discover -s benchmarks/perf -p 'test_*.py' -v
 
       - name: Capture pre-optimisation baseline and compare on the same runner
+        if: steps.paired_broker_matrix.outcome == 'success'
         env:
           BENCH_PY: /tmp/amqp-venv/bin/python
           BENCH_OUT: /tmp/hyrxmq-samehost-baseline.json
@@ -187,6 +210,7 @@ jobs:
             --json-out artifacts/performance/same-host-regression-report.json
 
       - name: Run full HyrxMQ broker certification and one-hour soak
+        if: always()
         env:
           SOAK_DURATION: "3600"
         run: |
