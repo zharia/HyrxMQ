@@ -48,9 +48,13 @@ expect_startup_success() {
     local mode="$1" path="$2" journal="$3" persistence="$4"
     local log="$TMP/$mode-startup.log"
     local port=$((41000 + RANDOM % 18000))
+    local -a extra=()
+    if [ "$mode" = "rust-wal" ]; then
+        extra+=(HYRXMQ_WAL_SEGMENT_BYTES=1048576)
+    fi
     env HYRXMQ_HOST=127.0.0.1 HYRXMQ_PORT="$port" \
         HYRXMQ_STORAGE_MODE="$mode" HYRXMQ_STORAGE_PATH="$path" \
-        HYRXMQ_WAL_SEGMENT_BYTES=1048576 "$BIN" >"$log" 2>&1 &
+        "${extra[@]}" "$BIN" >"$log" 2>&1 &
     PID=$!
     local i=0
     while [ "$i" -lt 80 ]; do
