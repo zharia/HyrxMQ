@@ -72,8 +72,10 @@ test('embedded connection exposes offline channels and core topology operations'
 test('predeclared AMQP exchanges cannot be deleted', () => {
   const engine = fakeEngine();
   const connection = new AMQPEmbeddedConnection(engine);
-  const channel = connection.createChannel();
   for (const name of ['', 'amq.direct', 'amq.fanout', 'amq.topic', 'amq.headers']) {
+    // A channel-scoped 403 closes that channel; use a fresh channel for each
+    // predeclared exchange so every assertion observes the original error.
+    const channel = connection.createChannel();
     assert.throws(() => channel.deleteExchange(name), error =>
       error.replyCode === 403 && error.classId === 40 && error.methodId === 20
     );
