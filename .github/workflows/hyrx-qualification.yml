@@ -93,6 +93,12 @@ jobs:
       - name: Qualify Rust WAL journal, checkpoint and restart recovery
         run: bash scripts/rust_wal_broker_harness.sh
 
+      - name: Qualify Router checkpoint publication EIO propagation
+        run: bash scripts/router_checkpoint_filesystem_failure_harness.sh
+
+      - name: Qualify Rust WAL segment fsync EIO propagation
+        run: bash scripts/rust_wal_sync_failure_harness.sh
+
       - name: Qualify native file WAL SIGKILL recovery
         run: bash scripts/sigkill_harness.sh
 
