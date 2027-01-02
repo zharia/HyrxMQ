@@ -389,7 +389,7 @@ capacity envelope; it does not require HyrxMQ to lead every benchmark cell.
   agreed envelope.
 - TLS on the event-driven reactor: required only if measured serial TLS
   capacity fails the envelope or the release promises that concurrency model.
-- Persistence, checkpoints and recovery: excluded by product scope; not conditional release work.
+- Persistence, checkpoints and recovery: mandatory for any production profile that enables `file` or `rust-wal`; the selected backend must pass PR1 on its target storage. A profile using `disabled` or `memory` remains volatile and does not require PVC-backed durability qualification. HyrxWASM's embedded state remains in-memory-only.
 
 ### Not first-release blockers
 
