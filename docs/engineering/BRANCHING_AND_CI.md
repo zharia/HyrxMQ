@@ -73,11 +73,13 @@ parallel:
 - phases 0–2: core semantics;
 - phases 3–5: transports and protocol foundations;
 - phases 6–8: AMQP and broker behaviour;
-- phases 9–10: in-memory lifecycle, protocol robustness and security; historical storage tests are not product gates;
+- phases 9–10: protocol robustness, security and lifecycle; broker persistence/recovery is an in-scope product capability and is independently qualified by the persistence E2E workflow;
 - integration, fuzz, performance and unit/self-test suites.
 
 Each in-scope test file runs in isolation, so failures are attributable to individual
-files. Persistence/WAL/checkpoint/recovery artefacts are excluded from the supported product contract and must not be treated as release evidence or blockers. Matrix jobs report independently; one failure does not cancel the
+files. Persistence/WAL/checkpoint/recovery are in-scope HyrxMQ product behaviour;
+the separate persistence E2E workflow qualifies the listener, journal, recovery
+and failure-containment paths. Matrix jobs report independently; one failure does not cancel the
 remaining groups. The assertion self-test includes both a positive case and an
 intentional negative case. The latter is counted as passing only when the
 assertion fails at runtime after its pre-check marker and execution does not
