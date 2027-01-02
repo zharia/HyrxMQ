@@ -2,6 +2,12 @@
 
 ## Unreleased (development)
 
+### HyrxMQ persistence policy correction — 2 January 2027
+- Restored HyrxMQ as a complete broker with supported `disabled`, `memory`, `file` and `rust-wal` modes. Persistence is disabled by default and can be explicitly enabled by operators; file-backed modes require a configured storage path.
+- Removed the volatile-only listener/configuration restrictions that had incorrectly conflated HyrxMQ with HyrxWASM. HyrxWASM embedded execution remains in-memory-only.
+- Added effective `storage_mode` and `persistence_enabled` fields to TCP, UDS and WSS `listener.started` events, and exposed the effective mode in `config validate` output.
+- Reinstated persistence-mode configuration tests and updated operator, deployment, mandate and component documentation. Exact-head CI qualification is pending; implementation must not be described as verified until that run passes.
+
 ### PI-HW-AMQP-001 release handover
 - Reconciled the programme, conformance assessment, package guide, performance record and handover against the current 2 January 2027 evidence. M0–M6 are complete for the declared profile; M7 live WSS integration and the WSS repeat sample are qualified. The package remains unpublished and PI closure remains gated on exact-current-head full CI plus the embedded performance repeat and final handover approval.
 - Corrected publisher-confirm wire semantics: Confirm.Select/Select-Ok are class 85; broker confirmations are Basic.Ack/Basic.Nack (60,80)/(60,120).
