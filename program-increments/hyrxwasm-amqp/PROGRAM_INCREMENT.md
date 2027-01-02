@@ -719,8 +719,8 @@ Commits:
 | M3 — consumers, delivery, QoS and settlement | COMPLETE FOR PROFILE | Channel-scoped tags, get/consume, count/byte QoS, ack/reject/nack/recover, ownership and lifecycle tests. No-local remains excluded. |
 | M4 — returns, confirms and transactions | COMPLETE FOR PROFILE | Mandatory returns and embedded synchronous outcomes; remote confirms and broker-managed transactions. Atomic embedded transactions remain excluded. |
 | M5 — operation facade and error contract | COMPLETE FOR PROFILE | Public embedded/remote APIs, stable structured AMQP errors, reply-code/scope/precedence contract and method traceability. |
-| M6 — normative conformance and differential qualification | PARTIAL | 53/53 methods and 122/122 fields are dispositioned (48/53 methods and 106/122 fields have implemented subsets; 5 methods and 16 fields are profiled). The requirements matrix still has 25 rows marked EXISTS_NOT_AMQP_VERIFIED; those require independent normative oracles and evidence. |
-| M7 — custom AMQP 0-9-1 WebSocket client | QUALIFIED SUBSET; FINAL E2E RUN PENDING | Browser test now covers confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery, ack/cancel and cleanup; strict Origin allowlist positive/negative tests are included. Exact-head fast CI #1118 is running; RabbitMQ differential run #7 passed. |
+| M6 — normative conformance and differential qualification | PARTIAL | 53/53 methods and 122/122 fields are dispositioned (48/53 methods and 106/122 fields have implemented subsets; 5 methods and 16 fields are profiled). The requirements matrix still has 19 rows marked EXISTS_NOT_AMQP_VERIFIED; those require independent normative oracles and evidence. |
+| M7 — custom AMQP 0-9-1 WebSocket client | QUALIFIED SUBSET; FINAL E2E RUN PENDING | Browser test now covers confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery, ack/cancel and cleanup; strict Origin allowlist positive/negative tests are included. Exact-head fast CI #1128 is running; RabbitMQ differential runs #7 and #8 passed. |
 | M8 — documentation, release qualification and handover | IN PROGRESS | Public scope, conformance assessment, errata and changelog reconciled. Final exact-head CI, measured WSS performance baseline, calibrated mode-specific regression budgets and release handover remain. The embedded baseline is recorded in [HYRXWASM_AMQP_PERFORMANCE_BASELINE.md](../../docs/engineering/HYRXWASM_AMQP_PERFORMANCE_BASELINE.md). |
 
 **PI disposition: OPEN.** M0–M5 are complete for the declared profile; M6 and M7 are qualified subsets with the explicitly stated limits; M8 remains open. The PI must not be closed until the new browser WSS test passes on the exact final source head, performance/resource evidence is recorded, and the final handover is complete. Embedded exclusions are product-profile boundaries, not unimplemented required features.
@@ -757,7 +757,7 @@ The current inventories have no unclassified method or field rows, but dispositi
 | Core AMQP methods | 53 | 48 | 5 |
 | Core AMQP method fields | 122 | 106 | 16 |
 
-The requirements matrix currently contains 48 domain-level rows: 25 `EXISTS_NOT_AMQP_VERIFIED`, 20 `IMPLEMENTED_SUBSET`, 2 `PROFILE_DECISION` and 1 `EXCLUDED`. The 36 unverified rows are the outstanding M6 work. The existing RabbitMQ differential suite qualifies a selected routing/message/delivery subset; it does not discharge every one of those 36 obligations.
+The requirements matrix currently contains 48 domain-level rows: 19 `EXISTS_NOT_AMQP_VERIFIED`, 26 `IMPLEMENTED_SUBSET`, 2 `PROFILE_DECISION` and 1 `EXCLUDED`. The 36 unverified rows are the outstanding M6 work. The existing RabbitMQ differential suite qualifies a selected routing/message/delivery subset; it does not discharge every one of those 36 obligations.
 
 **M6 remains PARTIAL.** No claim of complete normative conformance is made merely because the source inventory is complete or CI's existing selected tests pass.
 
@@ -805,3 +805,8 @@ Validation: RabbitMQ semantic differential run #7 passed. Fast CI #1127 is the c
 The expanded independent differential suite passed in [RabbitMQ differential run #7](https://github.com/zharia/HyrxMQ/actions/runs/53227873023). In addition to the earlier direct/fanout/topic/headers and delivery checks, the run verified headers `x-match=any`, default-exchange queue-name routing, 13 RabbitMQ-exposed Basic properties, mandatory return reply code/body and queue purge count. The AMQP `cluster-id` property remains covered by the local content-header codec vector because RabbitMQ 4.1's amqplib delivery object does not expose it.
 
 The requirements matrix now records 20 `IMPLEMENTED_SUBSET` rows and 25 `EXISTS_NOT_AMQP_VERIFIED` rows (plus 2 profile decisions and 1 exclusion). M6 remains open; the remaining 25 rows require their stated normative boundary vectors and/or differential proof.
+
+
+### M6 differential qualification update — RabbitMQ run #8
+
+[Run #8](https://github.com/zharia/HyrxMQ/actions/runs/53228292461) passed additional asynchronous consumer vectors against RabbitMQ: prefetch-count 1, Basic.Deliver, single acknowledgement, reject/requeue, redelivered flag and consumer cancellation. The matrix now records 26 `IMPLEMENTED_SUBSET` rows and 19 `EXISTS_NOT_AMQP_VERIFIED` rows, plus 2 profile decisions and 1 exclusion. Remaining unverified rows retain their explicit boundary/differential obligations.
