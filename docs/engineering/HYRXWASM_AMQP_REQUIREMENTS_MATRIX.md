@@ -56,7 +56,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 | Message | Message ID/correlation/reply metadata | IMPLEMENTED_SUBSET | Basic content header preserves message-id, correlation-id, reply-to and related properties | RabbitMQ differential verifies message-id, correlation-id and reply-to alongside the other broker-exposed Basic properties |  |
 | Publish | Mandatory unroutable return | IMPLEMENTED_SUBSET | Embedded API returns NO_ROUTE with original body/properties; WebSocket client assembles basic.return before confirm ack | RabbitMQ differential verifies reply code and returned body; empty-body and return interleaving boundaries remain |  |
 | Publish | Atomic multi-queue routing | IMPLEMENTED_SUBSET | ABI 1.6 `hyrx_publish_to_queues_with_envelope` preflights all queues and allocates all clones before mutation; headers exchange uses it | Actual-WASM smoke and independent multi-queue/dynamic-topology fuzz tests verify preflight and all-or-none publication; allocator fault injection and extreme fanout stress are outside the declared profile |  |
-| Publish | Publisher confirms | IMPLEMENTED_SUBSET | Embedded synchronous confirms; remote Confirm.Select (85,10), Confirm.Ack (85,80) and Confirm.Nack (85,120) use the correct RabbitMQ extension class. Exact confirm frame identifiers have phase-7 wire tests. | Live WSS publisher-confirm test is pending exact-head CI; no persistence or exactly-once guarantee is claimed |
+| Publish | Publisher confirms | IMPLEMENTED_SUBSET | Embedded synchronous confirms; remote Confirm.Select (85,10), Confirm.Ack (85,80) and Confirm.Nack (85,120) use the correct RabbitMQ extension class. Exact confirm frame identifiers have phase-7 wire tests. | Live WSS publisher-confirm test passed in fast CI #1141; no persistence or exactly-once guarantee is claimed |
 | Transactions | Tx.select/commit/rollback | PROFILE_DECISION | Broker-managed transactions are available in WebSocket mode. Embedded mode explicitly excludes transactions because the engine lacks an atomic multi-message plus settlement commit primitive; capability reports false | No sequential emulation; revisit only with a native atomic transaction primitive |
 
 ## Consumers, delivery, QoS and settlement
@@ -80,7 +80,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 
 | Domain | Requirement | Status | Current implementation / evidence | Remaining acceptance work |
 |---|---|---|---|---|
-| Transport | Custom AMQP 0-9-1 WebSocket binding | EXISTS_NOT_AMQP_VERIFIED | Broker WSS listener and JS client negotiate `hyrx-amqp091`; live Node and Chromium clients completed AMQP connect/channel/declare/publish/get/ack/delete/close on the last green source head. New live tests cover confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery and strict Origin allowlisting. | Exact-head fast CI #1124 must pass after the Basic.Ack/Basic.Nack publisher-confirm wire correction; broader frame-loss/close/interleaving and external peer vectors remain.
+| Transport | Custom AMQP 0-9-1 WebSocket binding | IMPLEMENTED_SUBSET | Broker WSS listener and JS client negotiate `hyrx-amqp091`; live Node and Chromium clients complete AMQP connect/channel/declare/publish/get/ack/delete/close, confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery and strict Origin allowlisting. Confirm.Ack/Nack use class 85. | Live WSS integration step passed in fast CI #1141; broader frame-loss/close/interleaving and external peer vectors remain outside the declared profile.
 | Transport | Arbitrary WebSocket message chunking | IMPLEMENTED_SUBSET | JS parser tests split/combine AMQP frames; WSS byte-stream adapter returns available bytes without quota deadlock; live WSS client tests pass | The client uses the negotiated AMQP frame limit and configured message-size bound |
 | Transport | Heartbeats and close mapping | IMPLEMENTED_SUBSET | Heartbeat send/monitor, close acknowledgement and WSS close-code mapping have deterministic and live transport coverage | No claim of automatic reconnection or durable delivery recovery |
 | Transport | Per-channel asynchronous event dispatch | IMPLEMENTED_SUBSET | Separate per-channel event queues/predicates for Basic deliver/return/cancel/ack/nack; live browser test exercises delivery, return and confirm interleaving | Live Chromium WSS and RabbitMQ differential exercise deliver/return/confirm dispatch and consumer cancellation; additional method classes and stress interleavings remain |  |
@@ -126,12 +126,12 @@ The matrix contains 48 domain-level requirement rows. Current dispositions:
 
 | Status | Rows | Meaning |
 |---|---:|---|
-| `EXISTS_NOT_AMQP_VERIFIED` | 2 | Implementation and targeted tests exist, but the complete independent AMQP oracle/differential obligation remains open. |
-| `IMPLEMENTED_SUBSET` | 43 | The declared subset has targeted AMQP semantic evidence; broader protocol equivalence is not implied. |
+| `EXISTS_NOT_AMQP_VERIFIED` | 1 | Implementation and targeted tests exist, but the complete independent AMQP oracle/differential obligation remains open. |
+| `IMPLEMENTED_SUBSET` | 44 | The declared subset has targeted AMQP semantic evidence; broader protocol equivalence is not implied. |
 | `PROFILE_DECISION` | 2 | Explicit product-profile restrictions. |
 | `EXCLUDED` | 1 | Outside the volatile embedded product contract. |
 
-The 53-method and 122-field inventories are fully dispositioned, but this does not automatically close the 2 domain-level normative-verification rows. M6 remains open until each in-scope row is backed by an independent oracle or a traceable profile decision, and the external differential suite covers the declared compatibility surface.
+The 53-method and 122-field inventories are fully dispositioned, but this does not automatically close the 1 domain-level normative-verification row. M6 remains open until each in-scope row is backed by an independent oracle or a traceable profile decision, and the external differential suite covers the declared compatibility surface.
 
 
 ## Performance instrumentation
