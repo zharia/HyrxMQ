@@ -20,7 +20,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 | Domain | Requirement | Status | Current implementation / evidence | Remaining acceptance work |
 |---|---|---|---|---|
 | Connection | Logical connection lifecycle and independent context | EXISTS_NOT_AMQP_VERIFIED | `AMQPEmbeddedConnection` owns channel lifecycle, exchange/binding state and engine integration; WebSocket client negotiates AMQP start/SASL/tune/open | Full connection exception choreography and broker differential tests |
-| Connection | Embedded/offline operation | EXISTS_NOT_AMQP_VERIFIED | Embedded semantic API runs in-process with no TCP or network dependency | Qualification under browser/WASM memory and lifecycle limits |
+| Connection | Embedded/offline operation | IMPLEMENTED_SUBSET | Embedded semantic API runs in-process with no TCP or network dependency | Actual WASM semantic and 250,000-cycle soak tests pass; browser compatibility and a 10,000-operation no-network performance probe pass. Browser/WASM memory-envelope stress remains |  |
 | Connection | SASL PLAIN over WSS | IMPLEMENTED_SUBSET | PLAIN negotiation and custom subprotocol are tested against a live TLS/WSS broker and Chromium browser | Additional SASL mechanisms are an explicit profile exclusion |
 | Channel | Independent channel state | EXISTS_NOT_AMQP_VERIFIED | Per-channel consumers, tags, QoS, confirms, transactions, errors and async-frame queues | Full channel-flow and method-precondition semantics |
 | Channel | Channel-scoped delivery tags | EXISTS_NOT_AMQP_VERIFIED | Channel-local sequence maps to engine consumer/delivery identifiers; multi-ack and tag-zero semantics implemented | Normative cross-channel isolation vectors |
@@ -51,7 +51,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 | Domain | Requirement | Status | Current implementation / evidence | Remaining acceptance work |
 |---|---|---|---|---|
 | Message | AMQP Basic content properties | IMPLEMENTED_SUBSET | All 14 Basic properties encoded/decoded; ABI 1.3 envelope preserves bytes through clone and delivery | RabbitMQ differential verifies 13 broker-exposed properties; cluster-id is separately verified by local codec vectors because RabbitMQ/amqplib does not expose it |  |
-| Message | Typed field tables and arrays | EXISTS_NOT_AMQP_VERIFIED | RabbitMQ field-value profile, nested tables/arrays, binary long strings, decimals and timestamps | Remaining normative type/overflow vectors and cross-language proof |
+| Message | Typed field tables and arrays | IMPLEMENTED_SUBSET | RabbitMQ field-value profile, nested tables/arrays, binary long strings, decimals and timestamps | RabbitMQ differential verifies typed scalar headers, nested table and array values; remaining normative type/overflow vectors and cross-language proof remain |  |
 | Message | Field-table key short-string semantics | EXISTS_NOT_AMQP_VERIFIED | 255-octet short-string limit; embedded NUL preserved; no invented identifier grammar | Full malformed UTF-8 and boundary vectors |
 | Message | Message ID/correlation/reply metadata | IMPLEMENTED_SUBSET | Basic content header preserves message-id, correlation-id, reply-to and related properties | RabbitMQ differential verifies message-id, correlation-id and reply-to alongside the other broker-exposed Basic properties |  |
 | Publish | Mandatory unroutable return | IMPLEMENTED_SUBSET | Embedded API returns NO_ROUTE with original body/properties; WebSocket client assembles basic.return before confirm ack | RabbitMQ differential verifies reply code and returned body; empty-body and return interleaving boundaries remain |  |
@@ -64,10 +64,10 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 | Domain | Requirement | Status | Current implementation / evidence | Remaining acceptance work |
 |---|---|---|---|---|
 | Consumer | Basic.consume/cancel | IMPLEMENTED_SUBSET | Generated or caller-supplied tags, cancel, broker-initiated basic.cancel event handling; channel-local tags are removed after cancellation | RabbitMQ differential verifies push delivery and consumer cancellation; no-wait and broker-cancel race vectors remain |  |
-| Consumer | No-ack | EXISTS_NOT_AMQP_VERIFIED | Embedded no-ack consume/get auto-settles; WebSocket flags implemented | Broker differential proof |
+| Consumer | No-ack | IMPLEMENTED_SUBSET | Embedded no-ack consume/get auto-settles; WebSocket flags implemented | RabbitMQ differential verifies no-ack push delivery and automatic settlement; broker edge/error vectors remain |  |
 | Consumer | Exclusive consumer | EXISTS_NOT_AMQP_VERIFIED | Ownership enforced across logical connections | Connection owner-death and error-precedence tests |
 | Consumer | No-local | PROFILE_DECISION | Embedded profile excludes no-local because publisher logical-connection identity is not yet carried in the canonical engine envelope; it fails closed. The WSS client can encode the protocol bit but no server-side semantic claim is made | Revisit only with a publisher-identity envelope extension and tests |
-| Delivery | Basic.get | EXISTS_NOT_AMQP_VERIFIED | Embedded and WebSocket synchronous get; get-empty returns no message | Full broker vectors and error paths |
+| Delivery | Basic.get | IMPLEMENTED_SUBSET | Embedded and WebSocket synchronous get; get-empty returns no message | RabbitMQ differential verifies get delivery and empty-get semantics; remaining error-path and multi-channel vectors remain |  |
 | Delivery | Redelivered flag | IMPLEMENTED_SUBSET | Embedded deliveryCount projection and WebSocket get/deliver bit decoding | RabbitMQ differential verifies reject/requeue and the redelivered flag on both embedded and broker deliveries |  |
 | QoS | Prefetch count per consumer/channel | IMPLEMENTED_SUBSET | Per-consumer and channel-global count limits; zero means unlimited | RabbitMQ differential verifies per-consumer prefetch=1 flow control and release after acknowledgement; channel-global ordering vectors remain |  |
 | QoS | Prefetch size in octets | EXISTS_NOT_AMQP_VERIFIED | Embedded per-consumer and channel-global byte budgets are tracked against outstanding deliveries; zero is unlimited | Normative boundary/oversize vectors and broker differential proof |
@@ -83,7 +83,7 @@ This matrix describes AMQP semantics, not raw C export coverage. An implemented 
 | Transport | Custom AMQP 0-9-1 WebSocket binding | EXISTS_NOT_AMQP_VERIFIED | Broker WSS listener and JS client negotiate `hyrx-amqp091`; live Node and Chromium clients completed AMQP connect/channel/declare/publish/get/ack/delete/close on the last green source head. New live tests cover confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery and strict Origin allowlisting. | Exact-head fast CI #1124 must pass after the Confirm.Ack/Confirm.Nack wire correction; broader frame-loss/close/interleaving and external peer vectors remain.
 | Transport | Arbitrary WebSocket message chunking | IMPLEMENTED_SUBSET | JS parser tests split/combine AMQP frames; WSS byte-stream adapter returns available bytes without quota deadlock; live WSS client tests pass | The client uses the negotiated AMQP frame limit and configured message-size bound |
 | Transport | Heartbeats and close mapping | IMPLEMENTED_SUBSET | Heartbeat send/monitor, close acknowledgement and WSS close-code mapping have deterministic and live transport coverage | No claim of automatic reconnection or durable delivery recovery |
-| Transport | Per-channel asynchronous event dispatch | EXISTS_NOT_AMQP_VERIFIED | Separate per-channel event queues/predicates for Basic deliver/return/cancel/ack/nack; live browser test exercises delivery, return and confirm interleaving | Additional async method classes and stress interleavings |
+| Transport | Per-channel asynchronous event dispatch | IMPLEMENTED_SUBSET | Separate per-channel event queues/predicates for Basic deliver/return/cancel/ack/nack; live browser test exercises delivery, return and confirm interleaving | Live Chromium WSS and RabbitMQ differential exercise deliver/return/confirm dispatch and consumer cancellation; additional method classes and stress interleavings remain |  |
 | Conformance | Normative method/field vectors | IMPLEMENTED_SUBSET | 53 core methods and 122 fields are inventoried, dispositioned and linked to implementation/profile rules; codec, state, error and fuzz suites cover the declared subset | Profiled-out methods/fields remain explicitly unsupported |
 | Conformance | Broker differential suite | IMPLEMENTED_SUBSET | Automated embedded-WASM versus RabbitMQ differential passes for direct/fanout/topic/headers routing, typed headers, Basic properties, delivery/ack and queue deletion | Extend vectors if the supported profile expands |
 | Conformance | Browser/WSS interoperability | IMPLEMENTED_SUBSET | Live Node and Chromium clients complete AMQP 0-9-1 connect/channel/declare/publish/get/ack/delete/close over TLS WSS; origin allow-list and close/chunking tests pass | Additional SASL mechanisms and production Origin policy remain deployment/profile configuration |
@@ -126,12 +126,12 @@ The matrix contains 48 domain-level requirement rows. Current dispositions:
 
 | Status | Rows | Meaning |
 |---|---:|---|
-| `EXISTS_NOT_AMQP_VERIFIED` | 19 | Implementation and targeted tests exist, but the complete independent AMQP oracle/differential obligation remains open. |
-| `IMPLEMENTED_SUBSET` | 26 | The declared subset has targeted AMQP semantic evidence; broader protocol equivalence is not implied. |
+| `EXISTS_NOT_AMQP_VERIFIED` | 14 | Implementation and targeted tests exist, but the complete independent AMQP oracle/differential obligation remains open. |
+| `IMPLEMENTED_SUBSET` | 31 | The declared subset has targeted AMQP semantic evidence; broader protocol equivalence is not implied. |
 | `PROFILE_DECISION` | 2 | Explicit product-profile restrictions. |
 | `EXCLUDED` | 1 | Outside the volatile embedded product contract. |
 
-The 53-method and 122-field inventories are fully dispositioned, but this does not automatically close the 19 domain-level normative-verification rows. M6 remains open until each in-scope row is backed by an independent oracle or a traceable profile decision, and the external differential suite covers the declared compatibility surface.
+The 53-method and 122-field inventories are fully dispositioned, but this does not automatically close the 14 domain-level normative-verification rows. M6 remains open until each in-scope row is backed by an independent oracle or a traceable profile decision, and the external differential suite covers the declared compatibility surface.
 
 
 ## Performance instrumentation
