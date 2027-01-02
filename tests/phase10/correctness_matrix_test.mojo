@@ -338,10 +338,10 @@ def test_requeue_priority_and_fifo_order() raises:
     """NACK and consumer teardown requeue ahead of ready messages in order."""
     var broker = _broker(1024)
     _ = broker.declare_queue("requeue-priority")
-    for value in (UInt8(0x71), UInt8(0x72), UInt8(0x73), UInt8(0x74)):
-        _ = broker.publish_to_queue_with_props(
-            "requeue-priority", _b(value), UInt16(0), _no_props()
-        )
+    _ = broker.publish_to_queue_with_props("requeue-priority", _b(0x71), UInt16(0), _no_props())
+    _ = broker.publish_to_queue_with_props("requeue-priority", _b(0x72), UInt16(0), _no_props())
+    _ = broker.publish_to_queue_with_props("requeue-priority", _b(0x73), UInt16(0), _no_props())
+    _ = broker.publish_to_queue_with_props("requeue-priority", _b(0x74), UInt16(0), _no_props())
 
     var cid = broker.consume_register("requeue-priority")
     var first = broker.deliver(cid).value()
@@ -389,10 +389,9 @@ def test_consumer_disconnect_requeue_priority() raises:
     """Disconnect requeues unacked messages before ready messages in FIFO order."""
     var broker = _broker(1024)
     _ = broker.declare_queue("disconnect-requeue")
-    for value in (UInt8(0x81), UInt8(0x82), UInt8(0x83)):
-        _ = broker.publish_to_queue_with_props(
-            "disconnect-requeue", _b(value), UInt16(0), _no_props()
-        )
+    _ = broker.publish_to_queue_with_props("disconnect-requeue", _b(0x81), UInt16(0), _no_props())
+    _ = broker.publish_to_queue_with_props("disconnect-requeue", _b(0x82), UInt16(0), _no_props())
+    _ = broker.publish_to_queue_with_props("disconnect-requeue", _b(0x83), UInt16(0), _no_props())
     var cid = broker.consume_register("disconnect-requeue")
     var first = broker.deliver(cid).value()
     var second = broker.deliver(cid).value()
