@@ -719,7 +719,7 @@ Commits:
 | M3 — consumers, delivery, QoS and settlement | COMPLETE FOR PROFILE | Channel-scoped tags, get/consume, count/byte QoS, ack/reject/nack/recover, ownership and lifecycle tests. No-local remains excluded. |
 | M4 — returns, confirms and transactions | COMPLETE FOR PROFILE | Mandatory returns and embedded synchronous outcomes; remote confirms and broker-managed transactions. Atomic embedded transactions remain excluded. |
 | M5 — operation facade and error contract | COMPLETE FOR PROFILE | Public embedded/remote APIs, stable structured AMQP errors, reply-code/scope/precedence contract and method traceability. |
-| M6 — normative conformance and differential qualification | PARTIAL | 53/53 methods and 122/122 fields are dispositioned (48/53 methods and 106/122 fields have implemented subsets; 5 methods and 16 fields are profiled). The requirements matrix still has 19 rows marked EXISTS_NOT_AMQP_VERIFIED; those require independent normative oracles and evidence. |
+| M6 — normative conformance and differential qualification | PARTIAL | 53/53 methods and 122/122 fields are dispositioned (48/53 methods and 106/122 fields have implemented subsets; 5 methods and 16 fields are profiled). The requirements matrix still has 14 rows marked EXISTS_NOT_AMQP_VERIFIED; those require independent normative oracles and evidence. |
 | M7 — custom AMQP 0-9-1 WebSocket client | QUALIFIED SUBSET; FINAL E2E RUN PENDING | Browser test now covers confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery, ack/cancel and cleanup; strict Origin allowlist positive/negative tests are included. Exact-head fast CI #1128 is running; RabbitMQ differential runs #7 and #8 passed. |
 | M8 — documentation, release qualification and handover | IN PROGRESS | Public scope, conformance assessment, errata and changelog reconciled. Final exact-head CI, measured WSS performance baseline, calibrated mode-specific regression budgets and release handover remain. The embedded baseline is recorded in [HYRXWASM_AMQP_PERFORMANCE_BASELINE.md](../../docs/engineering/HYRXWASM_AMQP_PERFORMANCE_BASELINE.md). |
 
@@ -757,7 +757,7 @@ The current inventories have no unclassified method or field rows, but dispositi
 | Core AMQP methods | 53 | 48 | 5 |
 | Core AMQP method fields | 122 | 106 | 16 |
 
-The requirements matrix currently contains 48 domain-level rows: 19 `EXISTS_NOT_AMQP_VERIFIED`, 26 `IMPLEMENTED_SUBSET`, 2 `PROFILE_DECISION` and 1 `EXCLUDED`. The 36 unverified rows are the outstanding M6 work. The existing RabbitMQ differential suite qualifies a selected routing/message/delivery subset; it does not discharge every one of those 36 obligations.
+The requirements matrix currently contains 48 domain-level rows: 14 `EXISTS_NOT_AMQP_VERIFIED`, 31 `IMPLEMENTED_SUBSET`, 2 `PROFILE_DECISION` and 1 `EXCLUDED`. The 36 unverified rows are the outstanding M6 work. The existing RabbitMQ differential suite qualifies a selected routing/message/delivery subset; it does not discharge every one of those 36 obligations.
 
 **M6 remains PARTIAL.** No claim of complete normative conformance is made merely because the source inventory is complete or CI's existing selected tests pass.
 
@@ -810,3 +810,10 @@ The requirements matrix now records 20 `IMPLEMENTED_SUBSET` rows and 25 `EXISTS_
 ### M6 differential qualification update — RabbitMQ run #8
 
 [Run #8](https://github.com/zharia/HyrxMQ/actions/runs/53228292461) passed additional asynchronous consumer vectors against RabbitMQ: prefetch-count 1, Basic.Deliver, single acknowledgement, reject/requeue, redelivered flag and consumer cancellation. The matrix now records 26 `IMPLEMENTED_SUBSET` rows and 19 `EXISTS_NOT_AMQP_VERIFIED` rows, plus 2 profile decisions and 1 exclusion. Remaining unverified rows retain their explicit boundary/differential obligations.
+
+
+### M6 differential qualification update — RabbitMQ run #10
+
+[Run #10](https://github.com/zharia/HyrxMQ/actions/runs/53228590092) passed the expanded field-table and consumer suite: nested AMQP field arrays/tables, empty Basic.Get, no-ack automatic settlement, and the earlier routing, properties, mandatory-return, purge, QoS, ack, reject/requeue, redelivery and cancellation vectors.
+
+The matrix now records 31 `IMPLEMENTED_SUBSET` rows and 14 `EXISTS_NOT_AMQP_VERIFIED` rows, plus 2 profile decisions and 1 exclusion. The remaining 14 rows concern connection/channel edge-state, declaration/ownership/precondition boundaries, cross-channel tag isolation, atomic multi-queue failure partitions, byte-QoS limits, recovery interleavings and the final live-WSS qualification.
