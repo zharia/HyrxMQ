@@ -45,11 +45,12 @@ validation summary.
 
 Validation completes without installing signal handlers or binding a listener.
 It rejects unknown keys, malformed or out-of-range values, contradictory
-listener/security settings, unreadable certificate files, unsupported storage
-settings and invalid resource bounds. HyrxMQ supports volatile in-memory broker
-state only; non-disabled storage modes, storage paths and checkpoint settings
-are rejected before listener startup. Diagnostics identify the failing setting
-without disclosing credential values.
+listener/security settings, unreadable certificate files, invalid persistence
+combinations and invalid resource bounds. Persistence modes are `disabled`
+(default), `memory`, `file` and `rust-wal`. `file` and `rust-wal` require a
+storage path; `disabled` and `memory` reject one. Checkpoint cadence is valid
+only for `rust-wal`. Diagnostics identify the failing setting without
+disclosing credential values.
 
 The end-to-end acceptance probe passed in [fast CI #700](https://github.com/zharia/HyrxMQ/actions/runs/53191934523),
 including file/environment precedence, malformed values, effective resource
@@ -111,11 +112,13 @@ Credentials are deliberately excluded from the versioned file. Supply them
 through `HYRXMQ_USERS` or `HYRXMQ_USERS_FILE`. `HYRXMQ_LOG_LEVEL` and
 `HYRXMQ_REQUIRE_EXPLICIT_AUTH` are environment-only controls.
 
-The historical keys `storage_mode`, `storage_path` and
-`storage_checkpoint_records` are parsed only to reject unsupported settings:
-only `storage_mode = disabled`, an empty path and zero checkpoint records
-are valid. The legacy storage environment knobs are likewise rejected. They
-do not activate persistence; HyrxMQ is volatile in-memory only.
+Persistence is configured with `storage_mode`, `storage_path` and
+`storage_checkpoint_records` in the versioned file, or with environment
+variables `HYRXMQ_STORAGE_MODE`, `HYRXMQ_STORAGE_PATH` and
+`HYRXMQ_CHECKPOINT_RECORDS`. Environment values override file values.
+`HYRXMQ_WAL_SEGMENT_BYTES` controls Rust WAL segment size (default 64 MiB).
+The default is `disabled`; set `file` or `rust-wal` only with a path. The
+startup event reports both `storage_mode` and `persistence_enabled`.
 
 All configuration values are read at process startup. A changed config file
 or environment value requires a broker restart/redeploy. The sole supported
@@ -222,3 +225,20 @@ protected network path.
 ## AMQP heartbeat
 
 HYRXMQ_HEARTBEAT_SECS overrides the AMQP heartbeat interval advertised by connection.tune and used for server-originated heartbeat scheduling. The value is an integer number of seconds; 0 disables heartbeat negotiation. A peer that negotiates a non-zero interval and sends no inbound traffic is closed after two negotiated intervals. This setting is read at startup and requires a broker restart to change.
+
+
+## Persistence configuration
+
+| Mode | Behaviour | Required settings |
+|---|---|---|
+| `disabled` (default) | No journal is attached; broker state is volatile and lost on process exit. | No storage path or checkpoint cadence. |
+| `memory` | In-process journal; no restart durability. | No storage path. |
+| `file` | Native Mojo file-backed journal with recovery. | `HYRXMQ_STORAGE_PATH`. |
+| `rust-wal` | Rust WAL adapter with checkpoint/recovery support. | `HYRXMQ_STORAGE_PATH`; optional `HYRXMQ_WAL_SEGMENT_BYTES` and `HYRXMQ_CHECKPOINT_RECORDS`. |
+
+Example volatile deployment: `HYRXMQ_STORAGE_MODE=disabled`.
+Example native file persistence: `HYRXMQ_STORAGE_MODE=file HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq`.
+Example Rust WAL: `HYRXMQ_STORAGE_MODE=rust-wal HYRXMQ_STORAGE_PATH=/var/lib/hyrxmq/wal`.
+
+The effective mode is emitted at startup as structured fields. A successful
+configuration validation reports `storage_mode` without exposing secrets.
