@@ -24,7 +24,7 @@ This document distinguishes protocol semantics from the capabilities of each exe
 - Reuses the AMQP frame, field-table and content-header codecs; WebSocket message boundaries are not AMQP frame boundaries.
 - Delegates broker-side topology, consumer, settlement, transaction and durability semantics to the connected AMQP 0-9-1 server.
 - The current client authentication mechanism is SASL PLAIN. TLS certificate verification is provided by the browser/runtime WebSocket implementation; the client does not disable certificate validation.
-- The repository's live WSS integration probe qualifies the JavaScript client against the HyrxMQ listener using an injected test certificate. This is not yet a browser-to-live-WSS qualification.
+- The live WSS integration probe currently verifies TLS certificate/hostname rejection and the WebSocket 101 upgrade. The AMQP connection-start handshake exposed a nested field-table framing defect; the codec fix is committed but the full publish/get/ack round trip is awaiting requalification. This is not yet a browser-to-live-WSS qualification.
 
 ## Embedded capability profile
 
