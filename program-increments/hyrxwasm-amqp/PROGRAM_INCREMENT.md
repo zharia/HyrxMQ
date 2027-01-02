@@ -720,7 +720,29 @@ Commits:
 | M4 — returns, confirms and transactions | COMPLETE FOR PROFILE | Mandatory returns and embedded synchronous outcomes; remote confirms and broker-managed transactions. Atomic embedded transactions remain excluded. |
 | M5 — operation facade and error contract | COMPLETE FOR PROFILE | Public embedded/remote APIs, stable structured AMQP errors, reply-code/scope/precedence contract and method traceability. |
 | M6 — normative conformance and differential qualification | QUALIFIED SUBSET | 53 methods/122 fields dispositioned; semantic, codec, state, fuzz, WASM, browser and RabbitMQ differential suites passed on the recorded green head. The differential suite is explicitly a selected profile suite, not exhaustive broker conformance. |
-| M7 — custom AMQP 0-9-1 WebSocket client | QUALIFIED SUBSET; EXTENSION PENDING | Live Node and Chromium connect/publish/get/ack round trips passed on commit `8052fe3`. The new Chromium consume/QoS/requeue tranche is committed as `5b935d8` and awaits CI. |
+| M7 — custom AMQP 0-9-1 WebSocket client | QUALIFIED SUBSET; FINAL E2E RUN PENDING | Browser test now covers confirms, mandatory returns, QoS, consume/deliver, reject/requeue/redelivery, ack/cancel and cleanup; strict Origin allowlist positive/negative tests are included. Exact-head CI #1103 remains pending. |
 | M8 — documentation, release qualification and handover | IN PROGRESS | Public scope, conformance assessment, errata and changelog reconciled. Final exact-head CI, measured HyrxWASM embedded/WSS performance-resource budgets and release handover remain. |
 
 **PI disposition: OPEN.** M0–M5 are complete for the declared profile; M6 and M7 are qualified subsets with the explicitly stated limits; M8 remains open. The PI must not be closed until the new browser WSS test passes on the exact final source head, performance/resource evidence is recorded, and the final handover is complete. Embedded exclusions are product-profile boundaries, not unimplemented required features.
+
+
+### 2027-01-02 — final WSS qualification expansion
+
+The live browser probe now covers the remote AMQP behaviours required by the declared profile:
+- publisher-confirm mode and confirmation wait;
+- mandatory unroutable publish, Basic.Return code 312 and original-body preservation;
+- QoS prefetch count;
+- asynchronous Basic.Consume / Basic.Deliver;
+- reject with requeue, redelivery indication, acknowledgement and cancellation;
+- queue/exchange cleanup and orderly channel/connection close.
+
+The WSS TLS probe now runs the normal Node/Chromium AMQP round trips with the default origin policy, then restarts the test broker with a strict allowlist and verifies that the configured Origin is accepted and an unlisted Origin is rejected. This isolates browser Origin-policy testing from Node clients that do not send an Origin header.
+
+Commits:
+- `9bdce4aa0fecae00fc5acf95cb6cacf6cd0ad5cd` — live WSS publisher confirms and mandatory returns
+- `a0aaafad9ca1f863a79065883ededf1e8ac922d4` — unique exchange fixture
+- `f56aaf3345812e8381ebe58398101cf8d137856d` — corrected fixture formatting
+- `e5c80a7b4eb1d61f47c8c3b4cbc11b8e81af8066` — strict Origin allowlist integration probe
+
+**Current validation:** fast CI run [1103](https://github.com/zharia/HyrxMQ/actions/runs/53226840352) is queued/running against the expanded source head. The separate multi-client interoperability workflow is also queued. Neither is counted as passed until completed successfully. Earlier fast-CI runs #1095, #1099, #1100 and #1101 were cancelled by subsequent commits before their relevant gates completed.
+
