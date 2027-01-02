@@ -36,8 +36,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: hyrx-fast-${{ github.ref }}
-  cancel-in-progress: true
+  group: hyrx-fast-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-and-router-regression:
