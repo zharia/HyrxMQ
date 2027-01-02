@@ -270,9 +270,7 @@ that the checked-in defaults are a production configuration.
 Before treating these manifests as production-ready, resolve every deployment
 profile mismatch listed in
 [docs/PRODUCTION_DEPLOYMENT_PROFILE.md](docs/PRODUCTION_DEPLOYMENT_PROFILE.md),
-including disabled persistence, missing persistent volume, development
-credentials, storage-backend inconsistency, immutable image provenance and
-resource headroom.
+including the intentionally disabled default persistence mode, the absence of a persistent volume in the default manifest, development credentials, immutable image provenance and resource headroom. A durable deployment must explicitly add the backend path and matching volume mount.
 
 The checked-in deployment remains configured for persistence-disabled operation until an operator explicitly selects a backend and supplies a persistent volume. Do not increase replicas or infer shared state. Do not configure the admin HTTP port in the
 current single-tier serving binary: it fails startup when that unsupported
