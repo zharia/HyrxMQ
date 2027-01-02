@@ -194,6 +194,17 @@ def test_storage_modes_are_supported_and_validated() raises:
         rejected = True
     check(rejected, "file mode requires a storage path")
 
+    var file_checkpoint = HyrxMQConfig()
+    file_checkpoint.storage_mode = "file"
+    file_checkpoint.storage_path = "build/test-storage.wal"
+    file_checkpoint.storage_checkpoint_records = 3
+    var file_checkpoint_rejected = False
+    try:
+        file_checkpoint.validate()
+    except:
+        file_checkpoint_rejected = True
+    check(file_checkpoint_rejected, "checkpoint cadence is rejected for native file mode")
+
     var disabled_override = HyrxMQConfig()
     disabled_override.storage_path = "build/configured-but-disabled"
     disabled_override.validate()
